@@ -107,6 +107,11 @@ def later_after_activity_on():
     return os.environ.get('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1') == '1'
 
 
+def later_busy_seconds_on():
+    # ASTRA_VOICE_LATER_BUSY_SECONDS (default 1); see daily_agenda._busy_later.
+    return os.environ.get('ASTRA_VOICE_LATER_BUSY_SECONDS', '1') == '1'
+
+
 def whole_activity_on():
     # ASTRA_VOICE_LATER_WHOLE_ACTIVITY (default 1); see daily_agenda._busy_later.
     return os.environ.get('ASTRA_VOICE_LATER_WHOLE_ACTIVITY', '1') == '1'
@@ -147,7 +152,7 @@ def later_wait(*, root=None, now=None):
         raise ChoiceStateError('Voice choice state is unreadable.') from None
 
 
-def wait_for_activity(choice_id, *, root=None, now=None, activities=()):
+def wait_for_activity(choice_id, *, root=None, now=None, activities=(), seconds=None):
     """Her 'later' (no seconds) was given while busy: hold offers for that room until
     her current activity ends. Logs once per decision. Returns True when recorded."""
     if not later_after_activity_on():
@@ -164,10 +169,15 @@ def wait_for_activity(choice_id, *, root=None, now=None, activities=()):
         wait = {'choice_id':choice_id,'room':state['cooldown_room'],
                 'decided_at':json.loads(row[0])['decided_at'],'cooldown_until':state['cooldown_until'],
                 'activities':[str(a) for a in (activities or ())]}
+        if seconds is not None:
+            wait['min_seconds'] = int(seconds)   # ASTRA_VOICE_LATER_BUSY_SECONDS: her floor
         db.execute('INSERT OR REPLACE INTO later_waits VALUES(1,?)',(json.dumps(wait,allow_nan=False),))
         _event(db,'later_wait',wait,now)
     import logging
-    logging.getLogger('astra.voice.choice').info('[VOICE] she said later while busy; waiting until her current activity ends')
+    if seconds is not None:
+        logging.getLogger('astra.voice.choice').info(f'[VOICE] busy-later hold: until her activity ends, at least {int(seconds)} s (her choice)')
+    else:
+        logging.getLogger('astra.voice.choice').info('[VOICE] she said later while busy; waiting until her current activity ends')
     return True
 
 
@@ -190,6 +200,11 @@ def activity_ended(turn_started_at, *, root=None, now=None, end_reason=None, sti
         db.execute('DELETE FROM later_waits WHERE id=1')
         if state['cooldown_room'] == wait['room'] and state['cooldown_until'] == wait['cooldown_until']:
             state['cooldown_until'] = 0.0
+            if wait.get('min_seconds') is not None:
+                # Her own seconds stay a minimum: the activity ending early does not cut them.
+                floor = _number(wait['decided_at']) + int(wait['min_seconds'])
+                if floor > now:
+                    state['cooldown_until'] = floor
         _event(db,'later_wait_ended',{'choice_id':wait['choice_id'],'turn_started_at':turn_started_at},now)
     import logging
     logging.getLogger('astra.voice.choice').info('[VOICE] her activity ended after a busy later; the voice choice can be offered at her next free moment')
@@ -271,6 +286,29 @@ def _owner_new_session(db, snapshot, now):
                 return False
         return True
     return False
+
+
+def _new_since_later(db, snapshot, now):
+    """ASTRA_VOICE_INVITE_PLAIN: display names of people in the call now who were not there when she last said
+    'later' in this room (by account id). [] when her last decision here was not a later, or a presentation is
+    still in its quiet period."""
+    for (raw,) in db.execute('SELECT data FROM decisions ORDER BY rowid DESC').fetchall():
+        decision = json.loads(raw)
+        offered = db.execute('SELECT data FROM offers WHERE id=?', (decision['choice_id'],)).fetchone()
+        if not offered:
+            return []
+        offered = json.loads(offered[0])
+        if _room(offered['snapshot']) != _room(snapshot):
+            continue
+        if decision.get('choice') != 'later':
+            return []
+        for (pres,) in db.execute('SELECT data FROM presentations').fetchall():
+            if json.loads(pres).get('suppress_until', 0) > now:
+                return []
+        before = {str(h.get('id') or '') for h in (offered.get('humans') or []) if isinstance(h, dict)}
+        return [str(h.get('display_name') or '?')[:40] for h in (snapshot.get('humans') or [])
+                if isinstance(h, dict) and str(h.get('id') or '') not in before]
+    return []
 
 
 def room_name():
@@ -488,6 +526,30 @@ def view(*, root=None, now=None):
         raise ChoiceStateError('Voice choice state is unreadable.') from None
 
 
+def orphan_reoffer_on():
+    """ASTRA_VOICE_ORPHAN_REOFFER (default 1, batch 20261013-2030-behaviour). An offer already
+    presented to a turn that ended without deciding, once its 180 s quiet period is over, is
+    expired and replaced by a fresh offer. 0 = the presented offer is returned again, and
+    mark_presented refuses it for every later turn, as before."""
+    return os.environ.get('ASTRA_VOICE_ORPHAN_REOFFER', '1') == '1'
+
+
+def _bridge_log():
+    import log_bridge  # noqa: PLC0415 -- std logging here never reached astra.log
+    return log_bridge.logger('astra.voice.choice')
+
+
+def _orphaned_presentation(db, choice_id, now):
+    """The presentation of choice_id when it is past its quiet period and undecided, else None."""
+    row = db.execute('SELECT data FROM presentations WHERE id=?',(choice_id,)).fetchone()
+    if not row:
+        return None
+    item = json.loads(row[0])
+    if db.execute('SELECT 1 FROM decisions WHERE id=?',(choice_id,)).fetchone():
+        return None
+    return item if _number(item.get('suppress_until', 0)) <= now else None
+
+
 def offer(*, role=None, root=None, now=None):
     now = _now(now)
     if role not in (None,'leave'):
@@ -510,6 +572,15 @@ def offer(*, role=None, root=None, now=None):
     if role is not None and role != actual_role:
         return _none(f'asked for {role} but the room calls for {actual_role}')
     invited = owner_invite_on() and actual_role == 'join' and bool(owner_present(snapshot['humans']))
+    import voice_invite
+    if role is None and actual_role == 'join' and voice_invite.self_state_on():
+        # ASTRA_VOICE_INVITE_SELF_STATE: a hard limit (free RAM as the bridge counts it, or the GPU gate)
+        # means no invitation at all -- said plainly, never a yes that fails silently.
+        _held = voice_invite.hold_reason(now)
+        voice_invite.note_hold(_held, now)
+        if _held[0]:
+            return _none(f'voice held: {_held[1]}')
+    _plain = invited and voice_invite.plain_on()
     with _transaction(root) as (db,state):
         snapshot = state['snapshot']
         if state['paused'] or not _fresh(snapshot,root,now) or snapshot_digest(snapshot) != snapshot_digest(current['snapshot']):
@@ -517,9 +588,20 @@ def offer(*, role=None, root=None, now=None):
         if role is None and later_after_activity_on():
             wait = _active_wait(db,now)
             if wait and wait['room'] == _room(snapshot):
-                return _none('waiting for her current activity to end (she said later while busy)')
+                _joined = _new_since_later(db, snapshot, now) if _plain else []
+                if not _joined:
+                    return _none('waiting for her current activity to end (she said later while busy)')
+                db.execute('DELETE FROM later_waits WHERE id=1')
+                _event(db,'later_wait_ended',{'choice_id':wait['choice_id'],'new_people':len(_joined)},now)
+                state['cooldown_until'] = 0.0
+                _bridge_log().info(f"[VOICE] someone new joined the call ({', '.join(_joined)}) after she said later; offering again")
         if role is None and state['cooldown_room']==_room(snapshot) and now < state['cooldown_until']:
-            if invited and _owner_new_session(db, snapshot, now):
+            _joined = _new_since_later(db, snapshot, now) if _plain else []
+            if _joined:
+                # ASTRA_VOICE_INVITE_PLAIN: a change in the call is a new moment, not a repeat of the one she put off
+                _bridge_log().info(f"[VOICE] someone new joined the call ({', '.join(_joined)}) after she said later; "
+                                   f"offering again ({state['cooldown_until'] - now:.0f} s of her later set aside)")
+            elif invited and _owner_new_session(db, snapshot, now):
                 import logging
                 logging.getLogger('astra.voice.choice').info(f'[VOICE] owner joined after an earlier decline; his presence is a new invitation, cooldown ({state["cooldown_until"] - now:.0f} s left) set aside for this room session')
             else:
@@ -531,7 +613,17 @@ def offer(*, role=None, root=None, now=None):
         if pending:
             item = _row(db,'offers',pending[0]);item.pop('status')
             if now <= item['expires_at'] and item['snapshot_sha256']==snapshot_digest(snapshot):
-                return item
+                _orphan = _orphaned_presentation(db, pending[0], now) if orphan_reoffer_on() else None
+                if _orphan is None:
+                    return item
+                # ASTRA_VOICE_ORPHAN_REOFFER: presented to a turn that ended undecided (live 2026-10-13
+                # 16:05:24, a model connection error); mark_presented refuses every later turn as
+                # 'already presented', so each heartbeat turn was withdrawn at once until the hold ran out.
+                db.execute("UPDATE offers SET status='expired' WHERE id=?",(pending[0],))
+                _event(db,'offer_orphaned',{'choice_id':pending[0],'turn_id':_orphan.get('turn_id')},now)
+                _bridge_log().info(f"[VOICE_ORPHAN] offer {pending[0][:8]} was presented to turn "
+                                   f"{str(_orphan.get('turn_id'))[:8]}, which ended without a choice; "
+                                   f"making a fresh offer instead of refusing every later turn")
             db.execute("UPDATE offers SET status='expired' WHERE id=?",(pending[0],))
             _event(db,'offer_expired',{'choice_id':pending[0]},now)
         item = {**snapshot,'choice_id':uuid.uuid4().hex,'role':actual_role,
@@ -583,7 +675,8 @@ def choose(choice_id, choice, reason='', *, seconds=None, root=None, now=None):
                       'expires_at':(min(pending['expires_at'],now+CHOICE_TTL) if invite_hold_on() else pending['expires_at']),'reason':reason}
             db.execute('INSERT INTO actions VALUES(?,?,?)',(action_id,json.dumps(action),'queued'))
         else:
-            state.update(cooldown_room=_room(snapshot),cooldown_until=now+(600 if choice=='decline' else seconds or 120))
+            state.update(cooldown_room=_room(snapshot),cooldown_until=now+(600 if choice=='decline' else
+                         __import__('voice_invite').later_seconds(seconds, pending.get('invited_by_owner') is True)))
         return _copy(result)
 
 

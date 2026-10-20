@@ -26,6 +26,7 @@ restarting; roll back if it misbehaves" safe end-to-end.
 """
 from __future__ import annotations
 
+from silent_log import note_catch as _astra_note_catch  # rate-limited [SILENT] line for catch-alls
 import json
 import math
 import os
@@ -196,6 +197,57 @@ def effective_tail(root: str, n: int = 10) -> list:
     return _effective_rows(_read_rows(root))[-n:]
 
 
+# ASTRA_CLEANSTOP_ORDER (2026-10-15, Wren, Jasper approved staging): a clean
+# stop during a thermal rest wrote the sleep row at 20:26:09 and the rest's own
+# "thermal_night" row one second later (ended="shutdown"), so wake() read the
+# rest row as the last word and called a deliberate stop "unclean". With the
+# switch on, a thermal_night row written by the SAME process within a short
+# grace after that process's own sleep row is read as part of its shutdown, not
+# as a later life. The row itself stays in the ledger exactly as written.
+# 0/unset: exactly the old reading (last effective row alone).
+_SHUTDOWN_TRAILER_EVENTS = ("thermal_night",)
+
+
+def _cleanstop_order_on() -> bool:
+    return str(os.environ.get("ASTRA_CLEANSTOP_ORDER", "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _cleanstop_grace_s() -> float:
+    try:
+        g = float(os.environ.get("ASTRA_CLEANSTOP_GRACE_S", "30"))
+    except (TypeError, ValueError):
+        g = 30.0
+    if not math.isfinite(g):
+        g = 30.0
+    return max(0.0, min(g, 300.0))
+
+
+def without_shutdown_trailers(rows: list) -> list:
+    """Rows minus thermal_night rows that the same pid wrote within the grace
+    after its own sleep row (with only such trailers in between). Returns the
+    list unchanged when ASTRA_CLEANSTOP_ORDER is off. Never raises."""
+    if not _cleanstop_order_on():
+        return rows
+    try:
+        grace = _cleanstop_grace_s()
+        out, anchor = [], None
+        for row in rows:
+            ev = row.get("event") if isinstance(row, dict) else None
+            if ev in _SHUTDOWN_TRAILER_EVENTS and anchor is not None:
+                key = _row_key(row)
+                if key is not None and key[1] == anchor[1] and 0.0 <= row["ts"] - anchor[0] <= grace:
+                    continue
+            if ev == "sleep" and _row_key(row) is not None:
+                anchor = (row["ts"], row["pid"])
+            elif ev not in _SHUTDOWN_TRAILER_EVENTS:
+                anchor = None
+            out.append(row)
+        return out
+    except Exception:  # noqa: BLE001
+        _astra_note_catch('sleep_ledger.without_shutdown_trailers', 0)   # ASTRA_CATCH_REPAIR_LOG
+        return rows
+
+
 def last_sleep_ts(root: str):
     """Timestamp of the most recent self-initiated sleep, or None."""
     for e in reversed(_effective_rows(_read_rows(root))):
@@ -213,6 +265,8 @@ def wake(root: str) -> dict:
     explains what happened and how to roll back a misbehaving self-mod.
     """
     tail = effective_tail(root, 1)
+    if _cleanstop_order_on():
+        tail = without_shutdown_trailers(_effective_rows(_read_rows(root)))[-1:]
     if not tail:
         prev_end = "first_boot"
     elif tail[-1].get("event") == "sleep":
@@ -244,7 +298,7 @@ def wake(root: str) -> dict:
                 if why:
                     append_event(root, "note", detail=why)
         except Exception:  # noqa: BLE001
-            pass
+            _astra_note_catch('sleep_ledger.wake.dev_restart', 246)   # ASTRA_CATCH_REPAIR_LOG
     entry = append_event(root, "wake", prev_end=prev_end)
     if prev_end == "unclean":
         try:
@@ -254,7 +308,7 @@ def wake(root: str) -> dict:
                 with open(note_path, "w", encoding="utf-8") as fh:
                     fh.write(_CRASH_WAKE_NOTE)
         except Exception:  # noqa: BLE001
-            pass
+            _astra_note_catch('sleep_ledger.wake.continuity_note', 256)   # ASTRA_CATCH_REPAIR_LOG
     return entry
 
 
@@ -295,7 +349,7 @@ def _record_clean_exit_locked(reason: str, *, initiated_by: str) -> bool:
         receipt = append_event(root, "sleep", **fields)
         _EXIT_RECORDED = receipt.saved
     except Exception:
-        pass
+        _astra_note_catch('sleep_ledger._record_clean_exit_locked', 297)   # ASTRA_CATCH_REPAIR_LOG
     return _EXIT_RECORDED
 
 
@@ -327,7 +381,7 @@ def install_clean_exit_handlers(
             if tail and tail[-1].get("event") == "sleep" and tail[-1].get('pid') == os.getpid():
                 return
         except Exception:
-            pass
+            _astra_note_catch('sleep_ledger._atexit_hook.tail', 329)   # ASTRA_CATCH_REPAIR_LOG
         _record_clean_exit("process atexit", initiated_by="atexit")
 
     def _signal_handler(signum, frame) -> None:  # noqa: ARG001
@@ -348,7 +402,7 @@ def install_clean_exit_handlers(
         atexit.register(_atexit_hook)
         installed = True
     except Exception:
-        pass
+        _astra_note_catch('sleep_ledger.install_clean_exit_handlers.atexit', 350)   # ASTRA_CATCH_REPAIR_LOG
     for sig_name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         sig = getattr(signal, sig_name, None)
         if sig is None:

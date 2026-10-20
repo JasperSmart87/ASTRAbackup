@@ -1056,6 +1056,8 @@ export class AstraFace {
     else if (cog === "dreaming") mean = 5.0;
     else if (cog === "speaking") mean = 3.0;
     mean /= 1 + arousal * 0.55;
+    // ASTRA_ENERGY_BLINK (astra_body_extras): her energy scales the mean; 1 unless that switch is on.
+    if (Number.isFinite(this.blinkScale) && this.blinkScale > 0) mean *= this.blinkScale;
 
     this.blinkIn -= dt;
     if (this.blinkT >= 0) {

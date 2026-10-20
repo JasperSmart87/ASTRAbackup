@@ -59,7 +59,16 @@ UNIVERSAL_VERBS: FrozenSet[str] = frozenset({
     # design: adopting a freshly committed self-modification requires a restart
     # in ANY mode, and the verb is rate-limited + note-gated in dream_exec.
     "SLEEP",
-})
+}) | frozenset(
+    # ASTRA_TIMELINE_NOTEBOOK / ASTRA_TIMELINE_ASK (default 1; 0 = not legal, as
+    # before): writing my notebook or asking Jasper never breaks an obligation.
+    (("NOTEBOOK",) if os.environ.get("ASTRA_TIMELINE_NOTEBOOK", "1") != "0" else ())
+    + (("ASK_JASPER",) if os.environ.get("ASTRA_TIMELINE_ASK", "1") != "0" else ())
+    + (("PROCEED",) if os.environ.get("ASTRA_OPEN_TOOLS", "1") != "0"
+       and os.environ.get("ASTRA_SELF_JUDGMENT", "1") != "0" else ())
+    # ASTRA_SELF_MODEL (batch 20261015-1708, default 0 = unknown verb, as before)
+    + (("SELF_MODEL",) if os.environ.get("ASTRA_SELF_MODEL", "0") == "1" else ())
+)
 
 _MODE_VERBS: Dict[str, FrozenSet[str]] = {
     # SELF_IMPROVE legal under repair so queue/in-flight arcs can finish
@@ -149,6 +158,14 @@ def _si_snapshot_root() -> str:
             or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+def _boot_protect_on() -> bool:
+    """Self-edit lifecycle gap fix 1: ASTRA_LIFECYCLE_PROTECT_BOOT=1, or
+    ASTRA_LIFECYCLE_CHECKED_BOOT=1 with ASTRA_SELF_EDIT_LIFECYCLE=1 (all default 0)."""
+    e = os.environ.get
+    return e("ASTRA_LIFECYCLE_PROTECT_BOOT", "0") == "1" or (
+        e("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1" and e("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1")
+
+
 def _si_inflight_patch_ok(command: str) -> bool:
     """True when a self-improve snapshot is open AND this PATCH targets its
     file (basename match is enough -- dream_exec re-validates strictly)."""
@@ -164,7 +181,24 @@ def _si_inflight_patch_ok(command: str) -> bool:
             return False
         head = (command.partition(":")[2].split("|", 1)[0]
                 .strip().strip("'\"` ").replace("\\", "/"))
-        return bool(head) and os.path.basename(head) == os.path.basename(tgt)
+        _ok = bool(head) and os.path.basename(head) == os.path.basename(tgt)
+        if _ok and _boot_protect_on():
+            # Gap fix 1: never make a PATCH of a boot-protected file a universal move
+            # (dream_exec and self_checkpoint refuse it as well). Default off.
+            try:
+                import importlib.util as _ilu_bp
+                _spec = _ilu_bp.spec_from_file_location(
+                    "astra_guard_pins_arb", os.path.join(root, "tools", "guard_pins.py"))
+                _gp = _ilu_bp.module_from_spec(_spec)
+                _spec.loader.exec_module(_gp)
+                if _gp.boot_refusal(tgt, root):
+                    return False
+            except Exception as _bpe:  # noqa: BLE001  (fail closed: the move is not universal)
+                import sys as _sys_bp
+                print(f"[ARBITER] boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); "
+                      f"PATCH of {tgt} not made universal", file=_sys_bp.stderr, flush=True)
+                return False
+        return _ok
     except Exception:  # noqa: BLE001
         return False
 
@@ -234,6 +268,24 @@ class Arbiter:
     # ------------------------------------------------------------------ decide
     def decide(self, project: Dict[str, Any],
                claims: Optional[List[Dict[str, Any]]] = None) -> Directive:
+        d = self._decide(project, claims)
+        if _cont.unstick_v2_on():
+            # ASTRA_OBLIGATION_UNSTICK_V2: remember the claim I am being shown
+            # so record_cycle counts stuck cycles for it (v1 counted the
+            # ledger's self_improve pick and never reached C1). Bookkeeping
+            # only: a failure here is logged, the directive is unchanged.
+            try:
+                _cont.note_shown_obligation(self.workspace, d.mode,
+                                            getattr(d, "obligation", None))
+            except Exception as _se:  # noqa: BLE001
+                from log import get_logger  # noqa: PLC0415
+                get_logger("V4").warning(
+                    f"[UNSTICK] shown-claim note skipped: "
+                    f"{type(_se).__name__}: {_se}")
+        return d
+
+    def _decide(self, project: Dict[str, Any],
+                claims: Optional[List[Dict[str, Any]]] = None) -> Directive:
         entries = [str(h) for h in (project or {}).get("history") or []]
         claims = claims or []
         title = str((project or {}).get("title") or "")
@@ -562,6 +614,15 @@ class Arbiter:
         if (mode in ("gather_evidence", "verify_claim")
                 and self._recent_exp_failure(entries)):
             allowed = allowed | frozenset({"PATCH"})
+        # ASTRA_OBLIGATION_UNSTICK: an uncertain claim WITH evidence could
+        # never be settled under gather_evidence (VERIFY was illegal), so
+        # even enough new evidence could not close it. VERIFY is legal there.
+        if (mode == "gather_evidence" and _cont.unstick_on()
+                and (obligation or {}).get("claim_id")):
+            _gcid = str((obligation or {}).get("claim_id"))
+            if any(str(c.get("id") or "").strip() == _gcid and c.get("evidence")
+                   for c in claims):
+                allowed = allowed | frozenset({"VERIFY"})
         # Streak-cap breath: the mode stands, but science is legal this cycle
         # so no obligation can wall EXPERIMENT forever.
         if _breath:
@@ -606,7 +667,16 @@ class Arbiter:
     def _claim_candidates(self, claims, title, candidates) -> None:
         """verify_claim / gather_evidence from claim statuses (same shapes as
         continuity.derive_obligation's tail, computed as CANDIDATES)."""
+        # ASTRA_OBLIGATION_UNSTICK: a claim parked as stuck (unchanged for
+        # PARK_AFTER cycles) is not re-elected here either, so the prompt and
+        # the hobby gate agree. Empty set (switch off) = the old loop exactly.
+        _parked = frozenset()
+        _unstick = _cont.unstick_on()
+        if _unstick:
+            _parked = _cont.parked_claim_ids(self.workspace, claims or [])
         for claim in claims:
+            if _parked and str(claim.get("id") or "").strip() in _parked:
+                continue
             status = str(claim.get("status") or "").lower()
             evidence = claim.get("evidence") or []
             cid = str(claim.get("id") or "").strip()
@@ -627,6 +697,9 @@ class Arbiter:
                     "mode": "gather_evidence", "claim_id": cid, "claim": text,
                     "required_next_move": required,
                 }
+                if _unstick:
+                    candidates["gather_evidence"] = _cont.annotate_stuck(
+                        candidates["gather_evidence"], self.workspace, claims or [])
 
     def _draft_candidate(self, claims, candidates, entries=None) -> None:
         """A supported claim with no drafted section demands DRAFT.
@@ -850,6 +923,10 @@ class Arbiter:
                 parts.append(f"  {key.replace('_', ' ').title()}: {val[:200]}")
         if d.required:
             parts.append(f"  Suggested move: {d.required}")
+        if d.mode in ("gather_evidence", "verify_claim"):
+            _sn = _cont.stuck_note(ob)
+            if _sn:
+                parts.append("  " + _sn.strip())
         if d.repair_excerpt:
             parts.append(d.repair_excerpt)
         parts.append("  " + d.legal_moves_line())

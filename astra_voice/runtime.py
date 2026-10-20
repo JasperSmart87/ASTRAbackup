@@ -11,13 +11,14 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import struct
 import threading
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import Counter, deque
 from urllib.parse import urlsplit
 
 import discord
@@ -34,6 +35,7 @@ from .recv.sinks import CallbackSink
 from .segment import Segmenter
 from .stt import Transcriber
 from .tts_source import PLAY_KWARGS, PiperSource, cap_reply, estimate_seconds, warm
+from discord_voice_text import cap_chars, is_filler as _is_filler
 
 MAX_TURN_AGE = 45.0
 MAX_PENDING_PER_SPEAKER = 2
@@ -138,6 +140,14 @@ class VoiceRuntime:
         self.loop = None
         self._operation = asyncio.Lock()
         self._queue = asyncio.Queue(maxsize=8)
+        # ASTRA_VOICE_LEAN_PROMPT: the last call lines (his and mine) sent with each turn.
+        self._recent_call = deque(maxlen=_call_lines())   # ASTRA_VOICE_CALL_LINES (default 6, as before)
+        # ASTRA_VOICE_ATTENTION_WINDOW / ASTRA_VOICE_ASK_IF_UNSURE state (monotonic times).
+        self._attention = {}
+        self._asked_at = {}
+        self._last_ask = 0.0
+        # ASTRA_ATTENTION_YIELD: when each speaker last aimed a line at someone else (monotonic).
+        self._elsewhere_at = {}
         self._worker = self._watcher = self._heartbeat = self._joining = None
         self._closing = False
         self._retiring = []
@@ -288,6 +298,13 @@ class VoiceRuntime:
                                           % (self.phase, self.error or 'none'))
                                 _log_join_failure(reason)
                             detail = (detail + ' Reason: ' + ' '.join(reason.split()))[:500]
+            elif action['choice'] == 'leave' and _leave_overtaken(self, action):
+                # ASTRA_VOICE_LEAVE_GUARD (Wren, 20 Oct 2026; default 0 = never): someone spoke after the room was
+                # observed for this leave offer (00:38:52 "And what does sentience mean to you?", 3 s after the
+                # 00:38:49 observation, 3 s before she left). Her choice was made on an older room; not carried out.
+                # (The cancel_requested seen at 00:38:55 was the bridge's own publish() inside leave(), not this.)
+                status, detail = 'cancelled', 'Someone spoke in the call after the room was observed for this leave; not left.'
+                _bridge_log("[VOICE] leave not carried out: someone spoke after the room was observed for it")
             elif action['choice'] == 'leave':
                 await self.leave('Astra chose to leave')
                 if self.vc is None:
@@ -500,7 +517,8 @@ class VoiceRuntime:
                 self.vc, self.transcriber = vc, transcriber
                 self._call_source = 'astra' if native_action else 'owner'
                 self.echo = EchoGuard()
-                self.log = CallLog(os.path.join(voice_dir(), "calls"), her_id=self.client.user.id, echo_guard=self.echo)
+                self.log = CallLog(os.path.join(voice_dir(), "calls"), her_id=self.client.user.id, echo_guard=self.echo,
+                                   **_alias_kwargs())
                 if not self.log.open_call(channel.guild.id, channel.id, self.owner_id):
                     raise RuntimeError("call transcript log unavailable")
                 for member in channel.members:
@@ -526,6 +544,8 @@ class VoiceRuntime:
                 self._roster = roster
                 vc.listen(CallbackSink(pcm), guard=guard)
                 self.phase = "listening"
+                _bridge_log("[VOICE] joined %s / %s (%s call), listening" % (
+                    getattr(channel.guild, 'name', '?'), getattr(channel, 'name', '?'), self._call_source))
                 await self._send(channel, listening_notice())
                 if epoch != self.epoch or self._closing:
                     return
@@ -712,26 +732,46 @@ class VoiceRuntime:
         if row.get("k") == "echo":
             self.counters["echoes"] += 1
             return
+        if _flag("ASTRA_VOICE_LEAVE_GUARD"):
+            self._last_heard_at = time.time()   # ASTRA_VOICE_LEAVE_GUARD: a leave chosen before this is not carried out
         said = row.get("said_to", {})
+        line = None
+        if _voice_switch("ASTRA_VOICE_LEAN_PROMPT"):
+            line = {"who": "him", "name": str(row.get("name") or "Discord participant")[:80],
+                    "text": str(row.get("text") or "")[:400]}
+            if _flag("ASTRA_GROUP_ROSTER"):
+                # who the line was said to: "me", a participant's name, or "" (unclear)
+                line["to"] = self._to_label(said.get("who"))
+            self._recent_call.append(line)
+        _bridge_log("[VOICE] heard %s seq %s (logprob %s, to her %s %s): %s" % (
+            row.get("name") or row.get("user_id"), row.get("seq"), row.get("avg_logprob"),
+            said.get("who"), said.get("confidence"), str(row.get("text") or "")[:300]))
         if said.get("who") != HER or said.get("confidence", 0) < 0.5:
-            return
+            row = self._address_fallback(row, said)
+            if row is None:
+                return
+            if line is not None and "to" in line and (row.get("said_to") or {}).get("who") == HER:
+                line["to"] = "me"
         # An admitted person's turn survives later speakers and the model's
         # latency. Only stop/leave/rejoin revokes the whole call. Ordinary speech
         # is not a correction signal and cannot cut somebody else's reply off.
         if time.monotonic() - row["t1"] > MAX_TURN_AGE:
             self.counters["stale_turns"] += 1
             self._turn_event(row, "turn_refused_late_transcript")
+            _skip_log(row, "transcript arrived too late (older than %ds)" % MAX_TURN_AGE)
             return
         if self._queued_by_speaker[row["user_id"]] >= min(MAX_PENDING_PER_SPEAKER, self._queue.maxsize):
             self.counters["turn_queue_drops"] += 1
             self.counters["turn_queue_refusals"] += 1
             self.counters["speaker_queue_refusals"] += 1
             self._turn_event(row, "addressed_speaker_queue_full")
+            _skip_log(row, "this speaker already has %d turns waiting" % MAX_PENDING_PER_SPEAKER)
             return
         if self._queue.full():
             self.counters["turn_queue_drops"] += 1
             self.counters["turn_queue_refusals"] += 1
             self._turn_event(row, "addressed_queue_full")
+            _skip_log(row, "turn queue full")
             return
         self._queue.put_nowait((epoch, row))
         self._queued_by_speaker[row["user_id"]] += 1
@@ -744,12 +784,67 @@ class VoiceRuntime:
             if generation != epoch:
                 self.counters["stale_turns"] += 1
                 continue
+            if row.get("_ask"):
+                # ASTRA_VOICE_ASK_IF_UNSURE: a short check, not a thought. His answer
+                # lands inside the attention window this opens.
+                self.counters["asked_if_for_me"] += 1
+                self._turn_event(row, "asked_if_for_me")
+                _bridge_log("[VOICE] asking %s whether seq %s was for me" % (row.get("name") or row["user_id"], row.get("seq")))
+                try:
+                    await self._speak(epoch, ASK_LINE, row["user_id"])
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    self.counters["turn_errors"] += 1
+                    self.error = "conversation: " + type(exc).__name__
+                    self._turn_event(row, "turn_failed")
+                continue
+            if _voice_switch("ASTRA_VOICE_COALESCE_TURNS"):
+                row = self._coalesce(epoch, row)
+            if _flag("ASTRA_VOICE_STALE_CARRY") and not row.get("_ask"):
+                row = self._with_carry(row)
+            if _voice_switch("ASTRA_VOICE_FILLER_QUIET") and _is_filler(row.get("text")):
+                # ASTRA_VOICE_FILLER_QUIET: "Okay." / "Yeah." is a nod, not a turn. 0 = answered as before.
+                self.counters["filler_quiet"] += 1
+                self._turn_event(row, "turn_filler_quiet")
+                _bridge_log("[VOICE] seq %s from %s is filler (%r); staying quiet"
+                            % (row.get("seq"), row.get("name") or row["user_id"], str(row.get("text") or "")[:40]))
+                continue
+            if _voice_switch("ASTRA_VOICE_LOWCONF_CONFIRM") and _low_confidence(row):
+                self.counters["lowconf_confirms"] += 1
+                self._turn_event(row, "turn_low_confidence_confirm")
+                _bridge_log("[VOICE] seq %s heard too unclearly (logprob %s); asking him to say it again"
+                            % (row.get("seq"), row.get("avg_logprob")))
+                try:
+                    await self._speak(epoch, LOWCONF_LINE, row["user_id"])
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    self.counters["turn_errors"] += 1
+                    self.error = "conversation: " + type(exc).__name__
+                    self._turn_event(row, "turn_failed")
+                continue
             body = {"session_id": self.session_id, "turn_id": str(self.log.call_id) + ":" + str(row["seq"]),
                 "user_id": row["user_id"], "name": row.get("name") or "Discord participant",
                 "guild_id": str(self.vc.channel.guild.id), "channel_id": str(self.vc.channel.id),
                 "text": row["text"], "said_to": row["said_to"]}
+            if _voice_switch("ASTRA_VOICE_LEAN_PROMPT"):
+                body["recent_call"] = list(self._recent_call)
+                if _flag("ASTRA_GROUP_ROSTER"):
+                    # ASTRA_VOICE_ROSTER_RENAME (2026-10-19): join() stores the call's member-id set as
+                    # self._roster, which hid the method of that name; the first heard line then died here
+                    # (TypeError outside the try) and she never answered. On = the renamed method; 0 = as before.
+                    body["roster"] = self._roster_names() if _flag("ASTRA_VOICE_ROSTER_RENAME") else self._roster()
+            # ASTRA_ATTENTION_YIELD: a reply to a line taken only by the attention window does
+            # not renew the window; only a line actually aimed at her does.
+            renew = not (_flag("ASTRA_ATTENTION_YIELD")
+                         and str((row.get("said_to") or {}).get("reason") or "") == "attention_window")
             try:
+                asked = time.monotonic()
                 result = await asyncio.to_thread(request_turn, self.app_url, self.secret, body)
+                _bridge_log("[VOICE] reply seq %s: %s, thinking %.1fs, %.1fs after he stopped, %d chars" % (
+                    row.get("seq"), result.get("status"), time.monotonic() - asked,
+                    time.monotonic() - float(row.get("t1") or asked), len(str(result.get("spoken_reply") or ""))))
                 if epoch != self.epoch:
                     return
                 if result.get('status') == 'already_delivered':
@@ -760,9 +855,22 @@ class VoiceRuntime:
                     self.counters["unspoken_turns"] += 1
                     self._turn_event(row, "turn_unanswered")
                     continue
-                text = str(result.get("spoken_reply") or cap_reply(str(result.get("reply") or "")))
+                newer = self._newer_waiting(epoch) if _voice_switch("ASTRA_VOICE_DROP_STALE") else None
+                if newer is not None:
+                    # ASTRA_VOICE_DROP_STALE: someone has said something new while I was thinking; this answer
+                    # is to an older line, so it is not spoken (the journal keeps it). 0 = spoken as before.
+                    self.counters["stale_replies_dropped"] += 1
+                    self._turn_event(row, "turn_reply_stale")
+                    _bridge_log("[VOICE] dropping stale reply seq %s: newer seq %s is waiting" % (row.get("seq"), newer))
+                    if _flag("ASTRA_VOICE_STALE_CARRY"):
+                        self._carry_stale(row)
+                    continue
+                text = str(result.get("spoken_reply") or cap_chars(cap_reply(str(result.get("reply") or ""))))
                 if text:
-                    await self._speak(epoch, text, row["user_id"], turn_id=body["turn_id"])
+                    if renew:
+                        await self._speak(epoch, text, row["user_id"], turn_id=body["turn_id"])
+                    else:
+                        await self._speak(epoch, text, row["user_id"], turn_id=body["turn_id"], renew=False)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -779,7 +887,35 @@ class VoiceRuntime:
         self._synthesizer = None
         return False
 
-    async def _speak(self, epoch, text, to, *, turn_id=None):
+    def _to_label(self, who):
+        """ASTRA_GROUP_ROSTER: who a line was said to, for the call lines: "me", a name, or ""."""
+        if who is None:
+            return ""
+        user = getattr(getattr(self, "client", None), "user", None)
+        if str(who) == HER or (user is not None and str(who) == str(getattr(user, "id", ""))):
+            return "me"
+        try:
+            people = self.log.participants if self.log else {}
+        except Exception:  # noqa: BLE001
+            people = {}
+        return str(people.get(str(who)) or "")[:80]
+
+    def _roster_names(self):
+        """ASTRA_GROUP_ROSTER: the display names of everyone in the call now (at most 8)."""
+        try:
+            names = list((self.log.participants if self.log else {}).values())
+        except Exception:  # noqa: BLE001
+            names = []
+        out = []
+        for n in names:
+            n = " ".join(str(n or "").split())[:80]
+            if n and n not in out:
+                out.append(n)
+        return out[:8]
+
+    _roster = _roster_names   # old name, kept so ASTRA_VOICE_ROSTER_RENAME=0 behaves exactly as before
+
+    async def _speak(self, epoch, text, to, *, turn_id=None, renew=True):
         if self._synthesis_busy():
             self.counters['synthesis_worker_refusals'] += 1
             self.error = 'synthesis: previous worker is still stopping'
@@ -830,19 +966,182 @@ class VoiceRuntime:
             if started is not None and epoch == self.epoch and self.log and source.frames_read:
                 self.log.her_line(text, started, time.monotonic(), to,
                                   complete=complete, audio_frames=source.frames_read)
-                self.counters["replies_played"] += 1
-                if not complete:
-                    self.counters["incomplete_playback"] += 1
-                elif turn_id:
-                    receipt = {"session_id": self.session_id, "turn_id": turn_id,
-                        "text": text, "finished": True, "delivery_status": "finished",
-                        "audio_frames": source.frames_read, "seconds": source.frames_read * 0.02}
-                    try:
-                        await asyncio.to_thread(request_delivery, self.app_url, self.secret, receipt)
-                        self.counters["playback_receipts"] += 1
-                    except Exception as exc:
-                        self.counters["playback_receipt_errors"] += 1
-                        self.error = "playback receipt: " + type(exc).__name__
+                if _voice_switch("ASTRA_VOICE_LEAN_PROMPT"):
+                    mine = {"who": "her", "name": "Astra", "text": str(text)[:400]}
+                    if _flag("ASTRA_GROUP_ROSTER"):
+                        mine["to"] = self._to_label(to)
+                    self._recent_call.append(mine)
+                if _voice_switch("ASTRA_VOICE_ATTENTION_WINDOW") and to is not None and renew:
+                    self._attention[str(to)] = time.monotonic() + _attention_s()
+                _bridge_log("[VOICE] played %.1fs of speech (%d chars), complete=%s%s" % (
+                    source.frames_read * 0.02, len(text), complete,
+                    (", errors " + ",".join(playback_errors)) if playback_errors else ""))
+            elif started is None and epoch == self.epoch:
+                _bridge_log("[VOICE] reply not played: no audio became ready or the call moved on")
+                if not _flag("ASTRA_VOICE_PLAYBACK_RECEIPT"):
+                    await self._playback_receipt(complete, turn_id, text, source)   # as before (see below)
+            if started is not None and _flag("ASTRA_VOICE_PLAYBACK_RECEIPT"):
+                # ASTRA_VOICE_PLAYBACK_RECEIPT (Wren, 19 Oct 2026; default 0 = as before): the receipt block
+                # sat one level too deep, inside "reply not played", so a reply that DID play never sent its
+                # receipt: 47 of 47 voice turns on 19 Oct stayed 'approved', none 'completed'. Without it
+                # her own spoken lines never reach her chat history (brain._history_snapshot skips them),
+                # the timeline keeps "(spoken reply)" (people_graph.note_voice_turn) and nothing is learned
+                # from the playback. test_runtime_delivery (x4) and test_runtime_group ..._both_receipts expect this.
+                await self._playback_receipt(complete, turn_id, text, source)
+
+    async def _playback_receipt(self, complete, turn_id, text, source):
+        """Count the playback and, when it completed, tell the app exactly what was played."""
+        self.counters["replies_played"] += 1
+        if not complete:
+            self.counters["incomplete_playback"] += 1
+        elif turn_id:
+            receipt = {"session_id": self.session_id, "turn_id": turn_id,
+                "text": text, "finished": True, "delivery_status": "finished",
+                "audio_frames": source.frames_read, "seconds": source.frames_read * 0.02}
+            try:
+                await asyncio.to_thread(request_delivery, self.app_url, self.secret, receipt)
+                self.counters["playback_receipts"] += 1
+            except Exception as exc:
+                self.counters["playback_receipt_errors"] += 1
+                self.error = "playback receipt: " + type(exc).__name__
+
+    def _address_fallback(self, row, said):
+        """A line the addressing guess did not give to her. Returns the row to queue
+        (said_to replaced by the reason she takes it), or None after logging why it is skipped.
+        ASTRA_VOICE_ATTENTION_WINDOW: a speaker she just answered keeps her attention for
+        ASTRA_VOICE_ATTENTION_S (default 45 s, renewed by each of their lines) unless the line is
+        aimed at someone else. ASTRA_VOICE_ASK_IF_UNSURE: a middling score or a question outside
+        any window gets one short "Was that for me?", rate-limited."""
+        uid = str(row["user_id"])
+        who, conf = said.get("who"), float(said.get("confidence") or 0)
+        reason = str(said.get("reason") or "")
+        now = time.monotonic()
+        elsewhere = who not in (None, HER)  # the guess named another participant
+        attention = getattr(self, "_attention", {})
+        # ASTRA_ATTENTION_YIELD (default 0): a line aimed at someone else, or one that talks
+        # about her in the third person (not an answer to her "Was that for me?"), ends that
+        # speaker's attention window instead of riding it; a line taken only by the window does
+        # not renew it; and no "Was that for me?" right after they spoke to someone else.
+        yield_on = _flag("ASTRA_ATTENTION_YIELD")
+        about_me = False
+        if yield_on:
+            answering_ask = now - getattr(self, "_asked_at", {}).get(uid, -1e9) <= YIELD_ASK_ANSWER_S
+            about_me = (reason == "follow_up_talks_about_someone"
+                        or (reason == "mentions_her_third_person" and not answering_ask))
+            if elsewhere:
+                if not hasattr(self, "_elsewhere_at"):
+                    self._elsewhere_at = {}
+                self._elsewhere_at[uid] = now
+            if (elsewhere or about_me) and attention.pop(uid, None) is not None:
+                self.counters["attention_window_yielded"] += 1
+                _bridge_log("[VOICE] seq %s from %s: attention window ended (%s)"
+                            % (row.get("seq"), row.get("name") or uid,
+                               "aimed at someone else" if elsewhere else "talks about me, not to me"))
+        if _voice_switch("ASTRA_VOICE_ATTENTION_WINDOW"):
+            until = attention.get(uid, 0.0)
+            if until > now and not elsewhere:
+                if not yield_on:
+                    attention[uid] = now + _attention_s()
+                self.counters["attention_window_turns"] += 1
+                _bridge_log("[VOICE] seq %s from %s taken in my attention window (score %s %s, %s)"
+                            % (row.get("seq"), row.get("name") or uid, who, conf, reason))
+                out = dict(row)
+                out["said_to"] = {"who": HER, "confidence": 0.6, "reason": "attention_window"}
+                return out
+        if yield_on and (about_me or (not elsewhere and
+                                      now - getattr(self, "_elsewhere_at", {}).get(uid, -1e9) < YIELD_NO_ASK_S)):
+            _skip_log(row, "talks about me, not to me" if about_me
+                      else "they just spoke to someone else; not asking whether it was for me")
+            return None
+        if _voice_switch("ASTRA_VOICE_ASK_IF_UNSURE") and not elsewhere:
+            text = str(row.get("text") or "").strip()
+            middling = who == HER and 0.25 <= conf < 0.5
+            question = who is None and text.endswith("?") and len(text.split()) >= 3
+            if middling or question:
+                gap = _ask_gap_s()
+                if now - getattr(self, "_last_ask", 0.0) >= gap and now - getattr(self, "_asked_at", {}).get(uid, -1e9) >= 2 * gap:
+                    self._last_ask = now
+                    self._asked_at[uid] = now
+                    if self._queue.full():
+                        _skip_log(row, "unsure whether it was for me; queue full, could not ask")
+                        return None
+                    ask = dict(row)
+                    ask["_ask"] = True
+                    self._queue.put_nowait((self.epoch, ask))
+                    self._queued_by_speaker[row["user_id"]] += 1
+                    # Their answer to "Was that for me?" is taken in the window.
+                    if _voice_switch("ASTRA_VOICE_ATTENTION_WINDOW"):
+                        attention[uid] = now + _attention_s()
+                    return None
+                _skip_log(row, "unsure whether it was for me; asked recently, not asking again yet")
+                return None
+        if elsewhere:
+            _skip_log(row, "aimed at someone else")
+        elif who == HER:
+            _skip_log(row, "score below 0.5")
+        else:
+            _skip_log(row, "not addressed to me")
+        return None
+
+    def _newer_waiting(self, epoch):
+        """The seq of a waiting real turn (not a "Was that for me?", not filler), else None. Read-only peek."""
+        for item in list(getattr(self._queue, "_queue", ())):
+            gen, r = item
+            if gen == epoch and not r.get("_ask") and not _is_filler(r.get("text")):
+                return r.get("seq")
+        return None
+
+    def _carry_stale(self, row):
+        """ASTRA_VOICE_STALE_CARRY: a reply dropped as stale leaves his words to be answered with his
+        next turn (19 Oct seq 21 "my favourite is green blue rhythm test version 15" was dropped and
+        seq 22 "it reminds me of a seaside" was answered alone)."""
+        carry = getattr(self, "_carry", None)
+        if carry is None:
+            carry = self._carry = {}
+        uid, now = str(row["user_id"]), time.monotonic()
+        text = " ".join(str(row.get("text") or "").split())
+        prev = carry.get(uid)
+        if prev and now - prev[1] <= CARRY_S:
+            text = (prev[0] + " " + text).strip()
+        carry[uid] = (text[-CARRY_CHARS:], now, row.get("seq"))
+
+    def _with_carry(self, row):
+        """ASTRA_VOICE_STALE_CARRY: his words from a dropped stale turn, put in front of his next one."""
+        item = (getattr(self, "_carry", None) or {}).pop(str(row["user_id"]), None)
+        if not item or time.monotonic() - item[1] > CARRY_S or not item[0]:
+            return row
+        out = dict(row)
+        out["text"] = (item[0] + " " + str(row.get("text") or "").strip()).strip()[-4000:]
+        self.counters["stale_words_carried"] += 1
+        _bridge_log("[VOICE] seq %s: carrying his words from dropped seq %s into this turn" % (row.get("seq"), item[2]))
+        return out
+
+    def _coalesce(self, epoch, row):
+        """ASTRA_VOICE_COALESCE_TURNS: fold the same speaker's waiting turns into one,
+        answered as his latest turn. Other speakers keep their order."""
+        merged, kept = [row], []
+        while True:
+            try:
+                item = self._queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+            if item[0] == epoch and item[1]["user_id"] == row["user_id"] and not item[1].get("_ask"):
+                self._taken(item[1])
+                merged.append(item[1])
+            else:
+                kept.append(item)
+        for item in kept:
+            self._queue.put_nowait(item)
+        if len(merged) == 1:
+            return row
+        out = dict(merged[-1])
+        out["text"] = " ".join(str(r.get("text") or "").strip() for r in merged)[-4000:]
+        self.counters["turns_coalesced"] += len(merged) - 1
+        seqs = ",".join(str(r.get("seq")) for r in merged)
+        if self.log and self.log.is_open:
+            self.log.event("turns_coalesced", user_id=row["user_id"], seqs=seqs)
+        _bridge_log("[VOICE] merged waiting turns %s into one; answering his latest words" % seqs)
+        return out
 
     async def voice_state(self, member, before, after):
         self._publish_room()
@@ -875,8 +1174,15 @@ class VoiceRuntime:
             return False
 
     async def leave(self, why="stop"):
+        _bridge_log("[VOICE] leaving call: %s" % why)
         self.epoch += 1
         self.session_id = secrets.token_hex(16)
+        if _flag("ASTRA_VOICE_CALL_RESET"):
+            # ASTRA_VOICE_CALL_RESET (Wren, 19 Oct 2026; default 0 = kept, as before): the last call lines and
+            # any carried stale words belong to the call that is ending. Kept, the first turns after
+            # !voice stop + !voice join were sent the old call's lines as if they were this call's.
+            self._recent_call.clear()
+            self._carry = {}
         self.phase = "stopping"
         errors = []
         # Stop audio synchronously before waiting for a model loader or decoder.
@@ -959,6 +1265,111 @@ class VoiceRuntime:
         self.publish()
 
 
+LOWCONF_LINE = "Sorry, I didn't quite catch that. Could you say it again?"
+ASK_LINE = "Was that for me?"
+
+
+def _attention_s():
+    try:
+        return max(5.0, float(os.environ.get("ASTRA_VOICE_ATTENTION_S", "45")))
+    except ValueError:
+        return 45.0
+
+
+def _ask_gap_s():
+    """ASTRA_VOICE_ASK_GAP_S (default 90): at most one "Was that for me?" per gap, and per speaker per 2 gaps."""
+    try:
+        return max(10.0, float(os.environ.get("ASTRA_VOICE_ASK_GAP_S", "90")))
+    except ValueError:
+        return 90.0
+
+
+def _skip_log(row, why):
+    """ASTRA_VOICE_SKIP_LOG: one bridge-log line for every heard line she does not answer."""
+    if not _voice_switch("ASTRA_VOICE_SKIP_LOG"):
+        return
+    said = row.get("said_to") or {}
+    _bridge_log("[VOICE] skipped seq %s from %s: to_her %s %s (%s) -- %s" % (
+        row.get("seq"), row.get("name") or row.get("user_id"), said.get("who"), said.get("confidence"),
+        said.get("reason"), why))
+
+
+def _flag(name):
+    """Group-presence switches (2026-10-17): default 0 = off, the old behaviour exactly."""
+    return os.environ.get(name, "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+YIELD_ASK_ANSWER_S = 30.0   # ASTRA_ATTENTION_YIELD: a line this soon after "Was that for me?" may answer it
+YIELD_NO_ASK_S = 20.0       # ASTRA_ATTENTION_YIELD: no "Was that for me?" this soon after a line to someone else
+
+
+def _alias_kwargs():
+    """ASTRA_ALIAS_ADDRESS (default 0): the call log hears every name of hers in her people book
+    (discord_state.her_names, read-only). 0 = {} (the CallLog default, "astra" only)."""
+    if not _flag("ASTRA_ALIAS_ADDRESS"):
+        return {}
+    try:
+        import discord_state  # noqa: PLC0415
+        return {"aliases": tuple(discord_state.her_names())}
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("VOICE").warning("[VOICE] her names unavailable, 'astra' only: %s: %s",
+                                           type(exc).__name__, exc)
+        return {}
+
+
+CARRY_S = 45.0          # ASTRA_VOICE_STALE_CARRY: dropped words older than this are not carried
+CARRY_CHARS = 1500
+
+
+def _call_lines():
+    """ASTRA_VOICE_CALL_LINES (Wren, 19 Oct 2026): call lines sent with each turn; default 6 as before, 1..16.
+    voice_lean.clean_lines in the app reads the same switch and refuses more than it allows."""
+    try:
+        return min(16, max(1, int(os.environ.get("ASTRA_VOICE_CALL_LINES", "6"))))
+    except ValueError:
+        return 6
+
+
+def _voice_switch(name):
+    """Voice batch 2026-10-13 switches, default 1; 0 = the old behaviour exactly."""
+    return os.environ.get(name, "1").strip().lower() not in ("0", "off", "no", "false")
+
+
+def _low_confidence(row):
+    """ASTRA_VOICE_LOWCONF_CONFIRM: Whisper's avg_logprob below ASTRA_VOICE_LOWCONF_LOGPROB
+    (default -0.8; the gate already drops below -1.0). A row without a score is not low."""
+    try:
+        limit = float(os.environ.get("ASTRA_VOICE_LOWCONF_LOGPROB", "-0.8"))
+        score = row.get("avg_logprob")
+        return score is not None and float(score) < limit
+    except (TypeError, ValueError):
+        return False
+
+
+def _bridge_log(line):
+    """ASTRA_VOICE_BRIDGE_LOG: one [VOICE] line in logs/discord_bridge.log. If the bridge
+    logger fails, the line still goes to the Python logger with why."""
+    if not _voice_switch("ASTRA_VOICE_BRIDGE_LOG"):
+        return
+    line = " ".join(str(line).split())[:600]
+    try:
+        import astra_discord
+        astra_discord._log(line)
+    except Exception as exc:
+        logging.getLogger(__name__).warning("%s (bridge log unavailable: %s)", line, type(exc).__name__)
+
+
+def _leave_overtaken(bot, action):
+    """ASTRA_VOICE_LEAVE_GUARD: a person was heard after the room snapshot this leave action was chosen on."""
+    if not _flag("ASTRA_VOICE_LEAVE_GUARD"):
+        return False
+    try:
+        observed = float((action.get('snapshot') or {}).get('observed_at') or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return observed > 0 and float(getattr(bot, '_last_heard_at', 0.0) or 0.0) > observed
+
+
 def _join_fail_reason_on():
     """ASTRA_VOICE_JOIN_FAIL_REASON (default 1). At 0 a failed join keeps its
     old generic receipt and writes no [VOICE] line."""
@@ -984,6 +1395,10 @@ def run():
         return 2
     fd = try_lock(lock_path(voice_dir()))
     if fd is None:
+        if os.environ.get('ASTRA_RESTART_REAP_CHILDREN', '1') != '0':
+            import astra_discord as _ad  # noqa: PLC0415
+            _ad._log('another voice process holds voice.lock; not starting a second bridge -- '
+                     'two would join, transcribe and answer twice.')
         return 3
     try:
         return main(voice_factory=VoiceRuntime)

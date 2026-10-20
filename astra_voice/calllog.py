@@ -56,6 +56,7 @@ import copy
 import functools
 import json
 import math
+import logging
 import os
 import re
 import threading
@@ -424,8 +425,8 @@ class CallLog:
         if self._guess is None:
             return self._said_to(None, 0.0, "unclear")
         try:
-            who, conf, reason = self._guess(text, uid, dict(self._people), self._aliases, list(self._recent),
-                                            t=t0, her_id=self._her_id, weak_aliases=self._weak)
+            who, conf, reason = self._guess(text, uid, _named_people(self._people), self._aliases, list(self._recent),
+                                            t=t0, her_id=self._her_id, weak_aliases=self._weak, **_guess_options())
         except Exception as e:  # noqa: BLE001 -- a bad guess must not lose the transcript
             self._fail(e)
             who, conf, reason = None, 0.0, "guess_failed"
@@ -599,3 +600,42 @@ class CallLog:
             elif k == "end":
                 out["ended"] = True
         return out
+
+
+def _flag(name):
+    """Group-presence switches (2026-10-17): default 0 = off, the old behaviour exactly."""
+    return os.environ.get(name, "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _guess_options():
+    """Extra addressing options, only when their switch is on, so with both off the guesser is
+    called exactly as before (a test's own guesser need not know them).
+    ASTRA_ALIAS_ADDRESS: a participant mention right after her line can be a reply to her.
+    ASTRA_ATTENTION_YIELD: a he/she remark right after her line is not a reply to her."""
+    out = {}
+    if _flag("ASTRA_ALIAS_ADDRESS"):
+        out["mention_follow_up"] = True
+    if _flag("ASTRA_ATTENTION_YIELD"):
+        out["third_person_guard"] = True
+    if _flag("ASTRA_VOICE_ADDRESS_SENTENCES"):
+        # Wren 19 Oct 2026: a name at the start/end of any sentence is spoken to; alone with her, a
+        # mention of her is said to her (addressing.guess_addressee sentence_vocative / solo_mention)
+        out["sentence_vocative"] = True
+        out["solo_mention"] = True
+    return out
+
+
+def _named_people(people):
+    """ASTRA_VOICE_NAME_PREFIX_NOT_HERS (default 1): each participant with every name they answer to
+    (registry aliases, linked primary, a name they gave), so "Jasper, on a different note..." from
+    Morgan is aimed at Jaspie, not at her. 0 = display names only, exactly as before."""
+    plain = dict(people)
+    if os.environ.get("ASTRA_VOICE_NAME_PREFIX_NOT_HERS", "1").strip().lower() in ("0", "off", "no", "false"):
+        return plain
+    try:
+        import given_names  # noqa: PLC0415
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("CALLLOG").warning("[VOICE] participant names unavailable, display names only: %s: %s",
+                                             type(exc).__name__, exc)
+        return plain
+    return {uid: (given_names.name_forms(nm) or nm) for uid, nm in plain.items()}

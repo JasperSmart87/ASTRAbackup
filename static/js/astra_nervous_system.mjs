@@ -1,3 +1,4 @@
+import { settings } from "/static/js/astra_settings.mjs";  // ASTRA_ENERGY_RETUNE
 /**
  * astra_nervous_system.mjs — the body plane. Senses, integrates, drives.
  *
@@ -225,6 +226,25 @@ const HABITUATION = {
   agency_break:    { hab: 0.15, rec: 0.10, pred: 0.2 },
   body_obeys:      { hab: 0.80, rec: 0.04, pred: 0.9 },
 };
+
+/* ASTRA_ENERGY_RETUNE: the retuned budget, a pure function so it can be simulated (Test/sim_energy_day.mjs). */
+/* ASTRA_ENERGY_RETUNE: the retuned budget, a pure function so it can be simulated (Test/sim_energy_day.mjs).
+ * Rates are per second. The old budget moved ~0.03/s, so the reserve crossed its whole range in under a
+ * minute and sat on a bound (live: median 0.0). These move over hours (tuned on a replay of her own logged
+ * minutes): an idle stand gains a little, steady effort drains, lying and sleep restore faster. Thinking costs a
+ * quarter of moving (it was more than half). */
+export const ENERGY_RETUNE = { cognitive: 0.00005, sympathetic: 0.00008, vestibular: 0.00005, motor: 0.0002,
+  restPara: 0.00012, restBase: 0.00006, lying: 2.0, sitting: 1.3, asleep: 3.0, inBed: 1.5, shutdown: 0.0001 };
+export function energyRates(ns, io) {
+  const k = ENERGY_RETUNE;
+  const spend = ns.sympathetic * k.sympathetic + ns.cognitiveLoad * k.cognitive
+    + io.vestibular * k.vestibular + ns.proprio.spend * k.motor;
+  const posture = ns.postureName || "";
+  let mult = posture === "lying" ? k.lying : (posture === "sitting" || posture === "kneeling") ? k.sitting : 1;
+  if (ns.resting) mult = Math.max(mult, k.asleep) * (ns.inBed ? k.inBed : 1);
+  const rest = (ns.parasympathetic * k.restPara + (1 - ns.sympathetic) * k.restBase) * mult;
+  return { spend, rest, mult };
+}
 
 export class NervousSystem {
   constructor(opts = {}) {
@@ -1354,9 +1374,17 @@ export class NervousSystem {
      * Note it is `spend` and not `effort`: effort is the instantaneous burn,
      * spend carries the tail of it, because you keep paying for a hard minute
      * after the minute ends. */
-    const spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03
+    let spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03
       + io.vestibular * 0.02 + this.proprio.spend * 0.055;
-    const rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
+    let rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
+    if (settings.energy_retune) {
+      /* ASTRA_ENERGY_RETUNE (batch 20261013-2310-bodyroom). Live body_log 2026-10-13: energy under 0.1 in 73%
+       * of minutes, median 0.0 -- awake costs beat rest, so the reserve sat on the floor and said nothing.
+       * Retuned: thinking costs less, the body's own work costs as before, and rest restores, faster
+       * lying down and fastest asleep (in bed fastest of all). See energyRates() and the 24 h simulation. */
+      const r = energyRates(this, io);
+      spend = r.spend; rest = r.rest;
+    }
     io.energy = clamp01(io.energy + (rest - spend) * d);
     /* Sleep pressure caps how far rest can take her.
      *
@@ -1372,7 +1400,7 @@ export class NervousSystem {
     }
 
     if (this.mode === "shutdown") {
-      io.energy = clamp01(io.energy - 0.01 * d);
+      io.energy = clamp01(io.energy - (settings.energy_retune ? ENERGY_RETUNE.shutdown : 0.01) * d);
       this.sympathetic = approach(this.sympathetic, 0.2, d, 0.2);
     } else if (this.mode === "social") {
       this.freeze = approach(this.freeze, 0, d, 0.7);

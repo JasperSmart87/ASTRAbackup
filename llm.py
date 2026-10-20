@@ -187,8 +187,18 @@ def _looks_json_job(system: str, prompt: str) -> bool:
     return bool(_re_channel.search(r"\bjson\b|psychological shift|raw json", blob))
 
 
+# ASTRA_PTYPE_IGNORE_IDENTITY: her identity line ("Creative Engineer and Systems Architect")
+# opens every chat reply's system text, so the plain "architect" marker filed chat replies as
+# architect jobs (cache bucket, type-wide offline fallback, local-architect routing, log labels).
+_IDENTITY_TITLE = _re_channel.compile(r"\bsystems\s+architect\b", _re_channel.I)
+_TOOL_NAME = _re_channel.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
+
+
 def _prompt_type(system: str) -> str:
     low = (system or "").lower()
+    if os.environ.get("ASTRA_PTYPE_IGNORE_IDENTITY", "1") != "0":
+        low = _IDENTITY_TITLE.sub(" ", low)
+        low = _TOOL_NAME.sub(" ", low)     # tool names in her abilities list (verify_claim, read_paper...) are not job markers
     for label, marker in _TYPE_MARKERS:
         if marker in low:
             return label
@@ -257,6 +267,15 @@ def _loaded_context(base_url: str) -> tuple:
         return 0, 0  # No server context query in direct mode.
     now = time.time()
     if _CTX["at"] and (now - _CTX["at"]) < _CTX_TTL_S:
+        return _CTX["loaded"], _CTX["max"]
+    import model_server as _ms  # noqa: PLC0415
+    if _ms.owns(base_url):
+        # ASTRA_OWN_MODEL_SERVER: llama-server reports its context on /props, not LM Studio's /api/v0.
+        try:
+            _CTX["loaded"], _CTX["max"] = _ms.loaded_ctx()
+        except Exception as _pe:  # noqa: BLE001 -- never let a metrics read break a call
+            log.debug(f"[LLM] context read (/props) skipped: {_pe}")
+        _CTX["at"] = now
         return _CTX["loaded"], _CTX["max"]
     try:
         import json as _json  # noqa: PLC0415
@@ -397,6 +416,53 @@ class LLMClient:
         return bool(ok)
 
     # ---------------------------------------------------------------- text
+    def _create(self, what, **kw):
+        """chat.completions.create, except that background work (chat_priority.background, ASTRA_DREAM_YIELD)
+        waits for, and is cancelled in flight by, a human turn and is then run again (chat_priority.run_yielding)."""
+        import chat_priority as _cp  # noqa: PLC0415
+        label = _cp.background_label()
+        solo = None if label else _cp.solo_label()   # ASTRA_SOLO_YIELD
+        if not label and not solo:
+            return self._create_on(self._client, kw)
+        import threading as _threading  # noqa: PLC0415
+
+        def start():
+            own, http = self._background_client()
+            box, done = {}, _threading.Event()
+
+            def work():
+                try:
+                    box['result'] = self._create_on(own, kw)
+                except BaseException as exc:  # noqa: BLE001 -- handed to the caller by run_yielding
+                    box['error'] = exc
+                finally:
+                    done.set()
+                    try:
+                        http.close()
+                    except Exception as _ce:  # noqa: BLE001
+                        log.debug(f"[CHAT_PRIORITY] background client close: {_ce}")
+            _threading.Thread(target=work, name="astra-bg-llm", daemon=True).start()
+            return box, done, http.close
+        if solo:
+            return _cp.run_solo(f"{solo} {what}", start)   # raises SoloYielded when a person waits
+        return _cp.run_yielding(f"{label} {what}", start)
+
+    def _background_client(self):
+        """(OpenAI client, its own httpx client): closing the httpx client aborts only this call."""
+        import httpx as _httpx  # noqa: PLC0415
+        _read_to = float(getattr(self.cfg.llm, "request_timeout", 1200.0) or 1200.0)
+        http = _httpx.Client(timeout=_httpx.Timeout(_read_to, connect=3.0))
+        own = OpenAI(base_url=str(self._client.base_url), api_key=self._client.api_key,
+                     max_retries=0, http_client=http)
+        return own, http
+
+    @staticmethod
+    def _create_on(client, kw):
+        try:
+            return client.chat.completions.create(extra_body={"enable_thinking": False}, **kw)
+        except TypeError:
+            return client.chat.completions.create(**kw)
+
     def query(
         self,
         prompt: str,
@@ -577,11 +643,11 @@ class LLMClient:
                         max_tokens=max_tokens or self.cfg.llm.max_tokens,
                         temperature=temp,
                     )
+                    import chat_priority as _cp_q  # noqa: PLC0415
                     try:
-                        response = self._client.chat.completions.create(
-                            extra_body={"enable_thinking": False}, **_kw)
-                    except TypeError:
-                        response = self._client.chat.completions.create(**_kw)
+                        response = self._create(f"{_ptype} completion", **_kw)   # ASTRA_DREAM_YIELD
+                    except _cp_q.SoloYielded:
+                        return ''   # ASTRA_SOLO_YIELD: logged in chat_priority; the solo turn ends as yielded
                     content = self._extract(response)
             if (not content and _ptype in ("architect", "generic")
                     and not _looks_json_job(_sys, prompt)):
@@ -950,15 +1016,17 @@ class LLMClient:
         if _role_changes:
             log.info(f"[LLM] role alternation: {_role_changes} change(s) before the tools call ({_sent} -> {len(messages)} messages).")
         try:
-            resp = self._client.chat.completions.create(
-                model=_model_for(_prompt_type(_sys)),
-                messages=messages,
-                tools=tools or [],
-                tool_choice="auto",
-                max_tokens=want,
-                temperature=temp,
-            )
+            import chat_priority as _cp_t  # noqa: PLC0415 -- ASTRA_DREAM_YIELD
+            _tkw = dict(model=_model_for(_prompt_type(_sys)), messages=messages, tools=tools or [],
+                        tool_choice="auto", max_tokens=want, temperature=temp)
+            if _cp_t.background_label() or _cp_t.solo_label():   # ASTRA_DREAM_YIELD / ASTRA_SOLO_YIELD
+                resp = self._create("tools call", **_tkw)
+            else:
+                resp = self._client.chat.completions.create(**_tkw)
         except Exception as _e:  # noqa: BLE001
+            import chat_priority as _cp_y  # noqa: PLC0415
+            if isinstance(_e, _cp_y.SoloYielded):
+                return "", []   # ASTRA_SOLO_YIELD: logged in chat_priority; memory_agent ends the turn as yielded
             log.warning(f"[LLM] tools call failed: {_e}")
             if raise_errors:
                 raise

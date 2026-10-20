@@ -16,10 +16,15 @@ __all__ = [
     "koch_curve",
     "box_count_dimension",
     "SIERPINSKI_THEORY_DIM",
+    "sierpinski_carpet",
+    "helix_3d",
+    "SIERPINSKI_CARPET_THEORY_DIM",
+    "helix",
 ]
 
 # Hausdorff / box dimension of the Sierpinski gasket
 SIERPINSKI_THEORY_DIM = float(np.log(3.0) / np.log(2.0))  # ≈ 1.58496
+SIERPINSKI_CARPET_THEORY_DIM = float(np.log(8.0) / np.log(3.0))  # 1.8928
 
 # Architect often invents this name; keep as alias (live 2026-08-02 night).
 sierpinski_point_cloud = None  # set after def sierpinski
@@ -171,3 +176,278 @@ if __name__ == "__main__":
     k = koch_curve(4)
     dk = box_count_dimension(k)
     print(f"koch_curve_n={len(k)} koch_box_dim={dk:.4f}")
+
+
+# ASTRA_TOOLS_CARPET_FIX / ASTRA_TOOLS_MENGER_FIX (staged 17 Oct by Wren; opt-in, unset/0 =
+# the bodies below exactly as they were). Shared noise reader for the two fixed generators.
+def _fx_noise_list(name, value):
+    """A number or a list of numbers -> list of finite floats >= 0 (zeros dropped)."""
+    if value is None:
+        return []
+    if isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool):
+        items = [value]
+    else:
+        try:
+            items = list(value)
+        except TypeError:
+            raise TypeError(f"{name} must be a number or a list of numbers, "
+                            f"got {type(value).__name__}") from None
+    out = []
+    for s in items:
+        if isinstance(s, bool) or not isinstance(s, (int, float, np.integer, np.floating)):
+            raise TypeError(f"{name}: each noise scale must be a number, got {s!r}")
+        s = float(s)
+        if not np.isfinite(s) or s < 0:
+            raise ValueError(f"{name}: noise scales must be finite and >= 0, got {s}")
+        if s > 0:
+            out.append(s)
+    return out
+
+
+def _fx_order(fname, order, cap):
+    if isinstance(order, bool) or not isinstance(order, (int, np.integer)):
+        raise TypeError(f"{fname}: order must be an int, got {type(order).__name__}")
+    order = int(order)
+    if order < 0:
+        raise ValueError(f"{fname}: order must be >= 0, got {order}")
+    if order > cap:
+        raise ValueError(f"{fname}: order {order} is above the cap of {cap} (it grows too fast "
+                         f"to stay quick); use order {cap} or lower.")
+    return order
+
+
+_CARPET_MAX_ORDER = 6      # 8**6 = 262144 squares
+_MENGER_MAX_ORDER = 4      # 20**4 = 160000 cubes; order 5 would be 3.2 million
+
+
+def _sierpinski_carpet_fixed(order=3, noise_scale=0.0):
+    """Corners of the kept squares of a true Sierpinski carpet in the unit square.
+    Each level splits every kept square into 3x3 and keeps the 8 outer ones (each 1/3 the
+    size), so it is self-similar with dimension log 8 / log 3 = 1.8928. Shared corners
+    appear once. noise_scale: a number or a list of numbers, applied in turn."""
+    import itertools
+    order = _fx_order("sierpinski_carpet", order, _CARPET_MAX_ORDER)
+    scales = _fx_noise_list("sierpinski_carpet: noise_scale", noise_scale)
+    keep = np.array([c for c in itertools.product(range(3), repeat=2) if c != (1, 1)], dtype=float)
+    corners = np.array(list(itertools.product((0.0, 1.0), repeat=2)))
+    origins = np.zeros((1, 2))
+    size = 1.0
+    for _ in range(order):
+        size /= 3.0
+        origins = (origins[:, None, :] + keep[None, :, :] * size).reshape(-1, 2)
+    points = (origins[:, None, :] + corners[None, :, :] * size).reshape(-1, 2)
+    points = np.unique(np.round(points, 12), axis=0).astype(float)
+    for s in scales:
+        points = points + np.random.normal(0.0, s, size=points.shape)
+    return points
+
+
+def _menger_sponge_fixed(order=2, noise_scale=0.0, noise_scales=None):
+    """Corners of the kept cubes of a true Menger sponge in the unit cube.
+    Each level splits every kept cube into 3x3x3 and keeps the 20 with at most one middle
+    coordinate (the centre cube and the six face centres go). Shared corners appear once:
+    8, 64, 896, 15616 for orders 0-3. noise_scale and noise_scales each take a number or a
+    list of numbers; all of them are applied in turn."""
+    import itertools
+    order = _fx_order("menger_sponge", order, _MENGER_MAX_ORDER)
+    scales = (_fx_noise_list("menger_sponge: noise_scale", noise_scale)
+              + _fx_noise_list("menger_sponge: noise_scales", noise_scales))
+    keep = np.array([c for c in itertools.product(range(3), repeat=3)
+                     if sum(1 for x in c if x == 1) <= 1], dtype=float)
+    corners = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
+    origins = np.zeros((1, 3))
+    size = 1.0
+    for _ in range(order):
+        size /= 3.0
+        origins = (origins[:, None, :] + keep[None, :, :] * size).reshape(-1, 3)
+    points = (origins[:, None, :] + corners[None, :, :] * size).reshape(-1, 3)
+    points = np.unique(np.round(points, 12), axis=0).astype(float)
+    for s in scales:
+        points = points + np.random.normal(0.0, s, size=points.shape)
+    return points
+
+
+def sierpinski_carpet(order=3, noise_scale=0.0):
+    """
+    Generate Sierpinski carpet fractal points with optional Gaussian noise.
+    
+    Args:
+        order (int): Iteration order (default: 3).
+        noise_scale (float): Noise scale for coordinates (default: 0.0, no noise).
+
+    Returns:
+        np.ndarray: Points of the Sierpinski carpet with noise applied.
+    """
+    import os as _os
+    if _os.environ.get("ASTRA_TOOLS_CARPET_FIX", "0").strip() == "1":
+        return _sierpinski_carpet_fixed(order, noise_scale)
+    # Initialize points at the corners of a unit square
+    points = np.array([
+        [0, 0], [1, 0], [1, 1], [0, 1]
+    ])
+    
+    for _ in range(order):
+        new_points = []
+        # Split each segment into smaller squares
+        for i in range(len(points)):
+            x, y = points[i]
+            # Create 8 sub-squares (remove center square and 6 face centers)
+            for dx in [0, 1/3, 2/3]:
+                for dy in [0, 1/3, 2/3]:
+                    if not (dx == 1/3 and dy == 1/3):
+                        new_x = x + dx / 3
+                        new_y = y + dy / 3
+                        new_points.append([new_x, new_y])
+        points = np.array(new_points)
+    
+    # Apply Gaussian noise to coordinates if noise_scale > 0
+    if noise_scale > 0:
+        points += noise_scale * np.random.randn(len(points), 2)
+    
+    return points
+
+
+def helix(n_points=1000, radius=1.0):
+    """
+    Generate a uniform sampling of points along a 3D helix.
+    Args:
+        n_points: Number of points to generate.
+        radius: Radius of the helix.
+    Returns:
+        np.ndarray: (n_points, 3) array of (x,y,z) coordinates.
+    """
+    import numpy as np
+    theta = np.linspace(0, 4 * np.pi, n_points)
+    x = radius * np.cos(theta)
+    y = radius * np.sin(theta)
+    z = theta / (2 * np.pi) * 5.0  # Vertical scaling for 3D effect
+    return np.column_stack((x, y, z))
+
+
+import numpy as np
+
+def helix_3d(n_points=500, radius=1.0):
+    """
+    Generate a 3D helix with n_points points around a cylinder of given radius.
+    Returns (n_points, 3) numpy array of coordinates.
+    """
+    theta = linspace(0, 4 * 3.141592653589793, n_points)
+    x = radius * cos(theta)
+    y = radius * sin(theta)
+    z = theta
+    return np.column_stack((x, y, z))
+
+
+from numpy import linspace, sin, cos, random
+
+
+import numpy as np
+
+def menger_sponge(order=2, noise_scale=0.0, noise_scales=None):
+    """
+    Generate a Menger sponge with optional noise.
+    Args:
+        order: Iteration depth (default 2).
+        noise_scale: Noise scale for coordinates (default 0.0).
+        noise_scales: with ASTRA_TOOLS_MENGER_FIX=1, a number or list of numbers, applied in turn.
+    Returns:
+        Point cloud as numpy array.
+    """
+    import os as _os
+    if _os.environ.get("ASTRA_TOOLS_MENGER_FIX", "0").strip() == "1":
+        return _menger_sponge_fixed(order, noise_scale, noise_scales)
+    if noise_scales is not None:   # switch off: exactly the old signature
+        raise TypeError("menger_sponge() got an unexpected keyword argument 'noise_scales'")
+    # Initialize the base cube
+    points = np.array([
+        [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+        [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]
+    ])
+
+    # Add noise to coordinates if requested
+    if noise_scale > 0:
+        points += np.random.normal(0, noise_scale, size=points.shape)
+
+    for _ in range(order):
+        # Remove center and face-center cubes (26 -> 20)
+        new_points = []
+        for i in range(len(points)):
+            x, y, z = points[i]
+            if not ((x == 0.5 or x == 1.5) and (y == 0.5 or y == 1.5) and (z == 0.5 or z == 1.5)):
+                new_points.append(points[i])
+        points = np.array(new_points)
+
+    return points
+
+
+import numpy as np
+
+def project_to_unit_circle(points):
+    """
+    Project a 3D point cloud onto the unit circle by normalizing coordinates.
+    Args:
+        points: (N, 3) array of 3D coordinates.
+    Returns:
+        (N, 2) array of projected 2D coordinates on the unit circle.
+    """
+    # Normalize to unit sphere first
+    norms = np.linalg.norm(points, axis=1, keepdims=True)
+    points_normalized = points / (norms + 1e-8)  # Avoid division by zero
+    
+    # Project onto the xy-plane (unit circle)
+    projected = points_normalized[:, :2]  # Take only x and y coordinates
+    return projected
+
+
+import numpy as np
+
+
+import numpy as np
+
+
+import numpy as np
+
+
+import numpy as np
+
+
+import numpy as np
+
+
+import numpy as np
+
+
+import random
+
+import math
+
+def generate_random_numbers(count=10):
+    """Generate a list of random numbers between 1 and 100."""
+    return [random.randint(1, 100) for _ in range(count)]
+
+def calculate_average(numbers):
+    """Calculate the average of a list of numbers."""
+    if not numbers:
+        return 0
+    return sum(numbers) / len(numbers)
+
+def calculate_variance(numbers, mean):
+    """Calculate the variance of a list of numbers given their mean."""
+    squared_diffs = [(x - mean) ** 2 for x in numbers]
+    return sum(squared_diffs) / len(numbers)
+
+def main():
+    # Generate random numbers
+    random_numbers = generate_random_numbers()
+
+    # Calculate statistics
+    average = calculate_average(random_numbers)
+    variance = calculate_variance(random_numbers, average)
+
+    # Print results
+    print(f"Generated Numbers: {random_numbers}")
+    print(f"Average: {average:.2f}")
+    print(f"Variance: {variance:.2f}")
+
+if __name__ == "__main__":
+    main()

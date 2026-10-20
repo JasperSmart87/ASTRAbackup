@@ -112,7 +112,6 @@ class Brain:
             _pp_hook.set_vessel(vessel)
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain.__init__', 113)
-            pass
         self.artificer = artificer
         self.persona = persona
         self.jurist = jurist
@@ -267,6 +266,38 @@ class Brain:
             if len(history) > max_messages:
                 dropped = list(history[:-max_messages])
                 del history[:-max_messages]
+        # ASTRA_TIMELINE_MOMENTS (default 1; 0 = none): a turn with substance
+        # becomes a moment (written off-thread; greetings stay in the journal).
+        if not self._speaker_is_system():
+            try:
+                import timeline as _tl_t
+                if _tl_t.on(_tl_t.SW_MOMENTS):
+                    _tl_aff = (self.affect.snapshot()
+                               if getattr(self, "affect", None) is not None else None)
+                    import people_graph as _pg_e
+                    if _pg_e.edges_on():
+                        # ASTRA_TIMELINE_EDGES: who it was said to, who was there, who it named, the
+                        # room; a voice turn keeps what I actually said once playback is confirmed.
+                        _spk_e = str(getattr(self, "_speaker", "") or "")
+                        _chan_e = ("discord" if _dialogue.is_discord() else ("voice" if voice_id else "chat"))
+                        _refs_e = _pg_e.edges(_spk_e, user_text,
+                                              row=getattr(self, "_discord_turn_row", None),
+                                              present=_pg_e.present_now(self))
+                        if voice_id:
+                            _pg_e.note_voice_turn(_tl_t.note_chat, _spk_e, user_text, voice_id,
+                                                  refs=_refs_e, channel=_chan_e, affect=_tl_aff,
+                                                  at=time.time(), context=_dialogue.current())
+                        else:
+                            _tl_t.note_chat(_spk_e, user_text, reply, channel=_chan_e,
+                                            affect=_tl_aff, refs=_refs_e)
+                    else:
+                        _tl_t.note_chat(str(getattr(self, "_speaker", "") or ""), user_text,
+                                        ("(spoken reply)" if voice_id else reply),
+                                        channel=("discord" if _dialogue.is_discord()
+                                                 else ("voice" if voice_id else "chat")),
+                                        affect=_tl_aff)
+            except Exception as _tle:  # noqa: BLE001
+                log.warning(f"[TIMELINE] chat moment not written: {type(_tle).__name__}: {_tle}")
         if not self._speaker_is_system() and not _dialogue.is_discord():
             try:
                 import watch_memory
@@ -322,17 +353,55 @@ class Brain:
                  f"my working context. My record keeps all of them.")
         return dropped
 
+    @staticmethod
+    def _group_history_names_on() -> bool:
+        """ASTRA_GROUP_HISTORY_NAMES (group presence, 2026-10-17; default 0 = the old snapshot exactly)."""
+        return os.environ.get("ASTRA_GROUP_HISTORY_NAMES", "0").strip().lower() in ("1", "on", "yes", "true")
+
+    @staticmethod
+    @staticmethod
+    def _is_part_of_me(who: str) -> bool:
+        try:
+            import people as _ppl  # noqa: PLC0415  read-only
+            return bool(_ppl.is_system(who))
+        except Exception:  # noqa: BLE001
+            return False
+
+    @classmethod
+    def _history_people(cls, history) -> int:
+        """How many different people (not parts of me) have a user turn in this room's history."""
+        names = set()
+        for message in history:
+            if message.get('role') != 'user':
+                continue
+            who = str(message.get('speaker') or '').strip()
+            if who and who not in names and not cls._is_part_of_me(who):
+                names.add(who)
+        return len(names)
+
     def _history_snapshot(self) -> List[Dict[str, str]]:
         # Only role and content reach the model; raw and speaker are mine.
+        # ASTRA_GROUP_HISTORY_NAMES: once two or more people have spoken in this room, every user
+        # turn the model sees says who said it ("Chrissy said: ..."), so two people's back-to-back
+        # turns that the role-alternation step merges into one stay two named lines. The stored
+        # history is not changed (rewind_to still matches the raw words); turns that already carry
+        # a label (Discord, ASTRA_HISTORY_SPEAKERS) are left as they are.
         with self._history_lock:
+            history = self._room_history()
+            label = self._group_history_names_on() and self._history_people(history) >= 2
             snapshot = []
-            for message in self._room_history():
+            for message in history:
                 content = str(message.get('content') or '')
                 if message.get('voice_journal_id'):
                     import turn_journal
                     content = turn_journal.delivered_voice_text(message['voice_journal_id']) or ''
                     if not content:
                         continue
+                if label and message.get('role') == 'user' and not message.get('raw'):
+                    who = str(message.get('speaker') or '').strip()
+                    if (who and not content.startswith((who + ' said: ', who + ' asked: '))
+                            and not self._is_part_of_me(who)):
+                        content = who + ' said: ' + content
                 snapshot.append({'role':str(message.get('role') or ''), 'content':content})
             return snapshot
 
@@ -480,7 +549,6 @@ class Brain:
                 return ""
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._compact_history', 481)
-            pass
         gist = " ".join(str(out).split())[:cap].strip()
         if not gist:
             return ""
@@ -556,7 +624,6 @@ class Brain:
                 return ""
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._reflect_on_turns', 557)
-            pass
         first = next((ln.strip().strip("`*_") for ln in str(out).splitlines()
                       if ln.strip()), "")
         if not first or first.upper().startswith("NONE"):
@@ -644,7 +711,8 @@ class Brain:
               dialogue_context=None) -> Tuple[str, str]:
         # Input adapters supply typed IDs. Prose and display names cannot
         # change this boundary, and exceptions cannot leave it on another turn.
-        with _dialogue.use(dialogue_context):
+        import chat_priority as _cp  # noqa: PLC0415 -- ASTRA_DREAM_YIELD: background model calls yield to this turn
+        with _dialogue.use(dialogue_context), _cp.human_turn():
             self._dialogue_context = _dialogue.current()
             return self._think(user_text, speaker, how_known, speak_early, cancelled)
 
@@ -681,7 +749,6 @@ class Brain:
             _ta_turn.mark("in")
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._think', 682)
-            pass
         _rx_model = os.environ.get("ASTRA_REFLEX_MODEL", "").strip()
         if _rx_model and speak_early:
             try:
@@ -709,6 +776,20 @@ class Brain:
         self._stream_speech = bool(speak_early)
         import persona_context_capture as _persona_capture
         _capture_token = _persona_capture.begin(turn_id)
+        _pg_token = None
+        try:
+            import people_graph as _pg_r
+            if _pg_r.recall_on():
+                # ASTRA_PEOPLE_GRAPH_RECALL: who is here and where we left off, read-only, capped
+                _pg_block = _pg_r.block(str(self._speaker or ""), user_text,
+                                        present=_pg_r.present_now(self),
+                                        row=getattr(self, "_discord_turn_row", None))
+                if _pg_block:
+                    _pg_token = _pg_r._CTX.set(_pg_block)
+                    log.info(f"[PEOPLE_GRAPH] people-here block: {len(_pg_block)} chars, "
+                             f"{_pg_block.count(chr(10))} people")
+        except Exception as _pge:  # noqa: BLE001
+            log.warning(f"[PEOPLE_GRAPH] block skipped: {type(_pge).__name__}: {_pge}")
         # Native conversation returns before the legacy synthesis mood header.
         # Supply the same real affect state to the path that normally answers.
         affect_snapshot = None
@@ -724,6 +805,7 @@ class Brain:
                 log.debug(f'[AFFECT] Conversation snapshot unavailable: {type(error).__name__}')
         try:
             memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
+                record_evidence=self._record_evidence_for_chat(locals().get('_body')) if not _voice_lean_now() else None,
                 affect_snapshot=affect_snapshot,
                 how_known=self._speaker_how, recent=self._history_snapshot(),
                 conversation={'emit': (lambda sentence: self._emit_early_sentence(sentence, deduplicate=False)) if speak_early else None,
@@ -733,11 +815,20 @@ class Brain:
                               'on_status': lambda status: setattr(self, '_speech_completion', status)},
                 on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
                 on_present=lambda log: turn_journal.present(turn_id, log),
-                daily={'schema': daily_tools.SCHEMA,
+                daily={'schema': daily_tools.SCHEMA + self._own_tool_schema(),
                        'interrupted': cancelled or (lambda: False),
-                       'execute': lambda name, args: daily_tools.execute(name, args, self._speaker, self)})
+                       'execute': lambda name, args: (self._use_my_tool(args) if name == 'use_my_tool'
+                                                      else daily_tools.execute(name, args, self._speaker, self))})
         finally:
             _persona_anchor, _persona_packet = _persona_capture.finish_bundle(_capture_token)
+            if _pg_token is not None:
+                import people_graph as _pg_r
+                _pg_r._CTX.reset(_pg_token)
+        if memory_reply is not None and _voice_turn_active() and not (cancelled and cancelled()):
+            # ASTRA_VOICE_NO_REPEAT / ASTRA_VOICE_ANSWER_NOT_ECHO on the first-pass voice reply: one rewrite at most.
+            import voice_lean as _vl_check  # noqa: PLC0415
+            # ASTRA_VOICE_NO_FAKE_ACTION (20 Oct 2026): this turn's receipts, so a live action no tool did is caught
+            memory_reply = _vl_check.check_and_rewrite(self.llm, user_text, memory_reply, receipts=memory_receipts)
         if memory_reply is not None:
             import turn_journal
             if cancelled and cancelled():
@@ -889,7 +980,6 @@ class Brain:
                 mood_line = (mood_line + "\n        " + _al) if mood_line else _al
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._think', 890)
-            pass
         # --- and what my body is actually doing ---------------------------
         #
         # mood_line was the whole of it: three numbers out of affect.json. Me
@@ -1370,7 +1460,6 @@ class Brain:
                 sentence = _tail
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._emit_early_sentence', 1347)
-            pass
         if not sentence:
             return
         if self._early_spoken and not getattr(self, "_stream_speech", False):
@@ -1385,7 +1474,6 @@ class Brain:
             _sl_b.ledger().queued(sentence)
         except Exception:  # noqa: BLE001
             _astra_silent_note('brain.Brain._emit_early_sentence', 1362)
-            pass
         cb = getattr(self, "_on_early_sentence", None)
         if cb is None:
             return
@@ -2035,6 +2123,49 @@ class Brain:
         return "\n".join(chunks)
 
     # ------------------------------------------------------------- override
+    def _record_evidence_for_chat(self, body=None) -> dict:
+        """chatfixes 2026-10-13: the [BOOKS] and [BODY_STATE] reads for the memory-agent path,
+        which returns before the blocks further down _think run. Same switches, same tags."""
+        out = {}
+        if os.environ.get("ASTRA_BODY_STATE_RECORD", "1") != "0":
+            try:
+                import self_state as _ss  # noqa: PLC0415
+                _three = _ss.for_prompt(body if isinstance(body, dict) else None)
+                if _three:
+                    out["body_state"] = _three
+                else:
+                    log.info("[BODY_STATE] nothing to read for this reply")
+            except Exception as _sse:  # noqa: BLE001
+                log.warning(f"[BODY_STATE] three-state block unavailable: {type(_sse).__name__}: {_sse}")
+        if os.environ.get("ASTRA_BOOK_LOOKUP_RECORD", "1") != "0":
+            try:
+                import record as _rec  # noqa: PLC0415
+                _books = _rec.for_chat() or ""
+                if _books:
+                    out["books"] = _books
+                else:
+                    log.info("[BOOKS] my record had nothing to read for this reply")
+            except Exception as _re:  # noqa: BLE001
+                log.warning(f"[BOOKS] record unavailable for synthesis: {type(_re).__name__}: {_re}")
+        return out
+
+    def _own_tool_schema(self) -> list:
+        """ASTRA_OWN_TOOLS (default on): use_my_tool, listing only Jasper-approved astra_tools."""
+        if os.environ.get("ASTRA_OWN_TOOLS", "1") == "0":
+            return []
+        try:
+            import own_tools  # noqa: PLC0415
+            s = own_tools.schema()
+        except Exception as _ote:  # noqa: BLE001
+            log.warning(f"[MYTOOL] could not offer my own tools this turn: {type(_ote).__name__}: {_ote}")
+            return []
+        return [s] if s else []
+
+    def _use_my_tool(self, args) -> dict:
+        import own_tools  # noqa: PLC0415
+        args = args if isinstance(args, dict) else {}
+        return own_tools.run(str(args.get('tool') or ''), str(args.get('function') or ''), args.get('args'))
+
     def _maybe_handle_override(self, user_text: str) -> Optional[Tuple[str, str]]:
         normalized = user_text.strip().upper()
         if not (normalized.startswith("[OVERRIDE]") or normalized.startswith("[CRITICAL OVERRIDE]")):
@@ -3006,3 +3137,16 @@ class Brain:
         If look_up says I looked nothing up, I looked nothing up.
         WHISPER: [[WHISPER: note]] is silent to Jasper. Do not caption it.
         """
+
+
+def _voice_lean_now():
+    """ASTRA_VOICE_LEAN_PROMPT: a Discord voice turn skips the full [BOOKS]/[BODY_STATE] re-read;
+    voice_lean supplies the call lines and a bounded slice of my own side instead."""
+    import voice_lean  # noqa: PLC0415
+    return voice_lean.lean_active()
+
+
+def _voice_turn_active():
+    """A Discord voice turn is in progress (voice_lean context set by discord_voice_api)."""
+    import voice_lean  # noqa: PLC0415
+    return voice_lean.current() is not None

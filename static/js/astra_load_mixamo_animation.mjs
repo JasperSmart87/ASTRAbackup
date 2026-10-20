@@ -18,6 +18,7 @@ if (THREE.ColorManagement) {
   }
 }
 import { FBXLoader } from "/static/js/vendor/jsm/loaders/FBXLoader.js";
+import { settings, loadSettings } from "/static/js/astra_settings.mjs";  // ASTRA_CLIP_SMOOTH
 import {
   resolveMixamoBone,
   normalizeMixamoShortName,
@@ -261,11 +262,68 @@ function findRest(table, mixamoName, asset, vrm) {
 }
 
 /**
+ * Batch 20261014-1305-clipsmooth (ASTRA_CLIP_SMOOTH, vessel flag clip_smooth; 0 = the old behaviour).
+ * Load-time filter for single-frame pops in rotation tracks. A pop is one key-to-key step that is
+ * both big (>= minDeg) and many times (>= ratio) the mean of its neighbouring steps (±3 keys), so
+ * steady fast motion (a swinging leg, a punch) is never touched. Only the keys strictly inside a
+ * ±spread window round the pop are re-eased (slerp between the window's own end keys), so the
+ * pose before and after the pop - the intended motion - is kept. The first and last keys are never
+ * changed (loop seams stay exact) and position tracks (hips root motion) are never touched.
+ * The source FBX files are not modified; this only rewrites the in-memory retargeted values.
+ * Dances and punches are left exactly as authored (their sharp hits are the intended motion):
+ * see CLIP_SMOOTH_SKIP, matched against the clip name and the FBX URL.
+ */
+export const CLIP_SMOOTH_SKIP = /samba|danc|punch/i;
+export function smoothClipPops(times, values, opts = {}) {
+  const minRad = ((opts.minDeg ?? 10) * Math.PI) / 180;
+  const ratio = opts.ratio ?? 3;
+  const spread = opts.spread ?? 2;
+  const n = times.length;
+  if (n < 4 || values.length !== n * 4) return { values, fixed: 0, worstBeforeDeg: 0 };
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  const steps = new Float64Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    qa.fromArray(values, i * 4); qb.fromArray(values, (i + 1) * 4);
+    steps[i] = qa.angleTo(qb);
+  }
+  const out = values.slice();
+  let fixed = 0, worst = 0;
+  let lastHi = -1;
+  for (let k = 0; k < n - 1; k++) {
+    const s = steps[k];
+    if (s < minRad) continue;
+    let sum = 0, cnt = 0;
+    for (let j = k - 3; j <= k + 3; j++) {
+      if (j === k || j < 0 || j >= n - 1) continue;
+      sum += steps[j]; cnt++;
+    }
+    const local = cnt ? sum / cnt : 0;
+    if (s < ratio * Math.max(local, (2 * Math.PI) / 180)) continue;
+    const lo = Math.max(0, k - spread + 1), hi = Math.min(n - 1, k + spread);
+    if (lo <= lastHi) continue;                 // windows never overlap
+    if (hi - lo < 2) continue;                  // nothing strictly inside to re-ease
+    const t0 = times[lo], t1 = times[hi];
+    qa.fromArray(out, lo * 4); qb.fromArray(out, hi * 4);
+    for (let i = lo + 1; i < hi; i++) {
+      const u = (times[i] - t0) / Math.max(1e-6, t1 - t0);   // even steps across the window
+      const q = qa.clone().slerp(qb, u);
+      q.toArray(out, i * 4);
+    }
+    lastHi = hi;
+    fixed++;
+    worst = Math.max(worst, (s * 180) / Math.PI);
+  }
+  return { values: out, fixed, worstBeforeDeg: worst };
+}
+
+/**
  * Retarget an already-loaded Mixamo FBX group onto a VRM.
  * @returns {{ clip, duration, trackCount, mappedBones, unmappedTracks, hipsScale, sourceName, coreCoverage, notes }}
  */
-export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo") {
+export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo", opts = {}) {
   const notes = [];
+  const smoothOn = !!settings.clip_smooth &&
+    !CLIP_SMOOTH_SKIP.test(String(clipName)) && !CLIP_SMOOTH_SKIP.test(String(opts.sourceUrl || ""));
   const clip = findMixamoClip(asset);
   if (!clip) {
     throw new Error("No AnimationClip found in FBX (expected mixamo.com)");
@@ -304,6 +362,7 @@ export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo") {
   const mappedBones = [];
   const unmappedTracks = [];
   const _quatA = new THREE.Quaternion();
+  const smoothed = [];
 
   for (const track of clip.tracks) {
     const dot = track.name.lastIndexOf(".");
@@ -344,11 +403,19 @@ export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo") {
         }
       }
 
+      let qValues = values;
+      if (smoothOn) {
+        const sm = smoothClipPops(track.times, values);
+        if (sm.fixed) {
+          qValues = sm.values;
+          smoothed.push(`${vrmBoneName} ${sm.fixed}x (worst ${sm.worstBeforeDeg.toFixed(0)}°)`);
+        }
+      }
       tracks.push(
         new THREE.QuaternionKeyframeTrack(
           `${vrmNode.name}.${propertyName}`,
           track.times,
-          values
+          qValues
         )
       );
       if (!mappedBones.includes(vrmBoneName)) mappedBones.push(vrmBoneName);
@@ -393,6 +460,8 @@ export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo") {
     `Mapped ${mappedBones.length} bones, ${tracks.length} tracks, core ${(coreCoverage * 100).toFixed(0)}%`
   );
 
+  if (smoothed.length) notes.push(`Clip smooth: ${smoothed.join(", ")}`);
+
   try {
     if (vrm.humanoid && "autoUpdateHumanBones" in vrm.humanoid) {
       vrm.humanoid.autoUpdateHumanBones = true;
@@ -421,7 +490,8 @@ export function retargetMixamoToVrm(asset, vrm, clipName = "vrmMixamo") {
 export async function loadMixamoAnimation(url, vrm, clipName) {
   const loader = new FBXLoader();
   const asset = await loader.loadAsync(url);
-  return retargetMixamoToVrm(asset, vrm, clipName ?? "vrmMixamo");
+  await loadSettings();                          // cached; clip_smooth stays off if unreachable
+  return retargetMixamoToVrm(asset, vrm, clipName ?? "vrmMixamo", { sourceUrl: url });
 }
 
 export async function mixamoLoaderAvailable() {

@@ -241,3 +241,12 @@ known_faces/
 work/
 # duplicate worktree copy (suspicious-feynman-e724df), not part of the repo
 /ASTRA-main/
+# --- 2026-10-20 backup pass: runtime output and private transcripts stay on disk ---
+# her runtime state under data/ (self-edit lifecycle snapshots, self-model cursor, sponge arrays)
+/data/
+# stale self-mod snapshots
+tools/.self_mod_snapshot*.json
+# previous-version copies her tool edits leave behind (git history already holds them)
+*.py.prev
+# voice-call transcripts used as replay fixtures: conversation words, same class as conversations.jsonl
+Test/fixtures/voice_call_*.json

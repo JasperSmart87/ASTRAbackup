@@ -169,6 +169,21 @@ def _note_locked(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
             _pos = _pr.get("posture") or {}
             if _pos.get("name"):
                 row["posture"] = _pos.get("name")
+            # ASTRA_BODYLOG_JOINTS (2026-10-14): my joints were only ever kept
+            # for ~4 minutes (proprioception.json) and only as events here, so
+            # "my neck-twist strain over a day" had no data at all. One sample
+            # a minute of each joint's angle/strain and each region's hold.
+            if os.environ.get("ASTRA_BODYLOG_JOINTS", "1") == "1":
+                for _jk, _jv in (_pr.get("joints") or {}).items():
+                    if not isinstance(_jv, dict):
+                        continue
+                    for _f, _nd in (("at", 2), ("rate", 3), ("strain", 4)):
+                        _v = _jv.get(_f)
+                        if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                            row[f"joint_{_jk}_{_f}"] = round(float(_v), _nd)
+                for _hk, _hv in (_pr.get("hold") or {}).items():
+                    if isinstance(_hv, (int, float)) and not isinstance(_hv, bool):
+                        row[f"hold_{_hk}"] = round(float(_hv), 4)
         _ef = (snapshot or {}).get("efference") or {}
         if isinstance(_ef, dict):
             for _k in ("agency", "ownership", "alien", "unanswered"):

@@ -12,6 +12,7 @@ import {
   occupantSide,
   occupantSpec,
 } from "/static/js/flesh_law.mjs";
+import { settings as vesselSettings, loadSettings as loadVesselSettings } from "/static/js/astra_settings.mjs";
 import {
   VRMSpringBoneCollider,
   VRMSpringBoneColliderShapeSphere,
@@ -212,6 +213,29 @@ function springFeelFromSoftness(softness) {
 }
 
 /**
+ * Skirt drape (batch skirtdrape, ASTRA_SKIRT_DRAPE; 0 = the styled numbers
+ * below, exactly). Jasper 2026-10-14: the skirt "sticks out and doesn't
+ * follow flow or gravity". With stiff 0.40 / grav 0.16 the panels held their
+ * modelled A-line flare at rest, so stiffness is now only a faint memory of
+ * the pleats and gravity does the hanging, rising toward the hem; the hips,
+ * thigh, knee and shin colliders and the cloth-on-skin pass keep the fabric
+ * outside her. Sleeves (also "skirt" kind) are not touched.
+ */
+function isSkirtPanel(j) {
+  return /Skirt/i.test(j.bone?.name ?? "");
+}
+function skirtDrapeOn() {
+  return !!(vesselSettings && vesselSettings.skirt_drape);
+}
+function skirtDrapeValues(t, p) {
+  return {
+    stiff: clamp((0.24 - t * 0.12) * p.stiffMul, 0.10, 0.95),
+    drag: clamp((0.42 + t * 0.10) * p.dragMul, 0.22, 0.78),
+    grav: clamp((0.34 + t * 0.22) * p.gravMul, 0, 0.62),
+  };
+}
+let _skirtDrapeDeferred = false;
+/**
  * @param feel a SPRING_PROFILES key, or a profile object (see
  *        springFeelFromSoftness). An unknown key falls back to natural rather
  *        than throwing on p.stiffMul.
@@ -296,6 +320,9 @@ function applySpringFeel(vrm, feel = "natural") {
       drag = clamp(drag, 0.22, 0.78);
       grav = clamp(grav, 0, kind === "hair" ? 0.75 : 0.45);
     }
+    if (kind === "skirt" && p.id !== "off" && isSkirtPanel(j) && skirtDrapeOn()) {
+      ({ stiff, drag, grav } = skirtDrapeValues(t, p));
+    }
     j.settings.stiffness = stiff;
     j.settings.dragForce = drag;
     j.settings.gravityPower = grav;
@@ -309,6 +336,21 @@ function applySpringFeel(vrm, feel = "natural") {
     _baseGrav.set(j, grav);
     _baseDrag.set(j, drag);
     n++;
+  }
+  /* The settings fetch can land after the model loads; when it does, the
+   * skirt panels alone take the drape (hair strand profiles are not reset). */
+  if (!vesselSettings.loaded && !_skirtDrapeDeferred && p.id !== "off") {
+    _skirtDrapeDeferred = true;
+    loadVesselSettings().then(() => {
+      if (!skirtDrapeOn() || !vrm.springBoneManager) return;
+      const joints = vrm.springBoneManager.joints;
+      for (const j of joints) {
+        if (classify(j) !== "skirt" || !isSkirtPanel(j)) continue;
+        const v = skirtDrapeValues(chainT(j, joints), p);
+        j.settings.stiffness = v.stiff; j.settings.dragForce = v.drag; j.settings.gravityPower = v.grav;
+        _baseGrav.set(j, v.grav); _baseDrag.set(j, v.drag);
+      }
+    }).catch(() => {});
   }
   return n;
 }
@@ -1029,6 +1071,39 @@ function attachHandCollidersForBust(vrm) {
   return bustCount > 0 ? handColliders.length : 0;
 }
 
+/* ASTRA_SKIRT_HANDS (batch clipfix2): the skirt panels deflect around her hands.
+ * Live 14 Oct, low front: standing idle, the hem and panels cut through her fingers. astra-hands stays
+ * bust-only; this is a separate, hand-SIZED group (palm, fingers, wrist + bell cuff) given to the skirt
+ * panel joints only. No forearm or upper-arm capsules (the 12 Sep sleeve tear came from limb capsules
+ * on cloth). Model units, like the VRoid colliders. Off: nothing added. */
+function attachSkirtHandColliders(vrm) {
+  const mgr = vrm && vrm.springBoneManager;
+  if (!mgr || mgr.joints.size === 0) return 0;
+  for (const j of mgr.joints) if (j.colliderGroups?.some((g) => g.name === "astra-skirt-hands")) return 0;
+  const raw = (name) => vrm.humanoid?.getRawBoneNode(name) ?? null;
+  const sceneScale = vrm.scene?.scale?.x || 1;
+  const rMul = sceneScale > 0.05 && sceneScale < 0.95 ? (1 / sceneScale) * 0.92 : 1;
+  const cols = [];
+  for (const side of ["left", "right"]) {
+    const hand = raw(side + "Hand"); if (!hand) continue;
+    const sx = side === "left" ? 1 : -1, tag = side === "left" ? "L" : "R";
+    for (const [r, x, z, n] of [[0.040, -0.01, 0.0, "wrist-cuff"], [0.042, 0.05, 0.01, "palm"], [0.030, 0.10, 0.01, "fingers"], [0.024, 0.14, 0.01, "tips"]]) {
+      const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeSphere({ radius: r * rMul, offset: new THREE.Vector3(sx * x * rMul, 0, z * rMul) }));
+      c.name = `astra-skirt-hand-${tag}-${n}`; hand.add(c); cols.push(c);
+    }
+  }
+  if (!cols.length) return 0;
+  const g = { name: "astra-skirt-hands", colliders: cols };
+  let n = 0;
+  for (const j of mgr.joints) {
+    if (!isSkirtPanel(j)) continue;
+    if (!j.colliderGroups) j.colliderGroups = [];
+    j.colliderGroups.push(g); n++;
+  }
+  try { if (Array.isArray(mgr.colliders)) for (const c of cols) if (!mgr.colliders.includes(c)) mgr.colliders.push(c); } catch (e) { console.warn("[springs] skirt hands: collider list not extendable", e); }
+  return n ? cols.length : 0;
+}
+
 function setupVrmSprings(vrm, feel = "natural") {
   const notes = [];
   const mgr = vrm.springBoneManager;
@@ -1081,6 +1156,8 @@ function setupVrmSprings(vrm, feel = "natural") {
   );
   // Hands/forearms push bust springs aside (think, hug, fistBump, arms cross)
   const hands = attachHandCollidersForBust(vrm);
+  /* ASTRA_SKIRT_HANDS: settings may still be in flight; attach once they say on. */
+  loadVesselSettings().then(() => { if (vesselSettings.skirt_hands) { try { const k = attachSkirtHandColliders(vrm); if (k) console.info(`[springs] skirt hands: ${k} colliders on the skirt panels`); } catch (e) { console.warn("[springs] skirt hands", e); } } });
   notes.push(
     hands > 0
       ? `Hand/forearm colliders for bust: ${hands} volumes → astra-hands`

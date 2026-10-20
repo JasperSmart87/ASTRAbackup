@@ -13,6 +13,7 @@ import difflib
 import os
 import re
 import sys
+import time
 
 CODE_TOOL_NAMES = frozenset({'read_file', 'write_file', 'patch_file', 'run_python'})
 READ_LINES = 200          # lines per read_file page
@@ -135,7 +136,58 @@ def _near(art, safe):
     return (' Closest workspace files: ' + ', '.join(close) + '.') if close else ''
 
 
+# ASTRA_CODE_SHADOW_WARN (2026-10-17, Jasper approved; default off): a workspace path under
+# astra_tools/ or astra_archives/ can share its name with a file in my real source tree, and on
+# 19:21 a stale 28-line workspace copy was read as if it were the real 453-line astra_tools/fractals.py.
+# With the switch on, read_file and the missing-file error name the real file (line count and date
+# only, nothing from its content) and point to read_project_file. read_file stays workspace-only.
+_SHADOW_PREFIXES = ('astra_tools/', 'astra_archives/')
+
+
+def _shadow_on():
+    return os.environ.get('ASTRA_CODE_SHADOW_WARN', '0') == '1'
+
+
+def _real_source(safe):
+    rel = str(safe or '').replace('\\', '/').lstrip('/')
+    parts = rel.split('/')
+    if not rel.casefold().startswith(_SHADOW_PREFIXES) or '..' in parts or '' in parts:
+        return None
+    root = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+    full = os.path.realpath(os.path.join(root, *parts))
+    if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
+        return None
+    try:
+        with open(full, 'rb') as handle:
+            lines = len(handle.read(4 * 1024 * 1024).decode('utf-8', errors='replace').splitlines())
+        when = time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(full)))
+    except OSError:
+        return None
+    return rel, lines, when
+
+
+def _project_pointer(rel):
+    return ('select_tools projects, then read_project_file{project:"astra", path:"' + rel + '"} '
+            '(search_project_sources with project "astra" searches it)')
+
+
+def _shadow_note(safe):
+    real = _real_source(safe) if _shadow_on() else None
+    if not real:
+        return None
+    rel, lines, when = real
+    return (f'This is your workspace copy. Your real source tree also has {rel} ({lines} lines, '
+            f'changed {when}); this copy is separate and may be out of date. To read the real file: '
+            f'{_project_pointer(rel)}.')
+
+
 def _missing_file(art, safe):
+    real = _real_source(safe) if _shadow_on() else None
+    if real:
+        rel, lines, when = real
+        return ValueError(f'{safe} does not exist in your workspace.{_near(art, safe)} It does exist in your real '
+                          f'source tree ({lines} lines, changed {when}). To read it: {_project_pointer(rel)}. '
+                          f'Nothing was done.')
     return ValueError(f'{safe} does not exist in your workspace.{_near(art, safe)} Nothing was done.')
 
 
@@ -152,7 +204,117 @@ def _read_text(art, full, safe):
         raise ValueError(f'{safe} is not UTF-8 text.') from None
 
 
+# ASTRA_CODE_FOLDER_LISTING (2026-10-18, Jasper approved; default off): on 18 Oct 16:57 and 17:15 she had no way
+# to see what is in her own workspace during a chat turn. read_file on a folder said it "does not exist" (or, for
+# the workspace itself, "give a file path"), and the projects group's list_workspace_files lists the project
+# artifact scratch, not astra_workspace. With the switch on, read_file on a workspace folder ("." for the whole
+# workspace) returns a capped, paged listing of the files under it, as workspace-relative paths she can pass back
+# to read_file or use in a script. Same Artificer._secure_path containment as every code tool; every folder is
+# re-checked on its resolved path and links that lead outside the workspace are not followed. Read-only.
+LIST_ENTRIES = 200        # entries per listing page
+LIST_CHARS = 6000         # characters per listing page
+LIST_DEPTH = 3            # folder levels opened, counting the listed folder
+LIST_SCAN = 5000          # entries scanned at most
+_ROOT_WORDS = ('', '.', './', '.\\')
+
+
+def _listing_on():
+    return os.environ.get('ASTRA_CODE_FOLDER_LISTING', '0') == '1'
+
+
+def _inside(ws_real, path):
+    try:
+        real = os.path.normcase(os.path.realpath(path))
+    except (OSError, ValueError):
+        return False
+    return real == ws_real or real.startswith(ws_real + os.sep)
+
+
+def _folder_listing(art, path, start_line=1):
+    """A workspace folder listing for read_file, or None when the path is not a workspace folder."""
+    if not isinstance(path, str) or '\x00' in path:
+        return None
+    if isinstance(start_line, bool) or not isinstance(start_line, int) or start_line < 1:
+        return None
+    raw = path.strip()
+    try:
+        if raw in _ROOT_WORDS:
+            full, safe = art.workspace, ''
+        else:
+            full, safe = art._secure_path(raw)
+    except ValueError:
+        return None
+    if safe in ('.', ''):
+        full, safe = art.workspace, ''
+    ws_real = os.path.normcase(os.path.realpath(art.workspace))
+    if not os.path.isdir(full) or not _inside(ws_real, full):
+        return None
+    skip = getattr(sys.modules.get(type(art).__module__), '_ART_WALK_SKIP', set())
+    entries, cut = [], False
+    for root, dirs, files in os.walk(full):
+        depth = 0 if os.path.normpath(root) == os.path.normpath(full) else os.path.relpath(root, full).count(os.sep) + 1
+        keep = []
+        for d in sorted(dirs):
+            if d in skip or d.startswith('.'):
+                continue
+            sub = os.path.join(root, d)
+            rel = os.path.relpath(sub, art.workspace).replace('\\', '/')
+            if not _inside(ws_real, sub):
+                entries.append(rel + '/ (link outside your workspace, not listed)')
+            elif depth + 1 >= LIST_DEPTH:
+                entries.append(rel + '/ (folder; list it to see inside)')
+            else:
+                keep.append(d)
+        dirs[:] = keep
+        for f in sorted(files):
+            item = os.path.join(root, f)
+            rel = os.path.relpath(item, art.workspace).replace('\\', '/')
+            try:
+                st = os.stat(item)
+                entries.append(f"{rel}  {st.st_size} bytes  {time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime))}")
+            except OSError:
+                entries.append(rel)
+        if len(entries) >= LIST_SCAN:
+            cut = True
+            break
+    rows, size = [], 0
+    for index in range(start_line - 1, len(entries)):
+        row = entries[index][:400]
+        if rows and (len(rows) >= LIST_ENTRIES or size + len(row) > LIST_CHARS):
+            break
+        rows.append(row)
+        size += len(row) + 1
+    end = start_line - 1 + len(rows)
+    note = ('This is a listing of a folder in your workspace, not file content. Paths are relative to your '
+            'workspace: give one to read_file, or use it as written in a script you run with run_python. '
+            'Use start_line to see the next page.')
+    if (safe + '/').casefold().startswith(_SHADOW_PREFIXES) or (not safe and any(
+            e.casefold().startswith(_SHADOW_PREFIXES) for e in entries)):
+        note += (' Anything under astra_tools/ or astra_archives/ here is a workspace copy; your real tools are '
+                 'separate and the code tools never list or change them.')
+    return {'path': safe or '.', 'kind': 'folder', 'total_entries': len(entries), 'start_line': start_line,
+            'end_line': end, 'entries': rows, 'next_start_line': end + 1 if end < len(entries) else None,
+            'scan_capped': cut, 'note': note}
+
+
+if _listing_on():  # ASTRA_CODE_FOLDER_LISTING: say that read_file lists folders (wording only)
+    CODE_SCHEMAS[0]['function']['description'] = ('Read a text file in your workspace (lines come numbered), or '
+                                                  'list a workspace folder: path "." lists your whole workspace.')
+    CODE_SCHEMAS[0]['function']['parameters']['properties'] = {
+        **CODE_SCHEMAS[0]['function']['parameters']['properties'],
+        'path': {**_PATH, 'description': 'Path inside your workspace, like notes/demo.py, or a folder like notes or .'}}
+
+
 def read_file(art, path, start_line=1):
+    if _listing_on():  # ASTRA_CODE_FOLDER_LISTING
+        lock = getattr(art, 'lock', None)
+        if lock is not None:
+            with lock:
+                listing = _folder_listing(art, path, start_line)
+        else:
+            listing = _folder_listing(art, path, start_line)
+        if listing is not None:
+            return listing
     full, safe = _resolve(art, path)
     if isinstance(start_line, bool) or not isinstance(start_line, int) or start_line < 1:
         raise ValueError('start_line is a whole number from 1.')
@@ -167,9 +329,13 @@ def read_file(art, path, start_line=1):
         rows.append(row[:READ_CHARS])
         size += len(row) + 1
     end = start_line - 1 + len(rows)
-    return {'path': safe, 'total_lines': len(lines), 'start_line': start_line, 'end_line': end,
-            'text': '\n'.join(rows), 'next_start_line': end + 1 if end < len(lines) else None,
-            'note': 'The numbers before | are line numbers, not file content.'}
+    result = {'path': safe, 'total_lines': len(lines), 'start_line': start_line, 'end_line': end,
+              'text': '\n'.join(rows), 'next_start_line': end + 1 if end < len(lines) else None,
+              'note': 'The numbers before | are line numbers, not file content.'}
+    shadow = _shadow_note(safe)  # ASTRA_CODE_SHADOW_WARN
+    if shadow:
+        result['real_source_note'] = shadow
+    return result
 
 
 def write_file(art, path, content):

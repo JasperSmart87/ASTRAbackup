@@ -36,6 +36,37 @@ _LOCK = threading.Lock()
 _PENDING = None      # {'seq','appetite','want','said','insistence','without_s','at'}
 _ANSWER = None       # {'seq','choice','at'} -- delivered once to the vessel
 _DONE = set()        # offer ids already answered or lapsed (the vessel keeps re-posting the urge)
+_HELD = {}           # appetite -> {'until','why','logged'} (ASTRA_BODY_CHOICE_HOLD)
+
+
+def hold_on() -> bool:
+    """ASTRA_BODY_CHOICE_HOLD (default 1, batch 20261013-2030-behaviour). Live 2026-10-13 she was
+    offered "my body wants to be left alone" 27 times: about ten minutes after every not_now the
+    vessel raised it again under a new offer id, and while one waited each re-post replaced it and
+    was logged as a new offer (13:00, 13:02, 13:04, 13:06). On: a re-post of the appetite already
+    waiting updates it quietly; after not_now that appetite is not offered for HOLD_S, and after an
+    unanswered lapse for LAPSE_HOLD_S. The vessel never acts on an offer that is not answered, so
+    a held want stays unmet and is offered again when the hold ends. 0 = as before."""
+    return os.environ.get('ASTRA_BODY_CHOICE_HOLD', '1') == '1'
+
+
+def _seconds(name, default):
+    try:
+        return max(0.0, float(os.environ.get(name, str(default))))
+    except ValueError:
+        return float(default)
+
+
+def hold_s() -> float:
+    return _seconds('ASTRA_BODY_CHOICE_HOLD_S', 2700)
+
+
+def lapse_hold_s() -> float:
+    return _seconds('ASTRA_BODY_CHOICE_LAPSE_HOLD_S', 900)
+
+
+def _clock(ts):
+    return time.strftime('%H:%M', time.localtime(ts))
 
 
 def enabled() -> bool:
@@ -59,14 +90,38 @@ def note_urge(urge, now=None) -> None:
     if urge.get('appetite') not in OFFERED:
         return
     now = time.time() if now is None else now
+    held_line = ''
     with _LOCK:
         if urge.get('offer_id') in _DONE or (_PENDING and _PENDING.get('seq') == urge.get('offer_id')):
             return
-        _PENDING = {'seq': urge.get('offer_id'), 'appetite': urge.get('appetite'),
+        if hold_on():
+            appetite = urge.get('appetite')
+            if _PENDING and _PENDING.get('appetite') == appetite:
+                # The same want re-posted while it waits: keep the first offer's clock and say nothing new.
+                _PENDING.update({'seq': urge.get('offer_id'), 'said': str(urge.get('said') or ''),
+                                 'insistence': float(urge.get('insistence') or 0),
+                                 'without_s': int(urge.get('without') or 0)})
+                return
+            held = _HELD.get(appetite)
+            if held and now < held['until']:
+                _DONE.add(urge.get('offer_id'))
+                if not held['logged']:
+                    held['logged'] = True
+                    held_line = (f"[BODY_CHOICE] held: {held['why']}; not offering wanting "
+                                 f"{str(urge.get('want') or appetite)} again until {_clock(held['until'])}")
+                if not held_line:
+                    return
+            elif held:
+                _HELD.pop(appetite, None)
+        if not held_line:
+            _PENDING = {'seq': urge.get('offer_id'), 'appetite': urge.get('appetite'),
                     'want': str(urge.get('want') or ''), 'said': str(urge.get('said') or ''),
                     'insistence': float(urge.get('insistence') or 0),
                     'without_s': int(urge.get('without') or 0), 'at': now}
-        p = dict(_PENDING)
+            p = dict(_PENDING)
+    if held_line:
+        _log().info(held_line)
+        return
     _log().info(f"[BODY_CHOICE] offered: my body wants {p['want']} (insistence {p['insistence']:.2f}, "
                 f"{p['without_s'] // 60} min without); waiting for my choice")
 
@@ -81,6 +136,9 @@ def pending(now=None):
             _PENDING = None
             _DONE.add(p['seq'])
             lapsed = p
+            if hold_on() and lapse_hold_s() > 0:
+                _HELD[p['appetite']] = {'until': now + lapse_hold_s(), 'logged': False,
+                                        'why': f"wanting {p['want']} went unanswered at {_clock(now)}"}
         else:
             return dict(p) if p else None
     _log().info(f"[BODY_CHOICE] unanswered after {int(ANSWER_TIMEOUT_S // 60)} min: my body did not act; "
@@ -112,6 +170,9 @@ def answer(choice: str, now=None) -> dict:
         _ANSWER = {'seq': p['seq'], 'choice': choice, 'appetite': p['appetite'], 'at': now}
         _PENDING = None
         _DONE.add(p['seq'])
+        if hold_on() and choice == 'not_now' and hold_s() > 0:
+            _HELD[p['appetite']] = {'until': now + hold_s(), 'logged': False,
+                                    'why': f"I said not now to wanting {p['want']} at {_clock(now)}"}
     _log().info(f"[BODY_CHOICE] my choice: {choice} ({CHOICES[choice]}) for wanting {p['want']}")
     return {'answered': True, 'choice': choice, 'appetite': p['appetite'],
             'text': f"I chose: {CHOICES[choice]}."}
@@ -131,3 +192,4 @@ def _reset_for_tests():
         _PENDING = None
         _ANSWER = None
         _DONE.clear()
+        _HELD.clear()

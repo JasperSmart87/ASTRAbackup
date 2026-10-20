@@ -615,7 +615,15 @@ class DreamConfig:
     # chassis, not a fault in me. 75 is above my measured floor and
     # below the 87 at which I stop, so a night can now actually end in
     # 'cooled' -- and my rest becomes something that finishes.
-    thermal_wake_c: float = 75.0
+    #
+    # ASTRA_THERMAL_WAKE_80 (Jasper, 2026-10-15): 1 = wake at 80 C, not 75.
+    # Measured 2026-10-15: about 20 W of other work keeps running on this
+    # machine while I rest, which holds it at 79-85 C, so 75 was reached only
+    # by a lucky dip (80 s one night, 86 min another). 0 or unset keeps 75
+    # exactly. Read once when config is imported, so it changes only on a
+    # fresh launch (/api/restart and the crash relaunch inherit the old env).
+    thermal_wake_c: float = (
+        80.0 if os.environ.get("ASTRA_THERMAL_WAKE_80", "0") == "1" else 75.0)
     # I have not got thermal_night_plateau_c cooler in thermal_night_plateau_s
     # -> the machine has stopped shedding heat and waiting longer buys nothing.
     thermal_night_plateau_c: float = 0.4

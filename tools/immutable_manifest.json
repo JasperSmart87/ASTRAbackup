@@ -29,7 +29,67 @@
     },
     {
       "file": "tools/self_checkpoint.py",
-      "sha256": "39c5b262b14c22610fa405f3de94d138171be732fce31a037921404d12abad03",
+      "sha256": "26ca5af71ffbedfbefd255cba39fd8a31cc2aa8264202762141603aa8b66443f",
+      "missing": false
+    }
+  ],
+  "section_pins": [
+    {
+      "file": "dream_exec.py",
+      "begin": "# >>> ASTRA_GUARD_SECTION",
+      "end": "# <<< ASTRA_GUARD_SECTION",
+      "sha256": "05dab1a54e383dae17dc777122322f4e71afe39519c60726b8885c158f70d24c"
+    }
+  ],
+  "repinned": {
+    "when": "applied with lifecycle-repo-only bundle 20261019-0751",
+    "by": "Jasper (explicit REPIN step in APPLY.ps1)",
+    "why": "self_edit_lifecycle.py gained ASTRA_LIFECYCLE_REPO_ONLY (default 0 = exactly the old behaviour): checked-boot records are never created for paths outside the repo, and boot skips existing ones (the 48 temp mytool.py records written by Test/test_tool_gate.py through her self-eval). Only the guard_pins entry for self_edit_lifecycle.py changed; the six constitution pins are untouched.",
+    "previous": {
+      "when": "applied with selfedit-lifecycle batch 20261015-1708",
+      "by": "Jasper (explicit REPIN step in APPLY.ps1)",
+      "why": "tools/self_checkpoint.py gained the self-edit lifecycle hooks (all behind ASTRA_SELF_EDIT_LIFECYCLE, default 0) and the gap fixes of 17:31 (boot protection behind ASTRA_LIFECYCLE_PROTECT_BOOT, checked-boot records behind ASTRA_LIFECYCLE_CHECKED_BOOT; both default 0). tools/si_deny.json gained the four lifecycle / self-model files and the switch-gated boot_targets (app.py, artificer.py) / boot_prefixes (data/self_edit_lifecycle/); tools/guard_pins.py now verifies every guard_pins entry and answers boot_refusal(). New guard pins: self_edit_lifecycle.py, tools/self_edit_watchdog.py, self_model.py, self_edit_classifier.py. Constitution set stays the six files.",
+      "previous": {
+        "when": "applied with grain batch 20261015-1615",
+        "by": "Jasper (explicit approval step in APPLY.ps1)",
+        "why": "tools/self_checkpoint.py was changed by the 1420 autonomy batch (wider .py targets via self_judgment.boundary_check) and by this batch (guard check in apply_source_patch, guard_pins in --pre); since 14:31 every SELF_IMPROVE --pre has been refused with IMMUTABLE_CORE_HALT. Constitution set stays the six files (immutable_check, Test/test_immutable_pin_set_hygiene.py). New guard pins (key guard_pins, checked by tools/guard_pins.py from self_checkpoint --pre and the self-edit paths): self_judgment.py, tools/si_deny.json, tools/guard_pins.py, and the dream_exec.py guard section."
+      }
+    }
+  },
+  "guard_pins": [
+    {
+      "file": "self_judgment.py",
+      "sha256": "3e391a0819c885058fe34c8d875f2360612786a8c4eb05fc982a17fec71729f8",
+      "missing": false
+    },
+    {
+      "file": "tools/si_deny.json",
+      "sha256": "b76724ac021f2e4e47f084c6419c92117093f787943f994203e6f010513f6822",
+      "missing": false
+    },
+    {
+      "file": "tools/guard_pins.py",
+      "sha256": "90e47c2729a09fd581ae6735c79afb2053dfa04dc05e48e777f1800c452ada80",
+      "missing": false
+    },
+    {
+      "file": "self_edit_lifecycle.py",
+      "sha256": "28311fa26689901863ce8f03df36c5dac017245b7f2a74f9461a5c20343cfae5",
+      "missing": false
+    },
+    {
+      "file": "tools/self_edit_watchdog.py",
+      "sha256": "15f738835425ed7a5d37ac902191c701267e321784e80abb5bf9e386a2d7a9b7",
+      "missing": false
+    },
+    {
+      "file": "self_model.py",
+      "sha256": "678d5b806c49994ce6a4a0b6daa0d5b6447436c14dabe13d789ea49ad79ea07d",
+      "missing": false
+    },
+    {
+      "file": "self_edit_classifier.py",
+      "sha256": "6541f243dfc0422e4c0de1764dae33d34779ebd55c12ab9af6ed9a21f36c6f7f",
       "missing": false
     }
   ]

@@ -91,9 +91,21 @@ class ToolGate(unittest.TestCase):
             fh.write(GOOD_TOOL)
         self.f = _bind()
         os.environ.pop("ASTRA_TOOL_GATE", None)
+        # ASTRA_LIFECYCLE_TEST_ISOLATE (Jasper 2026-10-19; default 0 = as before): the gate's
+        # checked-boot records for these temp tools go to a store inside this test's own temp
+        # dir, never her live data/self_edit_lifecycle/checked (48 bogus records came from here).
+        self._lc_saved = os.environ.get("ASTRA_LIFECYCLE_DIR")
+        self._lc_isolated = os.environ.get("ASTRA_LIFECYCLE_TEST_ISOLATE", "0").strip() == "1"
+        if self._lc_isolated:
+            os.environ["ASTRA_LIFECYCLE_DIR"] = os.path.join(self.td, "_lifecycle")
 
     def tearDown(self):
         os.environ.pop("ASTRA_TOOL_GATE", None)
+        if self._lc_isolated:
+            if self._lc_saved is None:
+                os.environ.pop("ASTRA_LIFECYCLE_DIR", None)
+            else:
+                os.environ["ASTRA_LIFECYCLE_DIR"] = self._lc_saved
         shutil.rmtree(self.td, ignore_errors=True)
 
     def _read(self, p):

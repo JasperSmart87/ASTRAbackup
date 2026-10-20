@@ -147,9 +147,16 @@ class AgentRepresentationTests(unittest.TestCase):
                         'Previously, a silver fox statue was here.', 'A label says "silver fox statue".',
                         'ERROR: silver fox statue camera failure.', 'VISION UNAVAILABLE: silver fox statue')
         original = self.path.read_bytes()
-        for text in descriptions:
-            with self.subTest(text=text): self.assertEqual(people.notice_tokens(text), [])
+        with patch.dict('os.environ', {'ASTRA_TOKEN_HEDGED_OK': '0'}):
+            for text in descriptions:
+                with self.subTest(text=text): self.assertEqual(people.notice_tokens(text), [])
         self.assertEqual(self.path.read_bytes(), original)
+        # ASTRA_TOKEN_HEDGED_OK on: never a clear sighting; only the two hedges are tentative.
+        with patch.dict('os.environ', {'ASTRA_TOKEN_HEDGED_OK': '1'}):
+            tentative = [t for t in descriptions if people.notice_tokens(t, detail=True)]
+            self.assertEqual(tentative, ['Perhaps a silver fox statue is there.',
+                                         'That object resembles a silver fox statue.'])
+            self.assertTrue(all(people.notice_tokens(t) == [] for t in descriptions))
 
     def test_legacy_conflict_cannot_be_reported_as_fresh_symbolic_evidence(self):
         self.seed({'Sol': {'kind': 'agent', 'token': {'phrase': 'teddy', 'last_at': 100, 'seen': 1}},

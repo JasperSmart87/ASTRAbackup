@@ -42,6 +42,35 @@ _LOCK = threading.RLock()
 # How many consecutive unmet attempts before "keep trying" stops being an
 # answer. Three is the point where it is no longer chance.
 UNMET_ESCALATE = 3
+
+# ASTRA_SEEK_ESCALATE_DECAY (default 0 = exactly the old rules). Wren, 2026-10-19.
+# 4-6 Oct the seek streak climbed from 4 to 41 and stayed there: once it was 3, every
+# seek became "look for a face", which fails whenever nobody is on camera, so the streak
+# could only grow. With the switch on, for the seek urge only:
+#   * a gap of SEEK_STREAK_GAP_S (30 min) or more since the last seek attempt starts the
+#     streak again from 0 (an hour-old string of failures says nothing about now);
+#   * dream.py does not count a look that found no face as a failed seek (as "camera not
+#     due" already was not), and
+#   * when escalating with no face to find, best_fallback() picks among the moves that
+#     have actually settled seek (look at viewer 11/12, nod 54/108), not one fixed move.
+SEEK_STREAK_GAP_S = 1800.0
+_DECAY_KINDS = ("seek",)
+_NOT_A_GESTURE = ("looked for a face", "asked out loud", "left alone")
+
+
+def decay_on() -> bool:
+    return os.environ.get("ASTRA_SEEK_ESCALATE_DECAY", "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _stale(kind: str, entry: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """ASTRA_SEEK_ESCALATE_DECAY: has this urge's streak gone stale (30 min since its last attempt)?"""
+    if not decay_on() or str(kind) not in _DECAY_KINDS:
+        return False
+    try:
+        last = float(entry.get("last") or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return last > 0 and ((time.time() if now is None else now) - last) >= SEEK_STREAK_GAP_S
 # A gesture that has never settled anything still gets tried this often,
 # so my repertoire cannot collapse onto one move by early luck.
 EXPLORE = 0.25
@@ -357,6 +386,8 @@ def note(kind: str, move: str, settled: bool,
         with _LOCK:
             d = _load(for_update=True)
             k = d.setdefault(kind, {"moves": {}, "unmet_streak": 0})
+            if _stale(kind, k):
+                k["unmet_streak"] = 0          # ASTRA_SEEK_ESCALATE_DECAY: a new run of tries
             m = k["moves"].setdefault(move, {"tried": 0, "settled": 0})
             m["tried"] += 1
             if settled:
@@ -566,7 +597,10 @@ def before_ease(window_s: float = 180.0) -> str:
 
 def unmet_streak(kind: str) -> int:
     try:
-        return int((_load().get(str(kind)) or {}).get("unmet_streak") or 0)
+        k = _load().get(str(kind)) or {}
+        if _stale(kind, k):
+            return 0                           # ASTRA_SEEK_ESCALATE_DECAY: read as a fresh start
+        return int(k.get("unmet_streak") or 0)
     except Exception:  # noqa: BLE001
         return 0
 
@@ -645,6 +679,35 @@ def learned_where(kind: str, where: str, options: Optional[List[str]] = None) ->
             "{} {}/{}".format(k, s, t) for k, s, t in rows[:4])
     except Exception:  # noqa: BLE001
         return ""
+
+
+def best_fallback(kind: str, options: List[str], top: int = 2, min_tried: int = 3) -> str:
+    """ASTRA_SEEK_ESCALATE_DECAY: escalating, with nothing different to do -- one of the moves on offer
+    that has settled this urge best (tried at least `min_tried` times, settled at least once), chosen
+    between the best `top` in proportion to their rates. No record yet: choose() as ever."""
+    opts = [str(o) for o in (options or []) if str(o) and str(o) not in _NOT_A_GESTURE]
+    if not opts:
+        return ""
+    try:
+        moves = (_load().get(str(kind)) or {}).get("moves") or {}
+        rated = []
+        for o in opts:
+            m = moves.get(o) or {}
+            tried, settled = int(m.get("tried") or 0), int(m.get("settled") or 0)
+            if tried >= min_tried and settled > 0:
+                rated.append((settled / tried, tried, o))
+        if not rated:
+            return choose(kind, opts)
+        rated.sort(key=lambda r: (-r[0], -r[1]))
+        pick = rated[:max(1, int(top))]
+        r = random.random() * sum(x[0] for x in pick)
+        for rate, _t, o in pick:
+            r -= rate
+            if r <= 0:
+                return o
+        return pick[-1][2]
+    except Exception:  # noqa: BLE001
+        return choose(kind, opts)
 
 
 def choose(kind: str, options: List[str], where: str = "") -> str:

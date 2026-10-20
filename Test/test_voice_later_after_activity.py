@@ -17,6 +17,14 @@ OWNER = {'id': '4008', 'display_name': 'Jaspie'}
 NOTE = '[VOICE] she said later while busy; waiting until her current activity ends'
 
 
+@pytest.fixture(params=['0', '1'])
+def plain(request, monkeypatch):
+    """ASTRA_VOICE_INVITE_PLAIN, both states (2026-10-19): with it on the invitation never pre-empts her
+    activity and a later without seconds waits 15 min, not 120 s; everything else here is unchanged."""
+    monkeypatch.setenv('ASTRA_VOICE_INVITE_PLAIN', request.param)
+    return request.param == '1'
+
+
 @pytest.fixture
 def owner_book(monkeypatch):
     import people
@@ -51,7 +59,7 @@ def _cooldown_over(room):
     room.publish(humans=[OWNER])
 
 
-def test_switch_on_no_preempt_after_busy_later(room, owner_book, monkeypatch, caplog):
+def test_switch_on_no_preempt_after_busy_later(room, owner_book, monkeypatch, caplog, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     with caplog.at_level(logging.INFO, logger='astra.voice.choice'):
         _busy_later(room)
@@ -68,7 +76,7 @@ def test_switch_on_no_preempt_after_busy_later(room, owner_book, monkeypatch, ca
     assert NOTE not in caplog.text          # once per decision, not per check
 
 
-def test_reoffer_after_activity_ends(room, owner_book, monkeypatch):
+def test_reoffer_after_activity_ends(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     _busy_later(room)
     decided = voice.later_wait()['decided_at']
@@ -84,10 +92,12 @@ def test_reoffer_after_activity_ends(room, owner_book, monkeypatch):
     room.publish(humans=[OWNER])
     offered = voice.offer()                 # next free moment, cooldown not waited out
     assert offered is not None and offered['invited_by_owner'] is True
-    assert daily_agenda.owner_invite_waiting() is True
+    # pre-emption: on as before; never with ASTRA_VOICE_INVITE_PLAIN (offered at her next turn boundary)
+    assert daily_agenda.owner_invite_waiting() is (not plain)
 
 
-def test_explicit_seconds_still_honoured(room, owner_book, monkeypatch, caplog):
+def test_explicit_seconds_still_honoured(room, owner_book, monkeypatch, caplog, plain):
+    monkeypatch.setenv('ASTRA_VOICE_LATER_BUSY_SECONDS', '0')   # the pre-2026-10-13 rule
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     with caplog.at_level(logging.INFO, logger='astra.voice.choice'):
         _busy_later(room, seconds=300)
@@ -102,30 +112,33 @@ def test_explicit_seconds_still_honoured(room, owner_book, monkeypatch, caplog):
     assert voice.view()['cooldown_until'] == state['cooldown_until']
 
 
-def test_not_busy_later_keeps_the_120s_cooldown(room, owner_book, monkeypatch):
+def test_not_busy_later_keeps_the_120s_cooldown(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     room.publish(humans=[OWNER])
     daily_agenda.step(decision_model('later'), allow_discovery=True)   # no yielded solo turn before it
     assert voice.later_wait() is None
+    left = voice.view()['cooldown_until'] - time.time()
+    assert (895 <= left <= 900) if plain else (118 <= left <= 120)     # PLAIN: 15 min when she gave no seconds
     _cooldown_over(room)
     assert voice.offer() is not None
 
 
-def test_switch_off_is_the_old_behaviour(room, owner_book, monkeypatch, caplog):
+def test_switch_off_is_the_old_behaviour(room, owner_book, monkeypatch, caplog, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '0')
     with caplog.at_level(logging.INFO, logger='astra.voice.choice'):
         _busy_later(room)
     assert NOTE not in caplog.text
     assert voice.later_wait() is None
     state = voice.view()
-    assert 118 <= state['cooldown_until'] - time.time() <= 120
+    left = state['cooldown_until'] - time.time()
+    assert (895 <= left <= 900) if plain else (118 <= left <= 120)
     _cooldown_over(room)
     offered = voice.offer()                 # re-offered after the cooldown, mid-activity
     assert offered is not None
-    assert daily_agenda.owner_invite_waiting() is True
+    assert daily_agenda.owner_invite_waiting() is (not plain)
 
 
-def test_switch_off_ignores_a_wait_left_on_disk(room, owner_book, monkeypatch):
+def test_switch_off_ignores_a_wait_left_on_disk(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     _busy_later(room)
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '0')
@@ -133,7 +146,7 @@ def test_switch_off_ignores_a_wait_left_on_disk(room, owner_book, monkeypatch):
     assert voice.offer() is not None
 
 
-def test_wait_is_capped(room, owner_book, monkeypatch):
+def test_wait_is_capped(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_AFTER_ACTIVITY', '1')
     _busy_later(room)
     _cooldown_over(room)

@@ -94,6 +94,13 @@ _TEXT_EXTS = (".py", ".txt", ".md", ".json", ".cfg", ".ini", ".toml", ".yml",
               ".yaml", ".csv", ".html", ".js", ".css")
 
 
+def _grep_code_first_on() -> bool:
+    """ASTRA_GREP_CODE_FIRST: 1 = GREP searches my tools first, caps lines per file,
+    lists the other matching files, and a glob naming a root folder limits the
+    search to it. Unset or 0 = exactly the old GREP. Read at call time."""
+    return os.environ.get("ASTRA_GREP_CODE_FIRST", "0").strip() == "1"
+
+
 class Coder:
     """High-level coding primitives. All methods return human-readable strings."""
 
@@ -190,6 +197,8 @@ class Coder:
     # ==================================================================== GREP
     def grep(self, pattern: str, glob_filter: str = "*.py", limit: int = 50) -> str:
         """Case-insensitive regex search across my readable surface."""
+        if _grep_code_first_on():
+            return self._grep_code_first(pattern, glob_filter, limit)
         try:
             compiled = re.compile(pattern, re.IGNORECASE)
         except re.error as e:
@@ -212,6 +221,133 @@ class Coder:
         if not hits:
             return f"GREP /{pattern}/ in {glob_filter}: no matches."
         return "\n".join(hits)
+
+    # ASTRA_GREP_CODE_FIRST (17 Oct 2026). Live 16:31: GREP: menger_sponge | *
+    # walked astra_workspace first, 50 hits from my continuity ledger and journal
+    # filled the cap, and astra_tools/fractals.py (hit 179) was never reached.
+    # On: my tools first, at most GREP_PER_FILE lines per file, a short list of
+    # the other matching files, and a glob that names a root folder limits the
+    # search to that folder ("GREP: def | astra_tools" now finds my tool defs).
+    GREP_PER_FILE = 3
+    GREP_ROOT_ORDER = ("astra_tools", "astra_workspace", "astra_archives")
+    GREP_SCAN_BUDGET_S = 8.0
+
+    def _grep_scope(self, glob_filter: str):
+        """(roots, name_glob, sub_glob) for a glob; a leading root folder narrows the roots."""
+        g = (glob_filter or "*.py").strip().replace("\\", "/")
+        while g.startswith("./"):
+            g = g[2:]
+        head, _, rest = g.partition("/")
+        for root in _READ_ROOTS:
+            if root and head.casefold() == root.casefold():
+                rest = rest.strip("/")
+                if not rest:
+                    return (root,), "*", ""
+                if "/" in rest:
+                    return (root,), "", rest
+                return (root,), rest, ""
+        order = [r for r in self.GREP_ROOT_ORDER if r in _READ_ROOTS]
+        order += [r for r in _READ_ROOTS if r not in order]
+        return tuple(order), g, ""
+
+    def _grep_code_first(self, pattern: str, glob_filter: str, limit: int) -> str:
+        try:
+            compiled = re.compile(pattern, re.IGNORECASE)
+        except re.error as e:
+            return f"ERROR: invalid regex '{pattern}': {e}"
+        roots, name_glob, sub_glob = self._grep_scope(glob_filter)
+        forbidden = {name.casefold() for name in _FORBIDDEN_DIRS}
+        ranked = []  # (tier, order, path)
+        n = 0
+        for tier_root, root in enumerate(roots):
+            root_path = os.path.join(self.base, root) if root else self.base
+            if not os.path.isdir(root_path):
+                continue
+            for dirpath, dirnames, filenames in os.walk(root_path):
+                dirnames[:] = [d for d in dirnames if d.casefold() not in forbidden]
+                for fname in filenames:
+                    if fname in _FORBIDDEN_BASENAMES:
+                        continue
+                    if not fname.lower().endswith(_TEXT_EXTS):
+                        continue
+                    path = os.path.join(dirpath, fname)
+                    if sub_glob:
+                        rel_in_root = os.path.relpath(path, root_path).replace("\\", "/")
+                        if not fnmatch.fnmatch(rel_in_root, sub_glob):
+                            continue
+                    elif not fnmatch.fnmatch(fname, name_glob):
+                        continue
+                    if not self._allowed_read_path(path):
+                        continue
+                    # Code first: my tools, then workspace code, then workspace
+                    # notes and data, then archives.
+                    if root == "astra_tools":
+                        tier = 0
+                    elif root == "astra_workspace":
+                        tier = 1 if fname.lower().endswith(".py") else 2
+                    else:
+                        tier = 3 + tier_root
+                    ranked.append((tier, n, path))
+                    n += 1
+        ranked.sort()
+        shown: List[str] = []
+        others: List[Tuple[str, int]] = []
+        total = files = 0
+        stopped = False
+        t0 = time.time()
+        for _tier, _n, path in ranked:
+            if time.time() - t0 > self.GREP_SCAN_BUDGET_S:
+                stopped = True
+                break
+            rel = os.path.relpath(path, self.base)
+            count = 0
+            lines: List[str] = []
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    for lineno, line in enumerate(f, start=1):
+                        if compiled.search(line):
+                            count += 1
+                            if len(lines) < self.GREP_PER_FILE:
+                                lines.append(f"{rel}:{lineno}: {line.rstrip()[:140]}")
+            except Exception:  # noqa: BLE001
+                continue
+            if not count:
+                continue
+            total += count
+            files += 1
+            if len(shown) < limit:
+                room = limit - len(shown)
+                shown.extend(lines[:room])
+                extra = count - min(len(lines), room)
+                if extra > 0:
+                    shown.append(f"  ... +{extra} more in {rel}")
+            else:
+                others.append((rel, count))
+        if not total:
+            if stopped:
+                return (f"GREP /{pattern}/ in {glob_filter}: no matches in the part "
+                        f"scanned (scan stopped after {self.GREP_SCAN_BUDGET_S:.0f} s).")
+            return f"GREP /{pattern}/ in {glob_filter}: no matches."
+        where = ", ".join(roots)
+        head = (f"GREP /{pattern}/ in {glob_filter}: {total} match(es) in {files} file(s) "
+                f"[{where}; my tools first; up to {self.GREP_PER_FILE} lines per file]")
+        out = [head] + shown
+        if others:
+            listed = []
+            size = 0
+            for rel, count in others:
+                item = f"{rel} ({count})"
+                if size + len(item) > 600:
+                    break
+                listed.append(item)
+                size += len(item) + 2
+            more = len(others) - len(listed)
+            out.append("Also matching (not shown): " + ", ".join(listed)
+                       + (f", +{more} more file(s)" if more > 0 else ""))
+        if stopped:
+            out.append(f"(scan stopped after {self.GREP_SCAN_BUDGET_S:.0f} s; narrow the glob, "
+                       "e.g. GREP: <pattern> | astra_tools)")
+        return "\n".join(out)
 
     # ==================================================================== LINT
     def lint(self, target: str) -> str:
@@ -346,6 +482,35 @@ class Coder:
             env["PYTHONPATH"] = os.pathsep.join(roots)
         return env
 
+    def _guarded(self, argv, path, workspace, env):
+        """ASTRA_EXPERIMENT_GUARD (default 1): a workspace script runs behind
+        experiment_guard's fence (no deletes/writes outside paper/ and temp, no
+        processes, no network, secrets out of the environment). 0 = as before."""
+        try:
+            import experiment_guard as _eg  # noqa: PLC0415
+        except Exception as e:  # noqa: BLE001
+            log.warn(f"[GUARD] experiment guard unavailable, refusing to run unguarded: {e}")
+            raise
+        if not (_eg.enabled() and _eg.applies_to(path, workspace)):
+            return argv, env, ""
+        genv = _eg.child_env(env, workspace)
+        if len(argv) >= 3 and argv[1] == "-c":
+            argv = [argv[0], "-c", _eg.PRELUDE + "\n" + argv[2]] + list(argv[3:])
+        else:
+            runner = ("import runpy,sys; sys.argv=sys.argv[1:]; "
+                      "runpy.run_path(sys.argv[0], run_name='__main__')")
+            argv = [argv[0], "-c", _eg.PRELUDE + "\n" + runner] + list(argv[1:])
+        return argv, genv, genv["ASTRA_GUARD_TMP"]
+
+    @staticmethod
+    def _drop_guard_tmp(tmp):
+        if not tmp:
+            return
+        import shutil  # noqa: PLC0415
+        def _report(func, p, exc):
+            log.debug(f"[GUARD] temp cleanup left {p}: {exc[1] if isinstance(exc, tuple) else exc}")
+        shutil.rmtree(tmp, onerror=_report)
+
     def run(self, target: str, args: str = "") -> str:
         """
         Execute target (workspace OR astra_tools .py file) with full capture.
@@ -377,19 +542,22 @@ class Coder:
             log.debug(f"RUN {target}: shares no common path with the "
                       f"workspace (different drive on Windows), so it runs "
                       f"from its own directory instead: {_cpe}")
+        argv, _env, _gtmp = self._guarded(argv, path, workspace, self._child_env(workspace))
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True,
                 input=base64.b64encode(source_bytes).decode("ascii"),
                 timeout=self.cfg.execution.subprocess_timeout,
                 cwd=cwd,
-                env=self._child_env(workspace),
+                env=_env,
             )
         except subprocess.TimeoutExpired:
             return (f"ERROR: RUN '{target}' timed out at "
                     f"{self.cfg.execution.subprocess_timeout}s. Process killed.")
         except Exception as e:  # noqa: BLE001
             return f"ERROR: RUN '{target}' failed to launch: {e}"
+        finally:
+            self._drop_guard_tmp(_gtmp)
 
         duration = time.time() - start
         from experiment_receipts import ExecutionReport, build_execution_receipt
@@ -490,12 +658,13 @@ class Coder:
             log.debug(f"DEBUG {target}: shares no common path with the "
                       f"workspace (different drive on Windows), so the "
                       f"traceback run happens in its own directory: {_dbe}")
+        argv, _env, _gtmp = self._guarded(argv, path, workspace, self._child_env(workspace))
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True,
                 timeout=self.cfg.execution.subprocess_timeout,
                 cwd=cwd,
-                env=self._child_env(workspace),
+                env=_env,
             )
         except subprocess.TimeoutExpired:
             return (f"DEBUG '{target}': process hung past "
@@ -503,6 +672,8 @@ class Coder:
                     f"loop, blocking I/O, or an interactive input() call.")
         except Exception as e:  # noqa: BLE001
             return f"DEBUG '{target}': failed to launch — {e}"
+        finally:
+            self._drop_guard_tmp(_gtmp)
 
         if proc.returncode == 0:
             return f"DEBUG '{target}': clean run, nothing to debug. (rc=0)"

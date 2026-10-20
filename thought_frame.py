@@ -32,6 +32,35 @@ _SECTION_RE = re.compile(
     + r")\s*:\s*"
 )
 
+# ASTRA_FRAME_MD_HEADINGS (default 1; 0 = plain/bold section names only):
+# live 2026-10-14 20:57:56 I wrote `### FINAL COMMAND:` with the RECORD in a
+# fence; no parser saw it, my HYPOTHESIS line became the command and was
+# rewritten into a name-only RECORD on the wrong claim. Markdown headings
+# (## to ######, names in capitals, colon optional) now count as sections.
+# A single '#' and lower-case names never do, so code comments stay code.
+_MD_SECTION_RE = re.compile(
+    r"(?m)^[ \t]*#{2,6}[ \t]*(?:\*\*)?[ \t]*("
+    + "|".join(re.escape(name) for name in _SECTION_NAMES)
+    + r")[ \t]*(?:\*\*)?[ \t]*:?[ \t]*(?=\S|$)"
+)
+
+
+def _md_on() -> bool:
+    import os
+    return os.environ.get("ASTRA_FRAME_MD_HEADINGS", "1") != "0"
+
+
+def _section_matches(text: str):
+    found = list(_SECTION_RE.finditer(text))
+    if not _md_on():
+        return found
+    starts = {m.start() for m in found}
+    for m in _MD_SECTION_RE.finditer(text):
+        if m.start() not in starts and not any(f.start() <= m.start() < f.end() for f in found):
+            found.append(m)
+    return sorted(found, key=lambda m: m.start())
+
+
 _COMMAND_SECTION_KEYS = {"FINAL COMMAND", "MOVE", "COMMAND"}
 _FRAME_START_KEY = "OBSERVATION"
 _FRAME_CONTEXT_KEYS = {
@@ -141,8 +170,21 @@ def _pick_last_legal_command(raw: str) -> str:
         + "|".join(re.escape(name) for name in _SECTION_NAMES)
         + r")\s*\*{0,2}\s*:"
     )
+    tags = list(pattern.finditer(text))
+    if _md_on():
+        md_tag = re.compile(r"(?m)^[ \t]*#{2,6}[ \t]*(?:\*\*)?[ \t]*(?:FINAL\s+COMMAND|MOVE|COMMAND)"
+                            r"[ \t]*(?:\*\*)?[ \t]*:?[ \t]*(.*)$")
+        tags = sorted(tags + list(md_tag.finditer(text)), key=lambda t: t.start())
+
+        class _Hdr:
+            @staticmethod
+            def match(line):
+                return header.match(line) or _MD_SECTION_RE.match(line)
+        header_m = _Hdr
+    else:
+        header_m = header
     last = ""
-    for m in pattern.finditer(text):
+    for m in tags:
         body = (m.group(1) or "").strip()
         # Markdown **Final Command:** leaves a trailing * before payload.
         body = body.lstrip("*").strip()
@@ -165,7 +207,7 @@ def _pick_last_legal_command(raw: str) -> str:
             # the next section.
             scanned = 0
             for ln in text[m.end():].splitlines():
-                if header.match(ln):
+                if header_m.match(ln):
                     break
                 scanned += 1
                 if scanned > 12:
@@ -182,7 +224,7 @@ def _pick_last_legal_command(raw: str) -> str:
 
 def parse_thought_frame(raw: str) -> ThoughtFrame:
     text = raw or ""
-    matches = list(_SECTION_RE.finditer(text))
+    matches = _section_matches(text)
     sections: Dict[str, str] = {}
 
     for index, match in enumerate(matches):

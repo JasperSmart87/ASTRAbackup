@@ -53,6 +53,57 @@ _ART_WALK_SKIP = {".venv", "venv", ".git", "__pycache__", "paper_archive",
                   "Backup", "astra_release"}  # stale drifted forks - never patch-target these
 
 
+# ---------------------------------------------------------------------------
+# Self-edit lifecycle gap fixes (batch 20261015-1708, Jasper 17:31). Both default
+# 0: with ASTRA_LIFECYCLE_PROTECT_BOOT / ASTRA_LIFECYCLE_CHECKED_BOOT unset these
+# return at once and every artificer path writes exactly as before.
+# ---------------------------------------------------------------------------
+def _boot_protect_on() -> bool:
+    e = os.environ.get
+    return e("ASTRA_LIFECYCLE_PROTECT_BOOT", "0") == "1" or (
+        e("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1" and e("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1")
+
+
+def _checked_boot_on() -> bool:
+    return (os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+            and os.environ.get("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1")
+
+
+def _boot_protect_refusal(file_path: str) -> Optional[str]:
+    """Gap fix 1, belt and braces: FORGE / tool PATCH / RESTORE are confined to
+    astra_tools and astra_workspace, so app.py is out of their reach already; this
+    refuses a boot-protected file even if that confinement ever breaks. Fails closed."""
+    if not _boot_protect_on():
+        return None
+    try:
+        import self_edit_lifecycle as _sel_bp  # its ROOT is the project root
+        import importlib.util as _ilu_bp
+        _gp_path = os.path.join(_sel_bp.ROOT, "tools", "guard_pins.py")
+        _spec = _ilu_bp.spec_from_file_location("astra_guard_pins_art", _gp_path)
+        _gp = _ilu_bp.module_from_spec(_spec)
+        _spec.loader.exec_module(_gp)
+        why = _gp.boot_refusal(os.path.abspath(file_path), _sel_bp.ROOT)
+    except Exception as _bpe:  # noqa: BLE001
+        why = f"boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); refusing (fail closed)"
+    if why:
+        log.warning(f"[ARTIFICER] boot-protected write refused: {why}")
+        return f"BLOCKED: {why}. Not written."
+    return None
+
+
+def _checked_rel(file_path: str) -> str:
+    import self_edit_lifecycle as _sel_r
+    rel = os.path.relpath(os.path.abspath(file_path), _sel_r.ROOT).replace("\\", "/")
+    return rel
+
+
+def _expected_disk_sha(text: str) -> str:
+    """sha256 of what _atomic_write_text puts on disk (text mode: os.linesep newlines)."""
+    import hashlib as _hl
+    data = text.replace("\n", os.linesep).encode("utf-8") if os.linesep != "\n" else text.encode("utf-8")
+    return _hl.sha256(data).hexdigest()
+
+
 def _atomic_write_text(path: str, text: str) -> None:
     """Write text to a temp file in the same directory, then atomically replace
     the target via os.replace. Mirrors state._atomic_write_json.
@@ -102,6 +153,7 @@ _SAFE_PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
 
 
 from tool_hygiene import tool_hygiene_errors as _tool_hygiene_errors
+from tool_hygiene import tool_stub_def_error as _tool_stub_def_error
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
@@ -314,16 +366,33 @@ class Artificer:
             # astra_tools/*.py pass the identical gate.
             _g_err = self._guarded_tool_write(tool_path, clean)
             if _g_err:
+                # When open-tools returns an INFORM string that is not a hard
+                # ERROR/BLOCKED, surface it but do not treat as failure — those
+                # paths return None on proceed. A non-None here is a refusal.
                 return _g_err
+            _otn = getattr(self, "_open_tools_note", None)
+            if _otn:
+                self._open_tools_note = None
+            _inform = (f" {_otn}" if _otn else "")
+            # ASTRA_SELF_EDIT_AUTOCOMMIT for astra_tools writes
+            _ac_note = ""
+            try:
+                import self_judgment as _sj_fac
+                rel_tool = ("astra_tools/" + safe_filename.replace("\\", "/")).replace("//", "/")
+                ok_ac, msg_ac = _sj_fac.autocommit([rel_tool], f"FORGE {safe_filename}")
+                if ok_ac:
+                    _ac_note = f" Autocommit: {msg_ac}."
+            except Exception as _face:
+                log.debug(f"[ARTIFICER] forge autocommit skipped: {_face}")
             if dedent_note:
                 archive_note = f" Previous version archived at {archived_prior}." if archived_prior else ""
                 return (f"SUCCESS: Forged permanent tool '{safe_filename}'.{archive_note} "
                         f"NOTE: {dedent_note}. Future FORGEs should not "
                         f"pre-indent body lines — top-level statements must "
-                        f"start at column 0.")
+                        f"start at column 0.{_inform}{_ac_note}")
             archive_note = f" Previous version archived at {archived_prior}." if archived_prior else ""
             return (f"SUCCESS: Forged permanent tool '{safe_filename}'.{archive_note} "
-                    "It is now available.")
+                    f"It is now available.{_inform}{_ac_note}")
         except Exception as e:  # noqa: BLE001
             return f"ERROR: Failed to forge tool. {e}"
 
@@ -2063,7 +2132,13 @@ class Artificer:
         """
         _norm = file_path.replace("\\", "/")
         _is_tool = "/astra_tools/" in _norm and _norm.endswith(".py")
-        if not _is_tool or os.environ.get("ASTRA_TOOL_GATE", "1") != "1":
+        _bp_err = _boot_protect_refusal(file_path)       # gap fix 1 (default off: None)
+        if _bp_err:
+            return _bp_err
+        # gap fix 2 (default off): with checked-boot on an instrument write is always gated,
+        # because only a passed selftest + known-answer check can mark it checked
+        _ck = _is_tool and _checked_boot_on()
+        if not _is_tool or (os.environ.get("ASTRA_TOOL_GATE", "1") != "1" and not _ck):
             _atomic_write_text(file_path, new_content)
             return None
         import ast as _ast_g
@@ -2089,6 +2164,35 @@ class Artificer:
             return ("ERROR: instrument write rejected because the existing "
                     f"tool could not be read ({type(_pve).__name__}); "
                     "the tool is unchanged.")
+        # ASTRA_TOOL_STUB_GUARD: an added/changed def that is a placeholder is
+        # refused before anything is written or selftested (live 00:37).
+        _stub_err = _tool_stub_def_error(new_content, _prev, os.path.basename(file_path))
+        if _stub_err is not None:
+            log.info(f"[ARTIFICER] tool-gate: {_stub_err[:200]}")
+            try:
+                import self_judgment as _sj_stub
+                if _sj_stub.open_tools_on():
+                    _preason = _sj_stub.consume_proceed("tool_gate")
+                    if _preason:
+                        _sj_stub.log_override(
+                            os.path.basename(file_path), _preason, kind="stub_guard")
+                        log.warning(
+                            f"[ARTIFICER] stub-guard INFORM (proceed): {_stub_err[:200]}")
+                        # keep going; note attached after write via known-answer path
+                        self._open_tools_note = (
+                            f"INFORM (stub-guard overridden with reason): {_stub_err}"
+                        )
+                        _stub_err = None
+                    else:
+                        return (
+                            f"{_stub_err}\n"
+                            "To proceed anyway under ASTRA_OPEN_TOOLS: "
+                            "PROCEED: <why this stub is intentional>, then FORGE again."
+                        )
+            except Exception as _sje:
+                log.debug(f"[ARTIFICER] open-tools stub path skipped: {_sje}")
+            if _stub_err is not None:
+                return _stub_err
         if _prev is not None:
             try:
                 _atomic_write_text(file_path + ".prev", _prev)
@@ -2096,14 +2200,37 @@ class Artificer:
                 return ("ERROR: instrument write rejected because its prior "
                         f"version could not be saved ({type(_pve).__name__}); "
                         "the tool is unchanged.")
+        if _ck:
+            # pending marker (and the file's checked baseline) BEFORE the bytes land:
+            # a crash before the checks finish is undone at the next boot
+            try:
+                import self_edit_lifecycle as _sel_ck
+                _cur = None
+                if os.path.exists(file_path):
+                    with open(file_path, "rb") as _cf:
+                        _cur = _cf.read()
+                _sel_ck.before_write(_sel_ck.ROOT, _checked_rel(file_path), _cur,
+                                     _expected_disk_sha(new_content))
+            except Exception as _cke:  # noqa: BLE001
+                log.error(f"[ARTIFICER] checked-boot refused the write: {type(_cke).__name__}: {_cke}")
+                return (f"ERROR: checked-boot could not record this instrument write "
+                        f"({type(_cke).__name__}: {_cke}); not written, the tool is unchanged.")
         _atomic_write_text(file_path, new_content)
         if '__main__' not in new_content:
-            return None                     # no selftest to run -- accept
+            # no selftest to run; ASTRA_TOOL_KNOWN_ANSWER still checks it
+            _ka_only = self._known_answer_gate(file_path, _prev)
+            if _ka_only is None and _ck:
+                _ka_only = self._checked_mark_or_undo(file_path, _prev)
+            return _ka_only
         try:
-            _r = subprocess.run(
-                [sys.executable, file_path], capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=60,
-                cwd=os.path.dirname(os.path.dirname(file_path)))
+            # ASTRA_TEST_ISOLATION (default 1; 0 = cwd at the repo root as before):
+            # the selftest runs in a temp folder with a temp log, so a selftest
+            # that saves to a relative path cannot write into her tree.
+            import selftest_isolation as _sti
+            with _sti.selftest_env(os.path.dirname(os.path.dirname(file_path))) as _sti_kw:
+                _r = subprocess.run(
+                    [sys.executable, file_path], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=60, **_sti_kw)
         except (subprocess.TimeoutExpired, Exception) as _ge:  # noqa: BLE001
             # The selftest is the gate. "Could not run the selftest" is not
             # "the selftest passed": accepting the write here installed an
@@ -2159,9 +2286,127 @@ class Artificer:
                     f"the previous working version has been RESTORED. A tool "
                     f"that fails its selftest would lie to every future "
                     f"experiment. Selftest output:\n{_tail}")
+        _ka_err = self._known_answer_gate(file_path, _prev)
+        if _ka_err is not None:
+            return _ka_err
+        if _ck:
+            _ck_err = self._checked_mark_or_undo(file_path, _prev)
+            if _ck_err is not None:
+                return _ck_err
         log.info(f"[ARTIFICER] tool-gate: {os.path.basename(file_path)} "
                  f"selftest passed -- instrument write accepted.")
         return None
+
+    def _checked_mark_or_undo(self, file_path: str, prev):
+        """Gap fix 2: the selftest and the hard known-answer check passed, so the bytes
+        now on disk become the instrument's checked version. If that record cannot be
+        written the write is undone (previous version back, or the new file removed):
+        an instrument that is not marked checked must not stay loaded."""
+        try:
+            import self_edit_lifecycle as _sel_mk
+            with open(file_path, "rb") as _mf:
+                _data = _mf.read()
+            _sel_mk.mark_checked(_sel_mk.ROOT, _checked_rel(file_path), _data,
+                                 origin="artificer tool-gate (selftest + known answers)")
+            return None
+        except Exception as _mke:  # noqa: BLE001
+            log.error(f"[ARTIFICER] checked-boot could not mark {os.path.basename(file_path)} "
+                      f"checked ({type(_mke).__name__}: {_mke}); undoing the write")
+            if prev is not None:
+                _atomic_write_text(file_path, prev)
+            else:
+                os.remove(file_path)
+            return (f"ERROR: the instrument {os.path.basename(file_path)} passed its checks but could "
+                    f"not be marked checked ({type(_mke).__name__}: {_mke}); the write was undone.")
+
+    def _known_answer_gate(self, file_path: str, prev):
+        """ASTRA_TOOL_KNOWN_ANSWER (default 1; 0 = no known-answer check).
+
+        Live 03:38: a box_count_dimension returning -0.3 for any input passed
+        the selftest. Each added/changed def is now run on inputs whose answer
+        is known (tool_known_answer.py). On refusal the previous version is
+        restored (a new tool is removed) exactly as for a failed selftest.
+
+        ASTRA_OPEN_TOOLS (with ASTRA_SELF_JUDGMENT): the finding is always
+        reported to her. With a logged PROCEED reason she may keep the write;
+        without one the old restore/refuse path runs.
+        """
+        import tool_known_answer as _tka
+        # ASTRA_SELF_EDIT_LIFECYCLE (batch 20261015-1708, default 0 = exactly as
+        # before): with the self-edit lifecycle on, the known-answer check is
+        # HARD for instruments -- it runs even with ASTRA_TOOL_KNOWN_ANSWER=0 and
+        # no PROCEED / ASTRA_OPEN_TOOLS reason keeps a refused instrument.
+        _lc_hard = os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+        if _lc_hard:
+            try:
+                import self_edit_lifecycle as _lc_ka
+                err, notes = _lc_ka.known_answer_hard(file_path, prev)
+            except Exception as _lcke:  # noqa: BLE001
+                err, notes = (f"ERROR: the hard known-answer check for "
+                              f"{os.path.basename(file_path)} is unavailable "
+                              f"({type(_lcke).__name__}: {_lcke}); the instrument is "
+                              f"unverified, so the write is refused."), []
+                log.error(f"[ARTIFICER] {err}")
+        else:
+            err, notes = _tka.check(file_path, prev)
+        for _n in notes:
+            log.info(f"[ARTIFICER] tool-gate known-answer: {_n[:300]}")
+        # Keep any prior open-tools note (e.g. stub-guard proceed) on self so
+        # forge_tool can append it to SUCCESS; never return a NOTE string here —
+        # non-None from this gate is treated as a hard refusal by forge_tool.
+        if err is None:
+            return None
+        # Always surface the finding.
+        try:
+            import self_judgment as _sj_ka
+            if _sj_ka.open_tools_on() and not _lc_hard:
+                _preason = _sj_ka.consume_proceed("tool_gate")
+                if _preason:
+                    _sj_ka.log_override(
+                        os.path.basename(file_path), _preason, kind="known_answer")
+                    log.warning(
+                        f"[ARTIFICER] known-answer INFORM (proceed): {err[:300]}")
+                    note = (
+                        f"INFORM (known-answer overridden with reason "
+                        f"{_preason!r}): {err}"
+                    )
+                    prior = getattr(self, "_open_tools_note", None)
+                    if prior:
+                        note = prior + " | " + note
+                    self._open_tools_note = note
+                    return None  # allow write; forge_tool appends the note
+                # No proceed reason: restore then refuse, naming the finding.
+                if prev is not None:
+                    _atomic_write_text(file_path, prev)
+                else:
+                    try:
+                        os.remove(file_path)
+                    except OSError as _dle:
+                        log.warning(
+                            f"[ARTIFICER] tool-gate could not delete "
+                            f"{os.path.basename(file_path)} after known-answer "
+                            f"inform-refuse: {_dle}")
+                return (
+                    f"{err}\n"
+                    "To proceed anyway under ASTRA_OPEN_TOOLS: "
+                    "PROCEED: <why this instrument is still right>, then FORGE again. "
+                    "The previous version has been restored (or the new file removed)."
+                )
+        except Exception as _kaje:
+            log.debug(f"[ARTIFICER] open-tools known-answer path skipped: {_kaje}")
+        if prev is not None:
+            _atomic_write_text(file_path, prev)
+        else:
+            try:
+                os.remove(file_path)
+            except OSError as _dle:
+                log.warning(f"[ARTIFICER] tool-gate could not delete "
+                            f"{os.path.basename(file_path)} after it failed the "
+                            f"known-answer check -- it is still on disk: {_dle}")
+        log.warning(f"[ARTIFICER] tool-gate: {os.path.basename(file_path)} REJECTED "
+                    f"by known-answer check: {err[:300]}")
+        return err
+
 
     def _exp_name_fallback(self, filename):
         """Run 67 (live 2026-07-20 23:43-23:44): I Patch an experiment by

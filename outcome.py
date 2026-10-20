@@ -81,6 +81,33 @@ def _status_receipt(text: str) -> Optional[bool]:
     return None
 
 
+def _grep_code_first_on() -> bool:
+    """ASTRA_GREP_CODE_FIRST: 1 = GREP outcomes come from whether matches were
+    found. Unset or 0 = exactly the old labels. Read at call time."""
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_GREP_CODE_FIRST", "0").strip() == "1"
+
+
+_GREP_HIT = re.compile(r"^[^\s:][^\r\n]*?:\d+: ")
+_GREP_HEAD = re.compile(r"^GREP /.*/ in .*: \d+ match\(es\) in \d+ file\(s\)")
+_GREP_NONE = re.compile(r"^GREP /.*/ in .*: no matches")
+
+
+def _grep_outcome(text: str) -> Optional[str]:
+    """'matches', 'none', or None (not a plain grep result: an error, or anything else)."""
+    body = str(text or "").strip()
+    if body.startswith("Grep Result:"):
+        body = body[len("Grep Result:"):].strip()
+    if not body or body.upper().startswith("ERROR"):
+        return None
+    first = body.splitlines()[0]
+    if _GREP_NONE.match(first):
+        return "none"
+    if _GREP_HEAD.match(first) or _GREP_HIT.match(first):
+        return "matches"
+    return None
+
+
 def execution_completed(result: str) -> bool:
     """Admit only a final classified or anchored native completion receipt."""
     text = str(result or "")
@@ -126,6 +153,17 @@ def classify_outcome(
         return out("PREFLIGHT_ABORTED", False, text)
     if upper.startswith("ABORTED BY VERIFICATION"):
         return out("VERIFICATION_ABORTED", False, text)
+    if verb == "GREP" and _grep_code_first_on():
+        # ASTRA_GREP_CODE_FIRST: a search is judged by whether it found matches,
+        # never by words ("failed", "Traceback", "timeout") inside matched lines.
+        # Live 16:31: one journal line containing "failed" stamped a 224-match
+        # search COMMAND_FAILED. A real tool error still fails below.
+        _g = _grep_outcome(text)
+        if _g == "matches":
+            # FILE_READ: the label READ success and the oracle's GREP happy path use.
+            return out("FILE_READ", True, text)
+        if _g == "none":
+            return out("GREP_NO_MATCHES", False, text)
     if upper.startswith("EXPERIMENT DOWNGRADED:"):
         return out("LIMITATION_RECORDED", True, text)
     if "NO MODULE NAMED" in upper:
@@ -261,6 +299,34 @@ def classify_outcome(
     return out("OBSERVED", False, text, outcome_unknown=receipt is None)
 
 
+def unstick_on() -> bool:
+    """ASTRA_OBLIGATION_UNSTICK: 1 enables the C1-loop fix (status re-checks
+    are not progress, a nudge after repeated checks, stuck claims park, the
+    RECORD hint names repeated metrics). Unset or 0 = exact old behaviour."""
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_OBLIGATION_UNSTICK", "0") == "1"
+
+
+def unstick_v2_on() -> bool:
+    """ASTRA_OBLIGATION_UNSTICK_V2: 1 (together with ASTRA_OBLIGATION_UNSTICK=1)
+    turns on the v2 corrections: the re-check label reads the real dict-shaped
+    history, stuck cycles are counted for the claim the arbiter shows me, and
+    the status nudge names that claim's next move and logs that it was shown.
+    Unset or 0 = exactly the v1 behaviour."""
+    import os  # noqa: PLC0415
+    return (unstick_on()
+            and os.environ.get("ASTRA_OBLIGATION_UNSTICK_V2", "0") == "1")
+
+
+def prior_label(item) -> str:
+    """Label of one prior outcome. dream.py passes goal_stack recent_outcomes,
+    which are dicts ({"label": ...}); ledger events carry "outcome". Outcome
+    objects carry .label."""
+    if isinstance(item, dict):
+        return str(item.get("label") or item.get("outcome") or "")
+    return str(getattr(item, "label", "") or "")
+
+
 def format_outcome_for_prompt(outcome: Optional[Outcome]) -> str:
     if outcome is None:
         return "(no classified outcome yet)"
@@ -288,6 +354,31 @@ def classify_outcome_with_context(
     Backward-compatible: callers that don't have prior_outcomes can pass [].
     """
     base = classify_outcome(command, result, old_step=old_step, new_step=new_step)
+    # ASTRA_OBLIGATION_UNSTICK (C1 loop, 2026-10-16; default 0 = exact old
+    # behaviour). Live 16 Oct: 107 of ~190 research steps were CONTINUITY:
+    # status, in streaks of up to 23, and every one was graded success, so the
+    # critic paid the habit (expected 0.69, actual 1.00, advantage +0.31).
+    # Looking once is honest; looking again when nothing has happened since
+    # is not progress, so a status check straight after another status check
+    # is labelled CONTINUITY_RECHECKED (not-success; step unchanged).
+    # v1 read getattr(prior, "label") but the priors are goal_stack dicts, so
+    # it never fired live (14:24-14:52: 11 checks, all CONTINUITY_REPORTED).
+    # ASTRA_OBLIGATION_UNSTICK_V2=1 reads dicts and objects alike.
+    if (base.label == "CONTINUITY_REPORTED" and unstick_on()
+            and prior_outcomes
+            and (prior_label(prior_outcomes[-1]) if unstick_v2_on()
+                 else getattr(prior_outcomes[-1], "label", "")) in
+            ("CONTINUITY_REPORTED", "CONTINUITY_RECHECKED")):
+        return Outcome(
+            label="CONTINUITY_RECHECKED",
+            success=False,
+            command_verb=base.command_verb,
+            summary=_short("Status checked again with nothing done since the "
+                           "last check; the obligation is unchanged. This is "
+                           "not progress. " + str(base.summary or "")),
+            step_advanced=False,
+            flags=base.flags,
+        )
     window = list(prior_outcomes or []) + [base]
     bug_class = detect_code_bug_pattern(window)
     if bug_class is None:

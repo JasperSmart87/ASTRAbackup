@@ -37,6 +37,11 @@ def room(tmp_path, monkeypatch):
     monkeypatch.setenv('ASTRA_DISCORD_VOICE', '1')
     monkeypatch.setenv('ASTRA_VOICE_AUTONOMY', '1')
     monkeypatch.setenv('ASTRA_VOICE_ROOM', 'voice chat')
+    # ASTRA_VOICE_INVITE_PLAIN / _SELF_STATE (2026-10-19): pinned off here so every test built on this
+    # fixture checks the behaviour it names whatever her own environment has; tests that cover the
+    # switches set them themselves (test_voice_invite_plain, and the plain-parametrized voice tests).
+    monkeypatch.delenv('ASTRA_VOICE_INVITE_PLAIN', raising=False)
+    monkeypatch.delenv('ASTRA_VOICE_INVITE_SELF_STATE', raising=False)
     monkeypatch.setattr(waking_mind, 'is_asleep', lambda: False)
     import interests, intentions, episodes, predictions, workspace, resources, recovery_memory
     import strategy_runtime, watch_memory, watch_narrative

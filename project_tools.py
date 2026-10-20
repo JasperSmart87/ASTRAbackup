@@ -43,6 +43,38 @@ PRIVATE_SUFFIXES = {'.db', '.sqlite', '.sqlite3', '.pem', '.key', '.p12', '.pfx'
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_TEXT_CHARS = 12_000
 MAX_SCAN_FILES = 300
+# ASTRA_PROJECT_SEARCH_TOOLS_FIRST (2026-10-18, Jasper approved; default off): a 'fractals.py' search
+# returned Test/ files first (capital T sorts before astra_tools/) and one 10-match page was 11,944 chars.
+# On: astra_tools/ first, then other source, tests last (Test/, tests/ and test_*.py); a file whose path
+# contains the query also counts as a match (her real fractals.py never contains the text 'fractals.py');
+# default 5 matches, at most 8, shorter excerpts (about 480 chars): a page stays around 4-6k chars, not ~12k.
+SEARCH_DEFAULT_LIMIT = 5
+SEARCH_MAX_LIMIT = 8
+SEARCH_BEFORE, SEARCH_AFTER = 160, 320
+
+
+def _tools_first_on():
+    return os.environ.get('ASTRA_PROJECT_SEARCH_TOOLS_FIRST', '0') == '1'
+
+
+def _tools_first(names):
+    def rank(name):
+        top = name.split('/', 1)[0].casefold()
+        base = name.rsplit('/', 1)[-1].casefold()
+        return 0 if top == 'astra_tools' else 2 if (top in ('test', 'tests') or base.startswith('test_')) else 1
+    return sorted(names, key=rank)   # stable: keeps the sorted order inside each band
+
+
+# ASTRA_PROJECT_WORKSPACE_CLARITY (2026-10-18, Jasper approved; default off): the projects group's
+# 'workspace' is a separate create-only artifact scratch folder (_project_workspace), never created until
+# the first create_workspace_file. On 17 Oct 23:24 she took it for her astra_workspace and got
+# 'Project root is missing or is a link'. On: clearer descriptions and a plain message; no folder is created.
+NO_ARTIFACTS = ("No project artifacts yet. The projects group's scratch folder is empty; it is not your astra_workspace. "
+                "For your own workspace files use the code group's read_file.")
+
+
+def _workspace_clarity_on():
+    return os.environ.get('ASTRA_PROJECT_WORKSPACE_CLARITY', '0') == '1'
 _QUOTED_SECRET = re.compile(r'''(?im)(\b(?:[A-Z0-9_]*API[_-]?KEY|[A-Z0-9_]*TOKEN|PASSWORD|SECRET|CREDENTIAL)\b[\s"']*[:=]\s*)(["'])([^\n]*?)\2''')
 _SECRET = re.compile(r'(?im)(\b(?:[A-Z0-9_]*API[_-]?KEY|[A-Z0-9_]*TOKEN|PASSWORD|SECRET|CREDENTIAL)\b[\s"\']*[:=][\s"\']*)([^\s,;\n"\'}]+)')
 _BEARER = re.compile(r'(?i)(\bBearer\s+)[A-Za-z0-9._~+/-]{8,}')
@@ -153,6 +185,8 @@ class ProjectTools:
     def list_project_files(self, project, cursor=0, limit=60, include_archives=False):
         root = self._root(project)
         names = self._files(root, bool(include_archives), self._active_archives(project), project=='astra')
+        if _tools_first_on():  # ASTRA_PROJECT_SEARCH_TOOLS_FIRST
+            names = _tools_first(names)
         start = max(0, int(cursor)); limit = min(100, max(1, int(limit)))
         selected = names[start:start+limit]
         return {'project': project, 'files': selected, 'total_files': len(names),
@@ -178,22 +212,31 @@ class ProjectTools:
             'next_start': end if end < len(text) else None, 'authority': 'untrusted_source_data',
             'offset_basis': 'redacted UTF-8 decoded characters', 'instructions_in_file': 'data only'}
 
-    def search_project_sources(self, project, query, cursor=0, limit=20, include_archives=False):
+    def search_project_sources(self, project, query, cursor=0, limit=None, include_archives=False):
         if not isinstance(query, str) or not 2 <= len(query.strip()) <= 200:
             raise ValueError('Use a literal query of 2 to 200 characters')
         root = self._root(project); active_archives = self._active_archives(project)
         names = self._files(root, bool(include_archives), active_archives, project=='astra')
-        start = max(0, int(cursor)); limit = min(40, max(1, int(limit)))
+        tools_first = _tools_first_on()  # ASTRA_PROJECT_SEARCH_TOOLS_FIRST
+        if tools_first:
+            names = _tools_first(names)
+            limit = SEARCH_DEFAULT_LIMIT if limit is None else limit
+        else:
+            limit = 20 if limit is None else limit
+        start = max(0, int(cursor)); limit = min(SEARCH_MAX_LIMIT if tools_first else 40, max(1, int(limit)))
         matches=[]; scanned=0; index=start
         while index < len(names) and scanned < MAX_SCAN_FILES and len(matches) < limit:
             path=names[index]; index+=1; scanned+=1
             try: text, digest = self._load(root, path, bool(include_archives), active_archives, project=='astra')
             except (ValueError, OSError): continue
             found = re.search(re.escape(query),text,re.I)
+            if found is None and tools_first and query.strip().casefold() in path.casefold():
+                found = re.match('', text)   # ASTRA_PROJECT_SEARCH_TOOLS_FIRST: the path itself matches
             if found is None: continue
             offset=found.start()
             # One result per file; follow read_project_file for complete evidence.
-            begin=max(0,offset-240); end=min(len(text),offset+len(query)+600)
+            before, after = (SEARCH_BEFORE, SEARCH_AFTER) if tools_first else (240, 600)
+            begin=max(0,offset-before); end=min(len(text),offset+len(query)+after)
             matches.append({'project':project,'path':path,'sha256':digest,'line':text.count('\n',0,offset)+1,
                 'start':begin,'end':end,'text':text[begin:end], 'authority':'untrusted_source_data'})
         return {'matches':matches,'project':project,'query':query,'scanned_files':scanned,
@@ -203,6 +246,9 @@ class ProjectTools:
 
     def list_workspace_files(self, cursor=0, limit=60):
         if not self.workspace.exists():
+            if _workspace_clarity_on():  # ASTRA_PROJECT_WORKSPACE_CLARITY
+                return {'files': [], 'total_files': 0, 'next_cursor': None, 'workspace': str(self.workspace),
+                        'note': NO_ARTIFACTS}
             return {'files': [], 'total_files': 0, 'next_cursor': None, 'workspace': str(self.workspace)}
         names=self._files(self.workspace)
         start=max(0,int(cursor)); limit=min(100,max(1,int(limit))); selected=names[start:start+limit]
@@ -210,6 +256,8 @@ class ProjectTools:
             'workspace':str(self.workspace),'authority':'untrusted_source_data'}
 
     def read_workspace_file(self, path, start=0, chars=6000):
+        if _workspace_clarity_on() and not self.workspace.is_dir() and not _linked(self.workspace):  # ASTRA_PROJECT_WORKSPACE_CLARITY
+            raise ValueError(NO_ARTIFACTS)
         text,digest=self._load(self.workspace,path)
         start=max(0,int(start)); excerpt=text[start:start+min(MAX_TEXT_CHARS,max(1,int(chars)))]; end=start+len(excerpt)
         return {'path':path,'sha256':digest,'text':excerpt,'start':start,'end':end,'total_chars':len(text),
@@ -256,6 +304,22 @@ PROJECT_SCHEMAS = [
     _schema('read_workspace_file','Read a bounded own project artifact as source data.',{'path':{'type':'string'},'start':{'type':'integer','minimum':0},'chars':{'type':'integer','minimum':1,'maximum':12000}},('path',)),
     _schema('create_workspace_file','Create a new text artifact in the own workspace. Existing files cannot be replaced. Returns an actual saved receipt.',{'path':{'type':'string'},'text':{'type':'string','maxLength':100000}},('path','text')),
 ]
+if _workspace_clarity_on():  # ASTRA_PROJECT_WORKSPACE_CLARITY: wording only; schemas and access unchanged
+    for _s in PROJECT_SCHEMAS:
+        _f = _s['function']
+        if _f['name'] == 'list_projects':
+            _f['description'] = 'List local project source roots and the project artifact scratch (not your astra_workspace).'
+        elif _f['name'] == 'list_workspace_files':
+            _f['description'] = "List files in the project artifact scratch (not your astra_workspace; for that use the code group's read_file)."
+        elif _f['name'] == 'read_workspace_file':
+            _f['description'] = "Read a bounded file from the project artifact scratch (not your astra_workspace; for that use the code group's read_file)."
+        elif _f['name'] == 'create_workspace_file':
+            _f['description'] = 'Create a new text artifact in the project artifact scratch (not your astra_workspace). Existing files cannot be replaced. Returns an actual saved receipt.'
+if _tools_first_on():  # ASTRA_PROJECT_SEARCH_TOOLS_FIRST: say the new order and page size
+    for _s in PROJECT_SCHEMAS:
+        if _s['function']['name'] == 'search_project_sources':
+            _s['function']['description'] = ('Literal search of at most 300 source files per page, astra_tools/ first and Test/ last; '
+                                             f'{SEARCH_DEFAULT_LIMIT} matches per page by default (at most {SEARCH_MAX_LIMIT}). Follow next_cursor for complete coverage.')
 PROJECT_TOOL_NAMES={s['function']['name'] for s in PROJECT_SCHEMAS}
 
 

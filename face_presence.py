@@ -88,9 +88,16 @@ def poll(frame, now=None):
         log.info(f"[FACES] camera presence: {names or 'no face identified'}")
         _last_names = names
     note_names(names, now)
-    return link({'names': names, 'looking': any(looking for name, looking in faces),
+    _cam_ok = frame is not None and os.environ.get('ASTRA_FACES','1') != '0'
+    _rec = link({'names': names, 'looking': any(looking for name, looking in faces),
                  'looking_names': [name for name, looking in faces if looking], 'at': now},
-                camera_ok=frame is not None and os.environ.get('ASTRA_FACES','1') != '0')
+                camera_ok=_cam_ok)
+    try:  # ASTRA_CAMERA_LOG: who/how many/looking, no images
+        import percept_log as _pl
+        _pl.note_camera(_rec, camera_ok=_cam_ok)
+    except Exception as _ple:  # noqa: BLE001
+        log.debug(f'camera percept not written: {_ple}')
+    return _rec
 
 
 def note_names(names, at):

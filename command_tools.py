@@ -55,6 +55,11 @@ _SPECS: Dict[str, List[_P]] = {
                      ("sketch", True, "handler sketch")],
     "RESTORE": [("source", True, "archive source"),
                 ("target", False, "restore target")],
+    "NOTEBOOK": [("state", True, "trying | ruled out | done"),
+             ("text", True, "what I am trying / ruled out, or n:<id> for done"),
+             ("why", False, "why it is ruled out")],
+    "ASK_JASPER": [("question", True, "one short clear question for Jasper, or --resolved q:<id> / --list"),
+            ("blocked_on", False, "what only he can provide (library, file, access)")],
 }
 # everything else in KNOWN_VERBS takes a single payload
 _SINGLE_DESC: Dict[str, str] = {

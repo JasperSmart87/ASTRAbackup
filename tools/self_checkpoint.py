@@ -65,6 +65,52 @@ EVAL_TOOL = Path("tools/self_eval.py")
 PROJECT   = Path(".")
 SNAP_DIR  = Path("tools/.snapshots")   # fallback when git unavailable
 HISTORY_FILE = Path("tools/self_mod_history.json")  # append-only log of successful self-modifications
+
+
+# ---------------------------------------------------------------------------
+# Self-edit lifecycle (batch 20261015-1708, Jasper). ASTRA_SELF_EDIT_LIFECYCLE
+# defaults to 0: _lifecycle() returns None and every hook below is skipped, so
+# this file behaves exactly as before. When the switch is on and the module
+# cannot load, the write gate fails CLOSED (refuses) and the others say so loudly.
+# ---------------------------------------------------------------------------
+_LIFECYCLE_PROTECTED = frozenset({
+    "self_edit_lifecycle.py", "tools/self_edit_watchdog.py",
+    "self_model.py", "self_edit_classifier.py",
+})
+
+
+def _boot_protect_env() -> bool:
+    """Gap fix 1: ASTRA_LIFECYCLE_PROTECT_BOOT=1, or ASTRA_LIFECYCLE_CHECKED_BOOT=1 with the
+    lifecycle master. Both default 0 = this file behaves exactly as before."""
+    e = os.environ.get
+    return e("ASTRA_LIFECYCLE_PROTECT_BOOT", "0") == "1" or (
+        e("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1" and e("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1")
+
+
+def _boot_refusal(root: Path, target: str) -> str:
+    """'' or why target (app.py, the lifecycle's boot wiring or its checked store) is refused.
+    Checked here directly, so it holds even with ASTRA_BOUNDARY_GRADER_PINNED=0. Fails closed."""
+    if not _boot_protect_env():
+        return ""
+    try:
+        import importlib.util as _ilu_bp
+        _gp_path = Path(root) / "tools" / "guard_pins.py"
+        _spec = _ilu_bp.spec_from_file_location("astra_guard_pins_boot", str(_gp_path))
+        _gp = _ilu_bp.module_from_spec(_spec)
+        _spec.loader.exec_module(_gp)
+        return _gp.boot_refusal(target, Path(root))
+    except Exception as _bpe:  # noqa: BLE001
+        return f"boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); refusing (fail closed)"
+
+
+def _lifecycle():
+    if os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") != "1":
+        return None
+    _root_lc = str(Path(__file__).resolve().parent.parent)
+    if _root_lc not in sys.path:
+        sys.path.insert(0, _root_lc)
+    import self_edit_lifecycle as _lc_mod
+    return _lc_mod
 WHITELIST_REQ = Path("tools/whitelist_requests.txt")  # expansion audit log (auto-grants + held items)
 APPROVED_WL   = Path("tools/approved_whitelist.json")   # dynamic whitelist read by dream_exec every SELF_IMPROVE
 # Policy change -- Jasper, 2026-07-08 (Cowork session): trust-milestone expansions
@@ -174,6 +220,12 @@ def _record_edit_ledger(*, accepted: bool, status: str, snap: dict,
         )
     except Exception as _e:
         print(f"[checkpoint] edit_ledger skipped: {_e}")
+    try:
+        _lc = _lifecycle()
+        if _lc is not None:
+            _lc.on_post_outcome(bool(accepted), status, snap, float(pre_score), float(post_score))
+    except Exception as _lce:  # noqa: BLE001
+        print(f"[checkpoint] LIFECYCLE ERROR: post outcome not recorded ({type(_lce).__name__}: {_lce})")
 
 
 def _compute_trust_level() -> tuple:
@@ -527,15 +579,50 @@ def _atomic_write(path: Path, text: str) -> None:
 # ---------------------------------------------------------------------------
 
 def _source_path(target: str, root: Path | None = None) -> tuple[str, Path]:
-    """One existing Python source target; never a record or traversal path."""
+    """One existing Python source target; never a record or traversal path.
+
+    ASTRA_SELF_JUDGMENT=1 widens the allowed set to any .py under the project
+    tree (still no .git/.venv, still no symlink escape). Boundaries for
+    run_astra.bat / thermal / discord / data / secrets are enforced in
+    self_judgment.boundary_check before SELF_IMPROVE snapshots a target.
+    ASTRA_SELF_JUDGMENT=0 keeps the old tools|astra_v4|astra_tools|root-.py rule.
+    """
     root = Path(root or PROJECT).resolve()
-    target = str(target or "").replace("\\", "/").strip()
+    target = str(target or "").replace(chr(92), "/").strip()
     parts = target.split("/")
     if (not target or Path(target).is_absolute() or ":" in target
             or any(p in ("", ".", "..") for p in parts)
-            or not target.endswith(".py")
-            or (len(parts) > 1 and parts[0] not in ("tools", "astra_v4", "astra_tools"))):
+            or not target.endswith(".py")):
         raise ValueError("checkpoint requires one project-relative Python source target")
+    _wide = False
+    try:
+        import os as _os_sj
+        import sys as _sys_sj
+        _root_sj = str(Path(__file__).resolve().parent.parent)
+        if _root_sj not in _sys_sj.path:
+            _sys_sj.path.insert(0, _root_sj)
+        import self_judgment as _sj_sp
+        _wide = _sj_sp.judgment_on()
+    except Exception:
+        try:
+            _wide = _os_sj.environ.get("ASTRA_SELF_JUDGMENT", "1") != "0"
+        except Exception:
+            _wide = False
+    if not _wide:
+        if len(parts) > 1 and parts[0] not in ("tools", "astra_v4", "astra_tools"):
+            raise ValueError("checkpoint requires one project-relative Python source target")
+    else:
+        if any(p in (".git", ".venv", "venv", "myenv") for p in parts):
+            raise ValueError("checkpoint refuses .git/.venv targets")
+        try:
+            import self_judgment as _sj_b
+            ok_b, why_b = _sj_b.boundary_check(target)
+            if not ok_b:
+                raise ValueError(why_b)
+        except ValueError:
+            raise
+        except Exception:
+            pass
     path = root.joinpath(*parts)
     if any(p.is_symlink() for p in (path, *path.parents) if p != root.parent):
         raise ValueError("symlink source targets are not checkpoint-owned")
@@ -568,6 +655,10 @@ def _capture_source(target: str, use_git: bool) -> dict:
         rc, _ = _git("--literal-pathspecs", "diff", "--cached", "--quiet", "--", target)
         if rc != 0:
             raise ValueError("target already has a staged edit; preserve the user's index")
+    if _boot_protect_env():
+        _bp_why = _boot_refusal(PROJECT.resolve(), target)
+        if _bp_why:
+            raise ValueError(f"boot-protected: {_bp_why}")
     data = path.read_bytes()
     digest = _bytes_sha(data)
     source = {"version": 1, "target": target, "before_sha256": digest,
@@ -629,7 +720,49 @@ def apply_source_patch(root: str | Path, target: str, text: str, expected_sha256
     current_sha = _bytes_sha(path.read_bytes())
     if current_sha != expected_sha256:
         raise ValueError("source changed after PATCH read; refusing overwrite")
+    # Grain batch (ASTRA_BOUNDARY_GRADER_PINNED): the one source writer
+    # refuses a new file text that is deny-listed or changes a pinned guard
+    # section. Fails closed when the guard cannot be loaded.
+    if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0":
+        try:
+            _root_g = str(root)
+            if _root_g not in sys.path:
+                sys.path.insert(0, _root_g)
+            import self_judgment as _sj_g
+            _why_g = _sj_g.guard_refusal(normalized, text)
+        except Exception as _ge:  # noqa: BLE001
+            _why_g = f"guard check unavailable ({type(_ge).__name__}: {_ge}); fail closed"
+        if _why_g:
+            raise ValueError(f"guard: {_why_g}")
+    # Gap fix 1 (ASTRA_LIFECYCLE_PROTECT_BOOT, default 0 = skipped): app.py and the
+    # lifecycle's boot wiring / checked store, independent of the grader switch.
+    if _boot_protect_env():
+        _bp_why = _boot_refusal(root, normalized)
+        if _bp_why:
+            raise ValueError(f"boot-protected: {_bp_why}")
+    # Self-edit lifecycle gate (ASTRA_SELF_EDIT_LIFECYCLE, default 0 = skipped):
+    # breaker, my self-review and the smoke gate run BEFORE the write. Fails closed.
+    _lc_mod = None
+    if os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1":
+        if normalized in _LIFECYCLE_PROTECTED:
+            raise ValueError(f"lifecycle: {normalized} is part of the self-edit lifecycle; never self-editable")
+        try:
+            _lc_mod = _lifecycle()
+            _lc_ok, _lc_why = _lc_mod.gate_patch(str(root), normalized, text, snap, path.read_bytes())
+        except Exception as _lce:  # noqa: BLE001
+            _lc_ok, _lc_why = False, f"lifecycle gate unavailable ({type(_lce).__name__}: {_lce}); fail closed"
+        if not _lc_ok:
+            raise ValueError(f"lifecycle: {_lc_why}")
     data = text.encode("utf-8")
+    # Gap fix 2 (ASTRA_LIFECYCLE_CHECKED_BOOT, default 0 = skipped): baseline + pending
+    # marker before the bytes land; refuses (nothing written) if the store can't be written
+    # or the file on disk is not a trusted checked version.
+    _checked = _lc_mod is not None and os.environ.get("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1"
+    if _checked:
+        try:
+            _lc_mod.before_write(str(root), normalized, path.read_bytes(), _bytes_sha(data))
+        except Exception as _cbe:  # noqa: BLE001
+            raise ValueError(f"lifecycle: {_cbe}")
     source = snap["source_snapshot"]
     source["previous_owned_sha256"] = current_sha
     source["owned_sha256"] = _bytes_sha(data)
@@ -638,9 +771,29 @@ def apply_source_patch(root: str | Path, target: str, text: str, expected_sha256
     if _bytes_sha(path.read_bytes()) != current_sha:
         raise ValueError("source changed during PATCH preparation; refusing overwrite")
     _write_source_bytes(path, data)
+    if _checked:
+        # marked checked while the snapshot still owns both hashes, so a crash on either
+        # side of this line leaves a session --rollback can still own
+        try:
+            _lc_mod.note_applied(snap, _session_preimage(source), _bytes_sha(data),
+                                 new_bytes=data, root=str(root))
+        except Exception as _lce:  # noqa: BLE001
+            print(f"[checkpoint] LIFECYCLE ERROR: applied edit not recorded ({type(_lce).__name__}: {_lce})"
+                  " -- NOT marked checked; the next boot reverts it")
     source.pop("previous_owned_sha256", None)
     source.pop("write_pending", None)
     _atomic_write(snapshot_path, json.dumps(snap, indent=2))
+    if _lc_mod is not None and not _checked:
+        try:
+            _lc_mod.note_applied(snap, _session_preimage(source), _bytes_sha(data))
+        except Exception as _lce:  # noqa: BLE001
+            print(f"[checkpoint] LIFECYCLE ERROR: applied edit not recorded ({type(_lce).__name__}: {_lce})")
+
+
+def _session_preimage(source: dict) -> bytes:
+    """The session's pre-edit bytes (the snapshot preimage), for the lifecycle rollback."""
+    import base64
+    return base64.b64decode(source["before_base64"], validate=True)
 
 
 def _source_commit(target: str, message: str) -> bool:
@@ -677,6 +830,14 @@ def _rollback_to(ref: str, *, use_git: bool = True) -> bool:
 
 def cmd_pre(description: str, target_file: str = "") -> int:
     print(f"[checkpoint] PRE-MODIFY: {description}")
+    if os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1":
+        try:
+            _lc_ok, _lc_why = _lifecycle().preflight_pre()
+        except Exception as _lce:  # noqa: BLE001
+            _lc_ok, _lc_why = False, f"lifecycle unavailable ({type(_lce).__name__}: {_lce}); fail closed"
+        if not _lc_ok:
+            print(f"[checkpoint] {_lc_why}")
+            return 10
     if SNAP_FILE.exists():
         print("[checkpoint] UNKNOWN: an active snapshot already exists; review or close it first.")
         return 3
@@ -711,6 +872,13 @@ def cmd_pre(description: str, target_file: str = "") -> int:
         if not _ok_im:
             print(f"[checkpoint] {_why_im}")
             return 7
+        # Grain batch: the guard section + pinned deny list must hold too.
+        if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0":
+            from guard_pins import verify as _gp_verify
+            _ok_gp, _gp_probs = _gp_verify(Path(".").resolve())
+            if not _ok_gp:
+                print(f"[checkpoint] GUARD_PIN_HALT: {'; '.join(_gp_probs[:4])}")
+                return 7
     except Exception as _rhe:
         print(f"[checkpoint] repo_health/immutable preflight skipped: {_rhe}")
 
@@ -865,6 +1033,14 @@ def cmd_pre(description: str, target_file: str = "") -> int:
         )
     except Exception as _rme:
         print(f"[checkpoint] rate_metrics open skipped: {_rme}")
+    try:
+        _lc = _lifecycle()
+        if _lc is not None:
+            _rec_lc = _lc.open_record(snap)
+            print(f"[checkpoint] lifecycle record {_rec_lc['id']} opened; baseline measured "
+                  f"(prediction: {_rec_lc.get('prediction_text') or 'none stated'})")
+    except Exception as _lce:  # noqa: BLE001
+        print(f"[checkpoint] LIFECYCLE ERROR: record not opened ({type(_lce).__name__}: {_lce})")
     print("[checkpoint] Snapshot saved. Safe to modify.")
     return 0
 

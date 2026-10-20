@@ -99,10 +99,15 @@ def active_context():
             base = ''
         loaded_ctx, max_ctx = _llm._loaded_context(base)
         loaded_tokens = _int(loaded_ctx)
+        import model_server as _ms  # noqa: PLC0415
+        if _ms.owns(base):
+            backend, src = 'own llama-server', '/props default_generation_settings.n_ctx'
+        else:
+            backend, src = 'LM Studio', '/api/v0/models loaded_context_length'
         if loaded_tokens is not None:
-            return {'tokens': loaded_tokens, 'status': 'reported', 'backend': 'LM Studio', 'source': '/api/v0/models loaded_context_length',
+            return {'tokens': loaded_tokens, 'status': 'reported', 'backend': backend, 'source': src,
                     'backend_max_context': _int(max_ctx), 'loaded': True}
-        return {'tokens': None, 'status': 'unknown: no loaded model reported', 'backend': 'LM Studio', 'source': '/api/v0/models', 'loaded': False}
+        return {'tokens': None, 'status': 'unknown: no loaded model reported', 'backend': backend, 'source': src.split(' ')[0], 'loaded': False}
     except Exception as exc:  # noqa: BLE001
         return {'tokens': None, 'status': f'unknown: {type(exc).__name__}', 'backend': 'LM Studio'}
 

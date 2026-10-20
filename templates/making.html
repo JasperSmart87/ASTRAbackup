@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Astra: work in progress</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:20px;background:#111;color:#ddd}
+h2,h3{margin:.4em 0}.grid{display:grid;grid-template-columns:minmax(300px,520px) 1fr;gap:24px}
+#canvas{width:100%;max-width:512px;background:#222;border:1px solid #333;image-rendering:auto}
+.muted{color:#999}.card{border-bottom:1px solid #2a2a2a;padding:6px 0}
+#shelf img{width:96px;height:96px;object-fit:cover;margin:4px;border:1px solid #333}
+small{color:#999}
+</style></head>
+<body>
+<h2>What she is making</h2>
+<p class="muted">Read-only and quiet: this page never asks her anything. It refreshes every few seconds while it is open
+and visible, and the canvas image is only re-fetched when a stroke has landed.</p>
+<div class="grid">
+  <div>
+    <h3 id="easel-title">the easel</h3>
+    <div id="easel-status" class="muted">loading</div>
+    <img id="canvas" alt="her canvas" style="display:none">
+    <div id="canvas-empty" class="muted">nothing on the easel</div>
+    <h3>What she last saw on it</h3>
+    <div id="seen" class="muted"></div>
+    <h3>Saved lately</h3>
+    <div id="shelf"></div>
+  </div>
+  <div>
+    <h3>Her project</h3><div id="project" class="muted"></div>
+    <h3>Her notebook</h3><div id="notebook"></div>
+    <h3>Latest work</h3><div id="work"></div>
+  </div>
+</div>
+<script>
+'use strict';
+// Making page (ASTRA_MAKING_PAGE), staged 16 Oct 2026. GET only; textContent only (no HTML from data).
+(function(){
+  const $ = (id) => document.getElementById(id);
+  let lastPngAt = null, timer = null, busy = false;
+  const when = (t) => t ? new Date(t * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+  function rows(el, items, fmt){
+    el.replaceChildren();
+    if(!items.length){ const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'nothing yet'; el.appendChild(d); return; }
+    for(const it of items){ const d = document.createElement('div'); d.className = 'card'; d.textContent = fmt(it); el.appendChild(d); }
+  }
+  async function refresh(){
+    if(busy || document.visibilityState !== 'visible') return;
+    busy = true;
+    try{
+      const r = await fetch('/api/making', {cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      const s = await r.json(), e = s.easel || {};
+      $('easel-title').textContent = e.title ? '"' + e.title + '"' : 'the easel';
+      $('easel-status').textContent = e.open
+        ? (e.sitting ? 'painting now' : 'canvas open') + ' \u2014 ' + (e.strokes || 0) + ' stroke(s)'
+          + (e.last && e.last.shape ? ', last: ' + e.last.shape + ' in ' + (e.last.colour || '?') : '')
+        : (e.offered ? 'the easel is open to her; nothing started' : 'the easel is put away');
+      if(e.has_png){
+        if(e.png_at !== lastPngAt){ lastPngAt = e.png_at; $('canvas').src = '/api/brush/canvas.png?t=' + Date.now(); }
+        $('canvas').style.display = ''; $('canvas-empty').style.display = 'none';
+      }else{ $('canvas').style.display = 'none'; $('canvas-empty').style.display = ''; }
+      $('seen').textContent = e.seen || '';
+      $('project').textContent = s.project || '';
+      rows($('notebook'), s.notebook || [], (n) => when(n.at) + '  ' + (n.state === 'ruled_out' ? 'RULED OUT: ' : 'trying: ') + n.text + (n.why ? ' \u2014 because ' + n.why : ''));
+      rows($('work'), s.work || [], (w) => when(w.at) + '  [' + w.kind + (w.outcome ? ', ' + w.outcome : '') + '] ' + w.what);
+      const shelf = $('shelf'); shelf.replaceChildren();
+      for(const p of (s.paintings || [])){
+        const img = document.createElement('img');
+        img.src = '/api/making/painting/' + encodeURIComponent(p.file); img.title = p.title + ' (' + when(p.at) + ')'; img.alt = p.title;
+        shelf.appendChild(img);
+      }
+    }catch(err){ $('easel-status').textContent = 'could not read her work just now (' + err.message + ')'; }
+    finally{ busy = false; }
+  }
+  function start(){ if(!timer){ refresh(); timer = setInterval(refresh, 4000); } }
+  function stop(){ if(timer){ clearInterval(timer); timer = null; } }
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? start() : stop());
+  start();
+})();
+</script>
+</body></html>

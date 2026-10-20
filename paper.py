@@ -364,7 +364,8 @@ class Paper:
 
     def attach_evidence(self, cid: str, kind: str, ref: str,
                         result: Optional[str] = None, trust: float = 0.8,
-                        supports: bool = True, provenance: Optional[dict] = None) -> bool:
+                        supports: bool = True, provenance: Optional[dict] = None,
+                        moment_id: Optional[str] = None) -> bool:
         c = self.get_claim(cid)
         if c is None:
             return False
@@ -391,6 +392,9 @@ class Paper:
                "weight": weight, "source": kind_to_source(kind), "ts": time.time()}
         if provenance is not None:
             row["provenance"] = provenance
+        if moment_id:
+            # ASTRA_TIMELINE_EVIDENCE: the timeline moment holding the numbers.
+            row["moment_id"] = str(moment_id)[:64]
         if any(old.get("kind") == kind and old.get("ref") == ref
                and old.get("result") == result and old.get("provenance") == provenance
                for old in c["evidence"]):
@@ -653,6 +657,68 @@ def export_scientific_record(paper_dir: str) -> bool:
         return True
 
 
+def scientific_references_path(paper_dir: str) -> str:
+    """Durable reference list next to paper/; survives paper_archive renames."""
+    parent = os.path.dirname(os.path.normpath(paper_dir)) or "."
+    return os.path.join(parent, "scientific_references.json")
+
+
+def refs_persist_on() -> bool:
+    """ASTRA_REFS_PERSIST (default 1; 0 = references stay with the archived
+    paper, as before). Live 2026-10-15: AUTO_CITE added 9 references 03:22-
+    04:11 (8 now in paper_archive/paper_1792032448, 1 in paper_1792034535);
+    archive_paper exported only claims, so each rotation left references.json
+    empty again."""
+    return os.environ.get("ASTRA_REFS_PERSIST", "1") != "0"
+
+
+def export_references(paper_dir: str) -> int:
+    """Merge this paper's references into the durable list (by source).
+    Returns how many were newly kept. Unreadable files raise, so a rotation
+    never replaces references it could not preserve."""
+    with _PAPER_LOCK:
+        refs = _read_existing(os.path.join(paper_dir, "references.json"), validate_references_data)
+        if refs is None or not refs["references"]:
+            return 0
+        path = scientific_references_path(paper_dir)
+        durable = _read_existing(path, validate_references_data)
+        if durable is None:
+            durable = {"references": []}
+        known = {row["source"] for row in durable["references"]}
+        added = 0
+        for row in refs["references"]:
+            if row["source"] in known:
+                continue
+            durable["references"].append(copy.deepcopy(row))
+            known.add(row["source"])
+            added += 1
+        if added:
+            durable["updated"] = time.time()
+            validate_references_data(durable)
+            _atomic_write_text(path, json.dumps(durable, indent=2, allow_nan=False))
+        return added
+
+
+def hydrate_references(paper_dir: str) -> int:
+    """Put every durable reference the paper lacks back into it (rows kept as
+    they were written, original timestamps included). Returns the count."""
+    durable = _read_existing(scientific_references_path(paper_dir), validate_references_data)
+    if not durable or not durable["references"]:
+        return 0
+    paper = Paper(paper_dir)
+    have = {row.get("source") for row in paper._refs}
+    added = 0
+    for row in durable["references"]:
+        if row["source"] in have:
+            continue
+        paper._refs.append(copy.deepcopy(row))
+        have.add(row["source"])
+        added += 1
+    if added:
+        paper.save()
+    return added
+
+
 def hydrate_paper_from_scientific_record(paper_dir: str) -> int:
     """Re-inject durable open claims into a fresh paper after rotation.
 
@@ -724,6 +790,8 @@ def archive_paper(paper_dir: str) -> bool:
         # Refuse rotation when the durable record cannot preserve this paper.
         _read_existing(os.path.join(paper_dir, "references.json"), validate_references_data)
         export_scientific_record(paper_dir)
+        if refs_persist_on():
+            export_references(paper_dir)
         parent = os.path.dirname(os.path.normpath(paper_dir)) or "."
         archive_root = os.path.join(parent, "paper_archive")
         os.makedirs(archive_root, exist_ok=True)
@@ -741,6 +809,19 @@ def archive_paper(paper_dir: str) -> bool:
                 )
         except Exception:  # noqa: BLE001
             pass
+        if refs_persist_on():
+            import logging as _logging_r
+            try:
+                n_refs = hydrate_references(paper_dir)
+                if n_refs:
+                    _logging_r.getLogger(__name__).info(
+                        f"[paper] carried {n_refs} reference(s) into the new paper after rotation"
+                    )
+            except Exception as error:  # noqa: BLE001
+                _logging_r.getLogger(__name__).warning(
+                    f"[paper] references not carried after rotation (they stay in "
+                    f"{scientific_references_path(paper_dir)}): {error}"
+                )
         return True
     except Exception:  # noqa: BLE001
         return False

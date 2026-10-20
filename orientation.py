@@ -206,6 +206,8 @@ def at_boot(root: str) -> Dict[str, Any]:
     try:
         import sleep_ledger
         tail = sleep_ledger.effective_tail(root, 6)      # corrected foreign rows are not her events
+        if sleep_ledger._cleanstop_order_on():          # ASTRA_CLEANSTOP_ORDER: a rest row written during her own clean stop is part of that stop
+            tail = sleep_ledger.without_shutdown_trailers(sleep_ledger.effective_tail(root, 12))[-6:]
         raw = sleep_ledger.read_tail(root, 8)
         corrections = [r for r in raw if r.get('event') == 'correction']
         qualifications = [r for r in raw if r.get('event') == 'qualification']

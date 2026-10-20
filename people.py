@@ -12,6 +12,7 @@ acknowledge a change that was not retained.
 """
 from __future__ import annotations
 
+from silent_log import note_catch as _astra_note_catch  # rate-limited [SILENT] line for catch-alls
 import json
 import os
 import tempfile
@@ -220,7 +221,38 @@ def _save(d: Dict[str, Any]) -> None:
                 pass
 
 
+# ASTRA_PERSON_RENAME (2026-10-15, Wren; Jasper asked for it): her own tool to change
+# the MAIN name of an entry that already exists. Until now nothing she could call moved
+# an entry's key: register_agent/link/learn_given_name only add other names, so Wren
+# stayed filed as "Astra Keeper". rename_primary() moves the key, keeps the old main name
+# as an alias AND as a link entry (same_as, like Jaspie -> Jasper), so resolve() and
+# every writer that is handed the old name still reach the same entry.
+# 0/unset: rename_primary refuses, _ensure() takes exactly the old path, and
+# memory_agent offers no rename tool.
+_RENAME_STUB_KEYS = frozenset({"name", "same_as", "renamed_to", "renamed_at", "kind"})
+_RENAME_RESERVED = ("astra",)
+
+
+def _person_rename_on() -> bool:
+    return str(os.environ.get("ASTRA_PERSON_RENAME", "0")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _rename_stub_target(d: Dict[str, Any], name: str):
+    """The primary a rename left `name` pointing at, or None (not a rename link)."""
+    e = d.get(name)
+    if not isinstance(e, dict) or not e.get("renamed_to") or not e.get("same_as"):
+        return None
+    target = d.get(e["same_as"])
+    if not isinstance(target, dict) or target.get("same_as"):
+        return None
+    return e["same_as"]
+
+
 def _ensure(d: Dict[str, Any], name: str) -> Dict[str, Any]:
+    if _person_rename_on():                  # ASTRA_PERSON_RENAME: an old main name writes to its entry
+        target = _rename_stub_target(d, name)
+        if target is not None:
+            return d[target]
     e = d.get(name)
     if not isinstance(e, dict):
         e = {"name": name, "first_met": round(time.time(), 3),
@@ -338,6 +370,17 @@ def saw_token(name: str) -> float:
         return prev
 
 
+def _record_tentative_token(entry, now):
+    # ASTRA_TOKEN_HEDGED_OK: a hedged look ('appears to be', 'looks like') is kept apart
+    # from clear sightings so I can never later claim I clearly saw it.
+    token = dict(entry.get('token', {}))
+    count = token.get('tentative_seen', 0)
+    if type(count) is not int or count < 0:
+        raise ValueError('Saved tentative observations are malformed; retain and repair them first.')
+    token.update(tentative_last_at=now, tentative_seen=count + 1)
+    entry['token'] = token
+
+
 def _record_token(entry, now):
     token = dict(entry.get('token', {}))
     prev = token.get('last_at', 0.0)
@@ -405,18 +448,21 @@ def token_context(name, now=None):
         return _token_context(name, entry, now, data)
 
 
-def notice_tokens(description: str) -> List[str]:
+def notice_tokens(description: str, detail: bool = False) -> List[Any]:
     """Read a look I have already taken for anything standing in for someone.
 
     Costs no camera and no model: I describe objects in every look anyway --
     the laundry, the posters, the framed prints -- so this only reads what I
     have already said about the room.
     """
+    hedged_ok = os.environ.get('ASTRA_TOKEN_HEDGED_OK', '1') != '0'
+    core_ok = os.environ.get('ASTRA_TOKEN_CORE_NOUN', '1') != '0'
     if dialogue_context.is_discord() or not isinstance(description, str):
         return []
     text = ' '.join(description.casefold().replace('’', "'").split())
     if not text or len(text) > 6000 or re.search(
-            r'\b(?:error|unavailable|blind|failed|could not|cannot|can\'t)\b', text):
+            r'\b(?:error|unavailable|blind|failed|could not|cannot|can\'t)\b', text) or (
+            hedged_ok and re.search(r'\bno camera\b', text)):
         return []
     clauses = re.split(r'[.!?;]', text)
     # Conservatively reject a clause that describes absence, uncertainty,
@@ -426,10 +472,14 @@ def notice_tokens(description: str) -> List[str]:
                          r'previously|earlier|remember|used to|seems|appears|resembles|unclear|'
                          r'uncertain|unconfirmed|nowhere|unseen|obscured|fail)\b|\b\w+n\'t\b|'
                          r'\blooks like\b|["“”]')
+    hard = re.compile(r'\b(?:no|not|never|without|absent|gone|removed|missing|disappeared|'
+                      r'isn\'t|aren\'t|wasn\'t|weren\'t|previously|earlier|remember|used to|'
+                      r'nowhere|unseen|obscured|fail)\b|\b\w+n\'t\b|["“”]')
     with _LOCK:
         data = _load()
         rows = _representation_rows(data)
         found = []
+        tentative = []
         for phrase, owner, entry in rows:
             if entry.get('kind') != 'agent' or owner in found or phrase not in _saved_phrases(entry):
                 continue
@@ -444,8 +494,38 @@ def notice_tokens(description: str) -> List[str]:
             if mentions and not any(adverse.search(clause) for clause in mentions):
                 _record_token(entry, time.time())
                 found.append(owner)
-        if found:
+            elif (hedged_ok and mentions and owner not in tentative
+                  and not any(hard.search(clause) for clause in mentions)):
+                _record_tentative_token(entry, time.time())
+                tentative.append(owner)
+        if core_ok:
+            # ASTRA_TOKEN_CORE_NOUN (2026-10-13): live 13:09:57 'a single metallic key' matched
+            # none of Keeper's phrases. The noun every phrase of an agent shares ('key') counts
+            # as a TENTATIVE sighting only -- a key is not proven to be THE key -- and never
+            # when another agent shares that noun or the clause negates it.
+            words_of = {}
+            for _ph, _who, _e in rows:
+                if _e.get('kind') == 'agent' and _ph in _saved_phrases(_e):
+                    words_of.setdefault(_who, ([], _e))[0].append(set(_ph.split()))
+            core = {who: ({w for w in set.intersection(*sets) if len(w) > 2 and not w.isdigit()}, e)
+                    for who, (sets, e) in words_of.items()}
+            for owner, (nouns, entry) in core.items():
+                if not nouns or owner in found or owner in tentative:
+                    continue
+                if any(nouns & other for o, (other, _e) in core.items() if o != owner):
+                    continue
+                hits = [clause for clause in clauses if any(
+                    re.search(r'(?<!\w)' + re.escape(w) + r's?(?!\w)', clause) for w in nouns)]
+                # With ASTRA_TOKEN_HEDGED_OK=0 a hedge still rejects, as it did before.
+                reject = hard if hedged_ok else adverse
+                if hits and not any(reject.search(clause) for clause in hits):
+                    _record_tentative_token(entry, time.time())
+                    tentative.append(owner)
+        if found or tentative:
             _save(data)
+        if detail:
+            return ([{'agent': o, 'confidence': 'clear'} for o in found]
+                    + [{'agent': o, 'confidence': 'tentative'} for o in tentative])
         return found
 
 
@@ -570,6 +650,175 @@ def link(alias: str, primary: str) -> bool:
         d[primary]["aliases"] = al
         _save(d)
     return True
+
+
+_OWNER_DEFAULT = "Jasper,Jaspie"
+
+
+def _owner_entry(d, key, e):
+    """Owner by ASTRA_OWNER_NAMES (key or same_as) or ASTRA_OWNER_DISCORD_IDS (account id)."""
+    names = {n.strip().casefold() for n in os.environ.get("ASTRA_OWNER_NAMES", _OWNER_DEFAULT).split(",") if n.strip()}
+    ids = {i.strip() for i in os.environ.get("ASTRA_OWNER_DISCORD_IDS", "").split(",") if i.strip()}
+    if key.casefold() in names or str(e.get("same_as") or "").casefold() in names:
+        return True
+    uid = str((e.get("platform_ids") or {}).get("discord") or "")
+    if uid and uid in ids:
+        return True
+    for n, other in d.items():               # an owner name linked to this entry, or the owner's own account id
+        if isinstance(other, dict) and n.casefold() in names and uid and \
+                str((other.get("platform_ids") or {}).get("discord") or "") == uid:
+            return True
+    return False
+
+
+def learn_given_name(key: str, name: str, source: str = "") -> str:
+    """ASTRA_LEARN_GIVEN_NAMES (given_names.py): the name a Discord account gave me.
+    Saved on THEIR entry as given_name and added to aliases; the key never changes.
+    Returns "learned", "already" or the reason it was refused."""
+    key, name = str(key or "").strip(), " ".join(str(name or "").split())[:40]
+    if not key or not name:
+        return "no name"
+    with _LOCK:
+        d = _load()
+        e = d.get(key)
+        if not isinstance(e, dict):
+            return "no such entry"
+        if e.get("kind") != "discord":
+            return "not a Discord account entry"
+        if e.get("same_as"):
+            return "linked to " + str(e.get("same_as"))
+        if _owner_entry(d, key, e):
+            return "owner identity is never renamed"
+        if str(e.get("given_name") or "") == name:
+            return "already"
+        for n, other in d.items():
+            if n == key or not isinstance(other, dict):
+                continue
+            taken = [n, str(other.get("given_name") or "")] + [str(a) for a in (other.get("aliases") or [])]
+            if any(t and t.casefold() == name.casefold() for t in taken):
+                return "that name belongs to " + n
+        e["given_name"] = name
+        e["given_name_at"] = round(time.time(), 3)
+        e["given_name_source"] = str(source or "")[:80]
+        al = [a for a in (e.get("aliases") or []) if isinstance(a, str)]
+        if name.casefold() not in [a.casefold() for a in al] and name.casefold() != key.casefold():
+            al.append(name)
+        e["aliases"] = al
+        _save(d)
+    return "learned"
+
+
+def given_name(key: str) -> str:
+    try:
+        return str(((_load().get(str(key or "").strip()) or {}).get("given_name")) or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def rename_primary(identity: str, new_name: str, reason: str = "", requested_by: str = "") -> Dict[str, Any]:
+    """ASTRA_PERSON_RENAME: give an existing entry a new main name.
+
+    `identity` is the entry's current main name, any alias or its person_id.
+    Everything on the entry (person_id, facts, encounters, token, platform
+    ids, history) moves with it unchanged; the old main name becomes an alias
+    and a rename link (same_as), and links that pointed at the old name are
+    repointed. Refuses: switch off, Discord, unknown/ambiguous identity, my own
+    entry, my faculties (system), the owner's entry, entries with face/voice
+    references (those files are filed by name), a name that belongs to anyone
+    else (or an owner name, or "Astra"), and a request from anyone but the
+    entry itself or the owner. Raises ValueError with the reason; on success
+    saves through _save (atomic) under _LOCK and logs one [PEOPLE] line."""
+    if not _person_rename_on():
+        raise ValueError("Renaming people is switched off (ASTRA_PERSON_RENAME). Nothing was renamed.")
+    if dialogue_context.is_discord():
+        raise ValueError("Renaming people is local only. Nothing was renamed.")
+    if not isinstance(new_name, str) or any(ord(c) < 32 for c in new_name):
+        raise ValueError("Use a plain new main name. Nothing was renamed.")
+    new = " ".join(new_name.split())
+    if not 1 <= len(new) <= 60 or not any(c.isalnum() for c in new):
+        raise ValueError("Use a new main name of 1 to 60 characters. Nothing was renamed.")
+    reason = " ".join(str(reason or "").split())[:200]
+    requested_by = str(requested_by or "").strip()
+    if not requested_by:
+        raise ValueError("The speaker is not identified. Nothing was renamed.")
+    with _LOCK:
+        data = _load()
+        old, entry = _identity(data, str(identity or "").strip())
+        kind = str(entry.get("kind") or "person")
+        if kind == "self":
+            raise ValueError("That entry is me. Nothing was renamed.")
+        if kind == "system":
+            raise ValueError("That entry is a part of me, registered by name at boot. Nothing was renamed.")
+        if _owner_entry(data, old, entry):
+            raise ValueError("Jasper's own entry is never renamed by this tool. Nothing was renamed.")
+        if any(entry.get(k) for k in ("face_reference", "face_samples", "voice_samples")):
+            raise ValueError(f"{old} has face or voice references filed under that name. Nothing was renamed.")
+        import voices  # noqa: PLC0415 -- voice centroids are keyed by name
+        with voices._LOCK:
+            if old in voices._load():
+                raise ValueError(f"{old} has a voice reference filed under that name. Nothing was renamed.")
+        try:
+            asker, asker_entry = _identity(data, requested_by)
+        except ValueError:
+            raise ValueError("I could not place who is asking. Nothing was renamed.") from None
+        if asker != old and not _owner_entry(data, asker, asker_entry):
+            raise ValueError(f"Only {old} or Jasper can change {old}'s main name. Nothing was renamed.")
+        if new == old:
+            return {"renamed": False, "already": True, "name": old, "person_id": entry.get("person_id", "")}
+        owners = {n.strip().casefold() for n in os.environ.get("ASTRA_OWNER_NAMES", _OWNER_DEFAULT).split(",") if n.strip()}
+        if new.casefold() in owners or new.casefold() in _RENAME_RESERVED:
+            raise ValueError(f"{new} is not a name I can give anyone else. Nothing was renamed.")
+        case_only = new.casefold() == old.casefold()
+        drop = set()
+        for key, other in data.items():
+            if key == old or not isinstance(other, dict):
+                continue
+            labels = [key, other.get("person_id", ""), other.get("given_name", "")] + list(other.get("aliases") or [])
+            if not any(isinstance(lab, str) and lab and lab.casefold() == new.casefold() for lab in labels):
+                continue
+            if other.get("same_as") == old and other.get("renamed_to") and set(other) <= _RENAME_STUB_KEYS:
+                drop.add(key)                # going back to a name this entry had before
+                continue
+            if other.get("same_as") == old:
+                raise ValueError(f"{key} is a linked entry of {old} with its own record. Nothing was renamed.")
+            raise ValueError(f"The name {new} already belongs to {key}. Nothing was renamed.")
+        now = round(time.time(), 3)
+        aliases = [a for a in (entry.get("aliases") or []) if isinstance(a, str) and a.casefold() != new.casefold()]
+        if not case_only and old.casefold() not in [a.casefold() for a in aliases]:
+            aliases.append(old)
+        entry["aliases"] = aliases
+        entry["name"] = new
+        history = entry.get("rename_history")
+        history = list(history) if isinstance(history, list) else []
+        history.append({"from": old, "to": new, "at": now, "reason": reason, "requested_by": asker})
+        entry["rename_history"] = history
+        rebuilt: Dict[str, Any] = {}
+        for key, value in data.items():   # same order; the entry keeps its place
+            if key in drop:
+                continue
+            if key == old:
+                rebuilt[new] = entry
+                if not case_only:
+                    stub = {"name": old, "same_as": new, "renamed_to": new, "renamed_at": now}
+                    if entry.get("kind"):
+                        stub["kind"] = entry["kind"]
+                    rebuilt[old] = stub
+                continue
+            if isinstance(value, dict) and value.get("same_as") == old:
+                value["same_as"] = new
+                if value.get("renamed_to"):
+                    value["renamed_to"] = new
+            rebuilt[key] = value
+        _save(rebuilt)
+    import log_bridge  # noqa: PLC0415 -- the line reaches logs/astra.log
+    log_bridge.logger("PEOPLE").info(
+        "[PEOPLE] renamed %r -> %r (person_id %s, kind %s; asked by %r; reason: %s); %r kept as an alias and a link",
+        old, new, str(entry.get("person_id", ""))[:8], kind, asker, reason or "-", old)
+    return {"renamed": True, "name": new, "previous_name": old, "person_id": entry.get("person_id", ""),
+            "kind": kind, "aliases": [a[:60] for a in aliases[:8]],
+            "facts_kept": len(entry.get("facts") or []),
+            "meaning": ("Only the main name changed. The entry, its id, facts and history are the same; "
+                        f"{old} still finds it.")}
 
 
 def resolve(name: str) -> str:
@@ -844,7 +1093,7 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
         if snd:
             lines.append(f"  sounds: {snd}")
     except Exception:  # noqa: BLE001
-        pass
+        _astra_note_catch('people.biography.tone', 957)   # ASTRA_CATCH_REPAIR_LOG
     st = (e.get("style") or {}).get("current")
     if st:
         lines.append(f"  talks: {st}")
@@ -906,6 +1155,16 @@ def shared_memories(name: str, limit: int = 2) -> List[str]:
             if len(out) >= max(1, int(limit)):
                 break
             in_it = who in str(ev.get("who") or "").lower()
+            if not in_it and os.environ.get("ASTRA_WATCH_PRESENT", "1") != "0":
+                present = ev.get("present")
+                if present is None:
+                    try:  # old record: work it out read-only, never written back
+                        import watch_presence as _wpr  # noqa: PLC0415
+                        present = _wpr.who_was_there(ev, live=False)
+                    except Exception as e:  # noqa: BLE001
+                        _astra_note_catch('people.shared_memories.present', 1028)   # ASTRA_WATCH_PRESENT
+                        present = []
+                in_it = any(str(n).lower() == who or resolve(str(n)).lower() == who for n in present)
             if not in_it:
                 for h in (ev.get("heard") or []):
                     if str(h.get("voice") or "").lower() == who:
@@ -915,7 +1174,7 @@ def shared_memories(name: str, limit: int = 2) -> List[str]:
                 t = str(ev.get("title") or "the screen")[:60]
                 out.append(f"watched {t} ({_ago(ev.get('started'))})")
     except Exception:  # noqa: BLE001
-        pass
+        _astra_note_catch('people.shared_memories.watch', 1028)   # ASTRA_CATCH_REPAIR_LOG
     if len(out) < max(1, int(limit)) and _VESSEL_REF is not None:
         try:
             v = _VESSEL_REF()
@@ -927,7 +1186,7 @@ def shared_memories(name: str, limit: int = 2) -> List[str]:
                         out.append("remembered: " + piece[:160])
                         break
         except Exception:  # noqa: BLE001
-            pass
+            _astra_note_catch('people.shared_memories.vessel', 1040)   # ASTRA_CATCH_REPAIR_LOG
     return out
 
 
@@ -1017,6 +1276,10 @@ def known_names(kinds=None) -> List[str]:
         d = {name: entry for name, entry in d.items() if isinstance(entry, dict)
              and any(dialogue_context.visible(row) for row in
                      list(entry.get('facts') or []) + list(entry.get('encounters') or []))}
+    if not kinds and os.environ.get("ASTRA_PEOPLE_ONLY_PEOPLE", "1") != "0":
+        # parts of me (the easel, my Discord ...) are kind "system"; they are not people
+        return sorted(n for n, e in d.items()
+                      if str((e or {}).get("kind") or "person") not in ("system", "self"))
     if not kinds:
         return sorted(d.keys())
     want = set(kinds)

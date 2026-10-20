@@ -80,6 +80,11 @@ class AffectManager:
             _atomic_write_json(self.path, self._state)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not persist affect: {e}")
+        try:  # ASTRA_AFFECT_HISTORY: keep a history, not only 'now'
+            import percept_log as _pl  # noqa: PLC0415
+            _pl.note_affect(self._state)
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"affect history not written: {e}")
 
     # ------------------------------------------------------------- dynamics
     def _settle(self, now: float = 0.0) -> None:

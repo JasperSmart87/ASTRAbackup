@@ -18,7 +18,7 @@ from experiment_receipts import split_record_payload
 
 KNOWN_VERBS = frozenset({
     "WRITE", "PATCH", "FORGE", "DELETE", "RESTORE", "INSTALL",
-    "RUN", "PYTHON", "EXECUTE_TOOL", "GOAL",
+    "RUN", "PYTHON", "EXECUTE_TOOL", "MYTOOL", "GOAL",
     "CONTINUITY",
     "REFLECT", "ENSHRINE", "DISTILL", "CONCEIVE", "WHISPER", "WANT",
     "READ", "GREP", "LINT", "DOCS", "SEARCH",
@@ -39,7 +39,16 @@ KNOWN_VERBS = frozenset({
     # so preflight rejected it as an unknown verb before the executor could
     # run, the same way it once blocked the whole SELF_IMPROVE path above.
     "STEER",
-})
+}) | frozenset(
+    # ASTRA_TIMELINE_NOTEBOOK / ASTRA_TIMELINE_ASK (default 1; 0 = unknown verbs,
+    # as before): NOTEBOOK writes my notebook, ASK_JASPER leaves Jasper one question.
+    (("NOTEBOOK",) if os.environ.get("ASTRA_TIMELINE_NOTEBOOK", "1") != "0" else ())
+    + (("ASK_JASPER",) if os.environ.get("ASTRA_TIMELINE_ASK", "1") != "0" else ())
+    + (("PROCEED",) if os.environ.get("ASTRA_OPEN_TOOLS", "1") != "0"
+       and os.environ.get("ASTRA_SELF_JUDGMENT", "1") != "0" else ())
+    # ASTRA_SELF_MODEL (batch 20261015-1708, default 0 = unknown verb, as before)
+    + (("SELF_MODEL",) if os.environ.get("ASTRA_SELF_MODEL", "0") == "1" else ())
+)
 SCRIPT_ALIAS_VERBS = frozenset({
     "WRITE_COMPLETE_SCRIPT",
     "WRITE_SCRIPT",
@@ -363,6 +372,15 @@ def _preflight_single_command(
                 ],
             )
         return PreflightResult(False, "Command must use 'VERB: payload' format.")
+    # Gap fix 1: SELF_IMPROVE always names a csm-root file; a PATCH reaches the root only
+    # through an in-flight self-improve session. Both refused for boot-protected targets.
+    if cmd.verb in ("SELF_IMPROVE", "PATCH"):
+        _bp_head = str(cmd.payload or "").split("|", 1)[0].strip()
+        if _bp_head and not _bp_head.startswith("--") and (
+                cmd.verb == "SELF_IMPROVE" or _si_inflight_target(_bp_head)):
+            _bp_why = _boot_protected_target(_bp_head)
+            if _bp_why:
+                return PreflightResult(False, f"{cmd.verb} refused: {_bp_why}.")
     if cmd.verb not in KNOWN_VERBS:
         # Near-miss synonym remap FIRST (HYPOTHESIS -> HYPOTHESIZE, etc.): rebuild
         # the command with the canonical verb and re-run so the real handler sees it.
@@ -836,6 +854,46 @@ def _has_template_field(cmd: Command) -> Optional[str]:
     return None
 
 
+def json_experiment(text) -> Optional[str]:
+    """ASTRA_LIFT_SKIP_HEADINGS: a FINAL COMMAND written as JSON ({"name","code"} or
+    {"command":{"verb":"EXPERIMENT","name","code"}}) becomes 'EXPERIMENT: name | code'.
+    Returns None for anything else; preflight still validates the result."""
+    if os.environ.get("ASTRA_LIFT_SKIP_HEADINGS", "1") == "0" or not text:
+        return None
+    s = str(text)
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
+    blob = m.group(1) if m else (s.strip() if s.strip().startswith("{") else None)
+    if os.environ.get("ASTRA_JSON_CMD_LENIENT", "1") != "0":
+        # The lazy match stops at the first "}" -- often a brace inside the code
+        # (an f-string or dict). Take the whole fenced object instead.
+        mg = re.search(r"```(?:json)?\s*(\{.*\})\s*```", s, re.DOTALL)
+        if mg:
+            blob = mg.group(1)
+    if not blob:
+        return None
+    try:
+        data = json.loads(blob)
+    except ValueError:
+        # ASTRA_JSON_CMD_LENIENT (default 1): models write the code value with real
+        # line breaks inside the string ("Invalid control character"); read it anyway.
+        # The result is still a plain EXPERIMENT string that preflight checks in full.
+        if os.environ.get("ASTRA_JSON_CMD_LENIENT", "1") == "0":
+            return None
+        try:
+            data = json.loads(blob, strict=False)
+        except ValueError:
+            return None
+    if isinstance(data, dict) and isinstance(data.get("command"), dict):
+        data = data["command"]
+    if not isinstance(data, dict):
+        return None
+    verb = str(data.get("verb") or "EXPERIMENT").strip().upper()
+    name, code = data.get("name"), data.get("code")
+    if verb != "EXPERIMENT" or not isinstance(name, str) or not isinstance(code, str) or not name.strip() or not code.strip():
+        return None
+    return f"EXPERIMENT: {name.strip()} | {code.strip()}"
+
+
 def lift_bare_verb_command(raw: str) -> Optional[str]:
     """Rescue a command that a reasoning model buried in prose.
 
@@ -849,11 +907,18 @@ def lift_bare_verb_command(raw: str) -> Optional[str]:
     """
     if not raw:
         return None
+    strict = os.environ.get("ASTRA_LIFT_SKIP_HEADINGS", "1") != "0"
+    if strict:
+        lifted = json_experiment(raw)
+        if lifted:
+            return lifted
     for line in str(raw).splitlines():
         stripped = line.strip()
         m = re.match(r"^([A-Za-z][A-Za-z0-9_]{1,30})\s*:", stripped)
         if not m:
             continue
+        if strict and not stripped[m.end():].strip(" *_`-"):
+            continue        # ASTRA_LIFT_SKIP_HEADINGS: "HYPOTHESIS:" alone is a section heading, not a command
         verb = m.group(1).upper()
         if verb in KNOWN_VERBS or verb in VERB_SYNONYMS or verb in SCRIPT_ALIAS_VERBS:
             return stripped
@@ -1073,7 +1138,7 @@ def _contains_placeholder(cmd: Command) -> bool:
     # reset. Prose verbs may talk ABOUT placeholders; only template shapes
     # (<angle brackets>) count against them.
     if cmd.verb in {"HYPOTHESIZE", "RECORD", "SLEEP", "WHISPER", "CONTINUITY",
-                    "SYNTHESIZE", "DRAFT", "CITE", "RESEARCH", "SEARCH"}:
+                    "SYNTHESIZE", "DRAFT", "CITE", "RESEARCH", "SEARCH", "NOTEBOOK", "ASK_JASPER", "PROCEED"}:
         return bool(_ANGLE_PLACEHOLDER_RE.search(cmd.payload))
     return bool(_PLACEHOLDER_RE.search(cmd.payload))
 
@@ -1116,6 +1181,27 @@ def _si_inflight_target(pt: str) -> bool:
         return bool(head) and os.path.basename(head) == os.path.basename(tgt)
     except Exception:  # noqa: BLE001
         return False
+
+
+def _boot_protected_target(target: str) -> str:
+    """Self-edit lifecycle gap fix 1 (ASTRA_LIFECYCLE_PROTECT_BOOT, or
+    ASTRA_LIFECYCLE_CHECKED_BOOT with ASTRA_SELF_EDIT_LIFECYCLE; all default 0 = '' at
+    once, exactly as before). '' or why a self-edit of this csm-root target is refused,
+    answered by the pinned tools/guard_pins.py (loaded by path, stdlib only; fails closed)."""
+    e = os.environ.get
+    if not (e("ASTRA_LIFECYCLE_PROTECT_BOOT", "0") == "1" or (
+            e("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1" and e("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1")):
+        return ""
+    try:
+        import importlib.util as _ilu_bp
+        root = (os.environ.get("ASTRA_SI_SNAPSHOT_ROOT")
+                or os.path.dirname(os.path.abspath(__file__)))
+        spec = _ilu_bp.spec_from_file_location("astra_guard_pins_cm", os.path.join(root, "tools", "guard_pins.py"))
+        gp = _ilu_bp.module_from_spec(spec)
+        spec.loader.exec_module(gp)
+        return gp.boot_refusal(str(target or "").strip().strip("'\"` "), root)
+    except Exception as exc:  # noqa: BLE001
+        return f"boot-protection check unavailable ({type(exc).__name__}: {exc}); refusing (fail closed)"
 
 
 def _file_exists(workspace: str, target: str) -> bool:

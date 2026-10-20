@@ -101,7 +101,10 @@ def _topic(question, searches=None):
         return text
     rest = _TRAILER.sub('', ' ' + text[match.end():]).strip(' ,;:')
     rest = re.sub(r'^(?:and|then)\s+', '', rest, flags=re.I)
-    if len(re.findall(r'[^\W\d_]', rest)) >= 2 and not _PRONOUN.match(rest):
+    # ASTRA_WEB_KEY_TERMS: "find out more about it" names no topic; her last query does.
+    _vague = (os.environ.get('ASTRA_WEB_KEY_TERMS', '1').strip().lower() not in ('0', 'off', 'no', 'false')
+              and re.search(r'\b(?:it|that|this|them|those|these)\s*[.?!]*$', rest, re.I) and _last_query(searches))
+    if len(re.findall(r'[^\W\d_]', rest)) >= 2 and not _PRONOUN.match(rest) and not _vague:
         return rest
     return _last_query(searches) or text
 

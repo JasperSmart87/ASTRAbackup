@@ -55,6 +55,8 @@ import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsF
 import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
 import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
+import { stepHandClear, stepSleeveFollow } from "/static/js/astra_hand_clear.mjs";  // ASTRA_HAND_CLEAR
+import { settings as vesselFlags } from "/static/js/astra_settings.mjs";
 import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
 
 /* Bones cross-faded at the Mixamo <-> procedural handover. The main skeleton
@@ -68,6 +70,20 @@ const MIX_FADE_BONES = [
 import { setReachObserver, aimHandToCharOffset, reachToPoint, armLength }
   from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
+
+/* ASTRA_ANIM_HANDOVER_FADE (batch 20261013-2345-animroom): with the switch on, the handover crossfade covers
+ * every humanoid bone the clip can write -- the main skeleton above plus upper chest, toes and fingers --
+ * not only MIX_FADE_BONES, and the pose path (idle/bored <-> pose library) crossfades too. Spring bones
+ * (J_Sec_*) are not humanoid bones and are never in this list: the spring solver keeps them as before. */
+const HANDOVER_EXTRA = ["chestUpper", "leftToe", "rightToe"];
+const HANDOVER_FINGERS = ["Thumb", "Index", "Middle", "Ring", "Little"].flatMap((f) =>
+  ["left", "right"].flatMap((side) =>
+    (f === "Thumb" ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"])
+      .map((seg) => `${side}${f}${seg}`)));
+/* The pose path leaves head, neck and eyes to _aimHead / AstraFace, which write them after this fade. */
+const POSE_FADE_SKIP = new Set(["neck", "head", "leftEye", "rightEye"]);
+const POSE_FADE_S = 0.3;
+const WARN_EVERY_MS = 10000;
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 
 /* scratch for the ball-joint limit decomposition -- per-frame, never kept */
@@ -190,6 +206,7 @@ import { Proprioception } from "/static/js/astra_proprioception.mjs";
 import { Efference } from "/static/js/astra_efference.mjs";
 import { BodySchema } from "/static/js/astra_body_schema.mjs";
 import { applyHairStrandProfiles, attachHairSelfColliders } from "/static/js/astra_hair_strands.mjs";
+import { settings } from "/static/js/astra_settings.mjs";  // ASTRA_ENERGY_RETUNE
 
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -861,6 +878,8 @@ export class VrmDriver {
             ? this.ns.heatDebt : 0;
         } catch (_e) { /* an older nervous system simply has no heat */ }
         this.ns.setProprioception(this.proprio.drive());
+        // ASTRA_ENERGY_RETUNE: the budget restores faster lying down; only read when the flag is on.
+        if (settings.energy_retune) this.ns.postureName = (this.proprio.posture && this.proprio.posture.name) || "";
         /* The DROP, not the level.
          *
          * `ns.agency` is read as "is this body answering me", and the raw
@@ -942,7 +961,8 @@ export class VrmDriver {
     if (walking) {
       this.sleep.update(clamped, false);
       // Leaving idle/get-up clips when navigating
-      try { this.mixamoLoco?.releaseIdleAndGetUp?.(); } catch (_) { /* */ }
+      try { this.mixamoLoco?.releaseIdleAndGetUp?.(); } catch (_e) { this._warnRL("releaseIdleAndGetUp(walk)", _e); }
+      this._poseOwner = null;   // ASTRA_ANIM_HANDOVER_FADE: the walk path has its own handover fade
       this._stepWalk(clamped, t, ctx, F, look, prof);
     } else {
       // Pose path: Mixamo get-up (SitupToIdle) or parked idle (Idle/Bored)
@@ -970,12 +990,13 @@ export class VrmDriver {
           }
         } else {
           // Holding sit/wave/etc. — stop idle/get-up clips
-          try { this.mixamoLoco.releaseIdleAndGetUp(); } catch (_) { /* */ }
+          try { this.mixamoLoco.releaseIdleAndGetUp(); } catch (_e) { this._warnRL("releaseIdleAndGetUp(pose)", _e); }
           this._stepPose(clamped, ctx, F, prof);
         }
       } else {
         this._stepPose(clamped, ctx, F, prof);
       }
+      if (settings.anim_handover_fade) this._poseOwnerFade(clamped, mixamoPoseOwns);
       // Restless sleep rides on top of the held pose, on raw bones, after
       // humanoid.update() inside applyVrmGait has already run.
       this.sleep.update(clamped, this.gait.poseId === "sleep");
@@ -1430,7 +1451,7 @@ export class VrmDriver {
     // Clear normalised→raw drift: pose library may have left humanoid in a
     // half-updated state; walking only writes raw bones.
     if (this.vrm.humanoid) {
-      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("_stepWalk.autoUpdate", _e); }
     }
 
     const off = bodyOffset(rig, F.phase, F.blend, F.idleShift);
@@ -1523,7 +1544,7 @@ export class VrmDriver {
     if (!mixamoOwns || handover) {
       // Ensure raw path: disable auto-copy if Mixamo left it on
       if (this.vrm.humanoid) {
-        try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+        try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("walk.autoUpdate", _e); }
       }
       poseWalk(rig, {
         phase: F.phase, blend: F.blend, t, profile: walkProf, look,
@@ -1548,16 +1569,14 @@ export class VrmDriver {
       let _snap = null;
       if (handover) {
         _snap = this._mixSnap || (this._mixSnap = {});
-        for (const bn of MIX_FADE_BONES) {
-          const b = rig.bones[bn];
+        for (const [bn, b] of this._fadeList()) {
           if (!b) continue;
           (_snap[bn] || (_snap[bn] = b.quaternion.clone())).copy(b.quaternion);
         }
       }
       this._overlayMixamoHumanoid();
       if (_snap) {
-        for (const bn of MIX_FADE_BONES) {
-          const b = rig.bones[bn];
+        for (const [bn, b] of this._fadeList()) {
           const q0 = _snap[bn];
           if (!b || !q0) continue;
           b.quaternion.slerp(q0, 1 - mixBlend);
@@ -1569,14 +1588,13 @@ export class VrmDriver {
         try {
           rig.pose("neck", look.pitch * 0.25, 0, look.yaw * 0.25);
           rig.pose("head", look.pitch * 0.45, 0, look.yaw * 0.45);
-        } catch (_) { /* */ }
+        } catch (_e) { this._warnRL("walk.lookOnClip", _e); }
       }
     } else if (handover && this._mixSnap) {
       /* Fading OUT: the clip no longer updates, so ease the procedural body
        * toward the last pose the clip actually held rather than snapping off
        * it. The stored pose is static for the ~150 ms this lasts. */
-      for (const bn of MIX_FADE_BONES) {
-        const b = rig.bones[bn];
+      for (const [bn, b] of this._fadeList()) {
         const qClip = this._mixLast && this._mixLast[bn];
         if (!b || !qClip) continue;
         b.quaternion.slerp(qClip, mixBlend);
@@ -1586,8 +1604,7 @@ export class VrmDriver {
     /* Remember the clip's own pose while it owns, for the fade-out above. */
     if (mixamoOwns) {
       const last = this._mixLast || (this._mixLast = {});
-      for (const bn of MIX_FADE_BONES) {
-        const b = rig.bones[bn];
+      for (const [bn, b] of this._fadeList()) {
         if (!b) continue;
         (last[bn] || (last[bn] = b.quaternion.clone())).copy(b.quaternion);
       }
@@ -1901,6 +1918,66 @@ export class VrmDriver {
    * both. Enforced here rather than at the three call sites, so a fourth
    * cannot get it wrong.
    */
+  /** Bones crossfaded at the Mixamo<->procedural handover, as [name, raw node]. Switch off: exactly
+   * MIX_FADE_BONES through rig.bones, as before. On: those plus upper chest, toes and fingers. */
+  _fadeList() {
+    const rig = this.rig;
+    if (!settings.anim_handover_fade) {
+      return MIX_FADE_BONES.map((bn) => [bn, rig.bones[bn]]).filter(([, b]) => b);
+    }
+    if (!this._fadeAll) {
+      const out = [];
+      for (const bn of [...MIX_FADE_BONES, ...HANDOVER_EXTRA]) if (rig.bones[bn]) out.push([bn, rig.bones[bn]]);
+      for (const fn of HANDOVER_FINGERS) {
+        let node = null;
+        try { node = this.vrm.humanoid ? this.vrm.humanoid.getRawBoneNode(fn) : null; } catch (e) { this._warnRL("fadeList.finger", e); }
+        if (node) out.push([fn, node]);
+      }
+      this._fadeAll = out;
+    }
+    return this._fadeAll;
+  }
+
+  /** Pose path: when the body changes hands between a Mixamo idle/get-up clip and the pose library,
+   * ease every faded bone from the last frame's pose over POSE_FADE_S instead of switching in one frame. */
+  _poseOwnerFade(dt, mixamoOwns) {
+    const own = mixamoOwns ? "mixamo" : "proc";
+    const list = this._fadeList().filter(([bn]) => !POSE_FADE_SKIP.has(bn));
+    if (this._poseOwner && own !== this._poseOwner && this._poseLast) {
+      const from = {};
+      for (const [bn] of list) if (this._poseLast[bn]) from[bn] = this._poseLast[bn].clone();
+      this._poseFade = { t: 0, from };
+    }
+    this._poseOwner = own;
+    if (this._poseFade) {
+      this._poseFade.t += dt;
+      const w = Math.min(1, this._poseFade.t / POSE_FADE_S);
+      const q = this._poseFadeQ || (this._poseFadeQ = new THREE.Quaternion());
+      for (const [bn, b] of list) {
+        const q0 = this._poseFade.from[bn];
+        if (!q0) continue;
+        q.copy(q0).slerp(b.quaternion, w);
+        b.quaternion.copy(q);
+        b.updateMatrix();
+      }
+      this.root.updateMatrixWorld(true);
+      if (w >= 1) this._poseFade = null;
+    }
+    const last = this._poseLast || (this._poseLast = {});
+    for (const [bn, b] of list) (last[bn] || (last[bn] = b.quaternion.clone())).copy(b.quaternion);
+  }
+
+  /** A caught error at a handover site, as a console warning at most once per WARN_EVERY_MS per site.
+   * Switch off: silent, as before. */
+  _warnRL(site, error) {
+    if (!settings.anim_handover_fade) return;
+    const now = (typeof performance !== "undefined" ? performance.now() : Date.now());
+    const seen = this._warnAt || (this._warnAt = Object.create(null));
+    if (seen[site] && now - seen[site] < WARN_EVERY_MS) return;
+    seen[site] = now;
+    console.warn(`[VRM] ${site} failed:`, (error && error.message) || error);
+  }
+
   _overlayMixamoHumanoid() {
     try {
       if (this.vrm.humanoid) {
@@ -1916,7 +1993,7 @@ export class VrmDriver {
           this.bones.hips.updateWorldMatrix(false, true);
         }
       }
-    } catch (_) { /* */ }
+    } catch (_e) { this._warnRL("_overlayMixamoHumanoid", _e); }
   }
 
   /**
@@ -1954,7 +2031,7 @@ export class VrmDriver {
       try {
         this.rig.pose("neck", look.pitch * 0.3, 0, look.yaw * 0.3);
         this.rig.pose("head", look.pitch * 0.5, 0, look.yaw * 0.5);
-      } catch (_) { /* */ }
+      } catch (_e) { this._warnRL("_stepMixamoStanding.look", _e); }
     }
     const key = this.mixamoLoco?.currentKey || "idle";
     this.label = "mixamo:" + key;
@@ -1977,7 +2054,7 @@ export class VrmDriver {
     // and lay's large rootPitch rotated most of it out of the vertical.
     if (this.bones.hips) this.bones.hips.position.set(0, 0, 0);
     if (this.vrm.humanoid) {
-      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("_stepPose.autoUpdate", _e); }
     }
     /* `rootZ` shifts her fore/aft in HER OWN frame, not the room's.
      *
@@ -2446,12 +2523,16 @@ export class VrmDriver {
     this._applyReach(dt, walk);
     this._applyLean(dt);
     this._stepVestibular(dt);
+    /* ASTRA_HAND_CLEAR: hands and sleeve cuffs kept outside the skirt (astra_hand_clear.mjs). */
+    if (vesselFlags.hand_clear) { try { stepHandClear(this.vrm, dt, this._handClear || (this._handClear = {})); } catch (e) { if (!this._handClearWarned) { this._handClearWarned = 1; console.warn("[hand-clear]", e); } } }
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
     catch (e) { /* springs optional; already warned at setup */ }
     // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
     // the spring solver. Everything AstraFace writes must come after it.
     finalizeVrmFrame(this.vrm, dt, { grounded: !!this.grounded });
+    /* ASTRA_SLEEVE_FOLLOW: sleeve springs eased back to the forearm after the solver (astra_hand_clear.mjs). */
+    if (vesselFlags.sleeve_follow) { try { stepSleeveFollow(this.vrm, this._sleeveFollow || (this._sleeveFollow = {})); } catch (e) { if (!this._sleeveWarned) { this._sleeveWarned = 1; console.warn("[sleeve-follow]", e); } } }
   }
 
   /* ANATOMICAL RANGE LIMITS (Jasper, 2026-08-17: "the shoulders still

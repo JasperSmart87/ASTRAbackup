@@ -81,6 +81,14 @@ def record(date_str: str, text: str, counts: Dict[str, Any]) -> bool:
             pass
         with open(DIARY_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        # ASTRA_TIMELINE_MOMENTS (default 1; 0 = diary file only): the page is a
+        # moment too. A ledger problem never costs the page.
+        try:
+            import timeline as _tl_d
+            if _tl_d.on(_tl_d.SW_MOMENTS):
+                _tl_d.note_diary(date_str, text)
+        except Exception as _tle:  # noqa: BLE001
+            print(f"[diary] timeline moment not written: {type(_tle).__name__}: {_tle}", flush=True)
         return True
     except OSError as _e:
         print(f"[diary] could not write {DIARY_PATH}: {_e}", flush=True)

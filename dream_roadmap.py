@@ -125,6 +125,26 @@ class RoadmapMixin:
             "...\n\n"
             "Keep each line under ~100 chars. Begin with `[ ] Step 1:`."
         )
+        # ASTRA_PROGRESS_FROM_EVIDENCE (default 1; 0 = the generic planner prompt):
+        # plan only with my real research verbs and tool signatures, and the claim
+        # this project continues, so every step can end in a real result.
+        try:
+            import research_loop as _rl
+            if _rl.progress_on():
+                _claim = None
+                try:
+                    _claim = _rl.project_claim(self._open_paper(),
+                                               self.brain.state.load_project())
+                except Exception as _ce:  # noqa: BLE001
+                    log.debug(f"roadmap claim unavailable: {_ce}")
+                _tools = getattr(self.brain.artificer, "tools_dir", "") or ""
+                if not _tools or not os.path.isdir(_tools):
+                    _tools = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                          "astra_tools")
+                prompt = _rl.roadmap_prompt(project_title_and_goal,
+                                            _rl.roadmap_grounding(_tools, _claim))
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"roadmap grounding unavailable, generic planner prompt used: {e}")
         try:
             roadmap_text = self.brain.query_lm(
                 prompt,

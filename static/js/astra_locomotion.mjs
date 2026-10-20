@@ -27,6 +27,7 @@
 
 import * as THREE from "three";
 import { pickWaypoint, placeAt, WAYPOINT_RADIUS } from "/static/js/astra_vessel_actions.mjs";
+import { settings } from "/static/js/astra_settings.mjs";  // ASTRA_ROOM_ROUTE_UNSTICK
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 const approach = (cur, dst, rate, dt) => cur + (dst - cur) * (1 - Math.exp(-rate * dt));
@@ -153,7 +154,8 @@ export class Locomotion {
     const changed = Math.hypot(last.x - tx, last.z - tz) > 0.01;
     this._route = [];
     if (this.ground && this.ground.route) {
-      const via = this.ground.route({ x: this.pos.x, z: this.pos.z }, { x: tx, z: tz });
+      let via = this.ground.route({ x: this.pos.x, z: this.pos.z }, { x: tx, z: tz });
+      if (via === null && settings.room_route_unstick) via = this._unstuckRoute(tx, tz, origin);
       if (via === null) {
         this.target.copy(this.pos);
         this.speed = 0;
@@ -170,6 +172,43 @@ export class Locomotion {
     this.target.set(tx, 0, tz);
     if (changed && this.onCommand) this.onCommand('goTo', origin || {});
     return true;
+  }
+
+  /* ASTRA_ROOM_ROUTE_UNSTICK (batch 20261018-1030-bed-route). Live 2026-10-18 10:00: a rest sent her to
+   * the bed and the planner returned no route at all, because the point she stood on was off the floor
+   * rectangles or inside the bedside table's keep-out circle -- a standing body is never clamped, only a
+   * moving one -- so every path out of it failed and she lay on the floor by the lamp. Only when the
+   * start itself is the problem: step from the nearest valid floor point (the ground's own clamp) and
+   * plan once more. Returns the waypoints, beginning with that point, or null to keep the old refusal. */
+  _unstuckRoute(tx, tz, origin) {
+    const g = this.ground;
+    if (!g || !g.route || !g.clamp || !g.region) return null;
+    const obstacles = g.obstacles || [];
+    const inside = (p) => obstacles.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r - 1e-6);
+    const start = { x: this.pos.x, z: this.pos.z };
+    if (g.region(start.x, start.z) && !inside(start)) return null;     // a valid start: not ours to change
+    let c = g.clamp(start.x, start.z);                                 // the ground's own nearest floor point
+    if (!g.region(c.x, c.z) || inside(c)) {
+      // A keep-out circle can push that point back off the floor (beside the bedside table it lands just
+      // short of the strip). Look outward in 5 cm rings, at most 1 m, for the nearest point that is both.
+      c = null;
+      for (let k = 1; k <= 20 && !c; k++) {
+        const r = k * 0.05;
+        for (let i = 0; i < 32; i++) {
+          const a = i * Math.PI / 16, p = { x: start.x + Math.cos(a) * r, z: start.z + Math.sin(a) * r };
+          if (g.region(p.x, p.z) && !inside(p)) { c = p; break; }
+        }
+      }
+      if (!c) return null;
+    }
+    const via = g.route(c, { x: tx, z: tz });
+    if (via === null) return null;
+    const moved = Math.round(Math.hypot(c.x - start.x, c.z - start.z) * 100) / 100;
+    const why = "unstuck: start was " + (g.region(start.x, start.z) ? "inside a furniture keep-out circle" : "off the walkable floor")
+      + "; walking from the nearest floor point " + moved + " m away";
+    try { console.info("[LOCO] " + why); } catch (_) {}
+    if (this.onCommand) { try { this.onCommand("unstuck", { ...(origin || {}), reason: why, outcome: "unstuck" }); } catch (_) {} }
+    return [{ x: c.x, z: c.z }, ...via];
   }
 
   /* Go somewhere, rather than to some coordinate.
@@ -395,9 +434,27 @@ export class Locomotion {
       // Brake hard — finish the last step, do not cruise past target.
       wantSpeed = 0;
     }
+    /* ASTRA_ANIM_CLIP_SPEED (batch 20261013-2345-animroom): while a start or stop clip owns her body,
+     * travel at the speed its feet were authored for (its baked hips speed at the clip's current time),
+     * still eased for the approach and for an unfinished turn. Without it the root ran on the generic
+     * accel/brake ramp while the legs played the clip's own stride -- the feet slid by the difference.
+     * The caller passes ctx.clipSpeed only when the switch is on; absent, this is the old ramp. */
+    const clipSpeed = ctx.clipSpeed;
+    if (typeof clipSpeed === "number" && Number.isFinite(clipSpeed) && clipSpeed >= 0
+        && (this.state === "start" || this.state === "stop")) {
+      const approachK = clamp(dist / LOCO.slowRadius, 0, 1);
+      const alignK = clamp(1 - Math.abs(err) / (LOCO.turnThreshold * 1.4), 0.15, 1);
+      // Start: the clip's own ramp, never past this walk's cruise (the procedural walk takes over at cruise).
+      // Stop: the clip's own slowdown, never faster than she is already going.
+      this.speed = this.state === "start"
+        ? Math.min(clipSpeed, cruise) * approachK * alignK
+        : Math.min(clipSpeed, this.speed);
+      if (this.speed < 0.02 && this.state === "stop") this.speed = 0;
+    } else {
     const rate = wantSpeed > this.speed ? LOCO.accelRate : LOCO.brakeRate;
     this.speed = approach(this.speed, wantSpeed, rate, dt);
     if (this.speed < 0.02 && wantSpeed === 0) this.speed = 0;
+    }
 
     // --- integrate position ------------------------------------------
     this.prevPos.copy(this.pos);

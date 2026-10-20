@@ -252,6 +252,18 @@ def revise(text: str, reason: str = "") -> Dict[str, Any]:
     n = len(d["revisions"])
     log.info(f"[CHARTER] revision {n} written ({len(t)} chars). "
              f"The genesis prompt is untouched beneath it.")
+    # ASTRA_CHARTER_WRITABLE: one git commit per revision (force-add; file is
+    # gitignored as live state) so who she is stays versioned and roll-backable.
+    try:
+        import self_judgment as _sj_ch
+        if _sj_ch.charter_writable_on():
+            ok_c, msg_c = _sj_ch.charter_commit(reason or f"revision {n}")
+            if ok_c:
+                log.info(f"[CHARTER] git versioned: {msg_c}")
+            else:
+                log.warning(f"[CHARTER] git version skipped: {msg_c}")
+    except Exception as _cge:  # noqa: BLE001
+        log.warning(f"[CHARTER] git version unavailable: {type(_cge).__name__}: {_cge}")
     return {"ok": True, "revision": n, "chars": len(t)}
 
 
@@ -282,6 +294,27 @@ _cache: Dict[str, Any] = {"mtime": None, "text": None}
 
 
 def identity_prompt(cfg: Optional[Any] = None) -> str:
+    """Origin + charter, then (ASTRA_ABILITY_MANIFEST, default on) what I can actually do right now."""
+    core = _identity_core(cfg)
+    import os as _os_ab
+    if _os_ab.environ.get("ASTRA_ABILITY_MANIFEST", "1") == "0":
+        return core
+    try:
+        import abilities  # noqa: PLC0415
+        block = abilities.prompt_block()
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[ABILITIES] manifest unavailable for identity prompt: {type(e).__name__}: {e}")
+        return core
+    if not block:
+        return core
+    origin = getattr(cfg or CONFIG, "system_prompt", "") or ""
+    # Abilities sit right after my origin, so my charter (and its frame) stays last.
+    if origin and core.startswith(origin):
+        return origin + "\n\n" + block + core[len(origin):]
+    return core + "\n\n" + block
+
+
+def _identity_core(cfg: Optional[Any] = None) -> str:
     """The genesis prompt with my charter laid over it. This is what every
     system slot should carry. Never raises; falls back to the origin alone."""
     origin = getattr(cfg or CONFIG, "system_prompt", "") or ""

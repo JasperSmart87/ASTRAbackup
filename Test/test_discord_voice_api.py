@@ -19,6 +19,8 @@ def voice(tmp_path, monkeypatch):
     monkeypatch.setattr(people, "STATE_PATH", str(tmp_path / "people.json"))
     monkeypatch.setattr(people, "BASE", str(tmp_path))
     monkeypatch.setattr(turn_journal, 'PATH', tmp_path/'turns.sqlite3')
+    import voice_lean, collections  # voice batch: each test starts a fresh call memory for ASTRA_VOICE_NO_REPEAT
+    monkeypatch.setattr(voice_lean, '_SPOKEN', collections.OrderedDict())
     import sys
     from types import SimpleNamespace
     monkeypatch.setitem(sys.modules, 'continuity_ledger', SimpleNamespace(bridge_ref=lambda *a,**k: None))

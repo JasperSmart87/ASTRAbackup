@@ -61,10 +61,17 @@ SCHEMA = [
             'command_id':{'type':'string','description':'For detail command: copy the exact ID from the earlier receipt. Omit to read the latest saved body command.'},
             'recovery_limit':{'type':'integer','minimum':1,'maximum':8,
                               'description':'For recovery detail: number of recent rest records. Defaults to the latest record only.'}}),
-    schema('world', 'Inspect durable room objects and live body distance. attend looks at an object; approach requests movement. Inspect again to confirm. Use the palette to colour the ball only while looking at it within 0.8 metres. A saved edit needs a later rendered_revision to confirm display.',
-           {'action': {'type': 'string', 'enum': ['inspect', 'attend', 'approach', 'colour']},
+    schema('world', 'Inspect durable room objects and live body distance. attend looks at an object; approach requests movement. Inspect again to confirm. Use the palette to colour the ball only while looking at it within 0.8 metres. A saved edit needs a later rendered_revision to confirm display.'
+           + (' This is my own space, seen with my own eyes; it is not my camera.'                       # ASTRA_ROOM_ROUTING
+              if os.environ.get('ASTRA_ROOM_ROUTING', '1') != '0' else ''),
+           {'action': {'type': 'string', 'enum': ['inspect', 'attend', 'approach', 'colour']
+                       + (['look_out_window', 'sit_on_bed', 'go_to_desk']                                     # ASTRA_ROOM_REAL
+                          if os.environ.get('ASTRA_ROOM_REAL', '1') != '0' else [])},
             'retry':{'type':'boolean','description':'Only for a deliberate new attend/approach attempt. Otherwise a repeated same command in this turn reads its existing result without dispatching again.'},
-            'identity': {'type': 'string', 'enum': ['ball', 'palette']},
+            'identity': ({'type': 'string', 'description': 'ball, palette, or a thing named in the live room report '
+                          '(inspect: room.in_sight / room.near), for attend or approach.'}
+                         if os.environ.get('ASTRA_ROOM_REAL', '1') != '0' else
+                         {'type': 'string', 'enum': ['ball', 'palette']}),
             'colour': {'type': 'string', 'enum': ['blue', 'green', 'red', 'yellow', 'brown', 'white']},
             'revision': {'type': 'integer', 'description': 'Required for colour: copy the current object revision from inspect, including zero.'}}, ['action']),
     schema('repair_game_tool', 'Inspect or propose a small repair to the Sokoban simulation description. A candidate is applied only if independent board checks all pass and improve the score.',
@@ -89,11 +96,17 @@ SCHEMA = [
             'restore_revision': {'type': 'integer'},
             'review_after_minutes': REVIEW_DELAY,
             'notebook': TEXT, 'next_step': TEXT, 'outcome': TEXT}, ['identity', 'revision', 'action']),
-    schema('rest', 'Start a NEW timed rest when asked or when current body readings justify recovery. Changes the timer and starts a new record. To read a past rest, use read_body detail recovery without starting another rest. This does not confirm posture or recovery; use read_body to check. A human turn wakes Astra.',
+    schema('rest', 'Start a NEW timed rest when asked or when current body readings justify recovery. Changes the timer and starts a new record. To read a past rest, use read_body detail recovery without starting another rest. This does not confirm posture or recovery; use read_body to check. A human turn wakes Astra.'
+           + ((' In bed, rest clears tiredness 10x faster than resting on the floor, which raises how full energy can get'   # ASTRA_REST_BED_NOTE
+               + (', and refills energy 1.5x faster' if os.environ.get('ASTRA_ENERGY_RETUNE', '1') != '0' else '')
+               + '. The body walks to the bed when a rest starts; if the bed is unreachable the rest happens on the floor, so check read_body.')
+              if os.environ.get('ASTRA_REST_BED_NOTE', '0') == '1' else ''),
            {'minutes': {'type': 'number', 'minimum': 1, 'maximum': 120,
                         'description':'Duration in minutes. One minute is minutes=1, not 60. Use the duration requested.'}, 'reason': TEXT}, ['minutes']),
     schema('wake_state', 'Read actual rest state and expiry.'),
-    schema('observe_room', 'Capture a fresh physical camera image and describe it. Required for questions about what is visible now. This is not the virtual room.',
+    schema('observe_room', 'Capture a fresh physical camera image and describe it. Required for questions about what is visible now. This is not the virtual room.'
+           + (' Through my camera: the real world, not my own space.'                                   # ASTRA_ROOM_ROUTING
+              if os.environ.get('ASTRA_ROOM_ROUTING', '1') != '0' else ''),
            {'question': TEXT}, ['question']),
     schema('inspect_workspace', 'Inspect real saved objects in the virtual workspace: notebooks, easel and game table. No physical camera.'),
     schema('game', 'Use the persistent game table. For Sokoban only: plan searches without moving, simulate tests directions, move takes one direction. For Memory Match: move with position flips one card; consider recalls only revealed cards; no undo or reset. For Wordle or Mastermind use move with the full legal command shown by status. consider is game-specific. A game is won only when its actual outcome is won.',
@@ -108,6 +121,51 @@ SCHEMA = [
            {'command': {'type': 'string', 'enum': ['status', 'open', 'stroke', 'look', 'consider', 'undo', 'save']},
             'args': {'type': 'array', 'items': TEXT}}, ['command']),
 ]
+# ASTRA_PAINT_STROKES_PLUS (18 Oct 2026): name the new stroke forms. Unset or 0 = the paint schema unchanged.
+if os.environ.get('ASTRA_PAINT_STROKES_PLUS', '0').strip() == '1':
+    for _tool in SCHEMA:
+        if _tool['function']['name'] == 'paint':
+            _tool['function']['description'] = (
+                'Read, draw on or SAVE A PAINTING CANVAS. status gives commands. open args: width height title. '
+                'stroke args: shape, coordinates, colour, then options. Shapes: line, curve (4+ points = smooth), '
+                'bezier, dot, circle, ellipse, rect, poly, arc, text (x y size colour "words"), gradient '
+                '(x1 y1 x2 y2 green blue [vertical|angle=45], or start=(x,y) end=(x,y), or radial cx cy r), wash, '
+                'spray, blur, fill, and custom (primitives joined by ;). Any stroke takes alpha=, blur=, blend=, '
+                'dash= and colour=gradient(a,b). key=value forms work. A stroke that does not parse lists every form. '
+                'look inspects pixels. consider args: desired colour (or flatter), desired change from 0 to 1; '
+                'returns recommended wash strength. save finishes the image.')
+# ASTRA_PAINT_FORMS (Wren, 20 Oct 2026; default off): the paint description gives the working forms from
+# brush_plus.FORMS and the real command set. Corrects 'look inspects pixels' (look shows the whole open canvas and
+# takes no arguments; with no canvas open its argument picks a saved picture) and names abandon, which brush.py has
+# and the old enum left out; there is no clear. Unset or 0 = the description and enum above, unchanged.
+if os.environ.get('ASTRA_PAINT_FORMS', '0').strip() == '1':
+    for _tool in SCHEMA:
+        if _tool['function']['name'] == 'paint':
+            _tool['function']['description'] = ('Read, draw on or SAVE A PAINTING CANVAS. Commands: open W H title (size first: open 800 600 Rhythm test); stroke SHAPE ... (one shape, or several joined by ;); undo (takes back the last stroke); save (finishes and closes); abandon (closes without saving; there is no clear); status (the canvas and every stroke form); consider colour|flatter 0-1 (how strong a wash would be; paints nothing); look (the whole open canvas, no arguments; with no canvas open, look / look N / look title shows a saved picture). Shapes: line x1 y1 x2 y2 colour [width]; rect x1 y1 x2 y2 colour [outline]; circle x y r colour; dot x y r colour; text x y size colour \"words\"; gradient x1 y1 x2 y2 colour1 colour2 [vertical] (fills that box, covering what is under it; needs two colours); gradient radial cx cy r colour1 colour2; wash colour alpha (covers the whole canvas); fill x y colour; also curve, bezier, poly, ellipse, arc, spray, blur. Colours: CSS names or #rrggbb.')
+            _tool['function']['parameters']['properties']['command']['enum'] = ['status', 'open', 'stroke', 'look', 'consider', 'undo', 'save', 'abandon']
+# Task loop (rea study, 17 Oct 2026; see activities.py). Unset or 0 = these schemas unchanged.
+if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
+    for _tool in SCHEMA:
+        _f = _tool['function']
+        if _f['name'] == 'create_activity':
+            _f['parameters']['properties'].update(
+                check={'type': 'string', 'description': 'What observed result would show this is done (a test, a number, a tool output).'},
+                owner={'type': 'string', 'description': 'File (and symbol) this work changes, like astra_tools/fractals.py:menger_sponge.'})
+        if _f['name'] == 'update_activity':
+            _f['parameters']['properties'].update(
+                verdict={'type': 'string', 'enum': ['pass', 'fail', 'unverified'],
+                         'description': 'With action finish: pass (quote evidence), fail (activity stays open; give outcome and a new next_step), or unverified.'},
+                evidence={'type': 'string', 'description': 'With verdict pass: quote the tool result that shows the check held.'},
+                check={'type': 'string'}, owner={'type': 'string'})
+            _f['description'] += (' With a check: finish takes a verdict. A fail records the attempt and keeps the activity open '
+                                  'with your new next_step; a pass needs quoted evidence.')
+if __import__('solo_tool_fixes').on('ASTRA_FINISH_FIELDS'):   # finish's fields listed in update_activity's schema
+    __import__('solo_tool_fixes').finish_schema(SCHEMA)
+if os.environ.get('ASTRA_LESSON_TASKS', '0').strip() == '1':
+    for _tool in SCHEMA:
+        if _tool['function']['name'] == 'create_activity':
+            _tool['function']['parameters']['properties']['lesson_ref'] = {
+                'type': 'string', 'description': 'The lesson this task comes from, like r:1a2b3c4d or m:5e6f7a8b.'}
 # 2026-10-07 tools audit (ASTRA_INTERESTS_SPLIT, default on): one interests tool kept (smaller
 # than two schemas), its text led by exactly what each action needs; 226 of 277 calls in 30 days
 # failed on missing fields or a title used as the identity. interests.py names the gap on failure.
@@ -143,6 +201,8 @@ def _apply_voice_reason_schema():
 
 
 _apply_voice_reason_schema()
+# ASTRA_VOICE_INVITE_PLAIN (default 0 = the wording above): neutral discord_voice description (voice_invite.py)
+__import__('voice_invite').apply_tool_schema(SCHEMA)
 
 @measured('tool.execute')
 def execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=()):
@@ -195,6 +255,8 @@ def _autonomous_notebook_progress(current, args, receipts):
 
 
 def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=()):
+    if name == 'open_threads' and __import__('open_threads').on():
+        return __import__('open_threads').tool(args)   # ASTRA_OPEN_THREADS
     if name in ('read_file', 'write_file', 'patch_file', 'run_python'):
         import code_tools  # ASTRA_NATIVE_CODE_TOOLS: workspace-only native file tools
         return code_tools.execute(name, args, brain)
@@ -261,8 +323,10 @@ def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=(
         if args.get('detail') == 'recovery':
             import predictions
             rest_learning = predictions.rest_learning_view()
-        sensations = body_sense.read()
         command = getattr(brain, '_last_body_command', None) if brain else None
+        # ASTRA_BODY_TURN_SNAPSHOT: without a body command this turn, read_body returns the turn's one reading
+        # (the one her prompt shows), with its age; after a command it reads live, for the feedback.
+        sensations = body_sense.turn_read() if not command else body_sense.read()
         if command and command.get('command_id') and command.get('target') and command.get('action'):
             command.update(world_state.command_outcome(command))
         feedback = None
@@ -376,10 +440,23 @@ def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=(
         scope = args.get('scope', 'shared')
         if scope not in ('solo', 'shared'):
             raise ValueError('Activity scope must be solo or shared.')
+        extra = {}
+        if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
+            extra.update({k: args[k] for k in ('check', 'owner') if args.get(k)})
+        if os.environ.get('ASTRA_LESSON_TASKS', '0').strip() == '1' and args.get('lesson_ref'):
+            extra['lesson_ref'] = args['lesson_ref']
+        if __import__('activity_choices').on():  # ASTRA_ACTIVITY_TITLE_CHOICES: still create (her choice); the receipt says the title already exists
+            _same = __import__('activity_choices').same_title(args.get('title'), activities)
+            _made = activities.create(args['title'], args['purpose'],
+                                      participant='' if scope == 'solo' else speaker,
+                                      notebook=args.get('notebook', ''), next_step=args.get('next_step', ''),
+                                      review_after_minutes=args.get('review_after_minutes'), **extra)
+            _note = __import__('activity_choices').create_note(_same)
+            return dict(_made, same_title_existing=[i['id'] for i in _same], note=_note) if _note else _made
         return activities.create(args['title'], args['purpose'],
                                  participant='' if scope == 'solo' else speaker,
                                  notebook=args.get('notebook', ''), next_step=args.get('next_step', ''),
-                                 review_after_minutes=args.get('review_after_minutes'))
+                                 review_after_minutes=args.get('review_after_minutes'), **extra)
     if name == 'update_activity':
         current = _accessible(args['identity'], speaker)
         args = dict(args, identity=current['id'])
@@ -396,6 +473,14 @@ def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=(
                                           review_after_minutes=args.get('review_after_minutes')),
                         restored_from=old['revision'])
         args = {k: v for k, v in args.items() if k != 'restore_revision'}
+        if __import__('solo_tool_fixes').on('ASTRA_FINISH_FIELDS') and args.get('action') == 'finish' and current.get('state') != 'completed':
+            __import__('solo_tool_fixes').check_finish_fields(args, current)   # ValueError naming what came and what is missing
+        if __import__('solo_tool_fixes').on('ASTRA_COMPLETED_ACTIVITY_FACTS') and args.get('action') == 'finish':
+            return __import__('solo_tool_fixes').finished_note(
+                activities.change(**args, receipts=tuple(receipts or ()))
+                if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1' else activities.change(**args))
+        if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':   # task loop: the turn's receipts verify a pass
+            return activities.change(**args, receipts=tuple(receipts or ()))
         return activities.change(**args)
     if name == 'body_choice':
         import body_choice
@@ -467,18 +552,29 @@ def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=(
         if not description or str(description).startswith(('VISION UNAVAILABLE', 'SYSTEM ERROR', 'ERROR:')):
             raise ValueError('Vision model unavailable. The image has not been interpreted.')
         represented_agents = []
+        tentative_agents = []
         representation_scan = 'recorded'
         try:
             import people
-            represented_agents = people.notice_tokens(description)
-        except Exception:
+            sightings = people.notice_tokens(description, detail=True)
+            represented_agents = [s['agent'] for s in sightings if s['confidence'] == 'clear']
+            tentative_agents = [s['agent'] for s in sightings if s['confidence'] == 'tentative']
+            if os.environ.get('ASTRA_TOKEN_SIGHTING', '1') != '0':
+                from log import get_logger as _gl_tok
+                _gl_tok('DAILY_TOOLS').info(f'[TOKEN_SEEN] objects standing for someone in this look: '
+                                            f'{[(s["agent"], s["confidence"]) for s in sightings] or "none matched"}')
+        except Exception as _tok_error:
+            if os.environ.get('ASTRA_TOKEN_SIGHTING', '1') != '0':
+                from log import get_logger as _gl_tok
+                _gl_tok('DAILY_TOOLS').warning(f'[TOKEN_SEEN] scan failed: {type(_tok_error).__name__}: {_tok_error}')
             # A failed symbolic-record commit must not erase the valid camera
             # observation or report an agent whose sighting was not saved.
             representation_scan = 'unavailable'
         return {'source': 'physical camera', 'captured_at': captured_at,
                 'image_sha256': image_hash, 'image_path': str(image_path) if image_path else None,
                 'description': description, 'kind': 'model interpretation of captured image',
-                'represented_agents': represented_agents, 'representation_scan': representation_scan}
+                'represented_agents': represented_agents, 'representation_scan': representation_scan,
+                **({'tentatively_represented_agents': tentative_agents} if tentative_agents else {})}
     raise ValueError('Unknown daily tool.')
 
 
@@ -496,6 +592,10 @@ def _accessible(identity, speaker):
         item = activities.get(identity)
     except ValueError:
         matches = [i for i in activities.listing() if i['title'].casefold() == str(identity).strip().casefold()]
+        if len(matches) > 1 and __import__('activity_choices').on():  # ASTRA_ACTIVITY_TITLE_CHOICES (Wren, 20 Oct 2026): list the matches, she picks the id
+            _choices = __import__('activity_choices').choice_message(identity, matches, activities, speaker)
+            if _choices:
+                raise ValueError(_choices)
         if len(matches) != 1:
             raise ValueError('List activities and choose an ID. A title must match exactly one notebook.')
         item = matches[0]
@@ -582,6 +682,13 @@ def _creative(name, args, speaker, brain):
     with brush.TOOL_LOCK:
         brush.VISION_CLIENT = getattr(brain, 'llm', None)
         command = args['command']
+        if command == 'abandon' and os.environ.get('ASTRA_PAINT_FORMS', '0').strip() == '1':  # ASTRA_PAINT_FORMS
+            before = brush._load()
+            if not before or not before.get('open'):
+                raise ValueError('No canvas is open, so there is nothing to abandon.')
+            text = brush.main(['abandon'])
+            return {'text': text[:2500], 'canvas': _canvas_summary(brush._load()),
+                    'abandoned': bool(before and before.get('open'))}
         if command not in ('status', 'open', 'stroke', 'look', 'consider', 'undo', 'save'):
             raise ValueError('Unknown paint command.')
         before = brush._load()
@@ -593,6 +700,11 @@ def _creative(name, args, speaker, brain):
                     raise ValueError(text[:1500])
                 return {'text': text[:2500], 'canvas': {'open': False},
                         'observation': 'a saved picture: a vision-model description plus numbers measured from its pixels'}
+            if args.get('args') and os.environ.get('ASTRA_PAINT_HONEST', '0').strip() == '1':  # ASTRA_PAINT_HONEST
+                return {'text': brush._look(before, strict=True), 'canvas': _canvas_summary(before),
+                        'observation': 'vision model interpretation of rendered canvas pixels',
+                        'unused_args': [str(a)[:80] for a in args['args']][:4],
+                        'note': 'look shows the whole open canvas; with a canvas open it takes no arguments, so these were not used'}
             return {'text': brush._look(before, strict=True), 'canvas': _canvas_summary(before),
                     'observation': 'vision model interpretation of rendered canvas pixels'}
         if command == 'consider':
@@ -628,6 +740,11 @@ def _creative(name, args, speaker, brain):
                 tokens = [part for word in tokens
                           for part in (word.split(',') if ',' in word and re.fullmatch(r'[-+\d.,]+', word) else [word])
                           if part]
+            if os.environ.get('ASTRA_PAINT_COMMA_FORMS', '0').strip() == '1' and tokens and \
+                    tokens[0].split(',')[0].strip().lower() in ('gradient', 'wash', 'band'):
+                # ASTRA_PAINT_COMMA_FORMS: "gradient,0,0,240,600,#00FF00,#0000FF" or "#00FF00,#0000FF" are those tokens
+                tokens = [p.strip() for w in tokens for p in (w.split(',') if ',' in w and '(' not in w and not w.startswith(('"', "'")) else [w])
+                          if p.strip()]
             if tokens:
                 tokens[0] = {'rectangle': 'rect', 'polygon': 'poly'}.get(tokens[0].lower(), tokens[0])
         text = brush.main([command] + tokens)
@@ -778,3 +895,6 @@ def _discord(args):
         raise ValueError(detail)
     return {'status':'queued', 'delivered':False, 'outbox_ids':[r['oid'] for r in queued],
             'meaning':'Accepted by the local outbox. Delivery is not yet confirmed.'}
+
+if __import__('open_threads').on():
+    SCHEMA.append(__import__('open_threads').SCHEMA)   # ASTRA_OPEN_THREADS: list / drop my open threads

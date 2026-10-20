@@ -63,7 +63,6 @@ def _ledger(kind: str, payload: Dict[str, Any]) -> None:
                                              dedup_key=f"{kind}:{payload.get('id')}:{payload.get('status')}:{payload.get('at')}"))
     except Exception:  # noqa: BLE001
         _astra_silent_note('commissioning._ledger', 64)
-        pass
 
 
 # ---------------------------------------------------------------- permissions (T105, T106, T109)

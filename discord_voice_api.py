@@ -18,7 +18,7 @@ from flask import Blueprint, jsonify, request
 
 import discord_voice_state as state
 import turn_journal as journal
-from discord_voice_text import cap_reply
+from discord_voice_text import cap_reply, cap_chars
 
 
 def _local_request():
@@ -107,6 +107,11 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
             confidence = float("nan")
         if said.get("who") != "astra" or not math.isfinite(confidence) or not 0.5 <= confidence <= 0.9:
             return jsonify(error="utterance is not addressed to Astra"), 400
+        import voice_lean
+        try:
+            call_lines = voice_lean.clean_lines(body.get("recent_call"))
+        except ValueError:
+            return jsonify(error="invalid recent call lines"), 400
         try:
             fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True, allow_nan=False).encode()).hexdigest()
         except (TypeError, ValueError):
@@ -177,22 +182,53 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                 if not authenticated_context(token,session,context):
                     result["status"] = "expired"
                     return jsonify(result)
+                import given_names
+                if given_names.every_line_on():
+                    # ASTRA_LEARN_NAMES_EVERY_LINE: the earlier call lines too ("My name is Morgan" she
+                    # asked about, or skipped), each for the account filed under that display name.
+                    given_names.observe_lines(call_lines or [], current=(name, text))
+                if given_names.on():
+                    given_names.observe(speaker, text, others=[l.get("name") for l in (call_lines or [])
+                                                                if l.get("who") == "him" and l.get("name") != name],
+                                        where="Discord voice")
                 how = ("on Discord voice, account " + uid + ", channel " + channel
-                       + "; transcribed speech; addressed to me is a guess, confidence " + str(confidence))
+                       + "; transcribed speech; addressed to me is a guess, confidence " + str(confidence)
+                       + given_names.how_known_note(speaker))
                 admitted_text = defang_override(text)
                 with journal.voice_input(session_id=session, turn_id=turn_id, context=context,
                         speaker=speaker, request=admitted_text, fingerprint=fingerprint) as capture:
-                    reply, verdict = brain.think(admitted_text, speaker=speaker, how_known=how, speak_early=False,
-                                                cancelled=lambda: not authenticated_context(token,session,context),
-                                                dialogue_context=context)
+                    voice_turn_ctx = voice_lean.payload(call_lines)
+                    voice_turn_ctx['previous'] = voice_lean.recent(session) if voice_lean.no_repeat_on() else []
+                    voice_turn_ctx['speaker'], voice_turn_ctx['speaker_display'] = speaker, name
+                    if voice_lean.group_roster_on():
+                        # ASTRA_GROUP_ROSTER: everyone in the call and why this line is taken as said to me
+                        voice_turn_ctx['roster'] = voice_lean.clean_roster(body.get('roster'))
+                        voice_turn_ctx['said_reason'] = str(said.get('reason') or '')[:60]
+                    if given_names.on():
+                        voice_turn_ctx['speaker_called'] = given_names.called(speaker)
+                        voice_turn_ctx['call_lines_called'] = given_names.relabel(voice_turn_ctx['call_lines'])
+                    if voice_lean.repair_on():
+                        # ASTRA_VOICE_REPAIR (Wren, 19 Oct 2026; default 0 = skipped): his correction as a soft
+                        # interrupt, and this call's covered topics (per session id = per call)
+                        voice_lean.repair(voice_turn_ctx, session, text)
+                    with voice_lean.use(voice_turn_ctx):
+                        reply, verdict = brain.think(admitted_text, speaker=speaker, how_known=how, speak_early=False,
+                                                    cancelled=lambda: not authenticated_context(token,session,context),
+                                                    dialogue_context=context)
                 composed = str(reply or '')
                 reply = composed.strip()
+                if voice_lean.gen_tokens_max():
+                    reply = voice_lean.drop_unfinished(reply)   # ASTRA_VOICE_GEN_TOKENS: no half sentence at the budget
                 result["status"] = "answered"
                 result["verdict"] = str(verdict or "")[:32]
                 if reply and reply_allowed(reply):
                     result["reply"] = reply
-                    result["spoken_reply"] = cap_reply(reply)
+                    result["spoken_reply"] = cap_chars(cap_reply(reply))   # ASTRA_VOICE_SPOKEN_CAP (120 chars)
                     people.spoke(speaker)
+                    if voice_lean.no_repeat_on():
+                        voice_lean.remember(session, result["spoken_reply"])
+                    if voice_lean.repair_on():
+                        voice_lean.note_reply(session, reply, result["spoken_reply"])   # ASTRA_VOICE_REPAIR: what was never heard
                 approval = journal.approve_voice(capture, composed_response=composed,
                     spoken_text=result['spoken_reply'], status='approved' if result['spoken_reply'] else 'not_spoken',
                     verdict=verdict, authenticated=lambda: authenticated_context(token,session,context))

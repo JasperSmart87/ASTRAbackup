@@ -1,0 +1,256 @@
+{
+ "note": "Real moments from her ledger (copied 16 Oct 02:19, affect removed): the Koch / edge timeouts of 15-16 Oct, the 23:32 ASK, Wren's 01:31 correction chat, the lesson m:0acbf079 and the ASK resolution. Plus the 09:55 order 3-6 result.",
+ "moments": [
+  {
+   "kind": "result",
+   "what": "EXPERIMENT koch_segment_test ran for C11: order=3 has_zero_len=False | order=4 has_zero_len=False | order=5 has_zero_len=False | order=6 has_zero_len=False",
+   "at": 1792054536.0,
+   "numbers": [
+    "order=3 has_zero_len=False",
+    "order=6 has_zero_len=False"
+   ],
+   "measurements": {},
+   "claim_id": "C11",
+   "project": null,
+   "run_id": "3df7f089fixture",
+   "name": "koch_segment_test",
+   "outcome": "success",
+   "refs": {},
+   "backfilled": false,
+   "source": null,
+   "id": "3df7f089-fixture"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL compare_fractal_dims_edge attempt 1 failed: ERROR: RUN 'paper/experiments/exp_compare_fractal_dims_edge.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_compare_fractal_dims_edge.py': process hung past 60s. Likely an infinite loop, blocking I/O",
+   "at": 1792100946.459,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "How can we measure the topological *connectivity density* (ratio of connected components to total point cloud volume) for `koch_curve(order=4)` under varying noise injection—specifically, when each...",
+    "claim_id": "",
+    "step": 4
+   },
+   "run_id": null,
+   "name": "compare_fractal_dims_edge",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_compare_fractal_dims_edge.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "4ce1174aa1a24c8fb1a20e2c98346cc0"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL edge_n500 attempt 1 failed: ERROR: RUN 'paper/experiments/exp_edge_n500.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_edge_n500.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interact",
+   "at": 1792102241.29,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these ...",
+    "claim_id": "C1",
+    "step": 1
+   },
+   "run_id": null,
+   "name": "edge_n500",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_edge_n500.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "6eb60b7fc48f4d68bc613b4f89e02411"
+  },
+  {
+   "kind": "ask",
+   "what": "ASK Jasper: Does the current `koch_curve` function in `astra_tools/fractals.py` include safeguards against degenerate segments (e.g., zero-length segments) at high iteration orders (e.g., n=500)? If not, what is the likely cause of failure when generating segments for such high iterations? (blocked on: astra_tools/fractals.py)",
+   "at": 1792103558.245,
+   "numbers": [],
+   "measurements": {},
+   "claim_id": "C1",
+   "project": {
+    "title": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these ...",
+    "claim_id": "C1",
+    "step": 1
+   },
+   "run_id": null,
+   "name": null,
+   "outcome": "pending",
+   "refs": {
+    "question": "Does the current `koch_curve` function in `astra_tools/fractals.py` include safeguards against degenerate segments (e.g., zero-length segments) at high iteration orders (e.g., n=500)? If not, what is the likely cause of failure when generating segments for such high iterations?",
+    "blocked_on": "astra_tools/fractals.py",
+    "channel": "notes_to_jasper"
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "925c7001726e449581110efab7501ead"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL koch_segment_test_extreme attempt 1 failed: ERROR: RUN 'paper/experiments/exp_koch_segment_test_extreme.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_koch_segment_test_extreme.py': process hung past 60s. Likely an infinite loop, blocking I/O",
+   "at": 1792104476.595,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these ...",
+    "claim_id": "C1",
+    "step": 1
+   },
+   "run_id": null,
+   "name": "koch_segment_test_extreme",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_koch_segment_test_extreme.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "92800ada8bdf41eab37bb552f4d4857e"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL test_koch_dim_n500_safeguard attempt 1 failed: ERROR: RUN 'paper/experiments/exp_test_koch_dim_n500_safeguard.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_test_koch_dim_n500_safeguard.py': process hung past 60s. Likely an infinite loop, blocking",
+   "at": 1792105176.294,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "Simulating Visual Feedback Without Movement: Hypothesising Patterns from Earlier Data",
+    "claim_id": "",
+    "step": 1
+   },
+   "run_id": null,
+   "name": "test_koch_dim_n500_safeguard",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_test_koch_dim_n500_safeguard.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "4f49219cd207496182b67e79405a36fc"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL curio_qfa4d666970 attempt 1 failed: ERROR: RUN 'paper/experiments/exp_curio_qfa4d666970.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_curio_qfa4d666970.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an",
+   "at": 1792109856.774,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "Simulating Visual Feedback Without Movement: Hypothesising Patterns from Earlier Data",
+    "claim_id": "",
+    "step": 1
+   },
+   "run_id": null,
+   "name": "curio_qfa4d666970",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_curio_qfa4d666970.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "f7d1fde571d34ab3ab160cdb6a9e7f62"
+  },
+  {
+   "kind": "trial",
+   "what": "TRIAL koch_segment_validate_high attempt 1 failed: ERROR: RUN 'paper/experiments/exp_koch_segment_validate_high.py' timed out at 60s. Process killed. | changed: DEBUG 'paper/experiments/exp_koch_segment_validate_high.py': process hung past 60s. Likely an infinite loop, blocking I/",
+   "at": 1792110488.784,
+   "numbers": [
+    "attempt=1"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": {
+    "title": "Simulating Visual Feedback Without Movement: Hypothesising Patterns from Earlier Data",
+    "claim_id": "",
+    "step": 1
+   },
+   "run_id": null,
+   "name": "koch_segment_validate_high",
+   "outcome": "failure",
+   "refs": {
+    "changed": "DEBUG 'paper/experiments/exp_koch_segment_validate_high.py': process hung past 60s. Likely an infinite loop, blocking I/O, or an interactive input() call."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "748b43a2083d470b9debc93fc322d8da"
+  },
+  {
+   "kind": "chat",
+   "what": "Wren said: \"Astra, quick correction from Wren: your koch_segment_validate_high run timed out at 01:28 for the same reason as before. koch_curve has no order cap and makes 4^n points, so high orders can never finish; the order is the real problem, not the segments. Please use order 5 to 6 for checks. This answers your question q:925c7001. And C1 should say the 1.26 vs 1.89 comparison contrasts two different fractals rather than testing one.\" -- I answered: \"Thank you for clarifying, Wren, your explanation is exactly what I needed to understand the limits of `koch_curve`. The order cap isn’t just a safeguard; it’s essential for practicality when dealing with exponential growth in points. I’ll adjust my tests to orders 5–6 and note that C1’s comparison was indeed between two fractals, not a single validation. I’m still curious about how the segment length behaves at those mid-range orders, does the drift from the expected dimension (1.26) start appearing noticeably around order 4? That might reveal where the curve’s self-similarity starts breaki...\"",
+   "at": 1792110705.386,
+   "numbers": [
+    "Astra, quick correction from Wren: your koch_segment_validate_high run timed out at 01:28 for the same reason as before. koch_curve has no order cap and makes 4"
+   ],
+   "measurements": {},
+   "claim_id": null,
+   "project": null,
+   "run_id": null,
+   "name": null,
+   "outcome": "chat",
+   "refs": {
+    "speaker": "Wren",
+    "channel": "chat"
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "c87920811d0f4d68af848ed5228474cc"
+  },
+  {
+   "kind": "lesson",
+   "what": "Wren told me: Astra, quick correction from Wren: your koch_segment_validate_high run timed out at 01:28 for the same reason as before. koch_curve has no order cap and makes 4^n points, so high orders can never finish; the order is the real problem, not the segments. Please use order 5 to 6 for checks. This answers your question q:925c7001. And C1 should say the 1.26 vs 1.89 comparison contrasts two different fractals rather than testing one. | I said: Thank you for clarifying, Wren, your explanation is exactly what I needed to understand the limits of `koch_curve`. The order cap isn’t just a safeguard; it’s essential for practicality when dealing with exponential growth in points. I’ll adjust my tests to orders 5–6 and note that C1’s comparison was indeed between two fractals, not a single validation.",
+   "at": 1792110705.48,
+   "numbers": [],
+   "measurements": {},
+   "claim_id": "C1",
+   "project": null,
+   "run_id": null,
+   "name": null,
+   "outcome": "answered",
+   "refs": {
+    "speaker": "Wren",
+    "said_as": "Wren",
+    "channel": "chat",
+    "answers": "925c7001726e449581110efab7501ead",
+    "claims": [
+     "C1"
+    ]
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "0acbf079eb96454e87eaeabed0cbe556"
+  },
+  {
+   "kind": "ask",
+   "what": "ASK resolved: Does the current `koch_curve` function in `astra_tools/fractals.py` include safeguards against degenerate segments (e.g., zero-length segments) at high iteration orders (e.g., n=500)? If not, what ... -- Wren answered (lesson m:0acbf079): Astra, quick correction from Wren: your koch_segment_validate_high run timed out at 01:28 for the same reason as before. koch_curve has no order cap and makes 4^n...",
+   "at": 1792110705.835,
+   "numbers": [],
+   "measurements": {},
+   "claim_id": null,
+   "project": null,
+   "run_id": null,
+   "name": null,
+   "outcome": "resolved",
+   "refs": {
+    "target": "925c7001726e449581110efab7501ead",
+    "how": "Wren answered (lesson m:0acbf079): Astra, quick correction from Wren: your koch_segment_validate_high run timed out at 01:28 for the same reason as before. koch_curve has no order cap and makes 4^n points, so high orders can never finish; the order is ..."
+   },
+   "backfilled": false,
+   "source": null,
+   "id": "a6075f23d8214ddeaa099895125e45aa"
+  }
+ ]
+}

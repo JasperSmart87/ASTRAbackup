@@ -402,13 +402,21 @@ def addressed(row: Dict[str, Any], names: Iterable[str] = NAMES, mine: Iterable[
     if reply_author == "me" or (reply_to and reply_to in {str(m) for m in mine}):
         return True, "reply_to_me"
     wanted = {str(n).strip().lower() for n in names if str(n).strip()}
+    # ASTRA_ALIAS_ADDRESS (default 0): her names from her people book as well, and a message
+    # that opens by speaking to someone else ("Jasper, did you see what Astra said") is to them.
+    alias_on = ds.alias_address_on()
+    if alias_on:
+        wanted |= set(ds.her_names())
     words = _words(text)
     at = next((i for i, w in enumerate(words) if _is_name(w, wanted)), -1)
+    opens_other = alias_on and ds.opens_to_someone_else(words, wanted)
     if at < 0:
         # 'continuing': see continuing(); never when spoken to somebody else.
-        if follow and not (bool(row.get("mentions")) or reply_author not in ("", "me")):
+        if follow and not (bool(row.get("mentions")) or reply_author not in ("", "me") or opens_other):
             return True, "continuing"
         return False, ""
+    if opens_other and at >= 2 and words[at - 1].lower() not in ("and", "or"):
+        return False, ""                     # "Jasper and Astra, ..." is still to her too
     # Someone else was spoken to: an @mention of them, or a reply to them (a
     # reply that does not ping carries no mention, so both are looked at).
     to_someone_else = bool(row.get("mentions")) or reply_author not in ("", "me")
@@ -1438,6 +1446,27 @@ def _beat_forever(every_s: float = 2.0, stop=None) -> None:
             stop.wait(every_s)
 
 
+BEAT_REPLACE_TRIES = 3        # ASTRA_BEAT_REPLACE_RETRY: retries before the last attempt ...
+BEAT_REPLACE_GAP_S = 0.05     # ... this far apart (at most ~150 ms in one beat)
+
+
+def beat_retry_on() -> bool:
+    """ASTRA_BEAT_REPLACE_RETRY (default 0). 1: when Windows refuses the heartbeat's os.replace because
+    a reader has bridge.json open for a moment (WinError 5, ~10 a day), try again 3 times 50 ms apart
+    before logging. 0/unset: one attempt, as before."""
+    return os.environ.get("ASTRA_BEAT_REPLACE_RETRY", "0") == "1"
+
+
+def _replace_with_retry(src: str, dst: str) -> None:
+    for _ in range(BEAT_REPLACE_TRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(BEAT_REPLACE_GAP_S)
+    os.replace(src, dst)          # the last try: its error is logged by beat() as before
+
+
 def beat() -> None:
     """I am here. For the dashboard: the lock is the fact of one bridge,
     this is the detail of whether it is still ticking."""
@@ -1449,7 +1478,10 @@ def beat() -> None:
             if _BRIDGE_INSTANCE:
                 row['instance_id'] = _BRIDGE_INSTANCE
             json.dump(row, fh)
-        os.replace(p + ".tmp", p)
+        if beat_retry_on():   # ASTRA_BEAT_REPLACE_RETRY
+            _replace_with_retry(p + ".tmp", p)
+        else:
+            os.replace(p + ".tmp", p)
     except OSError as e:
         _log(f"could not write my heartbeat: {e}")
 

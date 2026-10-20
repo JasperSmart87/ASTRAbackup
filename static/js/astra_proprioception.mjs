@@ -65,6 +65,7 @@
  */
 
 import * as THREE from "three";
+import { settings } from "/static/js/astra_settings.mjs";  // ASTRA_POSTURE_SETTLED
 
 /* ------------------------------------------------------------------ *
  * Anthropometry
@@ -721,6 +722,30 @@ const GATE = {
 /* ------------------------------------------------------------------ *
  * Proprioception
  * ------------------------------------------------------------------ */
+
+/* ASTRA_POSTURE_SETTLED (batch 20261013-2310-bodyroom). Live 2026-10-13 22:21 she said "lying down" and
+ * 11 s later "kneeling": getting up from the floor passes through the knees, and the per-frame label named
+ * that passing frame as her posture. With settings.posture_settle the label `name` is unchanged (her
+ * motor code reads it), and the posture also carries `settled` (a name held for POSTURE_SETTLE_S),
+ * `since` (epoch seconds it settled), `transition` ("getting up", "lying down", ...) while a different
+ * posture is still forming, and `raw`. Off: none of these fields exist, exactly as before. */
+export const POSTURE_SETTLE_S = 3.0;
+const _GROUNDED = new Set(["lying", "sitting", "kneeling", "crouching"]);
+export function postureTransition(from, to) {
+  if (!from || !to || from === to) return null;
+  if (to === "lying") return "lying down";
+  if (to === "sitting") return "sitting down";
+  if (to === "kneeling" || to === "crouching") return _GROUNDED.has(from) ? "shifting on the floor" : "getting down";
+  if (_GROUNDED.has(from)) return "getting up";
+  return "moving";
+}
+export function settlePosture(state, name, nowS, holdS = POSTURE_SETTLE_S) {
+  const st = state || { name, since: nowS, cand: null, candSince: nowS };
+  if (name === st.name) st.cand = null;
+  else if (st.cand !== name) { st.cand = name; st.candSince = nowS; }
+  else if (nowS - st.candSince >= holdS) { st.name = name; st.since = st.candSince; st.cand = null; }
+  return { state: st, settled: st.name, since: st.since, transition: st.cand ? postureTransition(st.name, st.cand) : null };
+}
 
 export class Proprioception {
   /**
@@ -2077,6 +2102,11 @@ export class Proprioception {
       lean: +lean.toFixed(3),
       twist: +twist.toFixed(3),
       side: +side.toFixed(3),
+      ...(settings.posture_settle ? (() => {
+        const sp = settlePosture(this._settle, name, Date.now() / 1000);
+        this._settle = sp.state;
+        return { raw: name, settled: sp.settled, since: +sp.since.toFixed(3), transition: sp.transition };
+      })() : {}),
       said: bits.length ? `${_cap(name)} — ${bits.join(", ")}.` : `${_cap(name)}.`,
       parts: bits,
     };

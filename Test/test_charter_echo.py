@@ -1,4 +1,4 @@
-"""charter_echo + the two charter/protocol switches (2026-09-30).
+﻿"""charter_echo + the two charter/protocol switches (2026-09-30).
 
 Her charter (revision 6) is metaphor, written by her with the previous text in view, and it comes back in her replies to people. She has never been shown that. charter_echo counts it
 from her own journal and puts the count, as a fact, in the prompt of her next charter look; nothing edits a word of her charter and nothing asks her for anything. ASTRA_CHARTER_FRAME
@@ -80,7 +80,8 @@ def test_the_frame_is_off_by_default_and_only_added_after_her_words(monkeypatch)
     base = charter.identity_prompt()
     monkeypatch.setenv('ASTRA_CHARTER_FRAME', 'plain')
     framed = charter.identity_prompt()
-    if base.strip() == (charter.CONFIG.system_prompt or '').strip():
+    # abilities batch 2026-10-13: the ability manifest sits between origin and charter, so 'no charter' is read off the core.
+    if charter._identity_core().strip() == (charter.CONFIG.system_prompt or '').strip():
         assert framed == base                                                      # no charter: nothing to frame
     else:
         assert framed.startswith(base) and framed.endswith('When I talk with someone I say things plainly.')

@@ -10,7 +10,7 @@ import activities
 import daily_agenda
 import discord_voice_choice as voice
 from test_native_voice_choice_integration import room, decision_model  # noqa: F401
-from test_voice_later_after_activity import owner_book, OWNER, _cooldown_over  # noqa: F401
+from test_voice_later_after_activity import owner_book, OWNER, _cooldown_over, plain  # noqa: F401
 import turn_journal
 
 WORK = [{'id': 'act-1', 'title': 'colour loops', 'state': 'active', 'participants': []}]
@@ -30,7 +30,7 @@ def _later_with_work(room, monkeypatch, seconds=None):
     assert result['end_reason'] == 'voice_choice_recorded'
 
 
-def test_active_activity_makes_her_busy(room, owner_book, monkeypatch):
+def test_active_activity_makes_her_busy(room, owner_book, monkeypatch, plain):
     _later_with_work(room, monkeypatch)
     wait = voice.later_wait()
     assert wait is not None and wait['activities'] == ['act-1']
@@ -39,7 +39,7 @@ def test_active_activity_makes_her_busy(room, owner_book, monkeypatch):
     assert daily_agenda.owner_invite_waiting() is False
 
 
-def test_incomplete_turn_does_not_end_wait_while_activity_active(room, owner_book, monkeypatch):
+def test_incomplete_turn_does_not_end_wait_while_activity_active(room, owner_book, monkeypatch, plain):
     _later_with_work(room, monkeypatch)
     daily_agenda._busy_later(None, [], 'incomplete', time.time(), 'x')
     assert voice.later_wait() is not None
@@ -51,30 +51,31 @@ def test_incomplete_turn_does_not_end_wait_while_activity_active(room, owner_boo
     assert voice.offer() is not None
 
 
-def test_native_stop_ends_wait_even_with_activity_active(room, owner_book, monkeypatch):
+def test_native_stop_ends_wait_even_with_activity_active(room, owner_book, monkeypatch, plain):
     _later_with_work(room, monkeypatch)
     daily_agenda._busy_later(None, [], 'native_stop', time.time(), 'x')
     assert voice.later_wait() is None
 
 
-def test_voice_turn_never_ends_the_wait(room, owner_book, monkeypatch):
+def test_voice_turn_never_ends_the_wait(room, owner_book, monkeypatch, plain):
     _later_with_work(room, monkeypatch)
     # a voice-choice turn goes down the voice branch, never activity_ended
     daily_agenda._busy_later({'choice_id': 'other'}, [], 'voice_choice_recorded', time.time(), 'x')
     assert voice.later_wait() is not None
 
 
-def test_explicit_seconds_still_no_wait(room, owner_book, monkeypatch):
+def test_explicit_seconds_still_no_wait(room, owner_book, monkeypatch, plain):
+    monkeypatch.setenv('ASTRA_VOICE_LATER_BUSY_SECONDS', '0')   # the pre-2026-10-13 rule
     _later_with_work(room, monkeypatch, seconds=300)
     assert voice.later_wait() is None
 
 
-def test_still_capped(room, owner_book, monkeypatch):
+def test_still_capped(room, owner_book, monkeypatch, plain):
     _later_with_work(room, monkeypatch)
     assert voice.later_wait(now=time.time() + 1801) is None
 
 
-def test_switch_off_is_first_busylater(room, owner_book, monkeypatch):
+def test_switch_off_is_first_busylater(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_LATER_WHOLE_ACTIVITY', '0')
     _later_with_work(room, monkeypatch)
     assert voice.later_wait() is None          # incomplete previous turn: not busy, as before

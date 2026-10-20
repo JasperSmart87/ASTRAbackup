@@ -20,7 +20,19 @@ import {
   MIXAMO_CLIPS,
 } from "/static/js/astra_load_mixamo_animation.mjs";
 
+import { settings, loadSettings } from "/static/js/astra_settings.mjs";
+
 const FADE = 0.28;
+/* ASTRA_ANIM_FADE_ONCE: a run-once clip (start/stop/turn) stops claiming the body this long before its
+ * last frame, so the driver's own handover crossfade (mixBlend, ~7/s) is done before the clip clamps. */
+const ONCE_HANDBACK_S = 0.4;
+const ONCE_KEYS = new Set(["walkStart", "walkStop", "walkStopStart", "turn", "turnLeft", "turnRight"]);
+/* ASTRA_ANIM_CLIP_TRIM: clips loaded although nothing can play them. `walk` only plays when
+ * USE_MIXAMO_WALK (const false); `walkStopStart` is named by no state; `turn` is the same file as
+ * `turnRight` and is aliased to it after loading (see the alias block in _loadAll). */
+const TRIM_IDS = new Set(["walkStopStart", "turn"]);
+/* ASTRA_ANIM_CLIP_SPEED: clips whose baked forward speed drives her travel while they own the body. */
+const SPEED_KEYS = new Set(["walkStart", "walkStop"]);
 
 /** Loco state → MIXAMO_CLIPS id */
 const STATE_CLIP = {
@@ -52,6 +64,7 @@ export class MixamoLocoLayer {
     this.idleSwapIn = 6 + Math.random() * 4;
     this._getUpActive = false;
     this._getUpFading = false;
+    this.speedCurves = Object.create(null);   // ASTRA_ANIM_CLIP_SPEED
   }
 
   ensureLoaded() {
@@ -77,11 +90,15 @@ export class MixamoLocoLayer {
     if (!vrm?.scene || !vrm.humanoid) throw new Error("no vrm humanoid");
 
     this.mixer = new THREE.AnimationMixer(vrm.scene);
-    const ids = [
+    await loadSettings();                      // cached; resolves to the old behaviour if unreachable
+    let ids = [
       "walkStart", "walkStop", "walkStopStart", "walk",
       "turn", "turnLeft", "turnRight",
       "idle", "bored", "situpToIdle",
     ];
+    if (settings.anim_clip_trim) {
+      ids = ids.filter((id) => !TRIM_IDS.has(id) && !(id === "walk" && !USE_MIXAMO_WALK));
+    }
     for (const id of ids) {
       const meta = MIXAMO_CLIPS[id];
       if (!meta?.url) continue;
@@ -102,6 +119,7 @@ export class MixamoLocoLayer {
         // nearly every bug in this rig turns out to be. With the baked yaw
         // gone the pelvis simply follows the root, and there is nothing
         // left to snap back to.
+        if (SPEED_KEYS.has(id)) this.speedCurves[id] = bakedSpeedCurve(res.clip);
         const isTurnClip = (id === "turn" || id === "turnLeft" || id === "turnRight");
         const tracks = res.clip.tracks.filter((tr) => {
           const n = tr.name.toLowerCase();
@@ -154,7 +172,8 @@ export class MixamoLocoLayer {
     if (!a) return;
     if (out) {
       a.fadeOut(FADE);
-      a.setEffectiveWeight(0);
+      // ASTRA_ANIM_FADE_ONCE: keep the fade just scheduled (zeroing here discarded it).
+      if (!settings.anim_fade_once) a.setEffectiveWeight(0);
     }
   }
 
@@ -189,9 +208,22 @@ export class MixamoLocoLayer {
     const key = this.currentKey || this.clipForState(state);
     if (!key || !this.actions[key]) return false;
     const a = this.actions[key];
+    if (settings.anim_fade_once && ONCE_KEYS.has(key) && a.loop === THREE.LoopOnce && onceRemaining(a) <= ONCE_HANDBACK_S) {
+      return false;   // hand back early: the driver crossfades while the clip still moves
+    }
     return a.getEffectiveWeight() > 0.15 && (
       a.isRunning() || key === "idle" || key === "bored"
     );
+  }
+
+  /** ASTRA_ANIM_CLIP_SPEED: the forward speed (m/s) baked into the start/stop clip that owns her
+   * now, at its current time; null when no such clip owns the body. */
+  clipSpeed() {
+    if (!this.ready || !this.currentKey || !SPEED_KEYS.has(this.currentKey)) return null;
+    const a = this.actions[this.currentKey];
+    const curve = this.speedCurves[this.currentKey];
+    if (!a || !curve || !a.isRunning() || a.getEffectiveWeight() < 0.5) return null;
+    return sampleCurve(curve, a.time);
   }
 
   /**
@@ -399,6 +431,8 @@ export class MixamoLocoLayer {
         !a.isRunning() &&
         a.time >= a.getClip().duration - 1e-3
       ) {
+        // With ASTRA_ANIM_FADE_ONCE the body was handed back ONCE_HANDBACK_S earlier and the driver's
+        // crossfade has finished, so zeroing the finished clip is no longer a visible step.
         a.setEffectiveWeight(0);
       }
     }
@@ -410,7 +444,7 @@ export class MixamoLocoLayer {
     if (!this.mixer) return;
     for (const a of Object.values(this.actions)) {
       a.fadeOut(0.15);
-      a.setEffectiveWeight(0);
+      if (!settings.anim_fade_once) a.setEffectiveWeight(0);   // ASTRA_ANIM_FADE_ONCE keeps the fade
     }
     this.currentKey = null;
     this._getUpActive = false;
@@ -419,3 +453,45 @@ export class MixamoLocoLayer {
 }
 
 export default MixamoLocoLayer;
+
+/* ---- helpers (batch 20261013-2345-animroom) ---- */
+
+/** Seconds of a run-once action left to play, in its own playing direction. */
+export function onceRemaining(a) {
+  const dur = a.getClip().duration;
+  const scale = a.timeScale || 1;
+  return scale < 0 ? a.time / Math.abs(scale) : (dur - a.time) / Math.abs(scale);
+}
+
+/** The forward (planar) speed of the retargeted clip's hips, per key, trend per key.
+ * Smoothed over ~0.5 s (15 keys at 30 fps) so it follows the clip's travel, not each footfall's surge.
+ * Read before the hips translation is dropped; null when the clip carries no hips position. */
+export function bakedSpeedCurve(clip) {
+  const tr = clip.tracks.find((t) => /hips/i.test(t.name) && /position$/i.test(t.name));
+  if (!tr || tr.times.length < 3) return null;
+  const t = tr.times, v = tr.values, raw = [];
+  for (let i = 0; i < t.length; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(t.length - 1, i + 1);
+    const dt = t[b] - t[a];
+    const dx = v[b * 3] - v[a * 3], dz = v[b * 3 + 2] - v[a * 3 + 2];
+    raw.push(dt > 0 ? Math.hypot(dx, dz) / dt : 0);
+  }
+  const speeds = raw.map((_, i) => {
+    let s = 0, n = 0;
+    for (let k = Math.max(0, i - 7); k <= Math.min(raw.length - 1, i + 7); k++) { s += raw[k]; n++; }
+    return s / n;
+  });
+  return { times: Array.from(t), speeds };
+}
+
+export function sampleCurve(curve, time) {
+  if (!curve) return null;
+  const { times, speeds } = curve;
+  if (time <= times[0]) return speeds[0];
+  const last = times.length - 1;
+  if (time >= times[last]) return speeds[last];
+  let lo = 0, hi = last;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= time) lo = m; else hi = m; }
+  const f = (time - times[lo]) / (times[hi] - times[lo]);
+  return speeds[lo] + (speeds[hi] - speeds[lo]) * f;
+}

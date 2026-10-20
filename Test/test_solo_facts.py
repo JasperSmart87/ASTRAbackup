@@ -227,7 +227,7 @@ class FactTests(unittest.TestCase):
             self.assertEqual((prompt.count(new), prompt.count(old)), (1, 0) if value == '1' else (0, 1), value)
             if value == '1':
                 self.assertIn('sqrt(2)', prompt.split(new, 1)[1])                                                  # the call, as made, which the old block never showed
-                self.assertLess(prompt.index(new), prompt.index('Saved interests'))                            # before the interests listing, so a cut tail lands there
+                self.assertLess(prompt.index(new), prompt.index('Saved interests' if 'Saved interests' in prompt else 'saved interests are in my explore folder'))   # ASTRA_PURPOSE_SOLO_PROMPT: the listing loads with my explore folder                            # before the interests listing, so a cut tail lands there
 
     def test_a_finished_activitys_outcome_is_listed_once_in_the_discovery_context(self):
         with patch('activities.time.time', return_value=1000):

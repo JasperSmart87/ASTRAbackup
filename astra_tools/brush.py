@@ -94,6 +94,15 @@ def _render(st, path=None):
     w, h = int(st["width"]), int(st["height"])
     img = Image.new("RGB", (w, h), st.get("background", "white"))
     for s in st.get("strokes", []):
+        if s.get("plus"):
+            # ASTRA_PAINT_STROKES_PLUS: only a stroke made with the switch on carries "plus";
+            # nothing the old parser makes does, so old canvases replay exactly as before.
+            try:
+                import brush_plus as _bpl
+                img = _bpl.render(img.convert("RGB"), s)
+            except Exception:
+                pass
+            continue
         layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         k = s["shape"]
@@ -322,6 +331,7 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | stroke rect   x1 y1 x2 y2 colour [outline_width]\n"
         "  EXECUTE_TOOL: brush.py | stroke poly   x1,y1 x2,y2 x3,y3 colour\n"
         "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha 0-255]\n"
+        + (_PLUS_MENU if _plus_on() else "") +
         "      -- a wash covers the WHOLE canvas INCLUDING everything I have\n"
         "         already painted. Every one mutes the marks under it.\n"
         "  EXECUTE_TOOL: brush.py | consider <colour> [0-1]   (how strong a\n"
@@ -533,6 +543,15 @@ def parse_open_args(args):
     """(width, height, title tokens) from open's args, or ValueError saying the form that works."""
     import re
     args = [str(a) for a in args]
+    if _plus_on():
+        # ASTRA_PAINT_STROKES_PLUS: 'width=400 height=100 title=...' (22 refused opens) is the size and title.
+        try:
+            import brush_plus as _bpo
+            _kw = _bpo.open_keywords(args)
+        except Exception:
+            _kw = None
+        if _kw:
+            args = _kw
     number = r'(\d+(?:\.\d+)?)'
     if not args:
         return 512, 512, []
@@ -896,6 +915,69 @@ def _parse_stroke(args):
     return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
 
 
+# ASTRA_PAINT_STROKES_PLUS (2026-10-18): 783 refused strokes since 1 Sep were mostly forms I
+# could not read (key=value, start=(x,y), many-point curves, #name colours) or shapes I did not
+# have (gradient, text, arc, ellipse, bezier, band). With the switch on, a stroke the old parser
+# refuses gets a second look in brush_plus; anything the old parser accepts is untouched.
+_PLUS_MENU = ("  EXECUTE_TOOL: brush.py | stroke gradient / text / ellipse / arc / bezier / spray /\n"
+              "         blur / fill / custom  (a stroke that does not parse lists every form)\n")
+
+
+def _plus_on():
+    return os.environ.get("ASTRA_PAINT_STROKES_PLUS", "0").strip() == "1"
+
+
+def _plus_forms():
+    import brush_plus as _bpf
+    return (_bpf.FORMS + "COLOURS: any CSS name (teal, goldenrod, darkslateblue...) or #rrggbb; "
+            "a name I invent is refused, not painted black.")
+
+
+_OLD_SHAPES = ("line", "curve", "dot", "circle", "rect", "poly", "wash")
+
+
+def _multi_shape(args):
+    """ASTRA_PAINT_MULTI_SHAPE_SPLIT: does this one stroke command name several shapes?
+    False when the switch (or plus) is off, so the old path is untouched."""
+    if not _plus_on() or os.environ.get("ASTRA_PAINT_MULTI_SHAPE_SPLIT", "0").strip() != "1":
+        return False
+    try:
+        import brush_plus as _bpm
+        return bool(_bpm.split_shapes(args))
+    except Exception:
+        return False
+
+
+def _plus_second_look(st, args, err, multi=False):
+    """(stroke, error): the refused stroke read again, or (None, the clearest error)."""
+    if str(err).startswith("I have already glazed"):
+        return None, err
+    try:
+        import brush_plus as _bpl
+    except Exception:
+        return None, err
+    _bpl.NO_SUCH_COLOUR = _no_such_colour
+    _bpl.COVER_W, _bpl.COVER_H = int(st["width"]), int(st["height"])
+    try:
+        again = None if multi else _bpl.rewrite_old(args)  # several shapes: never squeeze into one old form
+        if again:
+            s = _parse_stroke(again)
+            sys.stderr.write("[BRUSH] [PLUS] read {!r} as {!r}\n".format(" ".join(map(str, args))[:80], again))
+            return s, err
+    except Exception as e2:  # noqa: BLE001
+        if str(e2).startswith("I have already glazed"):
+            return None, e2
+    try:
+        s = _bpl.parse(args, int(st["width"]), int(st["height"]))
+        sys.stderr.write("[BRUSH] [PLUS] {} stroke with {} op(s)\n".format(s["shape"], len(s["ops"])))
+        return s, err
+    except Exception as e3:  # noqa: BLE001
+        shape = _bpl._shape_and_text(args)[1]
+        keep_old = (shape in _OLD_SHAPES and "unknown shape" not in str(err)
+                    and "could not convert" not in str(err))
+        return None, (err if keep_old else e3)
+
+
 def cmd_stroke(args):
     st = _load()
     if not st or not st.get("open"):
@@ -906,18 +988,27 @@ def cmd_stroke(args):
             MAX_STROKES, _menu(st)))
     if not args:
         return "A stroke needs a shape.\n\n" + _menu(st)
+    _ms = _multi_shape(args)  # ASTRA_PAINT_MULTI_SHAPE_SPLIT; False when off
     try:
+        if _ms:
+            raise ValueError("one stroke names several shapes")
         s = _parse_stroke(args)
     except Exception as e:
-        # I meant to do this and it did not happen. That belongs in the record
-        # as much as the strokes that worked -- otherwise the log says only
-        # what the world let me do, never what I tried.
-        try:
-            import brush_predictor as _bp_ref
-            _bp_ref.log_refusal(st, args, e)
-        except Exception:
-            pass
-        return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
+        s = None
+        if _plus_on():
+            s, e = _plus_second_look(st, args, e, multi=_ms)
+        if s is None:
+            # I meant to do this and it did not happen. That belongs in the record
+            # as much as the strokes that worked -- otherwise the log says only
+            # what the world let me do, never what I tried.
+            try:
+                import brush_predictor as _bp_ref
+                _bp_ref.log_refusal(st, args, e)
+            except Exception:
+                pass
+            if _plus_on():
+                return "That stroke did not parse: {}\n\n{}".format(e, _plus_forms())
+            return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
     # 1-3: render the canvas as it stands, measure the patch this stroke will
     # touch, and say what I think the stroke will do to it -- before it does.
     cap = _sm_capture(st, s)
@@ -938,6 +1029,12 @@ def cmd_stroke(args):
     # actually deciding anything; looking again after every individual stroke
     # cost seconds each and told me nothing I would act on until the round
     # ended anyway.
+    if _plus_on() and s.get("plus"):
+        _shown = (s.get("label") or s.get("colour", "")) if os.environ.get(
+            "ASTRA_PAINT_GRADIENT_LABEL", "0").strip() == "1" else s.get("colour", "")  # ASTRA_PAINT_GRADIENT_LABEL
+        return _report(st, "Stroke {} laid down: {} {}.{}".format(
+            len(st["strokes"]), s["shape"], _shown,
+            " ({})".format(s["note"]) if s.get("note") else ""), look=False)
     return _report(st, "Stroke {} laid down: {} {}.".format(
         len(st["strokes"]), s["shape"], s.get("colour", "")), look=False)
 

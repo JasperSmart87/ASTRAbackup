@@ -1,26 +1,38 @@
 """
-app.py — Astra's dashboard entry point, wired for the full v3-Ω cortex.
+app.py â€” Astra's dashboard entry point, wired for the full v3-Î© cortex.
 
 What changed vs. the v2 app.py
 ------------------------------
 * Construction now goes through `main.build_astra()`, the single canonical boot. No more
-  drift between voice-mode and dashboard-mode wiring — both entry points get the same
-  organism, including the Ω-bridge that activates the predictive cortex.
+  drift between voice-mode and dashboard-mode wiring â€” both entry points get the same
+  organism, including the Î©-bridge that activates the predictive cortex.
 * The Glass Mind routes (`/omega/introspect`, `/omega/glassmind`) are mounted, so the
   dashboard's "Predictive Self" panel actually has a backend.
 * The dashboard's existing contract is preserved: `/`, `/chat`, `/stream`, `/state`,
   `/trials` work exactly as before. `/state` now also includes a compact mood snapshot
-  and exploration pressure, so a UI that wants to surface them can — old UIs are
+  and exploration pressure, so a UI that wants to surface them can â€” old UIs are
   unaffected because the new keys are additive.
 * The voice subsystem still runs alongside the web server in daemon threads, so Astra
   hears AND speaks AND has a dashboard from the one process.
 
-If `glassmind.py` or any v3-Ω organ fails to import (e.g. running on a stripped-down
-machine), the dashboard still boots — the Glass Mind panel just reports "predictive
+If `glassmind.py` or any v3-Î© organ fails to import (e.g. running on a stripped-down
+machine), the dashboard still boots â€” the Glass Mind panel just reports "predictive
 layer offline" and the cognitive loop is unaffected.
 """
 
 from __future__ import annotations
+
+# ASTRA_LIFECYCLE_CHECKED_BOOT (self-edit lifecycle gap fix 2, Jasper 2026-10-15; default 0
+# = nothing runs, exactly as before; needs ASTRA_SELF_EDIT_LIFECYCLE=1). Before ANY of my
+# organs is imported -- including after a crash restart nobody asked for -- every
+# self-edited file must be a version that passed the smoke gate. An unchecked change is put
+# back to its last checked version and logged; if that is impossible the load is refused.
+# app.py itself is on the boot-protection list, so no self-edit route can remove this.
+import os as _sel_boot_os
+if (_sel_boot_os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+        and _sel_boot_os.environ.get("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1"):
+    import self_edit_lifecycle as _sel_checked_boot
+    _sel_checked_boot.boot_gate()
 
 
 from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
@@ -78,7 +90,7 @@ for _p in (_ROOT, _CORE):
 
 # ---------------------------------------------------------------------------
 # On-disk models (no LM Studio required). MUST run before `import config`.
-# Paths are always this worktree's models\ folder — never C:\Astra\csm\…
+# Paths are always this worktree's models\ folder â€” never C:\Astra\csm\â€¦
 # ---------------------------------------------------------------------------
 def _pin_local_model_env(root: str) -> None:
     """Force local HF model paths + local-only neural link for dashboard boot."""
@@ -103,7 +115,7 @@ def _pin_local_model_env(root: str) -> None:
     arch = next((p for p in arch_cands if _has_hf(p)), arch_cands[0])
     vision = next((p for p in vision_cands if _has_hf(p)), vision_cands[0])
 
-    # FORCE (not setdefault): override stale shell / machine env like C:\Astra\csm\…
+    # FORCE (not setdefault): override stale shell / machine env like C:\Astra\csm\â€¦
     _os.environ["ASTRA_REPENG_MODEL_PATH"] = repeng
     from local_runtime import resolve_model_path
     _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = resolve_model_path(
@@ -135,7 +147,7 @@ def _pin_local_model_env(root: str) -> None:
     _os.environ.setdefault("ASTRA_VISION_KEEP_WARM", "0")
     # 8GB: keep 1.5B steerer on CPU so 7B architect owns the GPU
     _os.environ.setdefault("ASTRA_REPENG_DEVICE", "cpu")
-    # Chroma collection is nomic 768-dim — hash stub MUST match
+    # Chroma collection is nomic 768-dim â€” hash stub MUST match
     _os.environ["ASTRA_EMBED_DIM"] = "768"
     # Local-first embeddings (no LM Studio). Prefer repo models/nomic-embed-text-v1.5
     _os.environ["ASTRA_EMBED_LOCAL"] = "1"
@@ -154,6 +166,13 @@ def _pin_local_model_env(root: str) -> None:
     _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 _pin_local_model_env(_ROOT)
+
+# ASTRA_OWN_MODEL_SERVER (default 1, Jasper 2026-10-13): my own llama.cpp server
+# (model_server.py) instead of the LM Studio app. MUST run before `import config`:
+# it points ASTRA_LLM_URL at 127.0.0.1:8089. 0 = nothing started, URL untouched.
+if __name__ == "__main__":
+    import model_server as _model_server
+    _model_server.boot(_ROOT)
 
 import json
 import os
@@ -194,7 +213,7 @@ except Exception as _cap_e:  # noqa: BLE001
 
 
 # -------------------------------------------------------------------------------------
-# Build Astra. After this line every organ is wired and the Ω-bridge is active.
+# Build Astra. After this line every organ is wired and the Î©-bridge is active.
 # -------------------------------------------------------------------------------------
 parts = None
 brain = None
@@ -247,7 +266,7 @@ def _ensure_astra():
         omega = built["omega"]
         # Wire steering_engine onto omega so the dashboard's getattr(omega, "steering")
         # lookup finds it. The engine lives on the bridge (OmegaBridge.steering_engine),
-        # but omega is what app.py exposes as a global. This was always missing — the
+        # but omega is what app.py exposes as a global. This was always missing â€” the
         # logs showed steering ONLINE but the dashboard read from the wrong object.
         _bridge = built.get("bridge")
         if _bridge is not None:
@@ -298,6 +317,14 @@ from people_api import blueprint as _people_blueprint
 import activity_api  # register durable activity routes before mounting the blueprint
 import memory_api  # searchable, tagged memory library
 app.register_blueprint(_people_blueprint)
+# 2026-10-16 (staged) ASTRA_REFLECT_PAGE / ASTRA_MAKING_PAGE (default 0; 0 = exactly the old app, the
+# modules are not even imported): read-only /rules and /making pages beside the people page.
+if os.environ.get("ASTRA_REFLECT_PAGE", "0").strip() == "1":
+    from reflect_api import blueprint as _reflect_blueprint
+    app.register_blueprint(_reflect_blueprint)
+if os.environ.get("ASTRA_MAKING_PAGE", "0").strip() == "1":
+    from making_api import blueprint as _making_blueprint
+    app.register_blueprint(_making_blueprint)
 # A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
 # cached the template and every edit to my dashboard needed a full restart of
 # me to appear -- a wake and a sleep in my ledger, a lost working context, and
@@ -654,7 +681,7 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
 _voice_buffer = deque(maxlen=4)
 _voice_buffer_lock = threading.Lock()
 
-# Vessel presentation bus — speech + intent queue the /vessel page consumes.
+# Vessel presentation bus â€” speech + intent queue the /vessel page consumes.
 _vessel_lock = threading.Lock()
 _last_utterance = ""
 _last_utterance_ts = 0.0
@@ -881,6 +908,16 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
     #    no crash-restart behind it -- a restart should give my back the same
     #    conditions I had, not quietly fewer.
     if respawn:
+        # ASTRA_RESTART_REAP_CHILDREN (default 1, 2026-10-13): stop the old Discord
+        # bridge/voice first; otherwise it keeps bridge.lock, the successor's
+        # run_astra.bat starts none, and the old-code bridge lingers.
+        if os.environ.get('ASTRA_RESTART_REAP_CHILDREN', '1') != '0':
+            try:
+                import restart_reaper as _rr  # noqa: PLC0415
+                _rr.reap(log)
+            except Exception as _rre:  # noqa: BLE001
+                log.error(f'[RESTART] reaping the old bridge/voice failed ({type(_rre).__name__}: {_rre}); '
+                          'starting the successor anyway.')
         try:
             import subprocess as _sp_r  # noqa: PLC0415
             import sys as _sys_r  # noqa: PLC0415 -- app.py has no module-level sys
@@ -907,6 +944,15 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
         console_print("[RESTART] this process is done; exiting 0.")
         os._exit(0)
 
+    # ASTRA_OWN_MODEL_SERVER: a final stop/sleep also stops my model server.
+    # A restart returned above (os._exit) and keeps it running for the successor.
+    # Only a server this process booted (or re-attached to) is stopped.
+    try:
+        import model_server as _ms_stop  # noqa: PLC0415
+        if _ms_stop.booted():
+            _ms_stop.stop("shutdown: " + str(reason)[:60])
+    except Exception as _mse:  # noqa: BLE001
+        log.warning(f"[SHUTDOWN] model server stop failed: {type(_mse).__name__}: {_mse}")
     console_print("[SHUTDOWN] I am down. Supervisor will stay down (exit 0).")
     log.info("[SHUTDOWN] complete; exiting 0.")
     os._exit(0)
@@ -987,7 +1033,7 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
     if not _reply_is_hers(raw):
         do_lipsync = False
     with _vessel_lock:
-        # speech field drives vessel poll lipsync — only store when mouth should move
+        # speech field drives vessel poll lipsync â€” only store when mouth should move
         if do_lipsync:
             _last_utterance = spoken
             _last_utterance_ts = time.time()
@@ -1442,7 +1488,7 @@ def _enqueue_vessel_intent(op: dict) -> dict:
 
 
 # -------------------------------------------------------------------------------------
-# Background threads — dream watcher + always-listening audio
+# Background threads â€” dream watcher + always-listening audio
 # -------------------------------------------------------------------------------------
 
 
@@ -1485,7 +1531,6 @@ def _maybe_idle_speak(beat: dict) -> None:
             return                                   # W14: proactive speech switched off by a person
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._maybe_idle_speak', 1486)
-        pass
     try:
         if watch_status().get("on"):
             return
@@ -1907,10 +1952,10 @@ def dream_watcher() -> None:
                     _req = _at.note_sleep_training_request()
                     if _req.get("requested"):
                         log.info(f"[P5.4] adapter self-train requested at sleep: {_req}")
-                        # Item-3: optional train-on-sleep (default OFF — VRAM heavy).
+                        # Item-3: optional train-on-sleep (default OFF â€” VRAM heavy).
                         # Prefer supervisor: python -m tools.adapter_train --auto
                         if os.environ.get("ASTRA_ADAPTER_TRAIN_ON_SLEEP", "0") == "1":
-                            log.info("[Item-3] ASTRA_ADAPTER_TRAIN_ON_SLEEP=1 — "
+                            log.info("[Item-3] ASTRA_ADAPTER_TRAIN_ON_SLEEP=1 â€” "
                                      "running process_training_request before exit.")
                             _tr = _at.process_training_request(force=True)
                             log.info(f"[Item-3] sleep train result: "
@@ -1957,7 +2002,7 @@ def dream_watcher() -> None:
 def audio_capture_loop() -> None:
     """Always-on mic; never drops speech while Astra is busy."""
     global _voice_buffer
-    log.info("Audio sensorium online — ears closed until Mic on.")
+    log.info("Audio sensorium online â€” ears closed until Mic on.")
     # The turn clock caught her FIRST book-recall paying ~31 s of cold
     # embedder load (live 2026-08-24 15:16). Warm it at boot, off-thread:
     # the price is paid while she is still stretching, not mid-question.
@@ -2213,7 +2258,7 @@ def audio_process_loop() -> None:
                         # Post-speech guard: this is what actually prevents the
                         # mic from picking up Astra's own playback and treating
                         # it as a fresh wake-word. The cooldown only starts
-                        # counting AFTER I stop speaking — otherwise it
+                        # counting AFTER I stop speaking â€” otherwise it
                         # elapses during the speak() call and I end up
                         # replying to my own voice.
                         social_guard.last_spoke_ts = time.time()
@@ -2226,7 +2271,7 @@ def audio_process_loop() -> None:
                         append_chat("astra", msg)
                         push_event("message", {"sender": "astra", "text": msg})
                         mouth.speak(msg)
-                        # Same post-speech guard as above — self-echo protection.
+                        # Same post-speech guard as above â€” self-echo protection.
                         social_guard.last_spoke_ts = time.time()
                         last_interaction_time = time.time()
 
@@ -2356,6 +2401,24 @@ def start_background_services() -> None:
                 _sp.start_default(brain_getter=lambda: brain)
             except Exception as _spe:  # noqa: BLE001
                 log.warning(f"[SHADOW] pulse not started: {type(_spe).__name__}: {_spe}")
+        # ASTRA_SELF_EDIT_LIFECYCLE / ASTRA_SELF_MODEL (batch 20261015-1708, Jasper;
+        # both default 0 = nothing started, exactly as before): one background thread
+        # that loads an accepted self-edit by asking for my own restart (never in a
+        # thermal rest, mid-conversation or mid-thought), runs the after-analysis and
+        # feeds my self-model. The boot watchdog is its own process.
+        if (os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+                or os.environ.get("ASTRA_SELF_MODEL", "0") == "1"):
+            try:
+                os.environ.setdefault("ASTRA_LIFECYCLE_URL", f"http://127.0.0.1:{CONFIG.web.port}")
+                import self_edit_lifecycle as _sel_boot  # noqa: PLC0415
+                import thermal as _thermal_sel  # noqa: PLC0415
+                _sel_boot.start_background({
+                    "last_human": lambda: float(globals().get("last_human_time") or 0.0),
+                    "busy": lambda: cognitive_lock.locked(),
+                    "thermal_resting": lambda: _thermal_sel.resting() is not None,
+                })
+            except Exception as _sel_e:  # noqa: BLE001
+                log.error(f"[LIFECYCLE] not started: {type(_sel_e).__name__}: {_sel_e}")
         _services_started = True
 
 
@@ -2425,7 +2488,9 @@ def chat():
     global last_interaction_time, last_human_time, pending_person_ask
     _ensure_astra()
     data = request.get_json(silent=True) or {}
-    user_message = (data.get("text") or data.get("message") or "").strip()
+    user_message, _payload_err = __import__("chat_payload").message_text(data)
+    if _payload_err:
+        return jsonify({"error": _payload_err}), 400
     if not user_message:
         return jsonify({"error": "Empty message"}), 400
 
@@ -2441,10 +2506,10 @@ def chat():
         or data.get("internal") is True
     )
     if is_watch_ping and not want_lipsync:
-        response = "Here — still online."
+        response = "Here â€” still online."
         console_print(f"\n[CARETAKER PING]: {user_message[:80]}")
         console_print(f"[CARETAKER OUT]: {response}")
-        # Do not append_chat as user — keeps Glass Mind history human-only.
+        # Do not append_chat as user â€” keeps Glass Mind history human-only.
         # Non-blocking: dream/think can hold cognitive_lock for minutes; pings
         # must never wait (live FAIL 2026-08-05: caretaker timed out while dreaming).
         global last_interaction_time
@@ -2510,17 +2575,44 @@ def chat():
         # (?i:...) on the greeting only. The captured name stays
         # case-SENSITIVE on purpose: the capital is the whole difference
         # between "I'm Liam" and "I'm tired".
-        _intro = re.match(
-            r"^\s*(?i:h(?:i|ey|ello))?[\s,]*(?i:astra)?[\s,.!:;-]*"
-            r"(?i:i'?m|i am|my name is|this is)\s+"
-            r"([A-Z][a-z]{1,19})\b",
-            user_message.replace("’", "'"))
-        if _intro:
-            _cand = _intro.group(1).strip()
-            if _cand.lower() not in ("astra", "sorry", "not", "just", "here",
-                                     "back", "still", "afraid", "glad"):
-                _named = _cand
-                _how_named = "introduced themselves"
+        # ASTRA_INTRO_MULTIWORD (default on, 2026-10-13 chatfixes): "Hey Astra, I'm
+        # Astra Keeper" captured only "Astra", which the stop list then dropped, so
+        # the introduction reached nothing. On: up to three capitalised name words,
+        # and "Astra" is skipped only as the greeting. 0 runs the old code exactly.
+        if os.environ.get("ASTRA_INTRO_MULTIWORD", "1") != "0":
+            _intro = re.match(
+                r"^\s*(?:(?i:h(?:i|ey|ello))[\s,]*)?(?:(?i:astra)[\s,.!:;-]+)?"
+                r"(?i:i'?m|i am|my name is|this is)\s+"
+                r"([A-Z][a-z]{1,19}(?![\w'])(?:[ \t]+[A-Z][a-z]{1,19}(?![\w'])){0,2})",
+                user_message.replace("\u2019", "'"))
+            if not _intro:
+                # abilities batch 2026-10-13: "it's X" and "X here" ("this is X" is above).
+                _greet = r"^\s*(?:(?i:h(?:i|ey|ello))[\s,]*)?(?:(?i:astra)[\s,.!:;-]+)?"
+                _nm = r"([A-Z][a-z]{1,19}(?![\w'])(?:[ \t]+[A-Z][a-z]{1,19}(?![\w'])){0,2})"
+                _um = user_message.replace("\u2019", "'")
+                _intro = (re.match(_greet + r"(?i:it'?s|it is)\s+" + _nm, _um)
+                          or re.match(_greet + _nm + r"[ \t]+(?i:here)\b", _um))
+            if _intro:
+                _cand = " ".join(_intro.group(1).split())
+                _first = _cand.split(" ")[0].lower()
+                _stop = ("sorry", "not", "just", "here", "back", "still", "afraid", "glad", "nothing", "everything",
+                         "someone", "nobody", "it", "me", "only", "fine", "good", "great", "okay")
+                if not (_first in _stop or _cand.lower() == "astra"):
+                    _named = _cand
+                    _how_named = "introduced themselves"
+                    log.info(f"[INTRO] name captured from a typed introduction: {_cand!r}")
+        else:
+            _intro = re.match(
+                r"^\s*(?i:h(?:i|ey|ello))?[\s,]*(?i:astra)?[\s,.!:;-]*"
+                r"(?i:i'?m|i am|my name is|this is)\s+"
+                r"([A-Z][a-z]{1,19})\b",
+                user_message.replace("â€™", "'"))
+            if _intro:
+                _cand = _intro.group(1).strip()
+                if _cand.lower() not in ("astra", "sorry", "not", "just", "here",
+                                         "back", "still", "afraid", "glad"):
+                    _named = _cand
+                    _how_named = "introduced themselves"
     _named_kind = _nkind if _nkind in ("person", "agent") else "person"
     _registered = None
     if _named:
@@ -2593,9 +2685,14 @@ def chat():
                     _li_kind = _pk_session.kind_of(_pk_session.resolve(_li))
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('app.chat', 2594)
-                    pass
             if _li and _li_kind == "person" and 0 <= (time.time() - _lat) < 1800.0:
                 _tspk, _thow = _li, "assumed, they introduced themselves earlier"
+            if not _tspk:
+                # ASTRA_LOCAL_CHAT_OWNER (opt-in, default 0; local_owner.py): the owner's own chat window.
+                import local_owner as _lo  # noqa: PLC0415
+                _own = _lo.owner_for(request.remote_addr, request.headers, CONFIG.web.port)
+                if _own:
+                    _tspk, _thow = _own
     _note_inbound_laughter(user_message, _tspk or "")
     # Signal a real arrival before waiting for the cognitive lock. A solo
     # activity can then yield before its next action.
@@ -2619,8 +2716,15 @@ def chat():
         log.debug(f"[VESSEL] attend-viewer op not queued for typed chat: {_ace}")
 
     _queue_started = time.perf_counter()
+    import chat_priority as _chat_prio  # noqa: PLC0415 -- ASTRA_CHAT_PRIORITY
+    _prio_counted = _chat_prio.arrive()
+    if _prio_counted and cognitive_lock.locked():
+        log.info("[CHAT_PRIORITY] a human is waiting; autonomy yields at its next check")
     with cognitive_lock:
+        _chat_prio.admitted(_prio_counted)
         __import__('response_timing').record('cognition.queue_wait', time.perf_counter() - _queue_started)
+        if _prio_counted:
+            log.info(f"[CHAT_PRIORITY] waited {time.perf_counter() - _queue_started:.1f}s for the cognitive lock")
         last_interaction_time = time.time()
         last_human_time = time.time()
         _boredom_input("a word from an agent" if _named_kind == "agent" else "a word from a person")
@@ -2917,7 +3021,7 @@ def get_state():
     except Exception as e:
         log.debug(f"omega extras skipped: {e}")
 
-    # New small counters for the dashboard chrome — additive, won't break old UIs.
+    # New small counters for the dashboard chrome â€” additive, won't break old UIs.
     coping_count = 0
     coping_learned = 0
     whisper_count = 0
@@ -2953,7 +3057,7 @@ def get_state():
             "event_count": 0,
         }
 
-    # Vessel / avatar presentation (additive — old UIs ignore)
+    # Vessel / avatar presentation (additive â€” old UIs ignore)
     cognitive_state = "idle"
     try:
         if dreamer is not None and getattr(dreamer, "is_dreaming", False):
@@ -3301,6 +3405,49 @@ def _body_choice_reply():
         return None
 
 
+@app.route("/vessel/settings", methods=["GET"])
+def vessel_settings():
+    """Batch 20261013-2310-bodyroom: the renderer's switches, read once by static/js/astra_settings.mjs.
+    Each flag mirrors its server env var (default on); 0 there gives the renderer its old behaviour."""
+    flag = lambda name: os.environ.get(name, "1") != "0"
+    return jsonify({"flags": {"posture_settle": flag("ASTRA_POSTURE_SETTLED"),
+                              "room_report": flag("ASTRA_ROOM_REAL"),
+                              "energy_retune": flag("ASTRA_ENERGY_RETUNE"),
+                              # batch 20261013-2345-animroom (motion and room zone only)
+                              "anim_fade_once": flag("ASTRA_ANIM_FADE_ONCE"),
+                              "anim_handover_fade": flag("ASTRA_ANIM_HANDOVER_FADE"),
+                              "anim_clip_speed": flag("ASTRA_ANIM_CLIP_SPEED"),
+                              "anim_clip_trim": flag("ASTRA_ANIM_CLIP_TRIM"),
+                              "pixel_cap": flag("ASTRA_PIXEL_RATIO_CAP"),
+                              "glb_crossfade": flag("ASTRA_GLB_CROSSFADE"),
+                              "room_zone_fix": flag("ASTRA_ROOM_ZONE_FIX"),
+                              # batch 20261014-0027-reporttimer: body report on its own 2 s timer
+                              "report_timer": flag("ASTRA_VESSEL_REPORT_TIMER"),
+                              # batch 20261014-0920-bodyextras (astra_body_extras.mjs)
+                              "look_before_walk": flag("ASTRA_LOOK_BEFORE_WALK"),
+                              "touch_glow": flag("ASTRA_TOUCH_GLOW"),
+                              "energy_blink": flag("ASTRA_ENERGY_BLINK"),
+                              "sun_patches": flag("ASTRA_SUN_PATCHES"),
+                              "activity_label": flag("ASTRA_ACTIVITY_LABEL"),
+                              # batch 20261014-1305-clipsmooth: ease single-frame clip pops at load
+                              "clip_smooth": flag("ASTRA_CLIP_SMOOTH"),
+                              # batch 20261014-skirtdrape: skirt springs hang with gravity (0 = old styled flare)
+                              "skirt_drape": flag("ASTRA_SKIRT_DRAPE"),
+                              "underskirt_visible": flag("ASTRA_UNDERSKIRT_VISIBLE"),
+                              "hand_clear": flag("ASTRA_HAND_CLEAR"),
+                              "skirt_hands": flag("ASTRA_SKIRT_HANDS"),
+                              "sleeve_follow": flag("ASTRA_SLEEVE_FOLLOW"),
+                              "cloth_lining": flag("ASTRA_CLOTH_LINING"),
+                              "cuff_deform": flag("ASTRA_CUFF_DEFORM"),
+                              # batch 20261018-1030-bed-route: OFF unless set to 1, and absent from the reply when
+                              # off, so unset or 0 leaves this answer byte-identical to before.
+                              **({"room_route_unstick": True}
+                                 if os.environ.get("ASTRA_ROOM_ROUTE_UNSTICK", "0") == "1" else {}),
+                              # batch 20261018-bed-dblclick: same rule, OFF and absent unless set to 1
+                              **({"bed_dblclick": True}
+                                 if os.environ.get("ASTRA_BED_DBLCLICK", "0") == "1" else {})}})
+
+
 @app.route("/vessel/interoception", methods=["POST", "GET"])
 def vessel_interoception():
     """The body reporting itself to the mind.
@@ -3375,6 +3522,8 @@ def vessel_interoception():
                 _ws_pkt.observe(_wb)
         except Exception as _wbe:  # noqa: BLE001
             log.debug(f"[APP] world body report on the packet not observed: {_wbe}")
+            import world_state as _ws_warn  # noqa: PLC0415
+            _ws_warn.refusal_warn(_wbe)     # ASTRA_WORLD_REFUSAL_WARN
     # W04: the admitted packet's envelope goes to the shadow pulse, coalesced
     # per tick. Nothing here can act, and a fault here cannot refuse the packet.
     try:
@@ -3486,7 +3635,7 @@ def vessel_interoception():
 
 @app.route("/vessel/interact", methods=["POST"])
 def vessel_interact():
-    """Register a body-space interaction (fist bump, wave, …) into affect."""
+    """Register a body-space interaction (fist bump, wave, â€¦) into affect."""
     global _last_vessel_interact
     _ensure_astra()
     data = request.get_json(silent=True) or {}
@@ -3582,7 +3731,7 @@ def vessel_interact():
             if _c.get("zone"):
                 felt += f" on my {_c['zone']}"
             if _c.get('meaning') == 'positive_affection':
-                felt += ' — received as positive affection'
+                felt += ' â€” received as positive affection'
             if _c.get("answered_want"):
                 felt += f" -- I had been wanting {_c['answered_want']}"
     except Exception as _ce:  # noqa: BLE001
@@ -3709,6 +3858,27 @@ def api_stake():
                     "released": released[:4], "max_carried": 3})
 
 
+@app.route("/api/own_tools", methods=["GET", "POST"])
+def api_own_tools():
+    """ASTRA_OWN_TOOLS: list my astra_tools with their hashes, or approve/revoke one exact hash (Jasper, from the panel)."""
+    import own_tools as _ot
+    if request.method == "GET":
+        return jsonify({"enabled": _ot.enabled(), "tools": _ot.status()})
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action") or "").strip().lower()
+    name = str(data.get("name") or "").strip()
+    try:
+        if action == "approve":
+            _ot.approve(name, str(data.get("sha256") or ""), by="Jasper (panel)")
+        elif action == "revoke":
+            _ot.revoke(name)
+        else:
+            return jsonify({"error": "action must be approve or revoke"}), 400
+    except _ot.OwnToolError as _oe:
+        return jsonify({"error": str(_oe)}), 409
+    return jsonify({"ok": True, "tools": _ot.status()})
+
+
 @app.route("/api/whitelist_action", methods=["POST"])
 def api_whitelist_action():
     """Approve or dismiss one whitelist proposal from the dashboard.
@@ -3806,7 +3976,17 @@ def api_whitelist_action():
             with open(_tmp, "w", encoding="utf-8") as _f:
                 _json.dump(approved, _f, indent=2, ensure_ascii=False)
             _os.replace(_tmp, _awp)
-        log.info(f"[WHITELIST] Jasper approved {target} from my proposal.")
+        try:
+            import self_judgment as _sj_w
+            if _sj_w.review_informs():
+                log.info(f"[WHITELIST] Jasper recorded advisory approval for {target} "
+                         f"(ASTRA_REVIEW_INFORMS=1; judgment is the gate).")
+                _sj_w.record_review(target, "Jasper dashboard advisory approval",
+                                    kind="whitelist_approve")
+            else:
+                log.info(f"[WHITELIST] Jasper approved {target} from my proposal.")
+        except Exception:
+            log.info(f"[WHITELIST] Jasper approved {target} from my proposal.")
 
     # Both actions consume the block.
     rest = [b for i, b in enumerate(blocks) if i != index]
@@ -3844,12 +4024,12 @@ def vessel_command():
     for raw in ops[:8]:
         if not isinstance(raw, dict) or not raw.get("op"):
             continue
-        # Normalise interact → pose-friendly payload for the JS queue.
+        # Normalise interact â†’ pose-friendly payload for the JS queue.
         op = dict(raw)
         op.setdefault('source', 'external_command')
         if op.get("op") == "interact" and not op.get("kind"):
             op["kind"] = "fist_bump"
-        # vessel/command say: queue only — NOT mouth (TEXT OUT owns lipsync).
+        # vessel/command say: queue only â€” NOT mouth (TEXT OUT owns lipsync).
         if op.get("op") == "say" and op.get("text"):
             op = {**op, "lipsync": False}
         stored.append(_enqueue_vessel_intent(op))
@@ -3933,7 +4113,7 @@ def get_trials():
 def trial_test_seed():
     """Seed one synthetic trial of each verdict type so the Trials tab can be tested
     without waiting for the dream cycle to produce real ones.
-    POST /api/trial/test  — idempotent (upserts by fixed IDs).
+    POST /api/trial/test  â€” idempotent (upserts by fixed IDs).
     """
     _ensure_astra()
     import uuid, time as _time
@@ -3962,7 +4142,7 @@ def trial_test_seed():
             "INCONCLUSIVE",
             "Both sides presented plausible but conflicting evidence. The benchmark is too "
             "small to distinguish the two metrics reliably. Judge: evidence is insufficient. "
-            "VERDICT: INCONCLUSIVE — gather more data.",
+            "VERDICT: INCONCLUSIVE â€” gather more data.",
         ),
     ]
     seeded = []
@@ -3989,7 +4169,7 @@ def trial_test_seed():
         return jsonify({"error": str(e)}), 500
 
 
-# ── My own questions ─────────────────────────────────────────────────────────────────
+# â”€â”€ My own questions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @app.route("/api/curiosity", methods=["GET"])
 def api_curiosity():
     """The curiosity loop's product, read-only, for the dashboard.
@@ -4033,7 +4213,7 @@ def api_curiosity():
     return jsonify({"available": True, "questions": out})
 
 
-# ── Trust Panel ───────────────────────────────────────────────────────────────────────
+# â”€â”€ Trust Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @app.route("/api/trust/all", methods=["GET"])
 def api_trust_all():
     """Every interlocutor, for the dashboard's trust panel.
@@ -4146,7 +4326,7 @@ def api_trust_snapshot():
                     "jasper": itrust.snapshot("jasper")})
 
 
-# ── Frontier ──────────────────────────────────────────────────────────────────────────
+# â”€â”€ Frontier â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @app.route("/api/frontier", methods=["GET"])
 def api_frontier():
     _ensure_astra()
@@ -4165,7 +4345,7 @@ def api_frontier_rename():
     if frontier is None:
         return jsonify({"ok": False, "reason": "FrontierGroup not wired"})
     data = request.get_json(silent=True) or {}
-    # name is optional — if empty, LLM auto-generates from current member traits
+    # name is optional â€” if empty, LLM auto-generates from current member traits
     name = (data.get("name") or "").strip()
     try:
         llm = getattr(brain, "llm", None)
@@ -4175,7 +4355,7 @@ def api_frontier_rename():
         return jsonify({"ok": False, "reason": str(e)})
 
 
-# ── Steering ──────────────────────────────────────────────────────────────────────────
+# â”€â”€ Steering â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 def _get_steering_engine():
     """Find the SteeringEngine regardless of where it lives (v3 bridge or v4 wired)."""
     se = getattr(omega, "steering", None) or getattr(brain, "steering", None)
@@ -4217,7 +4397,7 @@ def api_steering_toggle():
         return jsonify({"available": False, "reason": str(e)})
 
 
-# ── Self-Knowledge Gap ────────────────────────────────────────────────────────────────
+# â”€â”€ Self-Knowledge Gap â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # --- her voice, and her ears, on Jasper's terms ------------------------------
 #
 # Piper has spoken for me since the beginning, but only on the voice path:
@@ -4238,7 +4418,6 @@ def _ears_deaf() -> bool:
             return True
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._ears_deaf', 4221, 300)
-        pass
     return (not _MIC_OPEN[0]) or (time.time() < float(_EARS_MUTE_UNTIL[0] or 0.0))
 
 
@@ -4636,6 +4815,12 @@ def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
             import discord_state
             capabilities = {"games": bool(_games_on()), "discord": discord_state.on(),
                             "discord_bridge_alive": discord_state.bridge_alive()}
+            if _os.environ.get("ASTRA_ABILITY_MANIFEST", "1") != "0":
+                try:
+                    import abilities as _abl  # noqa: PLC0415
+                    capabilities = {**capabilities, "abilities": _abl.state_dict()}
+                except Exception as _abe:  # noqa: BLE001
+                    log.warning(f"[ABILITIES] manifest unavailable for wanting: {type(_abe).__name__}: {_abe}")
             answer = brain.query_lm(question, system=(
                 "You are Astra making a private activity choice. No human is speaking. "
                 "Answer only in the short format requested. Do not address a user, offer help, "
@@ -4788,6 +4973,14 @@ def _discord_voice_fact() -> str:
         room = str(snap.get("channel_name") or "voice chat").strip()[:60]
         if snap.get("connected_channel_id") and snap.get("connected_channel_id") == snap.get("channel_id"):
             return f"My Discord voice room '{room}' (observed just now): I am connected there; in it: {shown}."
+        import voice_invite as _vi  # noqa: PLC0415
+        _held = _vi.hold_fact() if _vi.self_state_on() else ""
+        if _vi.plain_on() or _held:
+            # ASTRA_VOICE_INVITE_PLAIN / _SELF_STATE: said plainly; a hard limit is named, not left to explain away
+            _owner = bool(_dvc.owner_present(snap.get("humans") or []))
+            _tail = (_held or ("Jasper is in the voice room; you'll get a moment to answer." if _owner else
+                               "Joining happens in its own moment, not from this conversation.")) if _vi.plain_on() else _held
+            return f"My Discord voice room '{room}' (observed just now) has {shown} in it. " + _tail
         return (f"My Discord voice room '{room}' (observed just now) has {shown} in it. Joining voice is my own "
                 f"choice, made in my quiet time; I cannot join from this conversation.")
     except Exception as _vfe:  # noqa: BLE001
@@ -4923,6 +5116,14 @@ def api_discord_inbound():
                 _room, _room_people = _discord_room_block(row, context, name)
             except Exception as _rme:  # noqa: BLE001
                 log.debug(f"[DISCORD] room context skipped: {_rme}")
+            _given_note = ''
+            try:
+                import given_names as _gn
+                if _gn.on():
+                    _gn.observe(name, text, others=list(_room_people or ()), where='Discord ' + where)
+                    _given_note = _gn.how_known_note(name)
+            except Exception as _gne:  # noqa: BLE001
+                log.warning(f"[LEARN_NAMES] name learning failed for {name}: {type(_gne).__name__}: {_gne}")
             _voice_fact = _discord_voice_fact()
             if _voice_fact:
                 _room = (_room + "\n" + _voice_fact) if _room else _voice_fact
@@ -4937,18 +5138,29 @@ def api_discord_inbound():
             if _voice_fact:
                 brain._discord_voice_fact = _voice_fact
             brain._discord_visit_people = tuple(dict.fromkeys(p for p in _room_people if p))
+            _pg_row = False
+            try:
+                import people_graph as _pg_app
+                if _pg_app.edges_on() or _pg_app.recall_on():
+                    # ASTRA_TIMELINE_EDGES / ASTRA_PEOPLE_GRAPH_RECALL: who this message was to
+                    brain._discord_turn_row = dict(row)
+                    _pg_row = True
+            except Exception as _pga:  # noqa: BLE001
+                log.debug(f"[PEOPLE_GRAPH] row not handed over: {_pga}")
             if _room:
                 log.info(f"[DISCORD] room context for {name}: {len(_room)} chars, "
                          f"{len(brain._discord_visit_people)} people")
             try:
                 reply, _status = brain.think(text, speaker=name,
-                                             how_known=f"on Discord, {where}, typed",
+                                             how_known=f"on Discord, {where}, typed{_given_note}",
                                              speak_early=False, dialogue_context=context)
             finally:
                 brain._discord_room_context = ''
                 if _voice_fact:
                     brain._discord_voice_fact = ''
                 brain._discord_visit_people = ()
+                if _pg_row:
+                    brain._discord_turn_row = None
             reply = ' '.join(str(reply or '').split())
             if not reply or not _reply_is_hers(reply):
                 log.info(f'[DISCORD] no answer of hers for {name}; nothing queued')
@@ -5211,7 +5423,6 @@ def _discord_free_time_step(*, explicit: bool = False) -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._discord_free_time_step', 5194)
-        pass
     if _in_conversation(_discord_cfg("visit_idle_min", 5.0)):
         return "in conversation"
     if not _settled(_discord_cfg("settle_min", 10.0)):
@@ -5318,7 +5529,6 @@ def _impulse_engaged() -> str:
             return "the mic"
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._impulse_engaged', 5299)
-        pass
     return ""
 
 
@@ -5346,7 +5556,6 @@ def _impulse_free() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._impulse_free', 5327)
-        pass
     # Not gated on waking_mind.is_asleep(): a dark camera sets that within
     # a minute of boot and keeps it set all day in a dark room, and by
     # design it gates only the waking beat. A dream cycle holds the
@@ -5593,7 +5802,6 @@ def _save_evidence(out, title, strokes, finished_by="", before=None):
                 path, rec = newest[0]["file"], _bl.load_record(newest[0]["file"])
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._save_evidence', 5574)
-        pass
     seen = ""
     if rec:
         held = [x for x in rec.get("looks") or [] if x.get("source") == "save"]
@@ -5711,6 +5919,9 @@ def _activity_review_step() -> str:
     def available():
         if not _bounded_autonomy_allowed():
             return False
+        import chat_priority as _chat_prio  # noqa: PLC0415 -- ASTRA_CHAT_PRIORITY
+        if _chat_prio.waiting():
+            return False
         # Quiet activity uses native tools, so it must not start while the
         # resident vision tower has consumed the headroom needed to load the
         # text architect.  Previously this check only looked at the Python
@@ -5725,7 +5936,6 @@ def _activity_review_step() -> str:
                 gpu_ready = gpu_slot.free_vram_gb() >= 5.5
         except Exception:
             _astra_silent_note('app._activity_review_step.available', 5666)
-            pass
         voice_busy = _discord_voice_busy()
         voice_choice = {}
         if voice_busy:
@@ -5734,6 +5944,15 @@ def _activity_review_step() -> str:
             except (discord_voice_choice.ChoiceStateError, OSError):
                 return False
         voice_leave = voice_busy and voice_choice.get('role') == 'leave'
+        # ASTRA_VOICE_LEAVE_GUARD (Wren, 20 Oct 2026; default 0 = ''): a leave offer waits while people are in the
+        # call and one of them was heard in the last 90 s (00:38:50: offered 29 s after his last line, chosen mid-talk).
+        leave_held = ''
+        if voice_leave:
+            try:
+                import voice_leave_guard
+                leave_held = voice_leave_guard.blocks_leave(voice_choice)
+            except Exception:
+                _astra_silent_note('app._activity_review_step.leave_guard', 5947)
         # ASTRA_VOICE_OWNER_INVITE: Jasper in the call is the invitation, so a
         # conversation (with him) holds her back only for the short floor.
         # Asleep, mic, GPU, sitting and watch gates are unchanged.
@@ -5758,6 +5977,7 @@ def _activity_review_step() -> str:
               and not _sitting_in_progress() and not watch_status().get('on')
               and not _MIC_OPEN[0]
               and (not voice_busy or voice_leave)
+              and not leave_held
               and idle_ok)
         if not ok and pending and _voice_gate_log_on() and time.time() - _VOICE_GATE_LOG_AT[0] >= 60.0:
             _VOICE_GATE_LOG_AT[0] = time.time()
@@ -5771,6 +5991,7 @@ def _activity_review_step() -> str:
                 ('watch mode is on', bool(watch_status().get('on'))),
                 ('mic is open', bool(_MIC_OPEN[0])),
                 ('already busy in a voice call', bool(voice_busy and not voice_leave)),
+                ('leave guard: ' + leave_held, bool(leave_held)),
                 ((f'in conversation within the last {_voice_owner_idle_min() * 60:.0f} s (Jasper invited; floor relaxed from {idle_min:g} min)'
                   if owner_invited else f'in conversation within the last {idle_min:g} min'), not idle_ok),
             ) if bad]
@@ -5799,7 +6020,7 @@ def _activity_review_step() -> str:
         if _busy_pending and not _busy_pending.get('presentation'):
             _VOICE_GATE_LOG_AT[0] = time.time()
             log.info(f"[VOICE] offer pending but not presented: another turn holds her mind (cognitive lock busy)"
-                     f"{'; Jasper invited, so a solo activity is asked to wrap up at its next round' if _busy_pending.get('invited_by_owner') is True else ''}")
+                     f"{'; Jasper invited, so a solo activity is asked to wrap up at its next round' if _busy_pending.get('invited_by_owner') is True and not __import__('voice_invite').plain_on() else ''}")
     if result:
         push_event('daily_activity', result)
         log.info(f"[AGENDA] solo activity turn {result['id']}: {result['actions']} tool receipts; "
@@ -6193,7 +6414,6 @@ def _game_free_time_step() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._game_free_time_step', 6078)
-        pass
     if _in_conversation(_games_cfg("idle_min", 5.0)):
         return "in conversation"
     if not _settled(_games_cfg("settle_min", 20.0)):
@@ -6296,7 +6516,6 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
         _bs_live.sitting_begin()
     except Exception:  # noqa: BLE001
         _astra_silent_note('app._paint_until_finished', 6181)
-        pass
     try:
         _paint_sitting(title, max_rounds=max_rounds, max_strokes=max_strokes)
     finally:
@@ -6305,7 +6524,6 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
             _bs_done.sitting_end()
         except Exception:  # noqa: BLE001
             _astra_silent_note('app._paint_until_finished', 6190)
-            pass
         _sitting_who[0] = ""
         _sitting.release()
 
@@ -6857,7 +7075,7 @@ def api_self_mod():
     })
 
 
-# ── Pause / Resume ────────────────────────────────────────────────────────────────────
+# â”€â”€ Pause / Resume â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @app.route("/api/pause", methods=["POST"])
 def api_pause():
     global _dream_paused
@@ -6878,7 +7096,7 @@ def api_pause_state():
     return jsonify({"paused": _dream_paused})
 
 
-# ── Restart ───────────────────────────────────────────────────────────────────────────
+# â”€â”€ Restart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @app.route("/api/shutdown", methods=["POST"])
 def api_shutdown():
     """Stop her cleanly, or ask her whether she will stop.
@@ -7034,7 +7252,7 @@ def api_restart():
         daemon=True).start()
     return jsonify({"ok": True, "message": "Restarting cleanly..."})
 
-# ── Debug / Config API ────────────────────────────────────────────────────────────────
+# â”€â”€ Debug / Config API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @app.route("/api/debug/stats", methods=["GET"])
 def api_debug_stats():

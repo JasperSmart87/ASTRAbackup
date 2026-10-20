@@ -3,6 +3,7 @@
 Source snapshots and indexed versions are retained. Search is a view over them,
 not a policy for deleting memories. Unknown event times remain unknown.
 """
+from silent_log import note_catch as _astra_note_catch  # rate-limited [SILENT] line for catch-alls
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -10,6 +11,7 @@ import json
 import math
 from pathlib import Path
 import re
+import os
 import sqlite3
 import threading
 import time
@@ -334,6 +336,13 @@ def sync():
                 report['indexed_sources'].append({'source':name,'records':len(rows)})
             except (OSError,ValueError,UnicodeError) as error:
                 report['errors'].append(name+': '+str(error))
+            except sqlite3.OperationalError as error:
+                # ASTRA_INDEX_LOCK_PER_SOURCE (default 1): a busy index fails this one source, which is
+                # reported and retried next minute; the other sources, the database import and the
+                # daily backup still run. 0 = the error ends the whole refresh, exactly as before.
+                if os.environ.get('ASTRA_INDEX_LOCK_PER_SOURCE','1')=='0':
+                    raise
+                report['errors'].append(name+': '+str(error)+' (retried next refresh)')
     return report
 
 
@@ -520,7 +529,7 @@ def _result(db,row):
         import research
         result['retrieved']=research.mark_retrieved(result['display_text'],origin=f"{result['source']}:{result['locator']}")
     except Exception:  # noqa: BLE001
-        pass
+        _astra_note_catch('memory_catalog._result.mark_retrieved', 530)   # ASTRA_CATCH_REPAIR_LOG
     return result
 
 

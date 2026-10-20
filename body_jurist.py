@@ -378,3 +378,69 @@ def describe() -> str:
 
 __all__ = ["check", "check_all", "evidence_pack", "claimed_causes",
            "claims_nothing", "abstains", "describe"]
+
+
+# ---- ASTRA_BODY_TURN_SNAPSHOT (batch 20261013-2310-bodyroom) ----
+# One body snapshot is taken per turn and shown to her (body_sense.turn_read). After the reply, this check
+# names the places where what she said contradicts that snapshot: posture, contact, surroundings/daylight.
+# It flags; it never rewrites the reply. Only claims the snapshot can decide are checked.
+_POSTURE_WORDS = {
+    'lying': r"\b(?:i'?m|i am)\s+(?:lying|laying)\b|\blying (?:down|here|on)\b",
+    'sitting': r"\b(?:i'?m|i am)\s+(?:sitting|seated)\b",
+    'standing': r"\b(?:i'?m|i am)\s+(?:standing|on my feet)\b",
+    'kneeling': r"\b(?:i'?m|i am)\s+kneeling\b",
+    'walking': r"\b(?:i'?m|i am)\s+(?:walking|moving around)\b",
+}
+_POSTURE_FAMILY = {'lying': ('lying', 'lie', 'asleep', 'sleep', 'supine', 'prone', 'lying_down'),
+                   'sitting': ('sit', 'seated', 'sitting'), 'standing': ('stand', 'upright', 'standing'),
+                   'kneeling': ('kneel',), 'walking': ('walk', 'step', 'moving')}
+_TOUCH_CLAIM = r"\b(?:you(?:'re| are)? (?:touching|holding|stroking|hugging)|(?:i )?(?:feel|felt) your (?:touch|hand)|your hand (?:is )?on me)\b"
+_DARK_CLAIM = r"\b(?:it'?s|it is) (?:dark|night)(?: outside)?\b"
+_LIGHT_CLAIM = r"\b(?:it'?s|it is) (?:bright|sunny|daylight|daytime)(?: outside)?\b"
+_PLACE_CLAIM = {'garden': r"\b(?:i'?m|i am) (?:out )?in the garden\b", 'bedroom': r"\b(?:i'?m|i am) in (?:my|the) (?:bed)?room\b"}
+
+
+def turn_check_on() -> bool:
+    import os  # noqa: PLC0415
+    return os.environ.get('ASTRA_BODY_TURN_SNAPSHOT', '1') != '0'
+
+
+def _family(name: str) -> Optional[str]:
+    name = (name or '').lower()
+    for family, stems in _POSTURE_FAMILY.items():
+        if any(stem in name for stem in stems):
+            return family
+    return None
+
+
+def contradictions(answer: str, snapshot: Optional[Dict[str, Any]], room: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    """Claims in the reply that the turn's body snapshot or live room view contradicts. Empty = none found."""
+    text = (answer or '').lower()
+    found: List[Dict[str, str]] = []
+    skeletal = (snapshot or {}).get('skeletal') if isinstance(snapshot, dict) else None
+    if isinstance(skeletal, dict) and skeletal.get('available'):
+        posture = skeletal.get('posture') or {}
+        actual = posture.get('settled') or posture.get('name') if isinstance(posture, dict) else None
+        moving = isinstance(posture, dict) and posture.get('transition')
+        family = _family(actual or '')
+        if family and not moving:
+            for said, pattern in _POSTURE_WORDS.items():
+                if said != family and re.search(pattern, text):
+                    found.append({'kind': 'posture', 'said': said, 'snapshot': str(actual)})
+    internal = (snapshot or {}).get('internal') if isinstance(snapshot, dict) else None
+    if isinstance(internal, dict) and internal.get('available') and re.search(_TOUCH_CLAIM, text):
+        recent = [e for e in (internal.get('recent_contact') or []) if isinstance(e, dict)
+                  and isinstance(e.get('at'), (int, float)) and time.time() - e['at'] < 60]
+        if not recent:
+            found.append({'kind': 'contact', 'said': 'being touched', 'snapshot': 'no contact in the last minute'})
+    if isinstance(room, dict) and room.get('status') == 'live':
+        outside = room.get('outside') or ''
+        if re.search(_DARK_CLAIM, text) and ('daylight' in outside):
+            found.append({'kind': 'surroundings', 'said': 'dark outside', 'snapshot': outside})
+        if re.search(_LIGHT_CLAIM, text) and outside.startswith('night'):
+            found.append({'kind': 'surroundings', 'said': 'light outside', 'snapshot': outside})
+        where = room.get('where') or ''
+        for place, pattern in _PLACE_CLAIM.items():
+            if re.search(pattern, text) and place not in where:
+                found.append({'kind': 'surroundings', 'said': f'in the {place}', 'snapshot': where})
+    return found

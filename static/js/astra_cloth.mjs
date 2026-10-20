@@ -49,7 +49,9 @@ export const CLOTH = {
   liftDepth: 0.10,  // world m: garment this far under the skin is the panel to lift (the far side faces away and is not accepted)
   capsules: false,  // the limb capsules tore the sleeves (2026-09-12); the skirt is spring bones with leg colliders instead
   capsuleGap: 0.009,
-  capsulePct: 0.6,  // which percentile of her skin's radial distance a limb capsule takes (a limb is not round)
+  capsulePct: 0.6,
+  underskirt: false,
+  cuffDeform: false, // ASTRA_CUFF_DEFORM: pass D, set by the vessel before setup // ASTRA_UNDERSKIRT_VISIBLE: set by the vessel before setup  // which percentile of her skin's radial distance a limb capsule takes (a limb is not round)
 };
 // the most a measured limb may claim; the skin pass covers the rest
 const LIMB_CAP = { UpperLeg: 0.085, LowerLeg: 0.065, UpperArm: 0.055, LowerArm: 0.045 };
@@ -177,7 +179,14 @@ export function setupCloth(vrm) {
   authoredClearance(state);
   measureLimbs(state);
   authoredRelations(state);
-  maskBody(state);
+  /* ASTRA_UNDERSKIRT_VISIBLE (batch undershorts): the old mask still runs, then the undershorts are drawn
+   * over every body triangle they cover (from the full authored index, so the hollow the mask left under
+   * the skirt is filled), and those skin triangles stay undrawn. Done after the skin cloud is built, so the
+   * skirt is still kept 7 mm off the skin underneath the shorts. */
+  if (CLOTH.underskirt) {
+    maskBody(state);     // the sweater and the rest keep exactly their old mask
+    dropCovered(state);  // the pelvis the mask left hollow is drawn again, as the worn shorts
+  } else maskBody(state);
   // lab probes: the same rays the pass uses
   state.ray = (m, ox, oy, oz, dx, dy, dz, maxT) => rayHit(state, m, ox, oy, oz, dx, dy, dz, maxT, dx, dy, dz);
   state.rayOuter = (m, ox, oy, oz, dx, dy, dz, maxT, fx, fy, fz) => rayHitOuter(state, m, ox, oy, oz, dx, dy, dz, maxT, fx, fy, fz);
@@ -274,6 +283,83 @@ function garmentShell(S, m, X) {
  * cuffs), so the strip of skin a hem can swing over stays drawn and pass A
  * keeps the fabric off it. The index is rebuilt, groups kept in order;
  * `S.hidden[k]` marks the skin slots no longer drawn. */
+/* The undershorts as worn (batch undershorts). The VRM carries an "Astra_Undershorts" layer and the
+ * list of body vertices it covers. At runtime the glute pass has already split and re-weighted her seat
+ * skin, so a separate copy would lag it; instead the shorts are drawn ON her live skin: a skinned mesh
+ * that shares the body's position, normal, skin index and weight attributes, indexed with every body
+ * triangle whose corners are all covered (a split midpoint is covered when both its parents are). Those
+ * triangles are then not drawn as skin, so no skin can show through the shorts in any pose or sculpt. */
+function refreshShorts(S) {
+  const g = S.body.geometry, bp = g.attributes.position.array, bn = g.attributes.normal.array;
+  const P = S.shortsWorn.geometry.attributes.position.array, Nr = S.shortsWorn.geometry.attributes.normal.array;
+  const lift = S.shortsLift || 0.004, nV = Math.min(bp.length, P.length) / 3;
+  for (let i = 0; i < nV; i++) {
+    const nx = bn[i * 3], ny = bn[i * 3 + 1], nz = bn[i * 3 + 2];
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    P[i * 3] = bp[i * 3] + nx / nl * lift; P[i * 3 + 1] = bp[i * 3 + 1] + ny / nl * lift; P[i * 3 + 2] = bp[i * 3 + 2] + nz / nl * lift;
+    Nr[i * 3] = nx / nl; Nr[i * 3 + 1] = ny / nl; Nr[i * 3 + 2] = nz / nl;
+  }
+  S.shortsWorn.geometry.attributes.position.needsUpdate = true;
+  S.shortsWorn.geometry.attributes.normal.needsUpdate = true;
+}
+function dropCovered(S) {
+  let src = null;
+  S.vrm.scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.astraUndershorts) src = o; });
+  S.shortsDropped = 0;
+  if (!src) return;
+  const list = src.geometry.userData.coveredBodyVerts || [];
+  const g = S.body.geometry, n = g.attributes.position.count;
+  const cov = new Uint8Array(n);
+  for (const v of list) if (v < n) cov[v] = 1;
+  const N0 = S.body.userData._seatOrigCount, par = S.body.userData._seatParents;
+  if (N0 && par) for (let k = 0; k * 2 + 1 < par.length; k++) { const v = N0 + k; if (v < n) cov[v] = cov[par[k * 2]] && cov[par[k * 2 + 1]] ? 1 : 0; }
+  const cur = g.index.array, keep = [], worn = [];
+  const full = S.bodyIndexFull || cur;
+  for (let f = 0; f + 2 < full.length; f += 3) {
+    const a = full[f], b = full[f + 1], d = full[f + 2];
+    if (cov[a] && cov[b] && cov[d]) worn.push(a, b, d);
+  }
+  const ranges = g.groups.length ? g.groups.map((r) => ({ start: r.start, count: r.count, materialIndex: r.materialIndex })) : [{ start: 0, count: cur.length, materialIndex: 0 }];
+  const groups = [];
+  for (const r of ranges) {
+    const start = keep.length;
+    for (let f = r.start; f + 2 < r.start + r.count; f += 3) {
+      const a = cur[f], b = cur[f + 1], c = cur[f + 2];
+      if (cov[a] && cov[b] && cov[c]) { S.shortsDropped++; continue; }
+      keep.push(a, b, c);
+    }
+    groups.push({ start, count: keep.length - start, materialIndex: r.materialIndex });
+  }
+  if (!worn.length) return;
+  g.setIndex(new THREE.BufferAttribute(cur.constructor.from(keep), 1));
+  if (g.groups.length) { g.clearGroups(); for (const r of groups) g.addGroup(r.start, r.count, r.materialIndex); }
+  const sg = new THREE.BufferGeometry();
+  const lift = 0.004;
+  const bp = g.attributes.position.array, bn = g.attributes.normal.array, nV = g.attributes.position.count;
+  const P = new Float32Array(nV * 3), Nr = new Float32Array(nV * 3);
+  for (let i = 0; i < nV; i++) {
+    const nx = bn[i * 3], ny = bn[i * 3 + 1], nz = bn[i * 3 + 2];
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    P[i * 3] = bp[i * 3] + nx / nl * lift; P[i * 3 + 1] = bp[i * 3 + 1] + ny / nl * lift; P[i * 3 + 2] = bp[i * 3 + 2] + nz / nl * lift;
+    Nr[i * 3] = nx / nl; Nr[i * 3 + 1] = ny / nl; Nr[i * 3 + 2] = nz / nl;
+  }
+  sg.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  sg.setAttribute("normal", new THREE.BufferAttribute(Nr, 3));
+  for (const k of ["uv", "skinIndex", "skinWeight"]) if (g.attributes[k]) sg.setAttribute(k, g.attributes[k]);
+  sg.setIndex(new THREE.BufferAttribute(Uint32Array.from(worn), 1));
+  sg.boundingSphere = g.boundingSphere; sg.boundingBox = g.boundingBox;
+  sg.userData.astraUndershortsWorn = 1;
+  const mat = Array.isArray(src.material) ? src.material[0] : src.material;
+  if (mat) { mat.depthWrite = true; mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1; } // draw above the skin it covers
+  const worn3 = new THREE.SkinnedMesh(sg, mat);
+  worn3.name = "Astra_Undershorts_worn"; worn3.frustumCulled = false; worn3.renderOrder = 1;
+  worn3.bind(S.body.skeleton, S.body.bindMatrix);
+  S.body.parent.add(worn3); worn3.position.copy(S.body.position); worn3.quaternion.copy(S.body.quaternion); worn3.scale.copy(S.body.scale);
+  src.visible = false;
+  S.shortsWorn = worn3; S.shortsWornTris = worn.length / 3; S.shortsLift = lift;
+  S.shortsBase = Float32Array.from(bp); S.shortsBaseN = Float32Array.from(bn);
+}
+
 function maskBody(S) {
   const g = S.body.geometry, idx = g.index; if (!idx) return;
   const base = S.base, sm = _slotMeshes(S);
@@ -572,6 +658,7 @@ function _isOuterTri(S, m, f) {
 
 export function stepCloth(S, dt) {
   if (!S) return;
+  if (S.shortsWorn) refreshShorts(S);
   if (!CLOTH.on) {
     // off means the artist's cloth, not the last frame's pushes
     const P = S.pos.array, base = S.base;
@@ -665,6 +752,7 @@ export function stepCloth(S, dt) {
     CW[k * 3] += nx * amt; CW[k * 3 + 1] += ny * amt; CW[k * 3 + 2] += nz * amt;
   }
   S.msA = performance.now() - t0 - S.msSkin;
+  if (CLOTH.cuffDeform) { const tD = performance.now(); try { passContact(S, CM); } catch (e) { if (!S._dWarn) { S._dWarn = 1; console.warn("[cloth] pass D", e); } } S.msD = performance.now() - tD; }
   /* A vertex belongs to several tests; it takes the LARGEST push asked of
    * it, once. Summing them tore the skirt into spikes. */
   const acc = S.acc, accN = S.accN;
@@ -894,6 +982,126 @@ export function stepCloth(S, dt) {
   S.pos.needsUpdate = true;
   S.pushed = pushed; S.pushedCap = pushedCap; S.pushedSkin = pushedSkin; S.pushedCross = pushedCross; S.maxPush = maxPush; S.frames++;
   S.ms = performance.now() - t0;
+}
+
+/* PASS D: SOFT CONTACT (batch cuffdeform2, ASTRA_CUFF_DEFORM). Jasper: "the cuff should deform on contact
+ * with a surface". v1 pushed each cuff vertex on its own (nearest skirt vertex, up to 60 mm), and the
+ * pushes did not match from vertex to vertex, which pinched the hem into a point ("arm is all sorts of
+ * wrong"). v2 moves each cuff as one piece:
+ *   - per side, the hem vertices are tested against the live skirt surface; only a believable contact is
+ *     counted (penetration 0..25 mm, the skirt normal facing away from her hips, so the inside face of a
+ *     pleat or the far panel is ignored);
+ *   - the side gets ONE offset (pen-weighted mean normal x deepest penetration, capped 12 mm), eased over
+ *     frames so it cannot pop;
+ *   - that offset is applied to the whole cuff, scaled by how far down the forearm each vertex sits
+ *     (smoothstep from mid-forearm to the hem), so the hem ring moves as a rigid ring and the sleeve
+ *     bends smoothly into it: no vertex leaves its ring, no point, no pinch;
+ *   - skirt vertices dent out of her hand spheres (max 8 mm, two-ring falloff plus one smooth).
+ * Written back through each vertex's own skin matrix. */
+const CONTACT = { skirtMax: 0.008, skirtDeep: 0.03, contactGap: 0.003, reach: 0.04, maxPen: 0.025, maxOff: 0.012, ease: 0.35, ring1: 0.7, ring2: 0.4, smooth: 0.5 };
+const _hS = [], _hv = new THREE.Vector3(), _hl = new THREE.Vector3(), _hp = new THREE.Vector3();
+function contactSetup(S) {
+  const sm = _slotMeshes(S), si = S.si, sw = S.sw, CW = S.cw;
+  const names = S.body.skeleton.bones.map((b) => b.name || "");
+  const tops = S.cloths.findIndex((c) => /Tops/i.test((Array.isArray(c.material) ? c.material : [c.material]).map((x) => (x && x.name) || "").join("|")));
+  const bots = S.cloths.findIndex((c) => /Bottoms/i.test((Array.isArray(c.material) ? c.material : [c.material]).map((x) => (x && x.name) || "").join("|")));
+  const h = S.vrm.humanoid, sides = [];
+  for (const side of ["left", "right"]) {
+    const lo = h && h.getRawBoneNode(side + "LowerArm"), ha = h && h.getRawBoneNode(side + "Hand");
+    if (lo && ha) { lo.getWorldPosition(_hl); ha.getWorldPosition(_hv); sides.push({ lo, ha, a: _hl.clone(), b: _hv.clone(), tag: side === "left" ? "_L_" : "_R_", k: [], f: [], off: new THREE.Vector3() }); }
+  }
+  const skirt = [];
+  for (let k = 0; k < S.clothIdx.length; k++) {
+    const i = S.clothIdx[k];
+    if (sm[k] === bots) { skirt.push(k); continue; }
+    if (sm[k] !== tops) continue;
+    let w = 0, L = 0, R = 0;
+    for (let q = 0; q < 4; q++) { const nm = names[si[i * 4 + q]] || "", ww = sw[i * 4 + q]; if (/LowerArm|_Hand$|Sleeve/.test(nm)) w += ww; if (/_L_/.test(nm)) L += ww; if (/_R_/.test(nm)) R += ww; }
+    if (w <= 0.6) continue;
+    const sd = sides.find((s) => s.tag === (L >= R ? "_L_" : "_R_")); if (!sd) continue;
+    // where along elbow->wrist this vertex sits (0 elbow, 1 wrist), measured once in the setup frame
+    const ax = sd.b.x - sd.a.x, ay = sd.b.y - sd.a.y, az = sd.b.z - sd.a.z, l2 = ax * ax + ay * ay + az * az || 1;
+    const t = ((CW[k * 3] - sd.a.x) * ax + (CW[k * 3 + 1] - sd.a.y) * ay + (CW[k * 3 + 2] - sd.a.z) * az) / l2;
+    const u = Math.min(1, Math.max(0, (t - 0.45) / 0.45)); sd.k.push(k); sd.f.push(u * u * (3 - 2 * u));
+  }
+  for (const s of sides) { s.k = Uint32Array.from(s.k); s.f = Float32Array.from(s.f); }
+  const ring2 = (list) => { const set = new Set(list); for (const k of list) for (const n of S.nbrs[k]) { set.add(n); for (const m of S.nbrs[n]) set.add(m); } return Uint32Array.from(set); };
+  const skirtSet = new Set(skirt);
+  S.contact = { sides, skirt: Uint32Array.from(skirt), field: ring2(skirt).filter((k) => skirtSet.has(k)),
+    D: new Float32Array(S.clothIdx.length * 3), D2: new Float32Array(S.clothIdx.length * 3), W: new Float32Array(S.clothIdx.length), grid: new Map() };
+  S.contactCuff = sides.reduce((n, s) => n + s.k.length, 0); S.contactSkirt = skirt.length;
+}
+function _contactWrite(S, CM, k, x, y, z) {
+  const i = S.clothIdx[k], P = S.pos.array, CW = S.cw;
+  _M.fromArray(CM, k * 16); _M3.setFromMatrix4(_M); _I3.copy(_M3).invert();
+  _q.set(x, y, z).applyMatrix3(_I3);
+  P[i * 3] += _q.x; P[i * 3 + 1] += _q.y; P[i * 3 + 2] += _q.z;
+  CW[k * 3] += x; CW[k * 3 + 1] += y; CW[k * 3 + 2] += z;
+}
+function passContact(S, CM) {
+  if (!S.contact) contactSetup(S);
+  const C = S.contact, CW = S.cw, CN = S.cn, D = C.D, W = C.W, cell = 0.04;
+  const grid = C.grid; grid.clear();
+  for (const k of C.skirt) { const key = cellKey(CW[k * 3], CW[k * 3 + 1], CW[k * 3 + 2], cell); let l = grid.get(key); if (!l) grid.set(key, l = []); l.push(k); }
+  const hips = S.vrm.humanoid && S.vrm.humanoid.getRawBoneNode("hips"); if (hips) hips.getWorldPosition(_hp);
+  let cuffHits = 0, skirtHits = 0, maxD = 0;
+  const r2 = CONTACT.reach * CONTACT.reach;
+  // 1. each cuff as one piece against the skirt
+  for (const sd of C.sides) {
+    let pen = 0, nx = 0, ny = 0, nz = 0;
+    for (let j = 0; j < sd.k.length; j++) {
+      if (sd.f[j] < 0.5) continue;                       // only the hem end makes contact
+      const k = sd.k[j], px = CW[k * 3], py = CW[k * 3 + 1], pz = CW[k * 3 + 2];
+      let b = -1, bd = r2;
+      const cx = Math.floor(px / cell), cy = Math.floor(py / cell), cz = Math.floor(pz / cell);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+        const l = grid.get(((cx + dx) * 73856093) ^ ((cy + dy) * 19349663) ^ ((cz + dz) * 83492791)); if (!l) continue;
+        for (const s of l) { const ex = CW[s * 3] - px, ey = CW[s * 3 + 1] - py, ez = CW[s * 3 + 2] - pz, d = ex * ex + ey * ey + ez * ez; if (d < bd) { bd = d; b = s; } }
+      }
+      if (b < 0) continue;
+      const bx = CN[b * 3], by = CN[b * 3 + 1], bz = CN[b * 3 + 2];
+      if (hips && (CW[b * 3] - _hp.x) * bx + (CW[b * 3 + 2] - _hp.z) * bz <= 0) continue;   // inner pleat face / far panel
+      const p = CONTACT.contactGap - ((px - CW[b * 3]) * bx + (py - CW[b * 3 + 1]) * by + (pz - CW[b * 3 + 2]) * bz);
+      if (p <= 0 || p > CONTACT.maxPen) continue;
+      cuffHits++; nx += bx * p; ny += by * p; nz += bz * p; if (p > pen) pen = p;
+    }
+    const nl = Math.hypot(nx, ny, nz), amt = Math.min(pen, CONTACT.maxOff);
+    if (nl > 1e-9) _hv.set(nx / nl * amt, ny / nl * amt, nz / nl * amt); else _hv.set(0, 0, 0);
+    sd.off.lerp(_hv, CONTACT.ease);
+    if (amt > maxD) maxD = amt;
+    if (sd.off.lengthSq() < 1e-10) continue;
+    for (let j = 0; j < sd.k.length; j++) { const f = sd.f[j]; if (f > 0) _contactWrite(S, CM, sd.k[j], sd.off.x * f, sd.off.y * f, sd.off.z * f); }
+  }
+  // 2. skirt dents around the hands
+  for (const k of C.field) { D[k * 3] = D[k * 3 + 1] = D[k * 3 + 2] = 0; W[k] = 0; }
+  const ask = (k, amt, x, y, z) => { if (amt <= W[k]) return; W[k] = amt; D[k * 3] = x * amt; D[k * 3 + 1] = y * amt; D[k * 3 + 2] = z * amt; };
+  const spread = (k, amt, x, y, z) => { ask(k, amt, x, y, z); for (const n of S.nbrs[k]) { ask(n, amt * CONTACT.ring1, x, y, z); for (const m of S.nbrs[n]) ask(m, amt * CONTACT.ring2, x, y, z); } };
+  _hS.length = 0;
+  for (const sd of C.sides) {
+    sd.lo.getWorldPosition(_hl); sd.ha.getWorldPosition(_hv);
+    const dx = _hv.x - _hl.x, dy = _hv.y - _hl.y, dz = _hv.z - _hl.z, L = Math.hypot(dx, dy, dz) || 1;
+    for (const [o, r] of [[-0.01, 0.036], [0.05, 0.038], [0.10, 0.027], [0.14, 0.022]]) _hS.push(_hv.x + dx / L * o, _hv.y + dy / L * o, _hv.z + dz / L * o, r);
+  }
+  for (const k of C.skirt) {
+    const px = CW[k * 3], py = CW[k * 3 + 1], pz = CW[k * 3 + 2];
+    for (let q = 0; q < _hS.length; q += 4) {
+      const ex = px - _hS[q], ey = py - _hS[q + 1], ez = pz - _hS[q + 2], d = Math.hypot(ex, ey, ez), R = _hS[q + 3] + CONTACT.contactGap;
+      if (d >= R || d < 1e-5 || R - d > CONTACT.skirtDeep) continue;
+      spread(k, Math.min(R - d, CONTACT.skirtMax), ex / d, ey / d, ez / d); skirtHits++;
+    }
+  }
+  if (skirtHits) {
+    const D2 = C.D2;
+    for (const k of C.field) {
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const m of S.nbrs[k]) { if (W[m] === undefined) continue; sx += D[m * 3]; sy += D[m * 3 + 1]; sz += D[m * 3 + 2]; n++; }
+      const a = n ? CONTACT.smooth : 0;
+      for (let c = 0; c < 3; c++) D2[k * 3 + c] = n ? D[k * 3 + c] * (1 - a) + [sx, sy, sz][c] / n * a : D[k * 3 + c];
+      if (W[k] > 0) { const own = W[k] * W[k], nw = D2[k * 3] * D[k * 3] + D2[k * 3 + 1] * D[k * 3 + 1] + D2[k * 3 + 2] * D[k * 3 + 2]; if (nw < own) { D2[k * 3] = D[k * 3]; D2[k * 3 + 1] = D[k * 3 + 1]; D2[k * 3 + 2] = D[k * 3 + 2]; } }
+    }
+    for (const k of C.field) { const x = D2[k * 3], y = D2[k * 3 + 1], z = D2[k * 3 + 2]; if (x || y || z) _contactWrite(S, CM, k, x, y, z); }
+  }
+  S.contactHits = cuffHits + skirtHits; S.contactCuffHits = cuffHits; S.contactSkirtHits = skirtHits; S.contactMaxMm = +(maxD * 1000).toFixed(1);
 }
 
 /* Lab readout. */

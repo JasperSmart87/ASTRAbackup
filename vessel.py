@@ -573,13 +573,22 @@ class Vessel:
         """Keep disproven memories as historical evidence; never delete them."""
         log.debug("FALSE memories retained. Recall filters control their use.")
 
-    def consolidate(self) -> str:
+    def consolidate(self, rounds: int = 1) -> str:
         """
         Sleep-like consolidation. Salience fades. Residency can go cold.
         Nothing is deleted for fading. Asked or reminded, retrieval still
         finds it and _reinforce climbs it back to ACTIVE.
+
+        rounds (ASTRA_COOL_CYCLES consolidation pacing): apply `rounds`
+        consolidation steps in ONE read and ONE write -- the same salience and
+        residency result as calling consolidate() that many times in a row,
+        for the cost of one. rounds=1 (the default) is the original path.
         """
         try:
+            try:
+                rounds = max(1, int(rounds))
+            except (TypeError, ValueError):
+                rounds = 1
             results = self.collection.get(limit=5000)
             ids = results.get("ids") if results else None
             if not ids:
@@ -593,6 +602,26 @@ class Vessel:
             demoted = 0
             for mem_id, meta in zip(ids, metas):
                 meta = dict(meta or {})
+                if rounds > 1:
+                    # The owed rounds first, each exactly as a separate
+                    # consolidate() would apply it; the last round is the
+                    # original code below.
+                    for _owed in range(rounds - 1):
+                        _s = meta.get("salience", self.cfg.salience_initial) - decay
+                        if _s >= floor:
+                            meta["salience"] = _s
+                            meta["residency"] = _RESIDENCY_ACTIVE
+                            continue
+                        meta["salience"] = floor
+                        try:
+                            _ci = _RESIDENCY_LADDER.index(meta.get("residency", _RESIDENCY_ACTIVE))
+                        except ValueError:
+                            _ci = 0
+                        if _ci >= len(_RESIDENCY_LADDER) - 1:
+                            meta["residency"] = _RESIDENCY_COLD
+                        else:
+                            meta["residency"] = _RESIDENCY_LADDER[_ci + 1]
+                            demoted += 1
                 sal = meta.get("salience", self.cfg.salience_initial) - decay
                 status = meta.get("status", "TRUE")
                 residency = meta.get("residency", _RESIDENCY_ACTIVE)
@@ -635,6 +664,8 @@ class Vessel:
                 replay = ""
             msg = (f"Consolidated {len(update_ids)} memories "
                    f"({demoted} archived a stage); none forgotten.")
+            if rounds > 1:
+                msg = msg + f" ({rounds} rounds in one pass)"
             if replay:
                 msg = msg + " " + replay
             log.info(msg)

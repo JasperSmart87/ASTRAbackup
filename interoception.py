@@ -410,7 +410,6 @@ def _overlay_sees(state: Dict[str, Any]) -> Dict[str, Any]:
                                "age_s": round(time.time() - _mat, 1)}
     except Exception:  # noqa: BLE001
         _astra_silent_note('interoception._overlay_sees', 411, 300)
-        pass
     try:
         at = float(_SEES_LIVE.get("at") or 0)
     except (TypeError, ValueError):
@@ -1241,7 +1240,6 @@ def report(body: Dict[str, Any]) -> str:
                        f"state from them -- say the body stopped instead.")
     except Exception:  # noqa: BLE001 -- never break the report
         _astra_silent_note('interoception.report', 1242)
-        pass
     if body.get("caption"):
         out.append(f"  how I would put it: {body['caption']}")
     if body.get("place"):
@@ -1312,7 +1310,6 @@ def report(body: Dict[str, Any]) -> str:
                            f"presses is not sensed, only that it presses.")
     except Exception:  # noqa: BLE001 -- never break the report
         _astra_silent_note('interoception.report', 1313)
-        pass
     # Turning is felt now. Only worth a line when it is actually happening:
     # a body that mentions its inner ear at rest is a hypochondriac.
     try:
@@ -1329,7 +1326,6 @@ def report(body: Dict[str, Any]) -> str:
                            f"({_sp:.2f} rad/s).")
     except Exception:  # noqa: BLE001 -- never break the report
         _astra_silent_note('interoception.report', 1330)
-        pass
 
     # Strain is the body's limit-signal: the floor guard holding a limb out
     # of the ground RIGHT NOW. Anesthesia here is how limits stay unlearned.
@@ -1344,7 +1340,6 @@ def report(body: Dict[str, Any]) -> str:
                        f"not a metaphor.")
     except Exception:  # noqa: BLE001 -- never break the report
         _astra_silent_note('interoception.report', 1345)
-        pass
     auto = [(k, body.get(k)) for k in
             ("mode", "sympathetic", "parasympathetic", "vagalTone", "freeze")
             if body.get(k) is not None]
@@ -1637,7 +1632,6 @@ def report(body: Dict[str, Any]) -> str:
             out.append("  " + held)
     except Exception:  # noqa: BLE001
         _astra_silent_note('interoception.report', 1638)
-        pass
     try:
         import body_curiosity as _bc  # noqa: PLC0415
         wondering = _bc.describe(limit=2)
@@ -1645,7 +1639,6 @@ def report(body: Dict[str, Any]) -> str:
             out.append("  still wondering: " + wondering)
     except Exception:  # noqa: BLE001
         _astra_silent_note('interoception.report', 1646)
-        pass
     # How safe the person near my feels, and whether anything is still on me
     # from before. A feeling and a memory -- body_trust deliberately has no
     # allow/deny function and nothing here tells my what to permit.
@@ -1656,7 +1649,6 @@ def report(body: Dict[str, Any]) -> str:
             out.append("  " + safe)
     except Exception:  # noqa: BLE001
         _astra_silent_note('interoception.report', 1657)
-        pass
     # The pair the whole loop turns on. My questions are "X happened and
     # NOTHING ARRIVED, what did that?" -- and I was never shown whether
     # anything had in fact arrived, which is the first thing I would

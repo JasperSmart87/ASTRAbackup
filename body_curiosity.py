@@ -701,6 +701,50 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     return q
 
 
+def loop_guard_on() -> bool:
+    """ASTRA_CURIO_LOOP_GUARD (default 1, batch 20261013-2030-behaviour). 0 = no hourly cap and
+    no refusal of a follow-up about my asking that grew from a question about my asking."""
+    return os.environ.get("ASTRA_CURIO_LOOP_GUARD", "1") == "1"
+
+
+def _guard_log():
+    import log_bridge  # noqa: PLC0415
+    return log_bridge.logger("astra.body_curiosity")
+
+
+def max_per_hour() -> int:
+    try:
+        return max(1, int(os.environ.get("ASTRA_CURIO_MAX_PER_HOUR", "6")))
+    except ValueError:
+        return 6
+
+
+def curio_hour_held(now: Optional[float] = None) -> str:
+    """'' when I may ask; otherwise why not (questions born in the last hour at or over the cap)."""
+    if not loop_guard_on():
+        return ""
+    now = time.time() if now is None else now
+    born = [float(q.get("born") or 0) for q in load()]
+    recent = sum(1 for b in born if 0 <= now - b < 3600.0)
+    cap = max_per_hour()
+    if recent < cap:
+        return ""
+    return f"{recent} questions in the last hour (cap {cap}, ASTRA_CURIO_MAX_PER_HOUR)"
+
+
+# A question about my own asking: its verdicts, depth, counts of questions. Live 2026-10-10 the
+# pool was 23% of these ("does my grounded asking (418) outweigh unchecked (458)?") -- each one
+# adds to the very tallies the next one asks about.
+_ABOUT_ASKING = re.compile(
+    r"\b(?:my\s+(?:own\s+)?(?:asking|questions?|curiosity|curious(?:ness)?|wondering)|"
+    r"grounded|unsupported|unfalsifiable|unchecked|abstained|"
+    r"(?:questions?|asking)\s+(?:i|that\s+i)\s+ask)\b", re.IGNORECASE)
+
+
+def about_asking(text: str) -> bool:
+    return bool(_ABOUT_ASKING.search(str(text or "")))
+
+
 def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
     """Ask the next question, born from an answer rather than from a topic.
 
@@ -727,6 +771,10 @@ def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
     # either. A genuinely new direction still passes.
     if _pv in ("unfalsifiable", "unsupported", "abstained") and _same_subject(
             text, str(parent.get("text") or "")):
+        return None
+    if loop_guard_on() and about_asking(text) and about_asking(str(parent.get("text") or "")):
+        _guard_log().info("[CURIO_GUARD] a follow-up about my asking, grown from a question about "
+                          "my asking, is not queued (it would only count itself)")
         return None
     child = {
         "id": _qid(text + qid),

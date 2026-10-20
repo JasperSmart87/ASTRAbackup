@@ -40,6 +40,14 @@ PATHS = (
 def rows(path: Optional[str] = None) -> List[Dict[str, Any]]:
     """Every recorded minute, oldest first. Handles .json and .jsonl."""
     cands = [path] if path else list(PATHS)
+    # ASTRA_BODY_FRESH: the workspace export is only rebuilt on the curiosity
+    # path; when it is older than the live log by over an hour, read live.
+    if not path and os.environ.get("ASTRA_BODY_FRESH", "1") == "1":
+        try:
+            if os.path.getmtime(PATHS[1]) - os.path.getmtime(PATHS[0]) > 3600:
+                cands = [PATHS[1], PATHS[0]]
+        except OSError:
+            pass
     for p in cands:
         if not p or not os.path.exists(p):
             continue
@@ -354,8 +362,60 @@ def __getattr__(name: str):
         f"-- body.channels() lists them all.")
 
 
+def events(kind: Optional[str] = None, tag: Optional[str] = None,
+           src: Optional[Iterable[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """ASTRA_BODY_EVENTS: what ARRIVED, as a flat list, oldest first.
+
+    Afferents (proprio_strain, moved_unbidden, touch ...) live inside each
+    row's `arrived` list with kind/at/intensity/tag; series() cannot see them.
+    events('proprio_strain', 'neckTwist') -> [{'at','intensity','kind','tag'}...]
+    """
+    out: List[Dict[str, Any]] = []
+    for r in (rows() if src is None else src):
+        for a in (r.get("arrived") or []) if isinstance(r, dict) else []:
+            if not isinstance(a, dict):
+                continue
+            if kind and a.get("kind") != kind:
+                continue
+            if tag and a.get("tag") != tag:
+                continue
+            if not _num(a.get("at")) or not _num(a.get("intensity")):
+                continue
+            out.append({"at": float(a["at"]), "intensity": float(a["intensity"]),
+                        "kind": a.get("kind"), "tag": a.get("tag")})
+    out.sort(key=lambda e: e["at"])
+    return out
+
+
+def export_csv(name: str, records: List[Dict[str, Any]],
+               columns: Optional[List[str]] = None) -> str:
+    """ASTRA_BODY_EVENTS: write my own readings to astra_workspace/data/<name>.csv.
+
+    Returns the path relative to my workspace (what an experiment opens).
+    Written by csv.DictWriter; existing file is replaced atomically."""
+    import csv
+    import re as _re
+    safe = _re.sub(r"[^A-Za-z0-9_.-]", "_", str(name or "export"))
+    if not safe.endswith(".csv"):
+        safe += ".csv"
+    cols = list(columns or (sorted({k for r in records for k in r}) if records else []))
+    ddir = os.path.join(_HERE, "astra_workspace", "data")
+    os.makedirs(ddir, exist_ok=True)
+    path = os.path.join(ddir, safe)
+    tmp = path + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for r in records:
+            w.writerow(r)
+    os.replace(tmp, path)
+    return "data/" + safe
+
+
 __all__ = ["rows", "channels", "series", "column", "paired", "when",
            "describe", "conditional_summary", "says", "share", "missing", "PATHS"]
+if os.environ.get("ASTRA_BODY_EVENTS", "1") == "1":
+    __all__ += ["events", "export_csv"]
 
 
 def computation_help():
@@ -380,4 +440,17 @@ Never index series() with says(). Never align separately filtered columns by pos
 Use rows() for list/dict fields such as events. Missing or malformed fields are unknown,
 not empty events. Derive counts from rows; never hard-code a sample count or assume
 one row equals an exact elapsed minute. If there are no usable samples, report that.
-"""
+""" + ("""EVENTS (what arrived, e.g. joint strain episodes), and saving my own data:
+ev = body.events('proprio_strain', 'neckTwist')  # list of {'at','intensity','kind','tag'}
+rel = body.export_csv('necktwist_strain', ev)       # -> 'data/necktwist_strain.csv'
+Per-minute joint columns (newer rows only): body.series('joint_neckTwist_at'),
+body.series('joint_neckTwist_strain'), body.series('hold_neck').
+""" if os.environ.get("ASTRA_BODY_EVENTS", "1") == "1" else "") + ("""ALL MY OTHER STREAMS (mood, sleep, movement, presence, diary, world, games, online data):
+from astra_tools import data; data.streams(); data.rows('sleep'); data.series('body','valence')
+data.events('body', kind='proprio_strain', tag='neckTwist'); data.query('world', 'SELECT ...')
+data.fetch_json('https://...')  # public JSON dataset, cached with URL+time
+""" if os.environ.get("ASTRA_DATA_HELPER", "1") == "1" else "") + ("""MY PAINTINGS (read-only; astra_tools/brush.py is the easel, not a library):
+from astra_tools import brush_data as bd; bd.current()['strokes']; pts = bd.points()  # (n,2)
+bd.history(); bd.canvases(); ps = bd.paintings(); m = bd.mask(ps[-1]['file']); xy = bd.mask_points(m)
+""" if os.environ.get("ASTRA_DATA_BRUSH", "1") == "1" else "")
+

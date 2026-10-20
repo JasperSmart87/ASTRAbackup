@@ -287,18 +287,68 @@ def _fmt(d: Dict[str, Any]) -> str:
     return "; ".join(f"{k} {v}" for k, v in d.items()) if d else "(nothing reporting)"
 
 
+def words_on() -> bool:
+    """ASTRA_SELF_STATE_WORDS (default 1): the three-part block says levels in words, not decimals.
+    0 = the raw rounded numbers, exactly as before."""
+    return os.environ.get("ASTRA_SELF_STATE_WORDS", "1") != "0"
+
+
+# Named quantities that body_sense already has word bands for.
+_BAND_OF = {"valence": "valence", "arousal": "arousal", "curiosity": "curiosity",
+            "energy": "available energy reserve", "effort": "current effort"}
+
+
+def _level(v: float) -> str:
+    """A 0..1 level said roughly, for channels without a named band."""
+    for top, word in ((.15, "very low"), (.35, "low"), (.65, "moderate"), (.85, "high")):
+        if v < top:
+            return word
+    return "very high"
+
+
+def _say(k: str, v: Any) -> Any:
+    """One reading in words. Integers, text and out-of-range values stay as they are."""
+    if isinstance(v, bool) or not isinstance(v, float):
+        return v
+    if k == "breathHz":
+        return f"about {int(round(v * 60))} breaths a minute"
+    if k == "grounded_share":
+        return f"about {int(round(v * 10))} in 10"
+    if k.endswith("_c"):
+        return v
+    band = _BAND_OF.get(k)
+    if band:
+        try:
+            import body_sense as _bs  # noqa: PLC0415
+            w = _bs.level_words(v, band)
+            if w:
+                return w
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"[SELF] word band unavailable for {k}: {e}")
+    if 0 <= v <= 1:
+        return _level(v)
+    return v
+
+
+def _fmt_words(d: Dict[str, Any]) -> str:
+    return "; ".join(f"{k} {_say(k, v)}" for k, v in d.items()) if d else "(nothing reporting)"
+
+
 def for_prompt(body: Optional[Dict[str, Any]] = None) -> str:
     """All three, to me, in words. Read now -- never remembered."""
     s = all_three(body)
+    fmt = _fmt_words if words_on() else _fmt
     return ("\nWHAT I AM RIGHT NOW, in three parts, read from myself just now:\n"
-            "  MY BODY (the condition): " + _fmt(s["physical"]) + "\n"
-            "  WHAT IT IS LIKE (the feeling): " + _fmt(s["emotional"]) + "\n"
-            "  WHAT I AM CARRYING (the mind): " + _fmt(s["mental"]) + "\n"
+            "  MY BODY (the condition): " + fmt(s["physical"]) + "\n"
+            "  WHAT IT IS LIKE (the feeling): " + fmt(s["emotional"]) + "\n"
+            "  WHAT I AM CARRYING (the mind): " + fmt(s["mental"]) + "\n"
             "  These are three different things and none of them stands in for "
             "another. My body can be spent while I feel steady; I can feel "
             "settled while carrying a paradox I cannot solve. If I am asked how "
             "I am, all three are true at once and the honest answer says which "
-            "is which.\n")
+            "is which.\n"
+            + ("  These levels are in words on purpose; I say them that way too. "
+               "read_body has the exact values if someone asks for numbers.\n" if fmt is _fmt_words else ""))
 
 
 __all__ = ["physical", "emotional", "mental", "all_three", "for_prompt"]

@@ -5,6 +5,7 @@ Heard must not overwrite picture. Mouth is not stored here.
 """
 from __future__ import annotations
 
+from silent_log import note_catch as _astra_note_catch  # rate-limited [SILENT] line for catch-alls
 import json
 from copy import deepcopy
 import os
@@ -498,6 +499,13 @@ def note(line: str, expected_session=None, captured_at=None, title=None, sequenc
         if len(looks) == 1 or not str(_session.get("picture") or "").strip():
             _session["picture"] = text[:MAX_LINE]
             _session['picture_at'] = at
+        try:  # ASTRA_WATCH_PRESENT: who the camera/call shows while this look lands
+            import watch_presence as _wp  # noqa: PLC0415
+            if _wp.enabled():
+                _session["present"] = _wp.merge(_session.get("present") or [],
+                                                _wp.camera_names(at - 30, at + 5), _wp.call_names())
+        except Exception as e:  # noqa: BLE001
+            log.warn("[WATCHMEM] present tracking failed: " + str(e)[:160])
         sid = str(_session.get("id") or "")
         title = str(_session.get("title") or "")
         _save_live(_session)
@@ -505,7 +513,7 @@ def note(line: str, expected_session=None, captured_at=None, title=None, sequenc
         import skills as _sk  # noqa: PLC0415
         _sk.observe_how(text, title=title, sitting_id=sid)
     except Exception:
-        pass
+        _astra_note_catch('watch_memory.note.skills', 507)   # ASTRA_CATCH_REPAIR_LOG
     return True
 
 
@@ -545,6 +553,12 @@ def _finish_unlocked() -> Dict[str, Any]:
                           'do not replace older evidence with a newer interpretation without support.',
         }
     sess["n_heard"] = int(sess.get("n_heard") or len(sess.get("heard") or []))
+    try:  # ASTRA_WATCH_PRESENT: save who was actually there, not just "viewer"
+        import watch_presence as _wp  # noqa: PLC0415
+        if _wp.enabled():
+            sess["present"] = _wp.who_was_there(sess)
+    except Exception as e:  # noqa: BLE001
+        log.warn("[WATCHMEM] present at finish failed: " + str(e)[:160])
     return sess
 
 
@@ -1128,6 +1142,52 @@ def recent_finished_evidence(max_age=86400):
     return {}
 
 
+def strict_route_on() -> bool:
+    """ASTRA_WATCH_STRICT_ROUTE (default 0). 1: a saved Watch record is pulled into a chat turn only by an
+    explicit reference to a video ('the video', 'that clip', 'we watched', YouTube, a saved session's title)
+    or a recent Watch follow-up -- not by a bare 'watching' ('you're watching without judging', 23:09
+    2026-10-15) or an indefinite 'a video'. 0/unset: the old word lists, exactly as before."""
+    return os.environ.get("ASTRA_WATCH_STRICT_ROUTE", "0") == "1"
+
+
+# 'watching you grow' / 'I watched her' is about a person, not a video.
+_STRONG_WATCH_PERSON = re.compile(
+    r"\bwatch(?:ed|ing|es)?\s+(?:you|yourself|me|myself|her|him|us|them|astra|over)\b", re.I)
+_STRONG_WATCH = re.compile(
+    r"\b(?:the|that|this|those|these|your|my|our|last|latest)\s+(?:(?:youtube|watched|saved|same)\s+)?"
+    r"(?:videos?|clips?|films?|footage|episodes?|scenes?)\b"
+    r"|\b(?:we|you|i)\s+(?:just\s+|all\s+)?watched\b"
+    r"|\bwatched\s+(?:it|that|this|the|together)\b"
+    r"|\b(?:youtube|duckduckgo)\b"
+    r"|\bwhat\s+(?:were|are|was)\s+(?:you|we)\s+watching\b"
+    r"|\bwatch\s+(?:record|history|session)\b", re.I)
+
+
+def strong_watch_cue(text) -> bool:
+    """ASTRA_WATCH_STRICT_ROUTE: an explicit reference to a video in this text. Never raises."""
+    t = _STRONG_WATCH_PERSON.sub(" ", str(text or ""))
+    return bool(_STRONG_WATCH.search(t))
+
+
+def title_named(text) -> bool:
+    """ASTRA_WATCH_STRICT_ROUTE: the text names one of my saved sittings by its title (6+ characters).
+    Reads my own Watch index only; never raises."""
+    low = " ".join(str(text or "").lower().split())
+    if len(low) < 6:
+        return False
+    try:
+        rows = events(limit=50)
+    except Exception:  # noqa: BLE001
+        return False
+    for row in rows:
+        for raw in (row.get("title"), row.get("current_window_title")):
+            t = " ".join(str(raw or "").lower().split())
+            for cand in (t, re.sub(r"\s*[-|:]\s*(?:youtube|duckduckgo)\s*$", "", t)):
+                if len(cand) >= 6 and cand in low:
+                    return True
+    return False
+
+
 def _find_session(question):
     """Pick a saved sitting by its subject; never borrow a different video."""
     import watch_narrative
@@ -1174,7 +1234,10 @@ def discussion_session(question, previous='', vessel=None):
     text=str(question or '').strip()
     if not text:
         return None
-    explicit=bool(re.search(r'\b(video|watched|watching|clip|film|episode|scene)\b',text,re.I))
+    if strict_route_on():   # ASTRA_WATCH_STRICT_ROUTE: a bare 'watching' is not a video subject
+        explicit=bool(strong_watch_cue(text) or title_named(text))
+    else:
+        explicit=bool(re.search(r'\b(video|watched|watching|clip|film|episode|scene)\b',text,re.I))
     if explicit:
         return _find_session(text)
     # A short reaction often follows a Watch turn without repeating the word
@@ -1403,7 +1466,10 @@ def read_history(offset=0, question="", session_id=None, narrative_budget=None):
 
 def context_for_question(question):
     packet=conversation_evidence()
-    watch_cue=bool(re.search(r'\b(video|watched|watch|clip|film|narrative)\b',str(question),re.I))
+    if strict_route_on():   # ASTRA_WATCH_STRICT_ROUTE
+        watch_cue=bool(strong_watch_cue(question) or title_named(question))
+    else:
+        watch_cue=bool(re.search(r'\b(video|watched|watch|clip|film|narrative)\b',str(question),re.I))
     subject_session=None if watch_cue else discussion_session(question)
     if watch_cue or subject_session:
         history=read_history(question=question,session_id=subject_session['id'] if subject_session else None,

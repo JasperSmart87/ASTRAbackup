@@ -5,12 +5,14 @@ saved notebook or a requested action.  Missing links remain explicit.
 """
 from __future__ import annotations
 
+import os
 from typing import Any, Dict
 
 
 def trace(identity: str) -> Dict[str, Any]:
     import activities
 
+    verify = os.environ.get("ASTRA_ACTIVITY_VERIFY", "0").strip() == "1"   # task loop, 17 Oct 2026
     events = activities.history(identity)
     if not events:
         raise ValueError("Unknown activity")
@@ -18,12 +20,12 @@ def trace(identity: str) -> Dict[str, Any]:
     actions = []
     for event in events:
         action = event.get("action")
-        if action in ("pause", "resume", "finish", "save"):
+        if action in ("pause", "resume", "finish", "save") or (verify and action == "attempt"):
             actions.append({"action": action, "revision": event.get("revision"),
                             "at": event.get("at"), "actor": event.get("actor")})
     final = events[-1]["snapshot"]
     outcome = str(final.get("outcome") or "").strip()
-    return {
+    result = {
         "activity_id": first["id"],
         "title": first["title"],
         "purpose": first["purpose"],
@@ -40,3 +42,9 @@ def trace(identity: str) -> Dict[str, Any]:
             "independent_outcome_verification": "missing",
         },
     }
+    if verify:   # ASTRA_ACTIVITY_VERIFY: show the check, verdict and every attempt
+        found = final.get("verification") or {}
+        result["evidence_status"]["independent_outcome_verification"] = found.get("status") or "missing"
+        result.update(check=final.get("check"), owner=final.get("owner"), verdict=final.get("verdict"),
+                      verification=found or None, attempts=list(final.get("attempts") or []))
+    return result

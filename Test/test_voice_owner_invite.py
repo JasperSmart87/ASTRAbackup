@@ -113,24 +113,34 @@ def test_none_reason_names_the_empty_room(room):
     assert voice.offer() is None and voice.LAST_NONE_REASON == 'no humans in the room'
 
 
+@pytest.mark.parametrize('plain', ['0', '1'])
 @pytest.mark.parametrize('switch', ['1', '0'])
-def test_prompt_says_jasper_is_inviting(room, owner_book, monkeypatch, switch):
+def test_prompt_says_jasper_is_inviting(room, owner_book, monkeypatch, switch, plain):
     monkeypatch.setenv('ASTRA_VOICE_OWNER_INVITE', switch)
+    monkeypatch.setenv('ASTRA_VOICE_INVITE_PLAIN', plain)      # ASTRA_VOICE_INVITE_PLAIN, both states
     room.publish(humans=[OWNER, OTHER])
     brain = decision_model('later', seconds=120)
     daily_agenda.step(brain, allow_discovery=True)
     request = turn_journal.recent()[0]['request']
-    if switch == '1':
+    if switch == '1' and plain == '1':
+        assert request.startswith('Jasper is in your Discord voice room now with: Other person. ')
+        assert "He'd like you to join him. You can join, say no, or say not now. Any answer is fine." in request
+        assert 'no human is speaking or asking you to join' not in request
+        assert 'no preferred answer' not in request.lower() and 'eligible activities' not in request
+    elif switch == '1':
         assert 'Jasper is in this voice call' in request and 'his invitation' in request
         assert 'no human is speaking or asking you to join' not in request
         assert 'entirely your own choice' in request and 'no preferred answer' in request.lower()
     else:
-        assert 'Jasper is in this voice call' not in request
+        # owner invitation off: PLAIN has nothing to change (it is about Jasper's invitation only)
+        assert 'Jasper is in this voice call' not in request and 'Jasper is in your Discord' not in request
         assert 'no human is speaking or asking you to join' in request
 
 
-def test_prompt_without_owner_is_unchanged(room, owner_book, monkeypatch):
+@pytest.mark.parametrize('plain', ['0', '1'])
+def test_prompt_without_owner_is_unchanged(room, owner_book, monkeypatch, plain):
     monkeypatch.setenv('ASTRA_VOICE_OWNER_INVITE', '1')
+    monkeypatch.setenv('ASTRA_VOICE_INVITE_PLAIN', plain)
     brain = decision_model('later', seconds=120)
     daily_agenda.step(brain, allow_discovery=True)
     request = turn_journal.recent()[0]['request']

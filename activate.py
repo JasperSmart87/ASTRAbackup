@@ -47,7 +47,6 @@ except Exception:
     # writable yet) costs nothing. No logger exists at this point -- get_logger
     # is imported on the next line -- so this one stays a commented pass.
     _astra_silent_note('activate.<module>', 42)
-    pass
 from log import get_logger
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
@@ -215,7 +214,6 @@ def _make_enforce(core: V4Core):
                                                       directive.required)
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._make_enforce.v4_enforce', 216)
-                    pass
                 return (f"[RETIRED] {target} is a retired Limitation - patching "
                         f"it is wasted effort; it will not be re-run. Build a "
                         f"new instrument under a different name instead.")
@@ -246,7 +244,6 @@ def _make_enforce(core: V4Core):
                             verb, directive.mode, directive.required)
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._make_enforce.v4_enforce', 247)
-                        pass
                     return teaching
             # Repair latch: legal mode still forbids *escape* EXPERIMENTs
             # while a concrete repair target is open (live fractal thrash).
@@ -257,7 +254,6 @@ def _make_enforce(core: V4Core):
                         verb, directive.mode, directive.required)
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._make_enforce.v4_enforce', 258)
-                    pass
                 return _latch
             return None
         # Live 2026-08-02 night: forced novelty EXPERIMENT must pass arbiter
@@ -279,7 +275,6 @@ def _make_enforce(core: V4Core):
             self._record_continuity_rejection(verb, directive.mode, directive.required)
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._make_enforce.v4_enforce', 280)
-            pass
         _info_hint = ""
         if verb in ("RESEARCH", "SEARCH"):
             # Second skin (live 2026-07-08 21:13-21:17): repair mode blocked
@@ -326,7 +321,6 @@ def _patch_prompt(core: V4Core) -> None:
                     base = str(base) + "\n" + reason
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._patch_prompt.v4_format', 327)
-            pass
         # Forced next after latch / ImportError inventory
         try:
             force = str(getattr(core, "force_next_move", "") or "").strip()
@@ -337,7 +331,6 @@ def _patch_prompt(core: V4Core) -> None:
                         "EXPERIMENT. Escape EXPERIMENTs are blocked.")
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._patch_prompt.v4_format', 338)
-            pass
         # Carried tool facts survive project rotation (fix #5)
         try:
             facts = list(getattr(core, "tool_facts", None) or [])
@@ -346,7 +339,6 @@ def _patch_prompt(core: V4Core) -> None:
                 base = str(base) + "\n" + block
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._patch_prompt.v4_format', 347)
-            pass
         return base
     continuity.ContinuityLedger.format_for_prompt = v4_format
 
@@ -394,6 +386,37 @@ def _duplicate_claim(core: V4Core, text: str):
 
 
 
+def _timeline_record_body(core: "V4Core", unrec, hint: str):
+    """ASTRA_TIMELINE_EVIDENCE (default 1; 0 = the name-only body as before).
+
+    Live 2026-10-14 20:57:56: I wrote `RECORD: C4 | koch_dim=1.2699
+    sierpinski_dim=1.5637 ...`; the parser missed my `### FINAL COMMAND:`,
+    took my HYPOTHESIS line, and this rewrite turned it into `RECORD: C10 |
+    koch_vs_sierp | experiment` -- the experiment's NAME as evidence, weight
+    0, on the helix claim. When the hint has no number, the body comes from
+    the run's own printed lines (timeline moment, else its run artifact),
+    with the run reference when that run is in my current paper.
+    Returns None (old behaviour), (body, run_ref), or () when no number exists."""
+    if os.environ.get("ASTRA_TIMELINE_EVIDENCE", "1") == "0":
+        return None
+    if any(ch.isdigit() for ch in str(hint or "")):
+        return None
+    try:
+        import timeline as _tl_a
+        ws = getattr(core.dreamer.brain.artificer, "workspace", "") or ""
+        got = _tl_a.record_body_for(unrec or {}, ws)
+    except Exception as _tle:  # noqa: BLE001
+        log.warning(f"[TIMELINE] record body lookup failed, old rewrite applies: "
+                    f"{type(_tle).__name__}: {_tle}")
+        return None
+    if got is None:
+        log.info(f"[TIMELINE] no printed number for '{(unrec or {}).get('experiment')}'; "
+                 f"not building a name-only RECORD from {str(hint)[:60]!r}")
+        return ()
+    log.info(f"[TIMELINE] auto-RECORD carries the run's own numbers: {got[0][:120]}")
+    return got
+
+
 def _escape_duplicate_hypothesize(core: "V4Core", cid: str) -> str:
     """Hard next move when HYPOTHESIZE restates an existing claim.
 
@@ -434,7 +457,14 @@ def _escape_duplicate_hypothesize(core: "V4Core", cid: str) -> str:
         if bind and bind != "?":
             body = hint if hint else "result from latest successful experiment"
             body = body.replace("|", "/").strip()
-            return f"RECORD: {bind} | {body} | experiment"
+            _tlb = _timeline_record_body(core, unrec, hint)
+            if _tlb is None:
+                return f"RECORD: {bind} | {body} | experiment"
+            if _tlb:
+                return (f"RECORD: {bind} | {_tlb[0]} | experiment"
+                        + (f" | {_tlb[1]}" if _tlb[1] else ""))
+            # () = the run printed no number I can find: no RECORD is built
+            # from its name alone; fall through to the ordinary next move.
     return (
         "EXPERIMENT: betti_on_sierpinski | "
         "from astra_tools.fractals import sierpinski; "
@@ -634,7 +664,6 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
                 return msg
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._predict_refusal', 635)
-        pass
     d = core.arbiter.current()
     # Mirror enforce exactly (ADVICE run follow-up 2026-07-31):
     # record_experiment allows EXPERIMENT only when the body reads artifacts.
@@ -692,7 +721,6 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
                     v4_state.save(core)
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._predict_refusal', 693)
-                    pass
             else:
                 return (f"[MISSING] '{target}' does not exist on disk - the root "
                         f"already refused it as not-found (its earlier WRITE never "
@@ -900,7 +928,6 @@ def _fallback_count(core, fallback) -> None:
         core._v4_fb_counts[fallback] = core._v4_fb_counts.get(fallback, 0) + 1
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._fallback_count', 901)
-        pass
 
 
 _META_CLAIM_MARKERS = (
@@ -971,7 +998,6 @@ def _wrap_executor(core: V4Core) -> None:
                 core._last_executed_command = cmd
             except Exception:  # noqa: BLE001
                 _astra_silent_note('activate._wrap_executor.v4_exec._set_exec', 972)
-                pass
             return cmd
 
         command = _set_exec(sanitizer.clean_command(command))
@@ -995,7 +1021,6 @@ def _wrap_executor(core: V4Core) -> None:
                     )
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._wrap_executor.v4_exec', 996)
-            pass
         # ADVICE_FOR_GROK_RUN20 §5: auto-issue deferred handoff on offer 3/3
         # if I ignored the previous offers (command was mine, pre-empted).
         try:
@@ -1041,7 +1066,6 @@ def _wrap_executor(core: V4Core) -> None:
                             _fn = (_fh.read() or "").strip().lstrip("\ufeff").strip()
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_executor.v4_exec', 1042)
-                    pass
             if not _fn:
                 try:
                     _fn = _novel_from_queue(core, pop=False)
@@ -1102,7 +1126,6 @@ def _wrap_executor(core: V4Core) -> None:
                         os.remove(_clr)
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_executor.v4_exec', 1103)
-                    pass
         except Exception as _fne:  # noqa: BLE001
             log.debug(f"[NOVELTY] force_next apply skipped: {_fne}")
         # Run 47 (live 2026-07-13 14:46-16:51): refused cycles logged
@@ -1230,7 +1253,6 @@ def _wrap_executor(core: V4Core) -> None:
                                 _reseed_force_from_deferred(_preempted2)
                             except Exception:  # noqa: BLE001
                                 _astra_silent_note('activate._wrap_executor.v4_exec', 1231)
-                                pass
                         command = _set_exec(sanitizer.clean_command(_rec2))
                         refusal = None
                     elif _rec2 and _verb_of(_rec2) == "RECORD" and not _ok_rec:
@@ -1563,7 +1585,6 @@ def _wrap_executor(core: V4Core) -> None:
                     command = _set_exec(sanitizer.clean_command(_d.required))
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._wrap_executor.v4_exec', 1564)
-            pass
         verb = _verb_of(command)
 
         if verb == "HYPOTHESIZE":
@@ -1630,10 +1651,24 @@ def _wrap_executor(core: V4Core) -> None:
             # project because a record_experiment obligation kept re-forming
             # before I had a chance to RECORD the previous result.
             exp_k = _exp_key(name)
+            # ASTRA_RECORD_BINDABLE: the open obligation itself demands this
+            # exact bound re-run (EXPERIMENT name@Cn) - the duplicate guard
+            # must not answer it with "RECORD it" (which is the refused move).
+            _rebind_ok = False
+            if _bind_sep and claim_binding and os.environ.get("ASTRA_RECORD_BINDABLE", "1") != "0":
+                try:
+                    _claims_rb = list(core.dreamer._open_paper()._data.get("claims") or [])
+                    _ob_rb = continuity._unrecorded_experiment(_project_history(core), _claims_rb)
+                    _rebind_ok = bool(
+                        _ob_rb and _ob_rb.get("record_blocker") == "unbound"
+                        and _exp_key(str(_ob_rb.get("experiment") or "")) == exp_k
+                        and str(_ob_rb.get("claim_id")) == claim_binding.strip())
+                except Exception:  # noqa: BLE001
+                    _rebind_ok = False
             # ADVICE_FOR_GROK_RUN19: name collision is a filing problem, not a
             # measurement block. Same name + *different body signature* must
             # run (live: box_dimension_scaling reused for mandelbrot, blocked).
-            if exp_k in core.ran_this_session:
+            if exp_k in core.ran_this_session and not _rebind_ok:
                 _body_early = (
                     payload.split("|", 1)[1] if "|" in payload else ""
                 )
@@ -1649,7 +1684,6 @@ def _wrap_executor(core: V4Core) -> None:
                     )
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_executor.v4_exec', 1650)
-                    pass
                 _different_body = bool(
                     _body_early.strip()
                     and _sig_now
@@ -1679,7 +1713,6 @@ def _wrap_executor(core: V4Core) -> None:
                             core._last_executed_command = command
                         except Exception:  # noqa: BLE001
                             _astra_silent_note('activate._wrap_executor.v4_exec', 1680)
-                            pass
                     payload = _payload_of(command)
                     exp_k = _exp_key(name)
                     try:
@@ -1690,7 +1723,6 @@ def _wrap_executor(core: V4Core) -> None:
                         )
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._wrap_executor.v4_exec', 1691)
-                        pass
                     # fall through — do not block
                 else:
                     # True re-run of same tools/params (or empty-body re-run).
@@ -1727,7 +1759,6 @@ def _wrap_executor(core: V4Core) -> None:
                                     break
                         except Exception:  # noqa: BLE001
                             _astra_silent_note('activate._wrap_executor.v4_exec', 1728)
-                            pass
                     if _already_rec:
                         return (
                             f"[ALREADY RAN] '{name}' ran and its result is "
@@ -1752,11 +1783,10 @@ def _wrap_executor(core: V4Core) -> None:
                     ran_keys=getattr(core, "ran_signatures", ()) or (),
                     prior_names=getattr(core, "ran_signature_names", None),
                 )
-                if _block:
+                if _block and not _rebind_ok:
                     return _block
             except Exception:  # noqa: BLE001
                 _astra_silent_note('activate._wrap_executor.v4_exec', 1757)
-                pass
             body = payload.split("|", 1)[1] if "|" in payload else ""
             # Overwrite guard: a body that LOOKS LIKE CODE but is much shorter
             # than the existing script on disk is almost certainly an accidental
@@ -1794,7 +1824,6 @@ def _wrap_executor(core: V4Core) -> None:
                             )
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._wrap_executor.v4_exec', 1795)
-                        pass
             assessment = None
             if body.strip() and len(body.strip()) > 40:
                 try:
@@ -1817,7 +1846,6 @@ def _wrap_executor(core: V4Core) -> None:
                     core._name_collision_note = ""
             except Exception:  # noqa: BLE001
                 _astra_silent_note('activate._wrap_executor.v4_exec', 1818)
-                pass
             upper = result_str.upper()
             receipt = checked_report_receipt(result, str(command))
             if receipt is not None:
@@ -1836,10 +1864,8 @@ def _wrap_executor(core: V4Core) -> None:
                         v4_state.save(core)
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._wrap_executor.v4_exec', 1837)
-                        pass
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_executor.v4_exec', 1840)
-                    pass
                 # Cross-rotation tool facts (ripser/dominant_b0/etc.)
                 try:
                     core.tool_facts = _bg.harvest_tool_facts(
@@ -1847,7 +1873,6 @@ def _wrap_executor(core: V4Core) -> None:
                     v4_state.save(core)
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_executor.v4_exec', 1848)
-                    pass
                 core.last_experiment = (
                     name, assessment if (assessment and assessment.flagged) else None)
                 if assessment and assessment.flagged:
@@ -2061,7 +2086,6 @@ def _wrap_executor(core: V4Core) -> None:
                                     _fw.write(_scaled)
                             except Exception:  # noqa: BLE001
                                 _astra_silent_note('activate._wrap_executor.v4_exec_with_quality', 2062)
-                                pass
                             log.info(
                                 "[NOVELTY] force next novel EXPERIMENT: "
                                 f"{_scaled[:120]}"
@@ -2371,7 +2395,6 @@ def _experiment_relevance_downgrade(core: "V4Core", parts, *, experiment_text=No
             paper.save()
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._experiment_relevance_downgrade', 2372)
-            pass
         demo_set.add(resolved)
         demo_set.add(cid)
         claim_c = sorted(_cm._relevance_concepts(claim_text))[:6]
@@ -2475,7 +2498,6 @@ def _patch_precheck_root(core: "V4Core", command: str) -> str:
             return _si_snapshot_root()
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._patch_precheck_root', 2476)
-        pass
     return core.workspace
 
 
@@ -2621,7 +2643,6 @@ def _track_phantom_files(core: V4Core, command, result_str: str) -> None:
             v4_state.save(core)
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._track_phantom_files', 2622)
-        pass
 
 
 def _assess_script_on_disk(core: V4Core, name: str):
@@ -2636,7 +2657,6 @@ def _assess_script_on_disk(core: V4Core, name: str):
             return honesty.assess_experiment_code(code)
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._assess_script_on_disk', 2637)
-        pass
     return None
 
 
@@ -2964,6 +2984,38 @@ def _wrap_rotation(core: V4Core) -> None:
                 core.graces_title = title
                 core.rotation_graces_left = ROTATION_GRACES
             elif title != core.graces_title:
+                # ASTRA_CLOSE_SINGLE_PATH (default 1; 0 = cleared silently, as
+                # before): what V4 is about to clear for the old project is
+                # written to my timeline first, so the rotation hands it off
+                # instead of wiping it.
+                if os.environ.get("ASTRA_CLOSE_SINGLE_PATH", "1") != "0":
+                    try:
+                        import timeline as _tl_v4
+                        if _tl_v4.on(_tl_v4.SW_MOMENTS):
+                            _fails = {}
+                            try:
+                                _fails = dict(getattr(core.dreamer, "_experiment_fails", {}) or {})
+                            except Exception:  # noqa: BLE001
+                                _fails = {}
+                            _ran = sorted(str(x) for x in list(core.ran_this_session or [])[:40])
+                            _tl_v4.note_handoff(
+                                f"V4 rotation hand-off from '{str(core.graces_title)[:120]}': "
+                                f"{len(core.ran_this_session)} session experiment name(s), "
+                                f"next move {str(core.force_next_move or '')[:80]!r}, "
+                                f"{len(_fails)} fail count(s) and "
+                                f"{len(core.demo_recorded_claims)} demo-recorded claim(s) set aside.",
+                                project={"title": core.graces_title, "claim_id": None, "step": None},
+                                numbers=[f"ran: {n}" for n in _ran[:6]]
+                                + [f"fails {k}={v}" for k, v in list(_fails.items())[:6]],
+                                refs={"ran_this_session": _ran,
+                                      "force_next_move": str(core.force_next_move or "")[:300],
+                                      "experiment_fails": {str(k): v for k, v in list(_fails.items())[:40]},
+                                      "demo_recorded_claims": sorted(str(c) for c in core.demo_recorded_claims)[:40],
+                                      "new_title": str(title)[:200]},
+                                source="activate._wrap_rotation")
+                    except Exception as _hv4:  # noqa: BLE001
+                        log.warning(f"[V4] rotation hand-off moment not written: "
+                                    f"{type(_hv4).__name__}: {_hv4}")
                 core.graces_title = title
                 core.rotation_graces_left = ROTATION_GRACES
                 # New project: experiments from the old project are irrelevant
@@ -3006,7 +3058,6 @@ def _wrap_rotation(core: V4Core) -> None:
                     core.dreamer._experiment_fails = {}
                 except Exception:  # noqa: BLE001
                     _astra_silent_note('activate._wrap_rotation.v4_check', 3007)
-                    pass
                 # Clear demonstration-record dedup set so the new project
                 # starts with a fresh slate — claims have different IDs.
                 core.demo_recorded_claims.clear()
@@ -3054,7 +3105,6 @@ def _wrap_rotation(core: V4Core) -> None:
                         v4_state.save(core)
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._wrap_rotation.v4_check', 3055)
-                        pass
             directive = core.arbiter.current()
             if (directive is not None and directive.mode == "repair"
                     and core.rotation_graces_left > 0):
@@ -3086,7 +3136,6 @@ def _wrap_themes(core: V4Core) -> None:
             base = list(orig(*a, **k) or [])
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._wrap_themes.v4_themes', 3087)
-            pass
         return base + families.saturated_exemplars(core)
 
     v4_themes._v4_wrapped = True
@@ -3209,7 +3258,6 @@ def _wrap_hobby_cap() -> None:
                     return str(base) + "\n" + block
             except Exception:  # noqa: BLE001
                 _astra_silent_note('activate._wrap_hobby_cap.V4CappedLedger.format_for_prompt', 3210)
-                pass
             return base
 
     _dream.ContinuityLedger = V4CappedLedger
@@ -3238,7 +3286,6 @@ def _make_preflight(orig, result_cls):
                                   f"separately."])
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._make_preflight.v4_preflight', 3239)
-            pass
         return res
     v4_preflight._v4_wrapped = True
     return v4_preflight

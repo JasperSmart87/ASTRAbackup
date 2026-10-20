@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -193,12 +194,35 @@ def _sink_settings() -> tuple:
             on = False
         else:
             path = _env
+    # ASTRA_TEST_LOG_ISOLATE (default 1; 0 = as before): a pytest process or a
+    # self-eval child (ASTRA_IN_SELF_EVAL=1) never appends to a log inside her
+    # tree; it gets a temp log. An explicit path outside her tree is kept.
+    if on and _test_log_redirect(path):
+        path = os.path.join(tempfile.gettempdir(), "astra_test_logs",
+                            f"astra_{os.getpid()}.log")
     try:
         mb = float(os.environ.get("ASTRA_LOG_FILE_MB", mb))
         keep = int(os.environ.get("ASTRA_LOG_FILE_KEEP", keep))
     except (TypeError, ValueError):
         pass
     return on, path, max(0.25, mb), max(1, keep)
+
+
+def _under_test() -> bool:
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("ASTRA_IN_SELF_EVAL", "").strip() == "1":
+        return True
+    argv0 = os.path.normcase(str((getattr(sys, "argv", None) or [""])[0]))
+    return (os.path.basename(argv0) in ("pytest", "pytest.exe", "py.test", "py.test.exe")
+            or argv0.endswith(os.path.normcase(os.path.join("pytest", "__main__.py"))))
+
+
+def _test_log_redirect(path: str) -> bool:
+    if os.environ.get("ASTRA_TEST_LOG_ISOLATE", "1") == "0" or not _under_test():
+        return False
+    here = os.path.dirname(os.path.abspath(__file__))
+    p = path if os.path.isabs(path) else os.path.join(here, path)
+    p, here = os.path.normcase(os.path.abspath(p)), os.path.normcase(here)
+    return p == here or p.startswith(here + os.sep)
 
 
 def _sink_open() -> None:

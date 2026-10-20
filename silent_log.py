@@ -36,7 +36,7 @@ def _logger_for(frame_globals):
     return lg
 
 
-def note(site, line, every=60.0, tb=False):
+def note(site, line, every=60.0, tb=False, _depth=1):
     """Log the exception being handled right now, rate-limited per site. Never raises."""
     try:
         if os.environ.get("ASTRA_SILENT_LOG", "1").strip().lower() in ("0", "off", "no", "false"):
@@ -65,7 +65,15 @@ def note(site, line, every=60.0, tb=False):
             fr = traceback.extract_tb(_tb)[-3:]
             extra += " at " + " <- ".join(
                 f"{os.path.basename(f.filename)}:{f.lineno} in {f.name}" for f in reversed(fr))
-        lg = _logger_for(sys._getframe(1).f_globals)
+        lg = _logger_for(sys._getframe(_depth).f_globals)
         lg.warn(f"[SILENT] {key} {tname}: {msg}{extra}")
     except BaseException:  # noqa: BLE001 -- this helper must never change the caller's flow
         return
+
+
+def note_catch(site, line, every=60.0):
+    """ASTRA_CATCH_REPAIR_LOG (default 1): a catch-all that used to be a bare `pass` says one rate-limited
+    [SILENT] line (through note, in the caller's own logger). 0 = it stays silent, exactly as before. Never raises."""
+    if os.environ.get("ASTRA_CATCH_REPAIR_LOG", "1") == "0":
+        return
+    note(site, line, every=every, _depth=2)

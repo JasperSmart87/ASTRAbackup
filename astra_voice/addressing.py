@@ -98,6 +98,18 @@ _AMBIGUOUS_NAMES = frozenset((
     "bob jay ray sue max sandy chase hunter wade drew angel").split())
 # A display name that is not a person's name in a sentence.
 _STOP_NAMES = frozenset("me you ok it he she we the a i and or no yes hi hey they us".split())
+# third_person_guard (ASTRA_ATTENTION_YIELD): a line straight after hers that talks about
+# somebody as he/she and has no "you" in it is a remark about her (or someone), not a reply
+# to her: "I feel like he's just saying the same thing over and over again" (13 Oct, seq 33).
+_THIRD_SUBJ = frozenset("he she he's she's hes shes he'd she'd he'll she'll".split())
+# sentence_vocative (ASTRA_VOICE_ADDRESS_SENTENCES, 19 Oct 2026): a name is spoken TO at the start or end
+# of any SENTENCE, not only of the whole line, and after a few more lead-ins ("Or then Astra tell me...").
+# A sentence that opens with a request verb and ends on the name is said to them ("Please continue Astra.").
+_SENT_END = frozenset(".!?")
+_LEAD_EXTRA = frozenset("or then and now so".split())
+_IMPERATIVE = frozenset((
+    "continue go keep carry tell say explain describe show give talk sing read look listen stop hold come "
+    "try think imagine remember lets let's answer repeat finish start begin share help").split())
 
 
 class _Tok:
@@ -215,6 +227,36 @@ def _vocative(toks: Sequence[_Tok], i: int, ambiguous: bool = False, question: b
     return None
 
 
+def _sentence_vocative(toks: Sequence[_Tok], i: int, ambiguous: bool = False) -> Optional[str]:
+    """ASTRA_VOICE_ADDRESS_SENTENCES: is the name at toks[i] spoken TO at the start or end of its own
+    sentence? 'start', 'end' or None. Only asked after _vocative said no (whole-line rules first)."""
+    tk = toks[i]
+    if tk.poss:
+        return None
+    s = i
+    while s > 0 and not any(c in _SENT_END for c in toks[s - 1].trail):
+        s -= 1
+    e = i
+    while e < len(toks) - 1 and not any(c in _SENT_END for c in toks[e].trail):
+        e += 1
+    sub = list(toks[s:e + 1])
+    j = i - s
+    lead = 0
+    while lead < j and sub[lead].w in _LEAD_EXTRA:
+        lead += 1                                    # "Or then Astra tell me ..." -> "Astra tell me ..."
+    sub, j = sub[lead:], j - lead
+    text = " ".join(t.w + t.trail for t in sub)
+    kind = _vocative(sub, j, ambiguous=ambiguous, question=_is_question(text, sub))
+    if kind in ("start", "end"):
+        return kind
+    if j == len(sub) - 1 and j >= 1 and not ambiguous:
+        prev = sub[j - 1]
+        first = next((t.w for t in sub[:j] if t.w not in _FILLERS or t.w in _IMPERATIVE), "")
+        if first in _IMPERATIVE and prev.w not in _THIRD_PREPS:
+            return "end"                             # "Please continue Astra."  "Tell me more Astra."
+    return None
+
+
 def _band_conf(kind: str, strong: bool, her: bool) -> float:
     if her:
         base = {"start": 0.9, "end": 0.8, "mid": 0.75}[kind]
@@ -285,7 +327,11 @@ def guess_addressee(text: str,
                     her_id: Any = None,
                     weak_aliases: Iterable[str] = (),
                     pause_s: float = PAUSE_S,
-                    follow_up_s: float = FOLLOW_UP_S) -> Tuple[Any, float, str]:
+                    follow_up_s: float = FOLLOW_UP_S,
+                    mention_follow_up: bool = False,
+                    third_person_guard: bool = False,
+                    sentence_vocative: bool = False,
+                    solo_mention: bool = False) -> Tuple[Any, float, str]:
     """Who was this line said to? -> (who, confidence 0..0.9, reason).
 
     text          the transcript
@@ -304,7 +350,21 @@ def guess_addressee(text: str,
     strongest); (2) her name or a participant's only MENTIONED: low, not to
     them; (3) a reply or question straight after her own line, or a question
     after a silence; (4) None, 'unclear'. See the module docstring for why it
-    is stricter than the text bridge."""
+    is stricter than the text bridge.
+
+    mention_follow_up (ASTRA_ALIAS_ADDRESS; False = the old rule exactly): a line that only
+    MENTIONS a participant, said within FOLLOW_UP_NEAR_S of her own line, is a reply to her
+    when her line was to this speaker (or to nobody), or when it names the very person her
+    line was addressed to: "No, it's not Jaspie, it's Morgan." (13 Oct, seq 49, skipped).
+    third_person_guard (ASTRA_ATTENTION_YIELD; False = the old rule exactly): a follow-up
+    that talks about someone as he/she with no "you" is not taken as said to her.
+    sentence_vocative (ASTRA_VOICE_ADDRESS_SENTENCES; False = the old rule exactly): a name at the start
+    or end of any sentence is spoken to, after "or/then/and/now/so" too, and a request ending on the
+    name is said to them (19 Oct: "Please continue Astra. You got caught up there." and "Or then Astra
+    tell me your whole story." were both skipped as "talks about me").
+    solo_mention (ASTRA_VOICE_ADDRESS_SENTENCES): when nobody but the speaker and her is in the call, a
+    line that only mentions her is taken as said to her (0.5, "mention_alone_with_her"): there is no
+    one else in the call it could be said to."""
     toks = _tokens(text)
     if not toks:
         return None, 0.0, "empty"
@@ -318,11 +378,19 @@ def guess_addressee(text: str,
     best: Optional[Tuple[int, Any, float, str]] = None       # (position, who, conf, reason)
     her_mention = False
     person_mention = False
+    mentioned = set()
     for i, tk in enumerate(toks):
         is_strong = tk.base in strong
         is_weak = tk.base in weak
         if is_strong or is_weak:
             kind = _vocative(toks, i, question=question)
+            if not kind and sentence_vocative:
+                skind = _sentence_vocative(toks, i)
+                if skind:
+                    conf = _band_conf(skind, is_strong, her=True) - 0.05
+                    if best is None:
+                        best = (i, HER, conf, ("" if is_strong else "alias_") + "name_sentence_" + skind)
+                    continue
             if kind:
                 conf = _band_conf(kind, is_strong, her=True)
                 reason = ("" if is_strong else "alias_") + "name" + "_" + _KIND_REASON[kind]
@@ -334,6 +402,13 @@ def guess_addressee(text: str,
         for key, forms in people:
             if tk.base in forms:
                 kind = _vocative(toks, i, ambiguous=tk.base in _AMBIGUOUS_NAMES, question=question)
+                if not kind and sentence_vocative:
+                    skind = _sentence_vocative(toks, i, ambiguous=tk.base in _AMBIGUOUS_NAMES)
+                    if skind:
+                        if best is None:
+                            best = (i, key, _band_conf(skind, True, her=False) - 0.05,
+                                    "participant_name_sentence_" + skind)
+                        break
                 if kind:
                     if best is None:
                         best = (i, key, _band_conf(kind, True, her=False),
@@ -341,13 +416,17 @@ def guess_addressee(text: str,
                 elif tk.base not in _AMBIGUOUS_NAMES:
                     # "Will you come?" is not a mention of Will; "Morgan said ..." is one
                     person_mention = True
+                    mentioned.add(str(key))
                 break
     if best is not None:
         return best[1], round(min(best[2], MAX_CONFIDENCE), 2), best[3]
     if her_mention:
+        if solo_mention and not people:
+            # ASTRA_VOICE_ADDRESS_SENTENCES: nobody else is in the call to say it to
+            return HER, 0.5, "mention_alone_with_her"
         # "did you see what Astra said": said to somebody else, about her
         return None, 0.2, "mentions_her_third_person"
-    if person_mention:
+    if person_mention and not mention_follow_up:
         return None, 0.15, "mentions_participant_third_person"
 
     # ---- 3: nobody named; use the conversation
@@ -369,6 +448,16 @@ def guess_addressee(text: str,
         if not _same_id(r[0], speaker_id):
             prev = r
             break
+    if person_mention:
+        # only reached with mention_follow_up (ASTRA_ALIAS_ADDRESS)
+        if (prev is not None and _is_her(prev[0], her_id) and t is not None and prev[2] is not None
+                and max(0.0, float(t) - prev[2]) <= FOLLOW_UP_NEAR_S and n_words <= FOLLOW_UP_MAX_WORDS):
+            to = prev[3]
+            if to is None or _is_her(to, her_id) or _same_id(to, speaker_id):
+                return HER, 0.5, "follow_up_after_her_line_names_other"
+            if str(to) in mentioned:
+                return HER, 0.5, "follow_up_names_her_addressee"
+        return None, 0.15, "mentions_participant_third_person"
     if prev is not None and _is_her(prev[0], her_id):
         gap = None if (t is None or prev[2] is None) else max(0.0, float(t) - prev[2])
         if gap is None:
@@ -379,6 +468,9 @@ def guess_addressee(text: str,
             conf = 0.5 if question else 0.35
         else:
             conf = 0.0
+        if (conf and third_person_guard and any(tk.w in _THIRD_SUBJ for tk in toks)
+                and not any(tk.w in _SECOND for tk in toks)):
+            return None, 0.2, "follow_up_talks_about_someone"
         if conf and n_words <= FOLLOW_UP_MAX_WORDS:
             to = prev[3]
             if to is not None and not _is_her(to, her_id) and not _same_id(to, speaker_id):

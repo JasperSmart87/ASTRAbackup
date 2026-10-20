@@ -558,6 +558,19 @@ def _book_watch(about: str, limit: int):
 
 
 def _book_experiments(about: str, limit: int):
+    # ASTRA_TIMELINE_CHAT (default 1; 0 = live paper/artifacts only): every
+    # result I ever ran, from my timeline -- the live artifacts dir only holds
+    # the current project's, so after a rotation I could not tell Jasper my
+    # fractal results. No timeline hit: the live artifacts as before.
+    if os.environ.get("ASTRA_TIMELINE_CHAT", "1") != "0":
+        try:
+            import timeline as _tl
+            rows, lines, total = _tl.experiments_book(about, limit)
+            if rows:
+                return rows, "\n".join(lines), total
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"[TIMELINE] experiments book from timeline failed, live artifacts used: "
+                        f"{type(e).__name__}: {e}")
     d = os.path.join(_ROOT, "astra_workspace", "paper", "artifacts")
     if not os.path.isdir(d):
         return None, "I have no artifacts directory", 0

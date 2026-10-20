@@ -3,10 +3,111 @@
 No new physiology or feeling is invented here. Existing renderer measurements
 and internal simulation estimates are made available to native cognition.
 """
+import contextvars
+import copy
 import math
+import os
 import time
 
 FRESH_SECONDS = 10.0
+
+
+# ---- batch 20261013-2310-bodyroom ----
+def posture_settled_on():
+    """ASTRA_POSTURE_SETTLED (default 1): carry the renderer's settled posture, its since time and any
+    transition. 0 = the posture is the per-frame name only, as before."""
+    return os.environ.get('ASTRA_POSTURE_SETTLED', '1') != '0'
+
+
+def words_on():
+    """ASTRA_BODY_WORDS (default 1): normalized_reading also says the level in words, and the grounded
+    present shows words instead of decimals. 0 = numbers only, as before."""
+    return os.environ.get('ASTRA_BODY_WORDS', '1') != '0'
+
+
+def turn_snapshot_on():
+    """ASTRA_BODY_TURN_SNAPSHOT (default 1): one body reading per turn, shared by her prompt and read_body.
+    0 = every read is live, as before."""
+    return os.environ.get('ASTRA_BODY_TURN_SNAPSHOT', '1') != '0'
+
+
+# Word bands. A level is said the way a person would; the exact value stays in read_body.
+_BANDS = {
+    'available energy reserve': ((.05, 'nearly empty'), (.25, 'low'), (.6, 'middling'), (.9, 'good'), (1.01, 'full')),
+    'current effort': ((.1, 'at ease'), (.35, 'light effort'), (.65, 'working'), (.9, 'hard work'), (1.01, 'straining')),
+    'joint fatigue': ((.2, 'fresh'), (.5, 'a little tired'), (.8, 'tired'), (.95, 'very tired'), (1.01, 'at its limit')),
+    'valence': ((-.5, 'low'), (-.15, 'a bit low'), (.15, 'even'), (.5, 'good'), (1.01, 'bright')),
+    'arousal': ((-.4, 'very calm'), (.15, 'calm'), (.5, 'alert'), (.8, 'keyed up'), (1.01, 'highly charged')),
+    'curiosity': ((.1, 'not curious'), (.3, 'quietly curious'), (.6, 'curious'), (1.01, 'very curious')),
+}
+
+
+def level_words(value, quantity):
+    """A level in words for a known quantity, or None when the value or the quantity is unknown."""
+    bands = _BANDS.get(quantity)
+    if not bands or not _number(value):
+        return None
+    for top, word in bands:
+        if value < top:
+            return word
+    return bands[-1][1]
+
+
+def held_words(seconds):
+    """How long a posture has been held, said roughly."""
+    if not _number(seconds) or seconds < 0:
+        return None
+    if seconds < 10: return 'just now'
+    if seconds < 60: return 'for under a minute'
+    if seconds < 120: return 'for about a minute'
+    if seconds < 3600: return f'for about {int(round(seconds / 60))} minutes'
+    hours = seconds / 3600
+    return 'for about an hour' if hours < 1.5 else f'for about {int(round(hours))} hours'
+
+
+_TURN = contextvars.ContextVar('astra_body_turn', default=None)
+
+
+def begin_turn():
+    """Start one turn's body snapshot (ASTRA_BODY_TURN_SNAPSHOT). Returns a token for end_turn."""
+    return _TURN.set({'packet': None, 'taken_at': None, 'world': None, 'world_taken': False})
+
+
+def end_turn(token):
+    _TURN.reset(token)
+
+
+def turn_read():
+    """The turn's one body reading: the first call reads live and keeps it; later calls in the same turn
+    get the same reading, marked with its age. Outside a turn, or with the switch off, a live read."""
+    turn = _TURN.get()
+    if not turn_snapshot_on() or turn is None:
+        return read()
+    if turn['packet'] is None:
+        turn['packet'] = read()
+        turn['taken_at'] = time.time()
+    packet = copy.deepcopy(turn['packet'])
+    packet['turn_snapshot'] = {'shared_by': 'her prompt and read_body in this turn',
+                               'age_s': round(time.time() - turn['taken_at'], 2)}
+    return packet
+
+
+def turn_world():
+    """The turn's one room view (world_state.room_view), taken once with the body snapshot."""
+    turn = _TURN.get()
+    import world_state  # noqa: PLC0415
+    if not turn_snapshot_on() or turn is None:
+        return world_state.room_view()
+    if not turn['world_taken']:
+        turn['world'] = world_state.room_view()
+        turn['world_taken'] = True
+    return copy.deepcopy(turn['world'])
+
+
+def turn_packet():
+    """The snapshot already taken this turn, or None (for checks after the reply; never reads)."""
+    turn = _TURN.get()
+    return copy.deepcopy(turn['packet']) if turn and turn['packet'] is not None else None
 
 
 def _dict(value):
@@ -100,7 +201,8 @@ def from_states(skeleton, internal, now):
         posture=_dict(skeleton.get('posture'))
         support=_dict(skeleton.get('support'))
         motor.update(posture={'name':str(posture.get('name','unknown'))[:40],
-                              **_numbers(posture,('height','lean','twist','side','hip_height','trunk_upright'))},
+                              **_numbers(posture,('height','lean','twist','side','hip_height','trunk_upright')),
+                              **(_settled(posture, now) if posture_settled_on() else {})},
             load=_numbers(skeleton,('effort','effortRaw','effortUnclamped','tone','comSpeed','reachMiss')),
             fatigue=_numbers(skeleton.get('fatigue')),
             support={**_numbers(support,('left','right','margin','xcomMargin','contactCount')),
@@ -138,6 +240,18 @@ def from_states(skeleton, internal, now):
                       'interpretation':'Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action.'}}
 
 
+def _settled(posture, now):
+    """The renderer's settled posture (astra_proprioception settlePosture), when it sent one."""
+    out = {}
+    if isinstance(posture.get('settled'), str):
+        out['settled'] = posture['settled'][:40]
+        if _number(posture.get('since')) and posture['since'] <= now + 5:
+            out['since'] = posture['since']
+            out['held_s'] = round(max(0.0, now - posture['since']), 1)
+        out['transition'] = posture['transition'][:40] if isinstance(posture.get('transition'), str) else None
+    return out
+
+
 def compact(packet):
     motor,inside=packet['skeletal'],packet['internal']
     result={'skeletal_available':motor['available'],'internal_available':inside['available']}
@@ -172,7 +286,9 @@ def normalized_reading(value, quantity):
     position=('unknown' if not _number(value) or not 0 <= value <= 1 else
               'near lower bound' if value <= .05 else
               'near upper bound' if value >= .95 else 'between bounds')
+    words = level_words(value, quantity) if words_on() else None
     return {'quantity':quantity,'value':value,'scale_position':position,
+            **({'words':words} if words else {}),
             'lower_bound':0,'upper_bound':1,
             'bound_band':.05,
             'meaning':('Lower reserve means less energy available, not less energy demand. '

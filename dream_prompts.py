@@ -986,6 +986,12 @@ def build_architect_prompt(
     # ONCE -- injected right after IDENTITY on my first prompt after waking --
     # then archived to notes_archive/. Write a note before any restart that
     # changes my world, so I wake oriented instead of merely resumed.
+    # ASTRA_WAKE_RECALL (continuity P5, 17 Oct; default 0 = exactly as before): with no note
+    # left by hand, a "since I last slept" block from my own timeline is shown once per waking
+    # in the same slot. The automatic unclean-end note (sleep_ledger) is replaced by it; a note
+    # Jasper writes still wins and is shown exactly as before.
+    _wr_on = os.environ.get("ASTRA_WAKE_RECALL", "0").strip() == "1"
+    _wr_note = None
     try:
         # ASTRA_CONTINUITY_NOTE_PATH overrides the default location (testability:
         # this mount forbids deletes, so tests point the channel at a tmpdir).
@@ -1000,12 +1006,14 @@ def build_architect_prompt(
         if _note_path and os.path.isfile(_note_path):
             with open(_note_path, encoding="utf-8", errors="replace") as _nf:
                 _note_text = _nf.read().strip()
+            if _wr_on:
+                _wr_note = _note_text
             _arch_dir = os.path.join(os.path.dirname(_note_path), "notes_archive")
             os.makedirs(_arch_dir, exist_ok=True)
             os.replace(_note_path, os.path.join(
                 _arch_dir,
                 "continuity_note_" + time.strftime("%Y%m%d_%H%M%S") + ".txt"))
-            if _note_text:
+            if _note_text and not (_wr_on and _wake_note_is_automatic(_note_text)):
                 _note_block = (
                     "\n=== CONTINUITY NOTE (left for me while I rested) ===\n"
                     + _cap(_note_text, 2000, "continuity_note")
@@ -1022,7 +1030,46 @@ def build_architect_prompt(
         _astra_silent_note('dream_prompts.build_architect_prompt', 1021)
         pass  # a broken note must never break cognition
 
+    if _wr_on and (not _wr_note or _wake_note_is_automatic(_wr_note)):
+        try:
+            _rendered = _wake_recall_insert(_rendered)
+        except Exception:
+            _astra_silent_note('dream_prompts.wake_recall', 1030)
+
     return _rendered
+
+
+_WAKE_SHOWN: set = set()
+
+
+def _wake_note_is_automatic(text: str) -> bool:
+    """ASTRA_WAKE_RECALL: the boilerplate sleep_ledger leaves after an unclean end, not a note by hand."""
+    try:
+        import sleep_ledger  # noqa: PLC0415
+        return " ".join(str(text).split()) == " ".join(sleep_ledger._CRASH_WAKE_NOTE.split())
+    except Exception:
+        return False
+
+
+def _wake_recall_insert(rendered: str) -> str:
+    """ASTRA_WAKE_RECALL: once per waking (boot id), before WHAT YOU ARE, like the note."""
+    try:
+        import evidence_contract as _ec  # noqa: PLC0415
+        boot = str(_ec.BOOT_ID)
+    except Exception:
+        boot = f"pid:{os.getpid()}"
+    if boot in _WAKE_SHOWN:
+        return rendered
+    import timeline  # noqa: PLC0415
+    text = timeline.wake_block()
+    _WAKE_SHOWN.add(boot)
+    if not text:
+        return rendered
+    block = "\n=== ON WAKING (shown once) ===\n" + text + "\n"
+    anchor = "\n=== WHAT YOU ARE ==="
+    if anchor in rendered:
+        return rendered.replace(anchor, block + anchor, 1)
+    return block + rendered
 
 
 __all__ = ["build_architect_prompt", "build_si_architect_prompt",

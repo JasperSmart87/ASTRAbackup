@@ -29,6 +29,29 @@ _TOKEN = re.compile(r"(?<![\w.+-])" + _NUMBER + r"(?!\w|\.\d)", re.I)
 _ASSIGNMENT = re.compile(
     r"(?<![\w.])(?P<name>[A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*|\[\d+\])*)"
     r"\s*[:=]\s*(?P<value>" + _NUMBER + r")(?!\w|\.\d)", re.I)
+# ASTRA_LABELLED_MEASUREMENTS (live 2026-10-14 23:14, run 3e0ade22): a line
+# "Betti-0 (o=4, perturbed): 1" was read as the assignment o=4, the next line
+# as o=5 -> "ambiguous repeated measurement o", measurements={} and the real
+# Betti values were never captured. A whole line "<label>: <number>" whose
+# label is not a bare identifier is now one measurement keyed by its full
+# label (betti_0_o_4_perturbed). 0 = exact old reading.
+_LABELLED = re.compile(
+    r"(?m)^[ \t]*(?P<label>[A-Za-z][^\n:]*?[^\s:])[ \t]*:[ \t]*(?P<value>"
+    + _NUMBER + r")[ \t]*\r?$", re.I)
+
+
+def labelled_on():
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_LABELLED_MEASUREMENTS", "1") != "0"
+
+
+def label_key(label):
+    """'Betti-0 (o=4, perturbed)' -> 'betti_0_o_4_perturbed' (a metric name
+    RECORD can quote as name=value)."""
+    key = re.sub(r"[^0-9A-Za-z]+", "_", label).strip("_").lower()
+    if key and key[0].isdigit():
+        key = "m_" + key
+    return key
 
 
 class ReceiptError(ValueError):
@@ -172,7 +195,7 @@ def _json_measurements(text):
                       object_pairs_hook=pairs)
 
 
-def parse_measurements(text, *, strict=False):
+def parse_measurements(text, *, strict=False, labelled=None):
     """Read named scalar assignments/JSON; never pool anonymous prose numbers.
 
     A lone numeric output retains compatibility as the explicit metric 'value'.
@@ -182,6 +205,8 @@ def parse_measurements(text, *, strict=False):
     if not isinstance(text, str):
         raise ReceiptError("measurement text must be a string")
     text = _normalise(text)
+    if labelled is None:
+        labelled = labelled_on()
     values, errors, ambiguous = {}, [], set()
 
     def add(name, value):
@@ -234,7 +259,22 @@ def parse_measurements(text, *, strict=False):
             raise ReceiptError("; ".join(errors))
         return values, errors
     remaining = list(text)
-    for match in _ASSIGNMENT.finditer(text):
+    scan = text
+    if labelled:
+        for match in _LABELLED.finditer(text):
+            label = match['label'].strip()
+            if len(label) > 80 or re.fullmatch(r"[A-Za-z_]\w*", label):
+                continue   # a bare name is an ordinary assignment, read below
+            key = label_key(label)
+            if not key:
+                continue
+            try:
+                add(key, _numeric(match['value']))
+            except ReceiptError as error:
+                errors.append(f"{key}: {error}")
+            remaining[match.start():match.end()] = " " * (match.end() - match.start())
+        scan = "".join(remaining)
+    for match in _ASSIGNMENT.finditer(scan):
         try:
             add(match['name'], _numeric(match['value']))
         except ReceiptError as error:
@@ -320,7 +360,13 @@ def validate_execution_receipt(receipt):
         measurements, errors = parse_measurements(receipt["stdout"])
         if (_canonical(receipt["measurements"]) != _canonical(measurements)
                 or receipt["measurement_errors"] != errors):
-            raise ReceiptError("measurements do not match captured stdout")
+            # ASTRA_LABELLED_MEASUREMENTS: receipts sealed before labelled
+            # lines were read still verify against the reading they were
+            # sealed with (both derive from the same captured stdout).
+            legacy = parse_measurements(receipt["stdout"], labelled=False)
+            if (_canonical(receipt["measurements"]) != _canonical(legacy[0])
+                    or receipt["measurement_errors"] != legacy[1]):
+                raise ReceiptError("measurements do not match captured stdout")
         binding = receipt["claim_binding"]
         if binding is not None and (not isinstance(binding, dict)
                 or set(binding) != {"claim_id", "claim_sha256"}

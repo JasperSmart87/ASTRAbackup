@@ -365,7 +365,7 @@ def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=
                 system=system + '\n' + PROTOCOL,
                 history=[{'role': 'user', 'content': user_text},
                          {'role': 'assistant', 'content': ' '.join(parts)}],
-                temp=0, max_tokens=192, allow_type_fallback=False,
+                temp=0, max_tokens=(int(os.environ['ASTRA_CONTINUATION_TOKENS']) if os.environ.get('ASTRA_CONTINUATION_TOKENS', '').strip().isdigit() else 192), allow_type_fallback=False,
                 **({'on_delta':delivery.feed} if delivery else {}),
                 **({'cancelled': cancelled} if cancelled else {})) or ''
             raw = strip_preamble(raw)   # follow-up generations only (ASTRA_CONTINUATION_PREAMBLE_STRIP)

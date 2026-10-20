@@ -1174,10 +1174,90 @@ def _words(text: Any) -> List[str]:
     return re.findall(r"[a-z0-9']+", str(text or "").lower())
 
 
+# ---- ASTRA_ALIAS_ADDRESS (group presence, 2026-10-17; default 0 = exactly the old rules) ----
+# Her own names come from her people book (the "Astra" entry's main name and aliases, read
+# through people.py, never written); everyone else's from the same book (main names, aliases,
+# given names). A message that OPENS by speaking to someone else ("Jasper, did you see what
+# Astra said?") is to them, not to her, unless her own name is in its first two words or
+# joined on with "and"/"or" ("Jasper and Astra, look").
+_ALIAS_TTL_S = 60.0
+_ALIAS_CACHE: Dict[str, Any] = {"t": 0.0, "hers": ("astra",), "others": frozenset()}
+_ALIAS_LOCK = threading.Lock()
+_OPENERS = frozenset("hey hi hello hiya yo ok okay so oh and but well right um uh listen look sorry thanks".split())
+_NOT_NAMES = frozenset("me you ok it he she we the a i and or no yes hi hey they us my our all everyone".split())
+
+
+def alias_address_on() -> bool:
+    return os.environ.get("ASTRA_ALIAS_ADDRESS", "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _name_words(name: Any) -> List[str]:
+    """The one-word spoken forms of a name: the whole name if it is one word, else its first word."""
+    words = _words(name)
+    return [words[0]] if words else []
+
+
+def _load_alias_sets() -> Tuple[Tuple[str, ...], frozenset]:
+    hers = ["astra"]
+    others: set = set()
+    try:
+        import people  # noqa: PLC0415  read-only helpers (resolve, aliases_of, given_name, known_names)
+        mine = [people.resolve("Astra")] + people.aliases_of("Astra")
+        for n in mine:
+            for w in _name_words(n):
+                if len(w) >= 3 and w not in hers and w not in _NOT_NAMES:
+                    hers.append(w)
+        for key in people.known_names(kinds=["person", "discord", "agent"]):
+            forms = [key, people.resolve(key), people.given_name(key)] + people.aliases_of(key)
+            for n in forms:
+                for w in _name_words(n):
+                    if len(w) >= 3 and w not in _NOT_NAMES:
+                        others.add(w)
+    except Exception:  # noqa: BLE001 -- no book: her literal name only, nobody else known
+        pass
+    return tuple(hers), frozenset(others - set(hers))
+
+
+def _alias_sets() -> Tuple[Tuple[str, ...], frozenset]:
+    now = time.time()
+    with _ALIAS_LOCK:
+        if now - float(_ALIAS_CACHE["t"]) < _ALIAS_TTL_S:
+            return _ALIAS_CACHE["hers"], _ALIAS_CACHE["others"]
+    hers, others = _load_alias_sets()
+    with _ALIAS_LOCK:
+        _ALIAS_CACHE.update(t=now, hers=hers, others=others)
+    return hers, others
+
+
+def her_names() -> Tuple[str, ...]:
+    """What she is called, lower case: ("astra",) with the switch off (the old literal)."""
+    if not alias_address_on():
+        return ("astra",)
+    return _alias_sets()[0]
+
+
+def opens_to_someone_else(words: List[str], hers: Any = ()) -> bool:
+    """Does a message open by speaking to another known person ("Jasper, ...", "hey Morgan ...")?
+    False with the switch off. A name of hers never counts as someone else's."""
+    if not alias_address_on():
+        return False
+    mine = set(hers) | set(her_names())
+    others = _alias_sets()[1] - mine
+    for w in words[:3]:
+        w = str(w).lower()
+        if w in _OPENERS:
+            continue
+        return w in others
+    return False
+
+
 def _spoke_to_me(r: Dict[str, Any], mine: set) -> bool:
     """Was this inbox row spoken TO her (the bridge's addressed(), by the
     fields it leaves on the row): an @mention or a DM (mentions_me), a reply to
-    her, or her name in the first four words. Never a bot."""
+    her, or her name in the first four words. Never a bot.
+    ASTRA_ALIAS_ADDRESS: any of her names from her people book counts, and a
+    message that opens by speaking to someone else is not to her unless one of
+    her names is in its first two words."""
     if r.get("is_bot"):
         return False
     if r.get("mentions_me") or r.get("is_dm") or str(r.get("reply_to_author") or "") == "me":
@@ -1185,6 +1265,15 @@ def _spoke_to_me(r: Dict[str, Any], mine: set) -> bool:
     if str(r.get("reply_to") or "") in mine:
         return True
     words = _words(r.get("text"))
+    if alias_address_on():
+        hers = her_names()
+        at = next((i for i, w in enumerate(words) if w in hers), -1)
+        if at < 0:
+            return False
+        if at >= 2 and words[at - 1] not in ("and", "or") and opens_to_someone_else(words, hers):
+            return False
+        to_someone_else = bool(r.get("mentions")) or str(r.get("reply_to_author") or "") not in ("", "me")
+        return at < 4 or not to_someone_else
     if "astra" not in words:
         return False
     to_someone_else = bool(r.get("mentions")) or str(r.get("reply_to_author") or "") not in ("", "me")

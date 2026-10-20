@@ -2583,6 +2583,26 @@
         }catch(e){ if(s) s.textContent = 'failed'; }
     }
     refreshSelfMod(); setInterval(refreshSelfMod, 15000);
+    // ASTRA_OWN_TOOLS: her astra_tools, callable by name only once Jasper approves the exact hash.
+    async function refreshOwnTools(){
+        const host=document.getElementById('selfmod-body'); if(!host) return;
+        let box=document.getElementById('owntools-body');
+        if(!box){ box=document.createElement('div'); box.id='owntools-body'; host.parentNode.insertBefore(box, host.nextSibling); }
+        try{
+            const d=await (await fetch('/api/own_tools')).json();
+            box.innerHTML='<h2>Her own tools (callable by name once approved)</h2>'+(d.enabled?'':'<p>Switched off (ASTRA_OWN_TOOLS=0).</p>')+(d.tools||[]).map(t=>`<article class="review-card"><h2>${selfModEscape(t.name)} ${t.approved?'- approved':(t.changed_since_approval?'- CHANGED since approval':'- not approved')}</h2>
+              <p>${selfModEscape(Object.keys(t.functions||{}).join(', '))}</p><p class="improvement-help">sha256 ${selfModEscape(t.sha256)} ${t.error?'- '+selfModEscape(t.error):''} - ok ${t.record.ok}, failed ${t.record.failed}</p>
+              ${t.approved?`<button onclick="ownToolAct('${t.name}','revoke','')">Revoke</button>`:(t.error?'':`<button onclick="ownToolAct('${t.name}','approve','${t.sha256}')">Approve this exact version</button>`)}
+              <span id="ot-s-${selfModEscape(t.name)}" role="status"></span></article>`).join('');
+        }catch(e){ box.textContent='own tools unavailable: '+e; }
+    }
+    async function ownToolAct(name, action, sha){
+        const s=document.getElementById('ot-s-'+name); if(s) s.textContent='...';
+        try{ const r=await fetch('/api/own_tools',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:action,name:name,sha256:sha})});
+             const d=await r.json(); if(s) s.textContent=d.error?('refused: '+d.error):(action+'d'); setTimeout(refreshOwnTools,400);
+        }catch(e){ if(s) s.textContent='failed'; }
+    }
+    refreshOwnTools(); setInterval(refreshOwnTools, 15000);
     </script>
     <div id="paint-overlay" onclick="if(event.target===this)closePaintPanel()">
         <div id="paint-panel">

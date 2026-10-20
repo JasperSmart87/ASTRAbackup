@@ -38,8 +38,12 @@ import {
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue, stepBustTissue } from "/static/js/astra_soft_tissue.mjs?v=base1";
+import { applyClothLining } from "/static/js/astra_hand_clear.mjs";  // ASTRA_CLOTH_LINING
 import { setupCloth, stepCloth, clothDebug, clothAudit, CLOTH } from "/static/js/astra_cloth.mjs";
 import { buildHome } from "/static/js/astra_room.mjs";
+import { settings, loadSettings } from "/static/js/astra_settings.mjs";  // ASTRA_* vessel switches
+import { createBodyExtras } from "/static/js/astra_body_extras.mjs";  // batch bodyextras, each part switch-gated
+loadSettings();
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
 import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft, bakeCleftShadow, setCleftShadowWidth } from "/static/js/astra_glutes.mjs";
@@ -433,6 +437,13 @@ async function mountVessel(canvas, hud) {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, false);
+  /* ASTRA_PIXEL_RATIO_CAP (batch 20261013-2345-animroom): at most 1.5 device pixels per CSS pixel. Outlines,
+   * materials and render order are untouched; only the backbuffer resolution on high-DPI screens drops.
+   * Applied when the settings answer arrives (setPixelRatio resizes the drawing buffer itself). The lab
+   * harness keeps its own ratio. */
+  loadSettings().then(() => {
+    if (settings.pixel_cap && !labMode) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -483,6 +494,9 @@ async function mountVessel(canvas, hud) {
   aura.rotation.x = Math.PI / 2;
   aura.position.y = 0.03;
   scene.add(aura);
+  // Batch 20261014-0920-bodyextras: look-before-walk, touch glow, energy blink/ring, sun patches,
+  // activity label. Every part is off until /vessel/settings turns it on.
+  const bodyExtras = createBodyExtras({ THREE, scene, settings, room: homeWorld, ROOM, aura });
 
   const clock = new THREE.Clock();
   let followCam = true;
@@ -539,6 +553,7 @@ async function mountVessel(canvas, hud) {
   // its own AstraFace; `rig`/`face` stay null and the GLB path is skipped.
   let vrmDriver = null;
   let mixer = null;
+  let _glbFade = null;   // ASTRA_GLB_CROSSFADE: {from, to, w} while a hand blend runs
   let clips = { walk: null, idle: null };
   let activeAction = null;
   const footPlantL = createFootPlant();
@@ -570,7 +585,43 @@ async function mountVessel(canvas, hud) {
         .filter(c => c.id === 'ball' || c.id === 'palette')
         .map(c => [c.id, +(c.eccentricity * 180 / Math.PI).toFixed(3)])),
       attention: vrmDriver.face ? vrmDriver.face.gazeOn : null,
-      did: _lastIntent, action_sources: actionSources.snapshot()};
+      did: _lastIntent, action_sources: actionSources.snapshot(),
+      ...(settings.room_report ? roomReport() : {})};
+  }
+  /* ASTRA_ROOM_REAL (batch 20261013-2310-bodyroom). Her room was drawn around her (astra_room.mjs: bed,
+   * desk, lamps, windows, French doors, garden, sky) and her sight already ranked it (_subjects), but this
+   * report filtered everything except the ball and the palette, so the server -- and her mind -- knew a
+   * bedroom of two objects. With settings.room_report the report also carries the room as the renderer
+   * measures it: which of her things are in sight and how far off her axis, where each thing is, which
+   * are near, whether she is in the room or the garden, the daylight, lamps and openings. Positions are
+   * measured from the scene each second; nothing is hand-written. Off: the report is exactly as before. */
+  function roomReport() {
+    if (!homeWorld || !homeWorld.things) return {};
+    const ids = new Set(homeWorld.things.map((t) => t.id));
+    const seen = _sight.candidates.filter((c) => ids.has(c.id));
+    const p = new THREE.Vector3();
+    const things = [];
+    for (const th of homeWorld.things) {
+      if (!th.object3d || th.visible === false) continue;
+      th.object3d.getWorldPosition(p);
+      const dist = Math.hypot(p.x - loco.pos.x, p.z - loco.pos.z);
+      things.push({ id: th.id, kind: th.kind || "thing", position: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)],
+                    distance_m: +dist.toFixed(2), uses: th.use ? Object.keys(th.use).slice(0, 6) : [] });
+    }
+    things.sort((a, b) => a.distance_m - b.distance_m);
+    const st = homeWorld.state || {};
+    const openings = {}; for (const id of ["door", "window_left", "window_right", "wardrobe"]) {
+      const o = homeWorld.isOpen ? homeWorld.isOpen(id) : null; if (o !== null) openings[id] = o; }
+    const lamps = {}; for (const id of ["bedside_lamp", "far_lamp", "desk_lamp"]) {
+      if (homeWorld.lampOn) lamps[id] = homeWorld.lampOn(id); }
+    return { room: {
+      zone: settings.room_zone_fix ? _roomZone() : (loco.pos.z < -ROOM / 2 ? "garden" : "bedroom"),
+      visible: seen.map((c) => c.id).slice(0, 12),
+      gaze_error_degrees: Object.fromEntries(seen.slice(0, 12).map((c) => [c.id, +(c.eccentricity * 180 / Math.PI).toFixed(1)])),
+      things: things.slice(0, 40),
+      daylight: typeof st.day === "number" ? +st.day.toFixed(3) : null,
+      sky_clock: st.hours == null ? "real" : "pinned",
+      openings, lamps, on_bed: !!(_useHeld && _useHeld.id === "bed") } };
   }
   if (worldBall) bindWorldStore({ball: worldBall.mesh, palette: worldBall.palette}, worldBodyReport);
   // Now that `loco` exists, apply whatever the OS preference already said.
@@ -804,11 +855,21 @@ async function mountVessel(canvas, hud) {
   let _urgeSeq = 0;
   const _anticip = createAnticipation();
   const INTERO_PERIOD_MS = 2000;
+  /* Batch 20261014-0027-reporttimer (ASTRA_VESSEL_REPORT_TIMER, settings.report_timer).
+   * The report used to be polled from tick(), so it went out on the first frame after
+   * 2 s AND the previous post had come back: in practice every 4-5 s, and never while
+   * rAF was not scheduling. With the flag it runs on its own setInterval, and each post
+   * carries an AbortController cut-off so one slow reply cannot hold up the next.
+   * The timer allows a 250 ms slack on the 2 s gap, so interval jitter cannot make it
+   * skip every other beat. Flag off: tick() polls it exactly as before, no cut-off. */
+  const INTERO_TIMER_SLACK_MS = 250;
+  const INTERO_ABORT_MS = 3000;
 
-  function reportInteroception(force) {
+  function reportInteroception(force, fromTimer) {
     if (!viewActivity.isActive()) return;
     const now = performance.now();
-    if (!force && now - _interoAt < INTERO_PERIOD_MS) return;
+    const _gap = fromTimer ? INTERO_PERIOD_MS - INTERO_TIMER_SLACK_MS : INTERO_PERIOD_MS;
+    if (!force && now - _interoAt < _gap) return;
     if (_interoBusy) return;
     const ns = vrmDriver && vrmDriver.ns;
     if (!ns || typeof ns.snapshot !== "function") return;
@@ -1065,10 +1126,18 @@ async function mountVessel(canvas, hud) {
         snap.bodyModel = vrmDriver.carryOut ? vrmDriver.carryOut() : undefined;
       }
     } catch (_) { _interoBusy = false; return; }
+    let _abortTimer = null;
+    let _abortSignal;
+    if (settings.report_timer && typeof AbortController === "function") {
+      const _ac = new AbortController();
+      _abortSignal = _ac.signal;
+      _abortTimer = setTimeout(() => _ac.abort(), INTERO_ABORT_MS);
+    }
     fetch("/vessel/interoception", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(snap),
+      ...(_abortSignal ? { signal: _abortSignal } : {}),
     })
       /* The reply was thrown away for this module's whole life. It now
        * carries the one thing her body could never sense: the real
@@ -1110,8 +1179,14 @@ async function mountVessel(canvas, hud) {
         } catch (_e) { /* an older nervous system simply will not have it */ }
       })
       .catch(() => {})
-      .finally(() => { _interoBusy = false; });
+      .finally(() => { if (_abortTimer) clearTimeout(_abortTimer); _interoBusy = false; });
   }
+  // ASTRA_VESSEL_REPORT_TIMER: the report's own clock. Always armed; does nothing while the flag is off
+  // (settings load async, so the flag is read on every beat rather than once at start-up).
+  setInterval(() => {
+    try { if (settings.report_timer) reportInteroception(false, true); }
+    catch (err) { console.warn("[Vessel] report timer beat failed:", err); }
+  }, INTERO_PERIOD_MS);
 
   /* Live sight feed. Measure every 100 ms; POST only the difference.
    * A still room sends a 1 s heartbeat so the standing view stays live.
@@ -1331,6 +1406,24 @@ async function mountVessel(canvas, hud) {
     const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    /* ASTRA_BED_DBLCLICK (batch 20261018-bed-dblclick; Jasper 11:26 "if i double click
+     * the bed she should be able to lay on it"). Before this, a double-click anywhere was
+     * only a floor waypoint: on the bed it aimed at the floor under the mattress, which is
+     * not walkable, so she went nowhere. With the switch on, a double-click that lands ON
+     * the bed asks her to lie on it -- the same _useThing("lie","bed") a chosen rest uses,
+     * so the walk goes through the planner (and ASTRA_ROOM_ROUTE_UNSTICK), then turn, lie,
+     * hold. She stays lying until something moves her (a floor double-click gets her up).
+     * Off (settings.bed_dblclick false) this block is skipped: exactly the old behaviour. */
+    if (settings.bed_dblclick && homeWorld && homeWorld.thingById) {
+      const bedTh = homeWorld.thingById("bed");
+      const bedMesh = bedTh && bedTh.object3d && bedTh.object3d.userData ? bedTh.object3d.userData.self : null;
+      if (bedMesh && ray.intersectObject(bedMesh, true).length) {
+        if (_useHeld && _useHeld.id === "bed") { showCaption("she is already on the bed", 1400); return; }
+        const ok = _useThing("lie", "bed", 600, { source: "pointer" });
+        showCaption(ok ? "asked to lie on the bed" : "no clear floor route to the bed", 1800);
+        return;
+      }
+    }
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hit = new THREE.Vector3();
     if (ray.ray.intersectPlane(plane, hit)) goTo(hit.x, hit.z);
@@ -1371,6 +1464,7 @@ async function mountVessel(canvas, hud) {
     // Force from how fast the pointer was moving: a stroke is not a jab.
     const force = clamp01(0.25 + pointerSpeed * 0.5);
     const r = touchZone(hit.zone, force);
+    if (hit.world) bodyExtras.onTouch(hit.world, force);   // ASTRA_TOUCH_GLOW
     // The reaction descriptor was computed and thrown away; a touch now
     // confirms what registered instead of leaving him guessing.
     if (r && r.zone) {
@@ -1758,6 +1852,7 @@ async function mountVessel(canvas, hud) {
     clips = pickClips(gltf.animations);
     if (clips.walk || clips.idle) {
       mixer = new THREE.AnimationMixer(model);
+      _glbFade = null;
       const first = clips.idle || clips.walk;
       activeAction = mixer.clipAction(first);
       activeAction.play();
@@ -3303,6 +3398,19 @@ async function mountVessel(canvas, hud) {
 
   /* THE DOORSTEP. Crossing between the room and the garden is an event her
    * body notices: the air changes. Tracked on the room/garden zones only. */
+  /* ASTRA_ROOM_ZONE_FIX (batch 20261013-2345-animroom). The old test (z < -ROOM/2) called the doorway the
+   * garden: the door's walkable strip runs from -(half-0.35) to -(half+0.75), so its outer half crossed -3.
+   * The room's own walkable regions (astra_room makeGround) decide instead: room -> bedroom, door ->
+   * doorway, garden -> garden. Off the rectangles (on the bed, pinned to furniture) the old threshold
+   * against the garden's real edge decides. */
+  function _roomZone() {
+    const g = homeWorld && homeWorld.ground;
+    const r = g && g.region ? g.region(loco.pos.x, loco.pos.z) : null;
+    if (r === "room") return "bedroom";
+    if (r === "door") return "doorway";
+    if (r === "garden") return "garden";
+    return loco.pos.z < -(ROOM / 2 + 0.75) ? "garden" : "bedroom";
+  }
   let _zone = null;
   function _stepThreshold() {
     const g = homeWorld && homeWorld.ground;
@@ -3749,6 +3857,9 @@ async function mountVessel(canvas, hud) {
       cognitive: moodState.cog,
       strideLength: strideM,
       pickWander: _pickSeenWalkTarget,
+      // ASTRA_ANIM_CLIP_SPEED: the owning start/stop clip's baked speed (null otherwise; absent when off)
+      ...(settings.anim_clip_speed && vrmDriver && vrmDriver.mixamoLoco && vrmDriver.mixamoLoco.clipSpeed
+        ? { clipSpeed: vrmDriver.mixamoLoco.clipSpeed() } : {}),
     });
     try { _actOnArrival(dt); } catch (_) {}
     try { _walkIntoThings(); } catch (_) {}
@@ -3907,7 +4018,15 @@ async function mountVessel(canvas, hud) {
       /* CLOTH ON SKIN, after the tissue: the tops and bottoms are pushed
        * clear of the skinned body so fabric never enters her. */
       try {
-        if (window.__astraCloth === undefined) {
+        /* ASTRA_UNDERSKIRT_VISIBLE: decided once at setup, so wait (at most 4 s) for the switches. */
+        if (window.__astraCloth === undefined && !settings.loaded) window.__clothWaitT = (window.__clothWaitT || 0) + dt;
+        if (window.__astraCloth === undefined && !settings.loaded && window.__clothWaitT < 4) { /* switches in flight */ }
+        else if (window.__astraCloth === undefined) {
+          CLOTH.underskirt = !!settings.underskirt_visible;
+          CLOTH.cuffDeform = !!settings.cuff_deform;  // ASTRA_CUFF_DEFORM: pass D (cuffs and skirt deform on contact)
+          // 0: the undershorts layer is not shown (exactly the old look, the old mask hides the body)
+          vrmDriver.vrm.scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData && o.geometry.userData.astraUndershorts) o.visible = CLOTH.underskirt; });
+          if (settings.cloth_lining) { try { window.__astraLining = applyClothLining(vrmDriver.vrm.scene); } catch (_li) { console.warn("[cloth-lining]", _li); } }
           window.__astraCloth = setupCloth(vrmDriver.vrm) || null;
           try { window.__astraClothDebug = () => clothDebug(window.__astraCloth); window.__astraClothAudit = () => clothAudit(window.__astraCloth); window.__astraClothCfg = CLOTH; } catch (_) {}
         }
@@ -3956,9 +4075,28 @@ async function mountVessel(canvas, hud) {
       const wantClip = wantWalk ? clips.walk : (clips.idle || clips.walk);
       if (wantClip && (!activeAction || activeAction.getClip() !== wantClip)) {
         const next = mixer.clipAction(wantClip);
-        next.reset().play();
-        if (activeAction) activeAction.crossFadeTo(next, 0.35, false);
+        if (settings.glb_crossfade && activeAction) {
+          /* ASTRA_GLB_CROSSFADE (batch 20261013-2345-animroom). The old order reset the incoming clip to time 0
+           * and then crossFadeTo() faded it in from weight 0 while the outgoing one faded from wherever it was.
+           * On a quick walk->idle->walk the returning clip jumped from its half-faded weight to 0 and the two
+           * weights summed below 1, which three.js fills with the bind pose. Here the incoming clip keeps
+           * its time if it is still playing, and the pair is blended by hand so the weights always sum to 1. */
+          const w0 = next.isRunning() ? next.getEffectiveWeight() : 0;
+          if (!next.isRunning()) next.reset();
+          next.stopFading(); next.enabled = true; next.setEffectiveWeight(w0); next.play();
+          activeAction.stopFading();
+          _glbFade = { from: activeAction, to: next, w: w0 };
+        } else {
+          next.reset().play();
+          if (activeAction) activeAction.crossFadeTo(next, 0.35, false);
+        }
         activeAction = next;
+      }
+      if (_glbFade) {
+        _glbFade.w = Math.min(1, _glbFade.w + dt / 0.35);
+        _glbFade.to.setEffectiveWeight(_glbFade.w);
+        _glbFade.from.setEffectiveWeight(1 - _glbFade.w);
+        if (_glbFade.w >= 1) { _glbFade.from.stop(); _glbFade = null; }
       }
       mixer.update(dt * (wantWalk ? Math.max(0.5, F.speed / 1.1) : 1));
       // Baked clips never look at anything. Layer gaze on top of the clip so
@@ -4141,11 +4279,15 @@ async function mountVessel(canvas, hud) {
       camera.position.lerp(_camWant, 0.06);
       camera.lookAt(controls.target);
     }
+    if (!labDriving) bodyExtras.frame(dt, {
+      loco, face: activeFace(), ns: vrmDriver && vrmDriver.nsEnabled ? vrmDriver.ns : null,
+      useHeld: _useHeld, intended: _intended, watching: watchMode, cog: moodState && moodState.cog });
     controls.update();
     if (homeWorld && homeWorld.beforeRender) homeWorld.beforeRender(renderer, camera, scene);
     renderer.render(scene, camera);
     // Self-throttled to one report every 2 s; safe to call every frame.
-    reportInteroception(false);
+    // With ASTRA_VESSEL_REPORT_TIMER on, the report has its own timer (see reportInteroception).
+    if (!settings.report_timer) reportInteroception(false);
     _lastTickAt = performance.now();
     requestAnimationFrame(tick);
   }

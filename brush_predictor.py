@@ -232,7 +232,13 @@ def features(before, action, n_washes_before):
     if al is None or not 0 <= al <= 1 or any(not 0 <= v <= 1 for v in c):
         raise ValueError("invalid wash colour or alpha")
     _count(n_washes_before, "n_washes_before")
-    return (b + c + [al, float(n_washes_before)]
+    _nw = float(n_washes_before)
+    if _consolidate_safe_on():
+        # Unscaled, a canvas 18 washes deep drove the constant-rate SGD to
+        # weights of ~1e11 on 18 Oct. Capped, training and prediction share
+        # the same input; the 73-wash model never saw more than 4.
+        _nw = float(min(n_washes_before, N_WASHES_CAP))
+    return (b + c + [al, _nw]
             + [v * al for v in b]
             + [v * al for v in c])
 
@@ -340,6 +346,114 @@ def load_artifact(*, strict=False):
     return blank
 
 
+# ASTRA_BRUSH_SAVE_FSYNC_FIX (unset or 0 = exactly the old behaviour):
+# _save_artifact flushes through a writable handle, and a failed update() says
+# why on stderr, at most once per reason per _SAVE_FAIL_EVERY seconds.
+_SAVE_FAIL_EVERY = 600.0
+_save_fail_last = {}
+_save_fail_suppressed = {}
+
+
+def _save_fsync_fix_on():
+    return os.environ.get("ASTRA_BRUSH_SAVE_FSYNC_FIX", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _report_save_failure(reason):
+    """Write '[BRUSH] model save failed: <reason>' (rate-limited). Never raises."""
+    try:
+        import sys
+        import re
+        text = str(reason)[:300]
+        # Same failure, same key: a random temp name must not defeat the limit.
+        key = re.sub(r"tmp[\w-]*\.joblib\.tmp", "tmp*.joblib.tmp", text)
+        now = time.monotonic()
+        last = _save_fail_last.get(key)
+        if last is not None and now - last < _SAVE_FAIL_EVERY:
+            _save_fail_suppressed[key] = _save_fail_suppressed.get(key, 0) + 1
+            return False
+        if key not in _save_fail_last and len(_save_fail_last) >= 50:
+            _save_fail_last.clear()
+            _save_fail_suppressed.clear()
+        n = _save_fail_suppressed.pop(key, 0)
+        _save_fail_last[key] = now
+        extra = " ({} more since the last report)".format(n) if n else ""
+        sys.stderr.write("[BRUSH] model save failed: {}{}\n".format(text, extra))
+        sys.stderr.flush()
+        return True
+    except Exception:
+        return False
+
+
+# ASTRA_BRUSH_CONSOLIDATE_SAFE (unset or 0 = exactly the old behaviour):
+# - features() caps n_washes_before at N_WASHES_CAP (training and prediction);
+# - update() refuses to save a step that leaves non-finite or exploding weights;
+# - consolidate() refuses a refit with bad weights, or one whose MAE on the
+#   latest GUARD_WINDOW washes is worse than the current model's; the current
+#   model is kept, one rate-limited line is written, and needs_consolidation()
+#   waits for RETRY_AFTER_N more washes before trying again.
+N_WASHES_CAP = 3
+WEIGHT_BOUND = 50.0
+GUARD_WINDOW = 20
+RETRY_AFTER_N = 10
+_GUARD_EVERY = 600.0
+_guard_last = {}
+_guard_suppressed = {}
+
+
+def _consolidate_safe_on():
+    return os.environ.get("ASTRA_BRUSH_CONSOLIDATE_SAFE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _report_guard(kind, text):
+    """'[BRUSH] <kind> rejected: <text>', once per kind per _GUARD_EVERY s. Never raises."""
+    try:
+        import sys
+        now = time.monotonic()
+        last = _guard_last.get(kind)
+        if last is not None and now - last < _GUARD_EVERY:
+            _guard_suppressed[kind] = _guard_suppressed.get(kind, 0) + 1
+            return False
+        n = _guard_suppressed.pop(kind, 0)
+        _guard_last[kind] = now
+        extra = " ({} more since the last report)".format(n) if n else ""
+        sys.stderr.write("[BRUSH] {} rejected: {}{}\n".format(kind, str(text)[:300], extra))
+        sys.stderr.flush()
+        return True
+    except Exception:
+        return False
+
+
+def _weights_ok(model):
+    """(ok, why) -- every coefficient and intercept finite and within WEIGHT_BOUND."""
+    try:
+        import numpy as np
+        ests = getattr(model, "estimators_", None)
+        if not ests:
+            return False, "model has no fitted estimators"
+        worst = 0.0
+        for e in ests:
+            w = np.concatenate([np.ravel(e.coef_), np.ravel(e.intercept_)])
+            if not np.all(np.isfinite(w)):
+                return False, "non-finite weights"
+            worst = max(worst, float(np.max(np.abs(w))))
+        if worst > WEIGHT_BOUND:
+            return False, "exploding weights (max |w| {:.3g} > {:g})".format(worst, WEIGHT_BOUND)
+        return True, None
+    except Exception as e:
+        return False, "weights unreadable: {}: {}".format(type(e).__name__, e)
+
+
+def _window_mae(model, rows):
+    """MAE of a model over the given wash rows (predictions clipped to 0..1)."""
+    import numpy as np
+    X = np.asarray([features(r["before"], r["action"], r["meta"].get("n_washes_before", 0)) for r in rows], dtype=np.float64)
+    Y = np.asarray([target_vector(r["observed"]) for r in rows], dtype=np.float64)
+    with np.errstate(all="ignore"):
+        P = np.clip(np.asarray(model.predict(X), dtype=np.float64), 0.0, 1.0)
+    v = float(np.mean(np.abs(P - Y)))
+    return v if math.isfinite(v) else float("inf")
+
+
 def _save_artifact(art):
     import joblib
     _validate_artifact(art)
@@ -347,8 +461,15 @@ def _save_artifact(art):
     os.close(fd)
     try:
         joblib.dump(art, tmp)
-        with open(tmp, 'rb') as fh:
-            os.fsync(fh.fileno())
+        if _save_fsync_fix_on():
+            # Windows refuses to flush a read-only handle (Errno 9), so every
+            # save since 6 Oct failed. Flush through a handle that can write.
+            with open(tmp, 'r+b') as fh:
+                fh.flush()
+                os.fsync(fh.fileno())
+        else:
+            with open(tmp, 'rb') as fh:
+                os.fsync(fh.fileno())
         replace_with_retry(tmp, _MODEL)
     finally:
         if os.path.exists(tmp):
@@ -522,6 +643,15 @@ def wash_action(colour, alpha_255, canvas_w=1, canvas_h=1):
 
 
 def update(before, action, observed, n_washes_before, scored=None):
+    """See _update_core. With ASTRA_BRUSH_SAVE_FSYNC_FIX on, a failed step is
+    also reported on stderr (rate-limited) instead of only in the return."""
+    updated, info = _update_core(before, action, observed, n_washes_before, scored)
+    if not updated and _save_fsync_fix_on() and not (info or {}).get("rejected"):
+        _report_save_failure((info or {}).get("reason") or "unknown reason")
+    return updated, info
+
+
+def _update_core(before, action, observed, n_washes_before, scored=None):
     """One locked online step: load, fit, save. Returns (updated, info).
 
     The lock is held for exactly this and nothing else -- never across a render
@@ -554,6 +684,13 @@ def update(before, action, observed, n_washes_before, scored=None):
                            dtype=np.float64)
             y = np.asarray([target_vector(observed)], dtype=np.float64)
             art["model"].partial_fit(x, y)
+            if _consolidate_safe_on():
+                _ok, _why = _weights_ok(art["model"])
+                if not _ok:
+                    info["reason"] = "update rejected: " + _why
+                    info["rejected"] = True
+                    _report_guard("update", _why + "; current model kept")
+                    return False, info
             art["n_samples"] = int(art.get("n_samples", 0)) + 1
             art["target_sum"] = [a + b for a, b in
                                  zip(art.get("target_sum", [0.0] * N_TARGETS), y[0])]
@@ -721,6 +858,38 @@ def consolidate(path=None, epochs=None):
     except Exception as exc:
         info['reason'] = f'replay failed without replacing model: {exc}'
         return False, info
+    if _consolidate_safe_on():
+        try:
+            _ok, _why = _weights_ok(model)
+            _win = rows[-GUARD_WINDOW:]
+            _new = _window_mae(model, _win) if _ok else float("inf")
+            _cur_model = initial_artifact.get("model")
+            _cur = _window_mae(_cur_model, _win) if _cur_model is not None else None
+            info["new_mae"], info["current_mae"] = _new, _cur
+            if _ok and not math.isfinite(_new):
+                _ok, _why = False, "non-finite MAE"
+            if _ok and _cur is not None and _new > _cur:
+                _ok, _why = False, "refit worse than current model"
+        except Exception as e:
+            _ok, _why, _new, _cur = False, "guard failed: {}: {}".format(type(e).__name__, e), None, None
+        if not _ok:
+            _fmt = lambda v: "n/a" if v is None else ("inf" if not math.isfinite(v) else "{:.4f}".format(v))
+            info["reason"] = "consolidate rejected: {}".format(_why)
+            info["rejected"] = True
+            _marked = False
+            try:
+                with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
+                    if _signature(_MODEL) == model_signature:
+                        _art = load_artifact(strict=True)
+                        _art["consolidate_rejected_n"] = int(_art.get("n_samples", 0))
+                        _save_artifact(_art)
+                        _marked = True
+            except Exception:
+                _marked = False
+            _report_guard("consolidate", "{}; new MAE {} vs current {} on the latest {} washes; current model kept{}".format(
+                _why, _fmt(_new), _fmt(_cur), len(rows[-GUARD_WINDOW:]),
+                "; retry after {} more washes".format(RETRY_AFTER_N) if _marked else "; retry mark not saved"))
+            return False, info
     try:
         with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
             if _signature(_MODEL) != model_signature or _signature(log_path) != log_signature:
@@ -736,6 +905,9 @@ def consolidate(path=None, epochs=None):
             art["contrast_min"] = min(_cs)
             art["contrast_max"] = max(_cs)
             art["epochs"] = epochs
+            if _consolidate_safe_on():
+                art["n_washes_cap"] = N_WASHES_CAP
+                art.pop("consolidate_rejected_n", None)
             _save_artifact(art)
     except Timeout:
         info["reason"] = "lock busy after {}s".format(LOCK_TIMEOUT)
@@ -753,6 +925,10 @@ def needs_consolidation(art, slack=0):
     n = int(art.get("n_samples", 0))
     if n < COLD_START_N:
         return False
+    if _consolidate_safe_on():
+        _rej = art.get("consolidate_rejected_n")
+        if type(_rej) is int and n < _rej + RETRY_AFTER_N:
+            return False
     return (n - int(art.get("consolidated_at", 0))) > slack
 
 

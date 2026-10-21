@@ -63,6 +63,23 @@ except Exception:
     _DEFAULT_PORT = 8188
     _DEFAULT_MODEL = ""
 
+# wren_comfy_hookup (ASTRA_COMFY_HOOKUP=1): portable-folder workflows, lazy
+# reconnect, UNET model listing, VRAM gate and /free. Off = old behaviour.
+try:
+    import wren_comfy_hookup as _wch
+except Exception:  # noqa: BLE001
+    _wch = None
+# wren_comfy_swap (ASTRA_COMFY_LLM_SWAP=1): pause her llama-server around the ComfyUI job.
+try:
+    import wren_comfy_swap as _wcs
+except Exception:  # noqa: BLE001
+    _wcs = None
+
+
+def _hook_on() -> bool:
+    return _wch is not None and _wch.enabled()
+
+
 # ── Negative prompt used as a sensible default when the LLM doesn't specify one ─
 _DEFAULT_NEGATIVE = (
     "ugly, deformed, blurry, low quality, watermark, signature, text, "
@@ -96,7 +113,7 @@ class ComfyTool:
         self.vessel = vessel
         self.affect = affect
         self.eyes = eyes
-        self.workflow_dir = workflow_dir or _DEFAULT_WORKFLOW_DIR
+        self.workflow_dir = workflow_dir or (_wch.workflow_dir() if _hook_on() else _DEFAULT_WORKFLOW_DIR)
         self.workspace = workspace or _DEFAULT_WORKSPACE
         self.default_model = default_model or _DEFAULT_MODEL
         self._images_dir = os.path.join(self.workspace, "images")
@@ -128,11 +145,24 @@ class ComfyTool:
         seed          — -1 for random
         describe_result — if True and Eyes is available, ASTRA describes the output
         """
-        if not self.bridge.ping():
+        hook = _hook_on()
+        if not (_wch.reachable(self.bridge) if hook else self.bridge.ping()):
             return (
                 "VISUAL CORTEX OFFLINE: ComfyUI is not running or not reachable at "
                 f"{self.bridge.base_url}. Start ComfyUI and try again."
             )
+        swap = hook and _wcs is not None and _wcs.enabled()
+        if swap:
+            kind, why = _wcs.gate(self.bridge)
+            if kind == "refuse":
+                return "NOT PAINTING: " + why
+            if kind == "fallback":
+                log.info(f"[COMFY_SWAP] not swapping ({why}); VRAM policy applies")
+                swap = False
+        if hook and not swap:
+            busy = _wch.vram_gate(self.bridge)
+            if busy:
+                return busy
 
         # ── 2. Workflow selection ──────────────────────────────────────────────
         workflow_key = workflow_hint if workflow_hint != "auto" else self._route_workflow(intent)
@@ -186,11 +216,26 @@ class ComfyTool:
         # ── 6. Execute workflow ────────────────────────────────────────────────
         log.info(f"Generating: workflow={workflow_key}, model={resolved_model[:40]}, seed={actual_seed}")
         t0 = time.time()
-        prompt_id, image_bytes_list = self.bridge.run_workflow(workflow_template, params)
+        if hook:
+            resolved = _wch.coerce_numbers(self.bridge.resolve_template(workflow_template, params))
+            if swap:
+                prompt_id, image_bytes_list = _wcs.run_swapped(
+                    self.bridge, lambda: self.bridge.run_workflow(resolved, None, timeout=_wch.timeout()))
+            else:
+                try:
+                    prompt_id, image_bytes_list = self.bridge.run_workflow(resolved, None, timeout=_wch.timeout())
+                finally:
+                    _wch.free_after(self.bridge)
+        else:
+            prompt_id, image_bytes_list = self.bridge.run_workflow(workflow_template, params)
         elapsed = time.time() - t0
 
         if prompt_id.startswith("COMFY ERROR") or not image_bytes_list:
             result_str = f"Generation failed: {prompt_id}"
+            if hook:
+                why = _wch.explain_failure(self.bridge, prompt_id)
+                if why:
+                    result_str += f" ({why})"
             if self.oracle and prediction is not None:
                 self._reconcile(prediction, success=False, detail=result_str)
             return result_str
@@ -214,6 +259,10 @@ class ComfyTool:
 
         # ── 10. Visual feedback: describe the output ─────────────────────────
         description = ""
+        if hook:
+            lines_extra = f"  ComfyUI  : {_wch.output_dir()}"
+        else:
+            lines_extra = ""
         if describe_result and self.eyes and saved_paths:
             description = self._describe_image(saved_paths[0])
 
@@ -227,6 +276,8 @@ class ComfyTool:
         ]
         for p in saved_paths:
             lines.append(f"  Saved    : {os.path.relpath(p, self.workspace)}")
+        if lines_extra:
+            lines.append(lines_extra)
         if memory_id:
             lines.append(f"  Memory   : {memory_id}")
         if description:
@@ -246,6 +297,11 @@ class ComfyTool:
 
     def list_models(self) -> str:
         """Return available checkpoint models from the running ComfyUI."""
+        if _hook_on():
+            models = _wch.list_models(self.bridge)
+            if not models:
+                return "No models found in ComfyUI or under " + _wch.comfy_dir() + "\\models."
+            return "Available models:\n" + "\n".join(f"  • {m}" for m in models)
         if not self.bridge.ping():
             return "VISUAL CORTEX OFFLINE: ComfyUI unreachable."
         models = self.bridge.list_checkpoints()
@@ -345,7 +401,7 @@ class ComfyTool:
 
     def _pick_model(self, intent: str) -> str:
         """Pick the best available model for this intent using the manifest hints."""
-        models = self.bridge.list_checkpoints()
+        models = _wch.list_models(self.bridge) if _hook_on() else self.bridge.list_checkpoints()
         if not models:
             return ""
         manifest = self._get_manifest()
@@ -581,8 +637,14 @@ def build_comfy_tool(brain: Any, cfg: Any = None) -> Optional["ComfyTool"]:
             log.info("ComfyUI integration disabled in config.")
             return None
 
-        bridge = ComfyBridge(host=host, port=port)
-        if not bridge.ping():
+        if _hook_on():
+            bridge = ComfyBridge(host=host, port=port, timeout=_wch.timeout())
+            if not _wch.reachable(bridge):
+                log.info("ComfyUI not up yet; building the tool anyway and reconnecting on first image "
+                         f"(root {_wch.root()}).")
+        else:
+            bridge = ComfyBridge(host=host, port=port)
+        if not _hook_on() and not bridge.ping():
             # Soft dep: one quiet note, not a warn every boot/restart.
             log.info(
                 f"ComfyUI not reachable at {bridge.base_url} — "

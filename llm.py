@@ -340,9 +340,20 @@ class LLMClient:
         # 180s wall, wasting the entire generation. Connect stays 3s so a
         # DOWN server still fails fast (that distinction is the point).
         _read_to = float(getattr(cfg.llm, "request_timeout", 1200.0) or 1200.0)
-        self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
-                              max_retries=0,
-                              timeout=_httpx.Timeout(_read_to, connect=3.0))
+        # wren_comfy_swap (ASTRA_COMFY_LLM_SWAP=1): my model calls go through a transport that waits
+        # while an image job has my llama-server paused. Off = None, exactly the client as before.
+        try:
+            from wren_comfy_swap import wren_http_client as _wcs_http  # noqa: PLC0415
+            _gated = _wcs_http(_httpx.Timeout(_read_to, connect=3.0))
+        except Exception:  # noqa: BLE001
+            _gated = None
+        if _gated is not None:
+            self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                                  max_retries=0, http_client=_gated)
+        else:
+            self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                                  max_retries=0,
+                                  timeout=_httpx.Timeout(_read_to, connect=3.0))
         self._online: bool = True          # set False on API failure, True on success
         self._cache: dict = _load_cache()
         self._cache_size: int = getattr(getattr(cfg, "llm", None), "cache_size",
@@ -451,7 +462,13 @@ class LLMClient:
         """(OpenAI client, its own httpx client): closing the httpx client aborts only this call."""
         import httpx as _httpx  # noqa: PLC0415
         _read_to = float(getattr(self.cfg.llm, "request_timeout", 1200.0) or 1200.0)
-        http = _httpx.Client(timeout=_httpx.Timeout(_read_to, connect=3.0))
+        try:
+            from wren_comfy_swap import wren_http_client as _wcs_http  # noqa: PLC0415 -- ASTRA_COMFY_LLM_SWAP
+            http = _wcs_http(_httpx.Timeout(_read_to, connect=3.0))
+        except Exception:  # noqa: BLE001
+            http = None
+        if http is None:
+            http = _httpx.Client(timeout=_httpx.Timeout(_read_to, connect=3.0))
         own = OpenAI(base_url=str(self._client.base_url), api_key=self._client.api_key,
                      max_retries=0, http_client=http)
         return own, http

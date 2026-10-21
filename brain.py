@@ -420,6 +420,25 @@ class Brain:
             log.debug(f"[SPEAKER] person folder skipped: {_pe}")
             return ""
 
+    def _web_reaction_line(self) -> str:
+        """ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): 'Jasper reacted <emoji> to my message "..."', once each, on my
+        next turn that is not Discord and not a part of me asking. It rides along; it never starts a turn. The same
+        reactions are filed into his people folder first (people_folders, same rules as Discord). '' when off."""
+        if os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        if _dialogue.is_discord():
+            return ""
+        if str(getattr(self, "_speaker", "") or "") and self._speaker_is_system():
+            return ""
+        if os.environ.get("ASTRA_PEOPLE_FOLDERS", "0").strip().lower() in ("1", "on", "yes", "true"):
+            try:
+                import people_folders as _pf  # noqa: PLC0415
+                _pf.ingest_reactions()
+            except Exception as _pe:  # noqa: BLE001
+                log.debug(f"[WEB_REACT] not filed in a people folder yet: {_pe}")
+        import web_reactions as _wr  # noqa: PLC0415
+        return _wr.fresh_line()
+
     @staticmethod
     def _speaker_you_line(who: str) -> str:
         """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
@@ -1111,6 +1130,12 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
+        try:   # ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): his browser-chat reactions to my lines, once each, as facts
+            _wl = self._web_reaction_line()
+            if _wl:
+                mood_line = ((mood_line + "\n" + _wl) if mood_line else _wl)
+        except Exception as _wle:  # noqa: BLE001
+            log.debug(f"[WEB_REACT] reaction line skipped: {_wle}")
         try:
             _co = str(getattr(self, "_cut_off", "") or "")
             if _co:
@@ -2642,6 +2667,20 @@ class Brain:
                                     '"text": "I kept thinking about what you asked me."}}')),
                      schema={"person": {"required": True, "max_chars": 60},
                              "text": {"required": True}})
+
+        # ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026; default 0 = no such tool): react to a line in my browser
+        # chat, the way discord_react does on Discord. This registry is never the Discord one (see the top).
+        if os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() in ("1", "on", "yes", "true"):
+            import web_reactions as _wrr  # noqa: PLC0415
+            _add("web_react",
+                 lambda id="", emoji="": _wrr.react_hers(id, emoji),
+                 {"id": "the message id (m followed by 10 letters/digits), or leave empty for their latest message",
+                  "emoji": "one emoji"},
+                 "react with one emoji to a message in my browser chat (at most "
+                 + os.environ.get("ASTRA_WEB_REACT_MAX_PER_HOUR", "12") + " an hour, never the same one twice)",
+                 doing=True,
+                 example='CALL: {"fn": "web_react", "args": {"id": "<message_id>", "emoji": "<one emoji>"}}',
+                 schema={"id": {"max_chars": 24}, "emoji": {"required": True, "max_chars": 64}})
 
         if self.coder is not None and at_desk:
             # GREP took `pattern | glob` and split on the first pipe, so a

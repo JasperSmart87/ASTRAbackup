@@ -605,10 +605,36 @@ def _discord_owner(book: Dict[str, Any], user_id: str) -> str:
     return ""
 
 
+def _web_owner(book: Dict[str, Any], name: Any) -> str:
+    """ASTRA_WEB_REACTIONS: a browser-chat reaction names its person (the page's owner); match a key or an alias."""
+    n = _one(name, 40).casefold()
+    if not n:
+        return ""
+    for k, e in book.items():
+        if isinstance(e, dict) and (k.casefold() == n or n in [str(a).casefold() for a in e.get("aliases") or []]):
+            return _primary(book, k)
+    return ""
+
+
+def _reaction_rows(discord_on: bool, web_on: bool) -> List[Dict[str, Any]]:
+    rows = _read_jsonl(reactions_inbox_path()) if discord_on else []
+    if web_on:
+        try:
+            import web_reactions as _wr  # noqa: PLC0415
+            rows += _wr.inbox_rows()
+        except Exception:  # noqa: BLE001  (the browser chat's log unreadable: Discord rows still file)
+            pass
+    return rows
+
+
 def ingest_reactions(book: Optional[Dict[str, Any]] = None) -> int:
     """File new rows from the bridge's reactions_in.jsonl into each person's reactions.jsonl (+ held.jsonl).
-    A reaction from someone not in my people book goes to _unplaced_reactions.jsonl: nobody is created."""
-    if not on("ASTRA_DISCORD_REACTION_PERCEPTS"):
+    A reaction from someone not in my people book goes to _unplaced_reactions.jsonl: nobody is created.
+    ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): also the browser chat's settled reactions to my lines
+    (web_reactions.inbox_rows), by exactly the same rules; with that switch 0 this is the old function."""
+    discord_on = on("ASTRA_DISCORD_REACTION_PERCEPTS")
+    web_on = on("ASTRA_WEB_REACTIONS")
+    if not (discord_on or web_on):
         return 0
     with _LOCK:
         book = book if book is not None else load_store()
@@ -623,12 +649,13 @@ def ingest_reactions(book: Optional[Dict[str, Any]] = None) -> int:
             done = set()
         n = 0
         touched = set()
-        for r in _read_jsonl(reactions_inbox_path()):
+        for r in _reaction_rows(discord_on, web_on):
             rid = str(r.get("rid") or "")
             if not rid or rid in done:
                 continue
             done.add(rid)
-            key = _discord_owner(book, str(r.get("user_id") or ""))
+            key = (_web_owner(book, r.get("person")) if r.get("via") == "web"
+                   else _discord_owner(book, str(r.get("user_id") or "")))
             fid = by_key.get(key)
             if not fid:
                 _append_jsonl(os.path.join(out, "_unplaced_reactions.jsonl"), r)
@@ -795,7 +822,9 @@ def person_block(name: str, chars: Optional[int] = None, *, about: bool = False)
             shown = set(json.load(fh).get("rids") or [])
     except (OSError, ValueError):
         shown = set()
-    fresh = [r for r in rows if r.get("source") == "reaction" and r.get("rid") and r["rid"] not in shown]
+    # a browser-chat reaction (rid w...) is put to me once by web_reactions.fresh_line, not again here
+    fresh = [r for r in rows if r.get("source") == "reaction" and r.get("rid") and r["rid"] not in shown
+             and not str(r["rid"]).startswith("w")]
     fresh.sort(key=lambda r: float(r.get("at") or 0), reverse=True)
     if fresh:
         out.append("New reactions to my messages (facts; nothing to answer): "

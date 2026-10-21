@@ -325,6 +325,12 @@ if os.environ.get("ASTRA_REFLECT_PAGE", "0").strip() == "1":
 if os.environ.get("ASTRA_MAKING_PAGE", "0").strip() == "1":
     from making_api import blueprint as _making_blueprint
     app.register_blueprint(_making_blueprint)
+# ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026; default 0 = exactly the old app: module not imported, no route):
+# emoji reactions in my browser chat, both ways (web_reactions.py). The push hook is set after push_event.
+_WEB_REACTIONS = os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() in ("1", "on", "yes", "true")
+if _WEB_REACTIONS:
+    import web_reactions as _web_reactions
+    app.register_blueprint(_web_reactions.blueprint(CONFIG.web.port))
 # A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
 # cached the template and every edit to my dashboard needed a full restart of
 # me to appear -- a wake and a sleep in my ledger, a lost working context, and
@@ -737,12 +743,19 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
     ping written down as something Jasper said is not a logging slip, it is a
     fabricated memory of a conversation that never happened.
     """
+    _row = {"sender": sender,
+            "text": _chat_display(text)
+            if sender == "astra" else text,
+            "speaker": speaker or None,
+            "how_known": how or None}
+    if _WEB_REACTIONS and persist:
+        # ASTRA_WEB_REACTIONS: a stable id, so a reaction can name this line (a ping gets none)
+        try:
+            _row["id"] = _web_reactions.register(sender, _row["text"], speaker)
+        except Exception as _wre:  # noqa: BLE001
+            log.debug(f"[WEB_REACT] no id for this line: {_wre}")
     with _chat_lock:
-        chat_history.append({"sender": sender,
-                             "text": _chat_display(text)
-                             if sender == "astra" else text,
-                             "speaker": speaker or None,
-                             "how_known": how or None})
+        chat_history.append(_row)
     if not persist:
         return
     try:
@@ -785,7 +798,13 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
 
 def get_chat_snapshot(n: int = 10):
     with _chat_lock:
-        return list(chat_history)[-n:]
+        rows = list(chat_history)[-n:]
+    if _WEB_REACTIONS:   # ASTRA_WEB_REACTIONS: each line with its reactions, as copies
+        try:
+            return _web_reactions.decorate(rows)
+        except Exception as _wre:  # noqa: BLE001
+            log.debug(f"[WEB_REACT] snapshot without reactions: {_wre}")
+    return rows
 
 
 # Set the moment a stop begins, so nothing new is started while I am
@@ -971,6 +990,11 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
 def push_event(event_type: str, data: dict) -> None:
     """Broadcast to any SSE-connected dashboard clients. Drops if no one is listening."""
     try:
+        if _WEB_REACTIONS and event_type == "message" and isinstance(data, dict):
+            try:   # ASTRA_WEB_REACTIONS: the same id the record got, so the page can react to it
+                data = _web_reactions.stamp(data)
+            except Exception as _wre:  # noqa: BLE001
+                log.debug(f"[WEB_REACT] message pushed without an id: {_wre}")
         _ev = {"type": event_type, "data": data, "ts": time.time()}
         # Every listener gets its own copy. A client whose queue is full is
         # not keeping up (tab backgrounded, laptop asleep); drop it rather
@@ -994,6 +1018,10 @@ def push_event(event_type: str, data: dict) -> None:
         # Never let a broadcast failure take down the caller -- push_event is
         # called from my dream loop, my chat path and my shutdown.
         log.debug(f"[SSE] broadcast suppressed: {_pe}")
+
+
+if _WEB_REACTIONS:
+    _web_reactions.set_push(push_event)   # her reactions and his reach every open page over /stream
 
 
 # Longest utterance the vessel bus will carry. A `say` op is stored, pushed over

@@ -20,6 +20,8 @@ __all__ = [
     "helix_3d",
     "SIERPINSKI_CARPET_THEORY_DIM",
     "helix",
+    "menger_sponge",
+    "MENGER_SPONGE_THEORY_DIM",
 ]
 
 # Hausdorff / box dimension of the Sierpinski gasket
@@ -178,8 +180,8 @@ if __name__ == "__main__":
     print(f"koch_curve_n={len(k)} koch_box_dim={dk:.4f}")
 
 
-# ASTRA_TOOLS_CARPET_FIX / ASTRA_TOOLS_MENGER_FIX (staged 17 Oct by Wren; opt-in, unset/0 =
-# the bodies below exactly as they were). Shared noise reader for the two fixed generators.
+# ASTRA_TOOLS_CARPET_FIX (staged 17 Oct by Wren; opt-in, unset/0 = the carpet body below exactly as it was).
+# ASTRA_TOOLS_MENGER_FIX is no longer read: menger_sponge itself is fixed (21 Oct). Shared noise reader.
 def _fx_noise_list(name, value):
     """A number or a list of numbers -> list of finite floats >= 0 (zeros dropped)."""
     if value is None:
@@ -243,28 +245,11 @@ def _sierpinski_carpet_fixed(order=3, noise_scale=0.0):
 
 
 def _menger_sponge_fixed(order=2, noise_scale=0.0, noise_scales=None):
-    """Corners of the kept cubes of a true Menger sponge in the unit cube.
-    Each level splits every kept cube into 3x3x3 and keeps the 20 with at most one middle
-    coordinate (the centre cube and the six face centres go). Shared corners appear once:
-    8, 64, 896, 15616 for orders 0-3. noise_scale and noise_scales each take a number or a
-    list of numbers; all of them are applied in turn."""
-    import itertools
-    order = _fx_order("menger_sponge", order, _MENGER_MAX_ORDER)
+    """Kept for any caller from 17 Oct; the construction now lives in menger_sponge (one copy).
+    All corner points (no n_points limit); noise_scale and noise_scales are applied in turn."""
     scales = (_fx_noise_list("menger_sponge: noise_scale", noise_scale)
               + _fx_noise_list("menger_sponge: noise_scales", noise_scales))
-    keep = np.array([c for c in itertools.product(range(3), repeat=3)
-                     if sum(1 for x in c if x == 1) <= 1], dtype=float)
-    corners = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
-    origins = np.zeros((1, 3))
-    size = 1.0
-    for _ in range(order):
-        size /= 3.0
-        origins = (origins[:, None, :] + keep[None, :, :] * size).reshape(-1, 3)
-    points = (origins[:, None, :] + corners[None, :, :] * size).reshape(-1, 3)
-    points = np.unique(np.round(points, 12), axis=0).astype(float)
-    for s in scales:
-        points = points + np.random.normal(0.0, s, size=points.shape)
-    return points
+    return menger_sponge(order, n_points=None, noise_scale=scales)
 
 
 def sierpinski_carpet(order=3, noise_scale=0.0):
@@ -343,40 +328,67 @@ from numpy import linspace, sin, cos, random
 
 import numpy as np
 
-def menger_sponge(order=2, noise_scale=0.0, noise_scales=None):
-    """
-    Generate a Menger sponge with optional noise.
-    Args:
-        order: Iteration depth (default 2).
-        noise_scale: Noise scale for coordinates (default 0.0).
-        noise_scales: with ASTRA_TOOLS_MENGER_FIX=1, a number or list of numbers, applied in turn.
-    Returns:
-        Point cloud as numpy array.
-    """
-    import os as _os
-    if _os.environ.get("ASTRA_TOOLS_MENGER_FIX", "0").strip() == "1":
-        return _menger_sponge_fixed(order, noise_scale, noise_scales)
-    if noise_scales is not None:   # switch off: exactly the old signature
-        raise TypeError("menger_sponge() got an unexpected keyword argument 'noise_scales'")
-    # Initialize the base cube
-    points = np.array([
-        [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
-        [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]
-    ])
+# menger_sponge -- Astra's tool, her signature and intent (her FORGE self-edit, 21 Oct 2026 12:43: "Generate a
+# Menger sponge fractal with optional Gaussian noise", order / n_points / noise_scale, noise added to the
+# coordinates). Wren (21 Oct 2026, Jasper approved 18:15 BST) fixed the construction in place, folding in the
+# logic of _menger_sponge_fixed (17 Oct) so there is one copy: her version kept 26 of 27 sub-cubes (only the
+# centre went), never scaled the pieces by 1/3 (so they overlapped), ignored n_points, and crashed at order 0
+# with noise (float noise added to an int array). No switch: ASTRA_TOOLS_MENGER_FIX is no longer read.
+MENGER_SPONGE_THEORY_DIM = float(np.log(20.0) / np.log(3.0))  # 2.7268
+MENGER_SPONGE_MAX_POINTS_DEFAULT = 10000
 
-    # Add noise to coordinates if requested
-    if noise_scale > 0:
-        points += np.random.normal(0, noise_scale, size=points.shape)
 
+def _menger_cube_origins(order):
+    """(origins, side) of the 20**order kept cubes: the lower corner of each, and their common side 3**-order."""
+    import itertools
+    order = _fx_order("menger_sponge", order, _MENGER_MAX_ORDER)
+    keep = np.array([c for c in itertools.product(range(3), repeat=3)
+                     if sum(1 for x in c if x == 1) <= 1], dtype=float)          # the 20 kept sub-cubes
+    origins = np.zeros((1, 3))
+    size = 1.0
     for _ in range(order):
-        # Remove center and face-center cubes (26 -> 20)
-        new_points = []
-        for i in range(len(points)):
-            x, y, z = points[i]
-            if not ((x == 0.5 or x == 1.5) and (y == 0.5 or y == 1.5) and (z == 0.5 or z == 1.5)):
-                new_points.append(points[i])
-        points = np.array(new_points)
+        size /= 3.0                                                              # 1/3 per level
+        origins = (origins[:, None, :] + keep[None, :, :] * size).reshape(-1, 3)
+    return origins, size
 
+
+def menger_sponge(order=3, n_points=10000, noise_scale=0.1):
+    """
+    Generate a Menger sponge point cloud with optional Gaussian noise.
+
+    Construction: start from the unit cube; at each level split every kept cube into 3x3x3 cubes of 1/3 the
+    side and keep the 20 that have at most one middle coordinate (the centre cube and the six face centres go).
+    After `order` levels there are 20**order cubes of side 3**-order. The points are the corners of those cubes,
+    each shared corner once: 8, 64, 896, 15616, 295808 points for orders 0-4. With no noise the shape is one
+    connected piece at every order (Betti-0 = 1); its tunnels (Betti-1) grow with the order.
+    Box dimension of the limit: log(20)/log(3) = 2.7268 (MENGER_SPONGE_THEORY_DIM).
+
+    Parameters:
+        order (int): levels of subdivision, 0..4 (default 3). 0 is the plain cube (8 corners).
+        n_points (int or None): the most points returned (default 10000). When the sponge has more corner
+            points, an evenly random subset of n_points is returned (fixed seed, so the same call gives the
+            same points); fewer corners are all returned, nothing is invented. None or 0 = all corner points.
+        noise_scale (float or list of floats): standard deviation of Gaussian noise added to every coordinate
+            (default 0.1, as in her version); a list applies each in turn; 0 = no noise. Must be finite, >= 0.
+            The noise uses numpy's global random state, so np.random.seed(...) makes it repeatable.
+    Returns:
+        np.ndarray: float array of shape (N, 3).
+    """
+    import itertools
+    order = _fx_order("menger_sponge", order, _MENGER_MAX_ORDER)
+    scales = _fx_noise_list("menger_sponge: noise_scale", noise_scale)
+    if n_points is not None and (isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer))
+                                 or int(n_points) < 0):
+        raise ValueError(f"menger_sponge: n_points must be None or an int >= 0, got {n_points!r}")
+    origins, size = _menger_cube_origins(order)
+    corners = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
+    points = (origins[:, None, :] + corners[None, :, :] * size).reshape(-1, 3)
+    points = np.unique(np.round(points, 12), axis=0).astype(float)
+    if n_points and len(points) > int(n_points):
+        idx = np.sort(np.random.default_rng(0).choice(len(points), size=int(n_points), replace=False))
+        points = points[idx]
+    for s in scales:
+        points = points + np.random.normal(0.0, s, size=points.shape)
     return points
 
 
@@ -451,3 +463,13 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+import numpy as np
+
+from scipy.spatial import KDTree
+
+
+import numpy as np
+
+from scipy.spatial import Delaunay

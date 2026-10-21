@@ -17,6 +17,9 @@ def clean(monkeypatch):
     monkeypatch.setenv("ASTRA_SOLO_YIELD", "1")
     monkeypatch.setenv("ASTRA_DREAM_YIELD", "1")
     monkeypatch.setenv("ASTRA_DREAM_CANCEL_PER_TURN", "1")
+    # 20261020-2000: ASTRA_CHAT_FULL_YIELD (default 1, later) replaces the per-turn/per-call counts these tests pin;
+    # pinned off here so they test the MAX_CANCELS rules they were written for.
+    monkeypatch.setenv("ASTRA_CHAT_FULL_YIELD", "0")
     monkeypatch.setattr(cp, '_waiting', 0)
     monkeypatch.setattr(cp, '_active', 0)
     monkeypatch.setattr(cp, '_turn_seq', 0)

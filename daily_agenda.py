@@ -782,7 +782,7 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         except Exception:  # noqa: BLE001
             _astra_silent_note('daily_agenda.purpose_after', 726)
     if not voice_opportunity and __import__('paint_autosave').on():
-        __import__('paint_autosave').after_turn()   # a draft copy of an open, unsaved canvas; the canvas stays open
+        __import__('paint_autosave').after_turn(focal=focal, receipts=receipts)   # a draft copy of an open, unsaved canvas; the canvas stays open
     if not voice_opportunity and __import__('open_threads').on():
         try:
             __import__('open_threads').after_turn(receipts)   # failed / clean runs of my own code

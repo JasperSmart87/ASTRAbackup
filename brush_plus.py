@@ -62,6 +62,45 @@ FORMS = (
     "  key=value works too: shape=rect coordinates=0,25,400,75 colour=green\n"
 )
 
+# ASTRA_PAINT_NEUTRAL_EXAMPLES (Wren, 20 Oct 2026; Jasper approved 22:47 BST; default off): the same forms with no real
+# colour named, so no example suggests what to paint. Off = FORMS above, word for word.
+NEUTRAL_SWITCH = "ASTRA_PAINT_NEUTRAL_EXAMPLES"
+FORMS_NEUTRAL = (
+    "STROKES I CAN USE (an example of each; <colour> is any CSS colour name or #rrggbb, my own choice):\n"
+    "  line 10 20 200 40 <colour> 4   (more points = a path; dash=6,4 dashes it)\n"
+    "  curve 20 80 100 10 180 80 <colour> 3   (4+ points: smooth curve through them)\n"
+    "  bezier 10 90 40 10 120 10 150 90 <colour> 2\n"
+    "  dot 64 64 5 <colour> | circle 64 64 30 <colour> 2 | ellipse 100 60 50 20 <colour>\n"
+    "  rect 0 25 400 75 <colour> [outline] | poly 10,10 90,20 50,80 <colour>\n"
+    "  arc 64 64 30 0 180 <colour> 3   (cx cy r start end)\n"
+    "  text 40 60 24 <colour> \"<words>\"   (x y size colour words)\n"
+    "  gradient 0 0 400 100 <colour1> <colour2> [vertical | angle=45]   (fills that box)\n"
+    "  gradient linear <colour1> <colour2> start=(0,50) end=(400,50) [region=0,0,400,100 | width=6]\n"
+    "  gradient radial 200 50 60 <colour1> <colour2>\n"
+    "  wash <colour> 60 | spray 120 80 25 <colour> 200 | blur 0 0 200 100 4 | fill 50 50 <colour>\n"
+    "  any stroke: alpha=0.5 blur=2 blend=multiply colour=gradient(<colour1>,<colour2>)\n"
+    "  custom path 10,10 80,60 150,20 colour=<colour> width=5 smooth ; ellipse 80 80 30 15 <colour> alpha=0.6\n"
+    "  key=value works too: shape=rect coordinates=0,25,400,75 colour=<colour>\n"
+)
+
+
+def neutral_on():
+    return os.environ.get(NEUTRAL_SWITCH, "0").strip() == "1"
+
+
+def forms():
+    return FORMS_NEUTRAL if neutral_on() else FORMS
+
+
+def _own_colours():
+    return "<colour1> <colour2> (CSS names or #rrggbb)" if neutral_on() else "green blue or #00ff00 #0000ff"
+
+
+def _custom_example():
+    if neutral_on():
+        return "custom path 10,10 80,60 colour=<colour> width=4 ; ellipse 50 50 20 10 <colour>"
+    return "custom path 10,10 80,60 colour=teal width=4 ; ellipse 50 50 20 10 gold"
+
 _WIDTH_WORDS = {"hairline": 1, "thin": 1, "fine": 1, "medium": 3, "normal": 3,
                 "thick": 6, "bold": 8, "heavy": 10, "wide": 10}
 _BLENDS = ("normal", "multiply", "screen", "add", "darken", "lighten", "overlay")
@@ -393,9 +432,26 @@ def _clampf(v, lo, hi):
 
 
 # ----------------------------------------------------------------- parse
+# ASTRA_PAINT_FINITE_GUARD (20261020-2000, default off): live tests 20 Oct 2026 -- "dot nan 30 6 teal" was refused
+# by the old parser ("coordinates ... must be finite numbers") and then painted by this second look as a dot at
+# (30, 6): 'nan' is not a number token here, so it was dropped and the other numbers moved up one place. On: a
+# stroke naming nan/inf anywhere is refused before either second-look path, with the old parser's wording.
+_NONFINITE = re.compile(r"(?i)(?<![a-z])[-+]?(?:nan|inf(?:inity)?)(?![a-z])")
+
+
+def _finite_guard(args):
+    if os.environ.get("ASTRA_PAINT_FINITE_GUARD", "0").strip() != "1":
+        return
+    words = " ".join(str(a) for a in (args or []))
+    if _NONFINITE.search(words):
+        shape = (str(args[0]).lower() if args else "stroke")
+        raise ValueError("{} coordinates and sizes must be finite numbers".format(shape))
+
+
 def rewrite_old(args):
     """A key=value or bracket form of one of the seven old shapes, rewritten
     into the positional tokens brush.py already reads; None when it is not one."""
+    _finite_guard(args)
     text, shape = _shape_and_text(args)
     if shape not in ("line", "curve", "dot", "circle", "rect", "poly", "wash"):
         return None
@@ -565,6 +621,7 @@ def _parse_multi(segs, width, height):
 
 def parse(args, width, height):
     """A plus stroke dict for a stroke the old parser refused. Raises Refusal."""
+    _finite_guard(args)
     segs = split_shapes(args)  # ASTRA_PAINT_MULTI_SHAPE_SPLIT; None when off or a single shape
     if segs:
         return _parse_multi(segs, width, height)
@@ -716,7 +773,7 @@ def _need_colour(P, what):
 
 
 def _example(shape):
-    for line in FORMS.splitlines():
+    for line in forms().splitlines():
         for part in line.split("|"):
             part = part.strip()
             if part.startswith(shape + " "):
@@ -969,8 +1026,8 @@ def _gradient_ops(P, width, height, note):
         _named = [k + "=" + str(dict.get(P.kv, k)) for k in list(P.kv) if (colour(k) or colour(str(dict.get(P.kv, k))))] if _honest_on() else []
         if _named:  # ASTRA_PAINT_HONEST: name=value is read as a setting, so its colour never reached the gradient
             raise Refusal("gradient needs two or more colours, e.g. {}. {} {} read as setting(s), not colours: write the "
-                          "colours on their own, e.g. green blue or #00ff00 #0000ff".format(
-                              _example("gradient"), ", ".join(_named[:3]), "was" if len(_named) == 1 else "were"))
+                          "colours on their own, e.g. {}".format(
+                              _example("gradient"), ", ".join(_named[:3]), "was" if len(_named) == 1 else "were", _own_colours()))
         raise Refusal("gradient needs two or more colours, e.g. {}".format(_example("gradient")))
     if len(cols) == 1:
         cols = [cols[0], (cols[0][0], 0)]
@@ -1064,7 +1121,7 @@ def custom_ops(text, width, height):
             data = json.loads(text)
         except ValueError as e:
             raise Refusal("the custom list is not readable JSON ({}). Simpler: primitives joined by ; -- "
-                          "custom path 10,10 80,60 colour=teal width=4 ; ellipse 50 50 20 10 gold".format(e))
+                          "{}".format(e, _custom_example()))
         if isinstance(data, dict):
             data = data.get("ops") or [data]
         for d in data:

@@ -986,6 +986,110 @@ def post(channel: str, text: str, *, context=None) -> str:
     return f"Posted in #{ch.get('name')} (queued, {row['oid']}): {text[:120]}"
 
 
+# ---- ASTRA_DISCORD_REACT_GUARD (Wren, 21 Oct 2026; Jasper approved 10:52 BST; default 0 = exactly the old react) ----
+# On: react() queues only (a) one Unicode emoji (ZWJ sequences, skin tones, variation selectors, flags and
+# keycaps included) or one custom server emoji <:name:id> / <a:name:id>; (b) at most
+# ASTRA_DISCORD_REACT_MAX_PER_HOUR reactions (default 12) in the last hour, counted apart from the posts cap;
+# (c) never the same emoji twice on the same message once one is queued or sent (U+FE0F ignored when
+# comparing; a custom emoji compares by its id). A refusal is a plain fact and nothing is queued.
+REACT_GUARD_SWITCH = "ASTRA_DISCORD_REACT_GUARD"
+REACT_MAX_DEFAULT = 12
+_CUSTOM_EMOJI = re.compile(r"<(a?):([A-Za-z0-9_]{2,32}):(\d{15,21})>")
+_ZWJ, _VS16, _VS15, _KEYCAP = "\u200d", "\ufe0f", "\ufe0e", "\u20e3"
+_EMOJI_RANGES = ((0x1F000, 0x1F0FF), (0x1F10D, 0x1F1AD), (0x1F201, 0x1F2FF), (0x1F300, 0x1F5FF),
+                 (0x1F600, 0x1F64F), (0x1F680, 0x1F6FF), (0x1F700, 0x1F7FF), (0x1F800, 0x1F8FF),
+                 (0x1F900, 0x1F9FF), (0x1FA70, 0x1FAFF), (0x2600, 0x27BF), (0x2300, 0x23FF),
+                 (0x2B00, 0x2BFF), (0x2190, 0x21FF), (0x25A0, 0x25FF), (0x2900, 0x297F))
+_EMOJI_SINGLES = {0x00A9, 0x00AE, 0x203C, 0x2049, 0x2122, 0x2139, 0x24C2, 0x3030, 0x303D, 0x3297, 0x3299}
+
+
+def react_guard_on() -> bool:
+    return os.environ.get(REACT_GUARD_SWITCH, "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _react_max() -> int:
+    try:
+        return max(0, int(os.environ.get("ASTRA_DISCORD_REACT_MAX_PER_HOUR", str(REACT_MAX_DEFAULT)).strip()))
+    except ValueError:
+        return REACT_MAX_DEFAULT
+
+
+def _emoji_base(ch: str) -> bool:
+    cp = ord(ch)
+    if cp in _EMOJI_SINGLES:
+        return True
+    if 0x1F1E6 <= cp <= 0x1F1FF or 0x1F3FB <= cp <= 0x1F3FF:   # regional indicators / skin tones: not alone
+        return False
+    import unicodedata  # noqa: PLC0415
+    return unicodedata.category(ch) == "So" and any(a <= cp <= b for a, b in _EMOJI_RANGES)
+
+
+def _emoji_part(part: str) -> bool:
+    """One ZWJ component: a base emoji, then at most a variation selector and/or a skin tone."""
+    if not part or not _emoji_base(part[0]):
+        return False
+    rest = part[1:]
+    if rest[:1] in (_VS16, _VS15):
+        rest = rest[1:]
+    if rest[:1] and 0x1F3FB <= ord(rest[0]) <= 0x1F3FF:
+        rest = rest[1:]
+    if rest[:1] == _VS16:
+        rest = rest[1:]
+    return rest == ""
+
+
+def is_one_emoji(text: str) -> bool:
+    """One Unicode emoji grapheme, or one custom server emoji <:name:id> / <a:name:id>. Stdlib only."""
+    e = str(text or "")
+    if not e or len(e) > 64:
+        return False
+    if _CUSTOM_EMOJI.fullmatch(e):
+        return True
+    if len(e) == 2 and all(0x1F1E6 <= ord(c) <= 0x1F1FF for c in e):       # a flag: two regional indicators
+        return True
+    if (e[0] == "\U0001F3F4" and len(e) >= 4 and e[-1] == "\U000E007F"      # a subdivision flag (tag sequence)
+            and all(0xE0020 <= ord(c) <= 0xE007E for c in e[1:-1])):
+        return True
+    if len(e) in (2, 3) and e[0] in "0123456789#*" and e[-1] == _KEYCAP and (len(e) == 2 or e[1] == _VS16):
+        return True                                                         # a keycap
+    parts = e.split(_ZWJ)
+    return len(parts) <= 8 and all(_emoji_part(p) for p in parts)
+
+
+def _emoji_key(text: str) -> str:
+    m = _CUSTOM_EMOJI.fullmatch(text)
+    return "custom:" + m.group(3) if m else text.replace(_VS16, "")
+
+
+def _reacts_latest() -> List[Dict[str, Any]]:
+    latest: Dict[str, Dict[str, Any]] = {}
+    for r in outbox():
+        latest.setdefault(str(r["oid"]), {}).update(r)
+    return [r for r in latest.values() if r.get("kind") == "react" and r.get("status") in ("queued", "sent")]
+
+
+def _reacts_last_hour() -> int:
+    """Reactions queued or sent in the last hour. Separate from _posts_last_hour (reply/post/dm), which is unchanged."""
+    cut = time.time() - 3600.0
+    return sum(1 for r in _reacts_latest() if float(r.get("ts") or 0.0) >= cut)
+
+
+def _react_problem(target: str, emoji: str) -> str:
+    if not is_one_emoji(emoji):
+        return (f"ERROR: {emoji[:40]!r} is not a single emoji or a custom emoji like <:name:id>. "
+                "Nothing was queued.")
+    cap = _react_max()
+    done = _reacts_last_hour()
+    if done >= cap:
+        return (f"I have reacted {done} times in the last hour; my reaction cap is {cap} an hour. "
+                "Nothing was queued.")
+    key = _emoji_key(emoji)
+    if any(str(r.get("target")) == target and _emoji_key(str(r.get("text") or "")) == key
+           for r in _reacts_latest()):
+        return f"My {emoji} reaction on that message is already queued or sent. Nothing was queued."
+    return ""
+
+
 def react(msg_id: str, emoji: str, *, context=None) -> str:
     emoji = str(emoji or "").strip()
     if not emoji:
@@ -1000,6 +1104,14 @@ def react(msg_id: str, emoji: str, *, context=None) -> str:
         route = row_context(r, context=context)
     except (ValueError, TypeError, KeyError):
         return 'That message has incomplete routing IDs. Nothing was queued.'
+    if react_guard_on():   # ASTRA_DISCORD_REACT_GUARD: the three checks, then the same queue as before
+        with _LOCK:
+            why = _react_problem(str(r.get("id")), emoji)
+            if why:
+                return why
+            row = _queue("react", str(r.get("id")), emoji, channel=str(r.get("channel") or ""),
+                         channel_id=str(r.get("channel_id") or ""), guild_id=route['guild_id'], dialogue_context=route)
+        return f"Reacted {emoji} to {_person_label(r)}'s message (queued, {row['oid']})"
     row = _queue("react", str(r.get("id")), emoji, channel=str(r.get("channel") or ""),
                  channel_id=str(r.get("channel_id") or ""), guild_id=route['guild_id'], dialogue_context=route)
     return f"Reacted {emoji} to {_person_label(r)}'s message (queued, {row['oid']})"

@@ -13,7 +13,7 @@ import re
 import difflib
 from dataclasses import dataclass
 from typing import Iterable, List, Optional
-from experiment_receipts import split_record_payload
+from experiment_receipts import split_record_payload, ReceiptError
 
 
 KNOWN_VERBS = frozenset({
@@ -341,7 +341,19 @@ def _preflight_single_command(
     workspace: str,
     history: Iterable[object] = (),
 ) -> PreflightResult:
-    cmd = parse_command(raw)
+    try:
+        cmd = parse_command(raw)
+    except ReceiptError as _rec_e:
+        # ASTRA_RECORD_PARSE_SOFT (Wren, 21 Oct 2026; Jasper approved 08:38 BST): a RECORD with no '|'
+        # fields raised out of preflight and crashed the whole dream cycle (live 15 Oct 10:50 and
+        # 21 Oct 07:23). On: a normal preflight rejection, so the cycle ends as ABORTED BY PREFLIGHT
+        # and the reason reaches her next prompt. Off (default): the old raise.
+        if os.environ.get("ASTRA_RECORD_PARSE_SOFT", "0") != "1":
+            raise
+        return PreflightResult(False, (
+            f"RECORD not run, nothing recorded: {_rec_e}. The format RECORD reads is "
+            "RECORD: <claim_id> | <result> | <kind>, where <kind> is experiment, reasoning or literature "
+            "(reasoning when it is left out) and an optional | <artifact_ref> can follow <kind>."))
     if cmd is None:
         replacement = _script_alias_replacement(raw)
         if replacement:

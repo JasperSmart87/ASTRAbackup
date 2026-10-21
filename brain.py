@@ -2581,7 +2581,9 @@ class Brain:
                   "text": "what I say to them"},
                  "reply under one message on my Discord, to that person",
                  doing=True, retain=True,
-                 example='CALL: {"fn": "discord_reply", "args": {"id": "m7f3", "text": "Hello Liam."}}',
+                 example=('CALL: {"fn": "discord_reply", "args": {"id": "<message_id>", "text": "<my reply>"}}'
+                          if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"   # Wren 21 Oct 2026: placeholders
+                          else 'CALL: {"fn": "discord_reply", "args": {"id": "m7f3", "text": "Hello Liam."}}'),
                  schema={"id": {"required": True, "max_chars": 24},
                          "text": {"required": True, "max_chars": 400}})
             _add("discord_post",
@@ -2595,11 +2597,13 @@ class Brain:
             _add("discord_react",
                  lambda id="", emoji="": _dsr.react(id, emoji),
                  {"id": "the id in brackets beside the message",
-                  "emoji": "one emoji"},
+                  "emoji": ("one emoji, or a custom server emoji as <:name:id>" if _dsr.react_guard_on()
+                            else "one emoji")},
                  "react to one message on my Discord",
                  doing=True,
+                 # ASTRA_DISCORD_REACT_GUARD (Wren 21 Oct 2026): 8 cut <a:name:id> custom emoji; 64 holds them. Off: 8.
                  schema={"id": {"required": True, "max_chars": 24},
-                         "emoji": {"required": True, "max_chars": 8}})
+                         "emoji": {"required": True, "max_chars": 64 if _dsr.react_guard_on() else 8}})
             # A private message to one person (2026-10-05, Jasper: "if she wants
             # to message a person then she can and with the message she wanted
             # to say"), unless ASTRA_DISCORD_DM is 0. A refusal comes back as

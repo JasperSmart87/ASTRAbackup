@@ -22,7 +22,7 @@ def on():
 
 
 def tool_form(error):
-    """The accepted form when the tool's own error gives one ('e.g. gradient 0 0 400 100 green blue', 'open 256 256 Evening field')."""
+    """The accepted form when the tool's own error gives one ('e.g. gradient 0 0 400 100 <colour1> <colour2>', 'open 256 256 <title>')."""
     error = str(error or '')
     m = re.search(r'\be\.g\.\s*([^;()\n]+)', error) or re.search(r'\bneeds [^:]{3,60}:\s*([a-z]+ [^(\n]+?)(?:\s*\(|$)', error)
     return m.group(1).split('[')[0].strip().rstrip('.,; ') if m else ''

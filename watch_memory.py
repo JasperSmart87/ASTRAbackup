@@ -1205,6 +1205,11 @@ def _find_session(question):
     for session in candidates:
         title=str(session.get('title') or '')+' '+str(session.get('current_window_title') or '')
         title_words=watch_narrative._words(title)
+        if os.environ.get('ASTRA_WATCH_PLATFORM_NOT_TITLE','0').strip()=='1':
+            # 20261020-2000: the site suffix of a window title ('Coco - YouTube') is not its subject, so
+            # 'What is on YouTube?' does not pick the Coco sitting (with ASTRA_WATCH_STRICT_ROUTE, 'youtube'
+            # is an explicit video reference, and every saved title ending '- YouTube' matched it).
+            title_words=title_words-{'youtube','duckduckgo'}
         title_hits=len(terms & title_words)
         rows=watch_timeline.all_events(session['id'])
         # Bound indexing work per session; full evidence is loaded only for

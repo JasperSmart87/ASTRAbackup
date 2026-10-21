@@ -13,6 +13,9 @@ ASTRA_SOLO_THEME_FACTS=1    free-choice context lists one example per kind of pa
                             a family-count fact after the self-view; active activities sharing a title are marked
                             with each other's ids.
 ASTRA_SOLO_TEMP=<t>         solo rounds (not voice choice, not conversation) sample at t (0 < t <= 1); unset/0 = 0.
+ASTRA_ASK_COUNT_OPEN_ONLY=1 (20261020-2000) the questions line counts only the questions my continuity ledger still
+                            shows as open (timeline.pending_asks: resolved and expired are closed), read with the
+                            ledger opened read-only; if the ledger cannot be read, the old count of every [ASK line.
 Every helper returns '' / the unchanged input on any trouble: a prompt is never lost to these.
 """
 import json
@@ -86,6 +89,41 @@ def _presence(since):
     return ('Seen on camera: ' + '; '.join(out[-3:]) + '.') if out else ''
 
 
+def _open_asks(path=None):
+    """ASTRA_ASK_COUNT_OPEN_ONLY: my questions still open on my continuity ledger (opened read-only), or None
+    when the ledger cannot be read."""
+    try:
+        import sqlite3
+        from contextlib import closing
+        import timeline  # noqa: PLC0415
+        if path is None:
+            import continuity_ledger  # noqa: PLC0415
+            path = continuity_ledger.PATH
+        path = Path(path)
+        if not path.exists():
+            return None
+        lo = timeline.KEY_LO + 'ask:'
+        hi = timeline.KEY_LO + 'ask;'
+        with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as db:
+            rows = db.execute('SELECT data FROM events WHERE dedup_key >= ? AND dedup_key < ? ORDER BY seq', (lo, hi)).fetchall()
+        moments = []
+        for (data,) in rows:
+            try:
+                ev = json.loads(data)
+            except ValueError:
+                continue
+            if ev.get('event_type') != timeline.EVENT_TYPE or ev.get('tombstoned'):
+                continue
+            m = dict(ev.get('payload') or {})
+            m['id'] = ev.get('event_id')
+            if not isinstance(m.get('at'), (int, float)):
+                m['at'] = ev.get('observed_time') or ev.get('received_time_utc') or 0.0
+            moments.append(m)
+        return timeline.pending_asks(moments)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _questions():
     p = ROOT / 'notes_to_jasper.txt'
     try:
@@ -94,6 +132,15 @@ def _questions():
         return ''
     if not asks:
         return ''
+    if on('ASTRA_ASK_COUNT_OPEN_ONLY'):
+        pend = _open_asks()
+        if pend is not None:
+            if not pend:
+                return f'My questions to Jasper: none open ({len(asks)} in notes_to_jasper, each resolved or expired on my ledger).'
+            newest = max(pend, key=lambda m: float(m.get('at') or 0))
+            when = time.strftime('%d %b', time.localtime(float(newest.get('at') or 0))).lstrip('0')
+            q = str((newest.get('refs') or {}).get('question') or '')
+            return f'My open questions to Jasper: {len(pend)} of {len(asks)} in notes_to_jasper; newest open ({when}): "{_short(q, 60)}".'
     last = asks[-1]
     m = re.match(r'\[(\d{4})-(\d{2})-(\d{2})', last)
     when = f"{int(m.group(3))} {time.strftime('%b', time.strptime(m.group(2), '%m'))}" if m else ''

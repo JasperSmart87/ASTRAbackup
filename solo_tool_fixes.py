@@ -19,6 +19,11 @@ ASTRA_TOOLCALL_PARSE_RECOVER   a tool call whose arguments are not valid JSON (c
                                and answers 500 for the whole request otherwise (common/chat.cpp func_args_not_string),
                                which is what ended the 13:33 turn. The next round may use up to 1200 reply tokens.
                                If that 500 still arrives, the history is cleaned and the round is retried once.
+ASTRA_FINISH_FIELDS_SHORT      (Wren, 20 Oct 2026 21:40; Jasper) with ASTRA_FINISH_FIELDS: the finish paragraph added to
+                               update_activity's description is one short line naming the fields finish needs; the
+                               wording that repeated the per-field descriptions (outcome's 1-2000 characters, verdict's
+                               pass/fail/unverified) is left to those fields. Fields, enums and required are unchanged.
+                               Unset or 0 = the full paragraph, as before.
 Nothing here raises out of the formatting helpers except the deliberate ValueError of check_finish_fields.
 """
 import json
@@ -56,6 +61,13 @@ FINISH_TEXT = (' Fields for action finish: identity, revision, outcome (my own a
                '(a quote of a tool result from this turn, up to 600 characters); fail also needs a new next_step; '
                'unverified needs neither. evidence and outcome are separate fields; one does not stand in for the other.')
 
+FINISH_TEXT_SHORT = (' Fields for action finish: identity, revision, outcome, and a notebook that already has text; '
+                     'with a check, verdict too (evidence: up to 600 characters from this turn, separate from outcome).')
+
+
+def _finish_text():
+    return FINISH_TEXT_SHORT if os.environ.get('ASTRA_FINISH_FIELDS_SHORT', '0').strip() == '1' else FINISH_TEXT
+
 
 def finish_schema(schema):
     """Add the finish field list to update_activity's description and outcome's own description (in place)."""
@@ -63,8 +75,8 @@ def finish_schema(schema):
         f = tool.get('function') or {}
         if f.get('name') != 'update_activity':
             continue
-        if FINISH_TEXT not in f.get('description', ''):
-            f['description'] = f.get('description', '') + FINISH_TEXT
+        if FINISH_TEXT not in f.get('description', '') and FINISH_TEXT_SHORT not in f.get('description', ''):
+            f['description'] = f.get('description', '') + _finish_text()
         props = f.get('parameters', {}).get('properties', {})
         if 'outcome' in props:
             props['outcome'] = dict(props['outcome'], description=(

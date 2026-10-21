@@ -78,11 +78,17 @@ def test_native_grouped_coordinates_paint_the_requested_line(sandbox):
         assert pixels.getpixel((10, 80)) == (255, 255, 255)
 
 
-def test_native_open_cannot_replace_unfinished_work(sandbox):
+def test_native_open_cannot_replace_unfinished_work(sandbox, monkeypatch):
+    # 20261020-2000: ASTRA_PAINT_OPEN_IDEMPOTENT (default 1, 2026-10-07 tools audit) reports the open canvas
+    # instead of raising; either way the unfinished work must not be replaced. Both forms pinned.
     import daily_tools
     _open_canvas()
     daily_tools.execute('paint', {'command': 'stroke', 'args': ['dot', '48', '48', '20', 'navy']})
     before = brush._load()
+    out = daily_tools.execute('paint', {'command': 'open', 'args': ['96', '96', 'Another canvas']})
+    assert out.get('already_open') is True and 'already open' in out['text']
+    assert brush._load() == before
+    monkeypatch.setenv('ASTRA_PAINT_OPEN_IDEMPOTENT', '0')
     with pytest.raises(ValueError, match='already open'):
         daily_tools.execute('paint', {'command': 'open', 'args': ['96', '96', 'Another canvas']})
     assert brush._load() == before

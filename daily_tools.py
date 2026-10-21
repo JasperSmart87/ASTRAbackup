@@ -129,11 +129,15 @@ if os.environ.get('ASTRA_PAINT_STROKES_PLUS', '0').strip() == '1':
                 'Read, draw on or SAVE A PAINTING CANVAS. status gives commands. open args: width height title. '
                 'stroke args: shape, coordinates, colour, then options. Shapes: line, curve (4+ points = smooth), '
                 'bezier, dot, circle, ellipse, rect, poly, arc, text (x y size colour "words"), gradient '
-                '(x1 y1 x2 y2 green blue [vertical|angle=45], or start=(x,y) end=(x,y), or radial cx cy r), wash, '
+                '(x1 y1 x2 y2 <colour1> <colour2> [vertical|angle=45], or start=(x,y) end=(x,y), or radial cx cy r), wash, '
                 'spray, blur, fill, and custom (primitives joined by ;). Any stroke takes alpha=, blur=, blend=, '
                 'dash= and colour=gradient(a,b). key=value forms work. A stroke that does not parse lists every form. '
                 'look inspects pixels. consider args: desired colour (or flatter), desired change from 0 to 1; '
                 'returns recommended wash strength. save finishes the image.')
+            if os.environ.get('ASTRA_PAINT_NEUTRAL_EXAMPLES', '0').strip() != '1':  # switch off: the 18 Oct wording, word for word
+                _tool['function']['description'] = _tool['function']['description'].replace('<colour1> <colour2>', 'green blue')
+# ASTRA_PAINT_NEUTRAL_EXAMPLES (Wren, 20 Oct 2026; Jasper approved 22:47 BST; default off): paint examples name no real
+# colour or title (<colour1> <colour2>, <title>); the literals carry the placeholders so purposes\create\RULES.md shows them.
 # ASTRA_PAINT_FORMS (Wren, 20 Oct 2026; default off): the paint description gives the working forms from
 # brush_plus.FORMS and the real command set. Corrects 'look inspects pixels' (look shows the whole open canvas and
 # takes no arguments; with no canvas open its argument picks a saved picture) and names abandon, which brush.py has
@@ -141,7 +145,9 @@ if os.environ.get('ASTRA_PAINT_STROKES_PLUS', '0').strip() == '1':
 if os.environ.get('ASTRA_PAINT_FORMS', '0').strip() == '1':
     for _tool in SCHEMA:
         if _tool['function']['name'] == 'paint':
-            _tool['function']['description'] = ('Read, draw on or SAVE A PAINTING CANVAS. Commands: open W H title (size first: open 800 600 Rhythm test); stroke SHAPE ... (one shape, or several joined by ;); undo (takes back the last stroke); save (finishes and closes); abandon (closes without saving; there is no clear); status (the canvas and every stroke form); consider colour|flatter 0-1 (how strong a wash would be; paints nothing); look (the whole open canvas, no arguments; with no canvas open, look / look N / look title shows a saved picture). Shapes: line x1 y1 x2 y2 colour [width]; rect x1 y1 x2 y2 colour [outline]; circle x y r colour; dot x y r colour; text x y size colour \"words\"; gradient x1 y1 x2 y2 colour1 colour2 [vertical] (fills that box, covering what is under it; needs two colours); gradient radial cx cy r colour1 colour2; wash colour alpha (covers the whole canvas); fill x y colour; also curve, bezier, poly, ellipse, arc, spray, blur. Colours: CSS names or #rrggbb.')
+            _tool['function']['description'] = ('Read, draw on or SAVE A PAINTING CANVAS. Commands: open W H title (size first: open 800 600 <title>); stroke SHAPE ... (one shape, or several joined by ;); undo (takes back the last stroke); save (finishes and closes); abandon (closes without saving; there is no clear); status (the canvas and every stroke form); consider colour|flatter 0-1 (how strong a wash would be; paints nothing); look (the whole open canvas, no arguments; with no canvas open, look / look N / look title shows a saved picture). Shapes: line x1 y1 x2 y2 colour [width]; rect x1 y1 x2 y2 colour [outline]; circle x y r colour; dot x y r colour; text x y size colour \"words\"; gradient x1 y1 x2 y2 colour1 colour2 [vertical] (fills that box, covering what is under it; needs two colours); gradient radial cx cy r colour1 colour2; wash colour alpha (covers the whole canvas); fill x y colour; also curve, bezier, poly, ellipse, arc, spray, blur. Colours: CSS names or #rrggbb.')
+            if os.environ.get('ASTRA_PAINT_NEUTRAL_EXAMPLES', '0').strip() != '1':  # switch off: the 20 Oct wording, word for word
+                _tool['function']['description'] = _tool['function']['description'].replace('open 800 600 <title>', 'open 800 600 Rhythm test')
             _tool['function']['parameters']['properties']['command']['enum'] = ['status', 'open', 'stroke', 'look', 'consider', 'undo', 'save', 'abandon']
 # Task loop (rea study, 17 Oct 2026; see activities.py). Unset or 0 = these schemas unchanged.
 if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
@@ -184,6 +190,13 @@ if os.environ.get('ASTRA_INTERESTS_SPLIT', '1') != '0':
                 'For review: step numbers of this turn\'s earlier game, paint, discord, calculate, read_memory, '
                 'read_exchange, read_body (summary, joints, internal), world or observe_room calls, failed ones '
                 'included. Notes and interests are not evidence.'))
+            if os.environ.get('ASTRA_INTERESTS_EVIDENCE_WORDING', '0').strip() == '1':
+                # 20261020-2000: the split text dropped two facts interests.py enforces -- read_body detail command
+                # counts, and update_activity / read_activity / interests calls do not (named, as in the base schema).
+                _props['evidence_steps']['description'] = (
+                    'For review: step numbers of this turn\'s earlier game, paint, discord, calculate, read_memory, '
+                    'read_exchange, read_body (summary, joints, internal, command), world or observe_room calls, failed '
+                    'ones included. Calls to update_activity, read_activity or interests are not evidence.')
 
 
 
@@ -255,6 +268,8 @@ def _autonomous_notebook_progress(current, args, receipts):
 
 
 def _execute(name, args, speaker='', brain=None, *, autonomous=False, receipts=()):
+    if name == 'values' and __import__('value_evidence').on():
+        return __import__('value_evidence').tool(args, speaker=speaker, autonomous=autonomous)   # ASTRA_VALUES_EVIDENCE
     if name == 'open_threads' and __import__('open_threads').on():
         return __import__('open_threads').tool(args)   # ASTRA_OPEN_THREADS
     if name in ('read_file', 'write_file', 'patch_file', 'run_python'):
@@ -587,11 +602,45 @@ def _version(identity, revision):
     raise ValueError('That notebook revision does not exist.')
 
 
+def _id_fix_lookup(identity, speaker):
+    """ASTRA_ACTIVITY_ID_FIX (Wren, 20 Oct 2026; Jasper approved 22:47 BST; default off). Called only when the identity is
+    not a full id. An id prefix of 8 or more characters that names exactly one activity is that activity. A title names
+    only activities that are not completed. When a title still names several, the reply lists their ids, revisions and
+    states as facts so she can call again with one; nothing is read or changed. Returns the activity or raises."""
+    import re as _re
+    raw = str(identity).strip()
+    items = activities.listing()
+    if len(raw) >= 8 and _re.fullmatch(r'[0-9A-Fa-f-]+', raw):
+        pre = [i for i in items if str(i.get('id', '')).casefold().startswith(raw.casefold())]
+        if len(pre) == 1:
+            return pre[0]
+        if len(pre) > 1:
+            raise ValueError(f'{len(pre)} activities have ids starting {raw}; nothing was read or changed. '
+                             + '; '.join(f"id {i['id']}: state {i.get('state')}, revision {i.get('revision')}" for i in pre[:6]))
+    same = [i for i in items if str(i.get('title', '')).strip().casefold() == raw.casefold()]
+    done = [i for i in same if i.get('state') == 'completed']
+    matches = [i for i in same if i.get('state') != 'completed']
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        msg = None
+        if __import__('activity_choices').on():   # ASTRA_ACTIVITY_TITLE_CHOICES lists them (id, state, revision); off = the old message
+            msg = __import__('activity_choices').choice_message(raw, matches, activities, speaker)
+        if not msg:
+            raise ValueError('List activities and choose an ID. A title must match exactly one notebook.')
+        if done:
+            msg += (f"\n({len(done)} completed activit{'y' if len(done) == 1 else 'ies'} with this title not counted: "
+                    + ', '.join(i['id'] for i in done[:3]) + '.)')
+        raise ValueError(msg)
+    raise ValueError('List activities and choose an ID. A title must match exactly one notebook.')
+
+
 def _accessible(identity, speaker):
     try:
         item = activities.get(identity)
     except ValueError:
-        matches = [i for i in activities.listing() if i['title'].casefold() == str(identity).strip().casefold()]
+        _fixed = _id_fix_lookup(identity, speaker) if os.environ.get('ASTRA_ACTIVITY_ID_FIX', '0').strip() == '1' else None  # ASTRA_ACTIVITY_ID_FIX
+        matches = [_fixed] if _fixed is not None else [i for i in activities.listing() if i['title'].casefold() == str(identity).strip().casefold()]
         if len(matches) > 1 and __import__('activity_choices').on():  # ASTRA_ACTIVITY_TITLE_CHOICES (Wren, 20 Oct 2026): list the matches, she picks the id
             _choices = __import__('activity_choices').choice_message(identity, matches, activities, speaker)
             if _choices:
@@ -712,6 +761,12 @@ def _creative(name, args, speaker, brain):
                 raise ValueError('No canvas is open for a wash prediction.')
             if not args.get('args'):
                 raise ValueError('For consider, supply args: desired colour or flatter, then desired change from 0 to 1.')
+        _cc = __import__('canvas_choice').solo_open(brush, before, list(args.get('args', [])), command, _process_started())  # ASTRA_PAINT_CANVAS_CHOICE
+        if _cc is not None:
+            if 'return' in _cc:
+                return _cc['return']
+            args = dict(args, args=_cc['args'])
+            before = brush._load()
         carried = ''
         if (command == 'open' and before and before.get('open')
                 and os.environ.get('ASTRA_PAINT_STALE_CANVAS', '1') != '0'):
@@ -898,3 +953,5 @@ def _discord(args):
 
 if __import__('open_threads').on():
     SCHEMA.append(__import__('open_threads').SCHEMA)   # ASTRA_OPEN_THREADS: list / drop my open threads
+if __import__('value_evidence').on():
+    SCHEMA.append(__import__('value_evidence').SCHEMA)   # ASTRA_VALUES_EVIDENCE: my values tool (list / tag / against)

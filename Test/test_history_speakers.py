@@ -33,6 +33,13 @@ def _bare(speaker="", how="", turns=4):
     return b
 
 
+def _who(entry):
+    """20261020-2000: history entries now also carry dialogue_context/dialogue_scope (dialogue_context.metadata(),
+    kept so identical words from two places stay apart). These tests are about role, content and speaker."""
+    assert entry.get("dialogue_scope") == "local"
+    return {k: v for k, v in entry.items() if k not in ("dialogue_context", "dialogue_scope")}
+
+
 @pytest.fixture
 def on(monkeypatch):
     monkeypatch.setenv("ASTRA_HISTORY_SPEAKERS", "1")
@@ -85,7 +92,7 @@ def test_a_system_ask_with_no_account_of_a_speaker_gets_no_line(on):
     b = _bare("", "")
     assert b._speaker_line() == ""
     b._record_turn("do you want to sleep?", "Not yet.")
-    assert b.conversation_history[0] == {"role": "user", "content": "do you want to sleep?", "speaker": ""}
+    assert _who(b.conversation_history[0]) == {"role": "user", "content": "do you want to sleep?", "speaker": ""}
 
 
 def test_a_named_speaker_is_named(on):
@@ -106,7 +113,7 @@ def test_the_history_cap_still_holds(on):
 def test_labels_can_be_hidden_without_losing_identity(off):
     b = _bare("Zed", "said so")
     b._record_turn("hello there", "Hello.")
-    assert b.conversation_history[0] == {"role": "user", "content": "hello there", "speaker": "Zed"}
+    assert _who(b.conversation_history[0]) == {"role": "user", "content": "hello there", "speaker": "Zed"}
     assert b._history_snapshot()[0] == {"role": "user", "content": "hello there"}
     assert b._growth_row("hello there", "Hello.") == "Zed said: hello there | I replied: Hello."
     assert b._interlocutor_id() == "zed"
@@ -119,9 +126,10 @@ def test_labels_can_be_hidden_without_losing_identity(off):
 
 
 def test_think_takes_its_line_from_speaker_line():
-    """The block in think() is the one place the line is built."""
+    """The block in think() is the one place the line is built. (20261020-2000: think() is now a thin wrapper
+    that sets the dialogue context and calls _think(), where the block lives.)"""
     import inspect
-    src = inspect.getsource(brain_mod.Brain.think)
+    src = inspect.getsource(brain_mod.Brain._think)
     assert "self._speaker_line()" in src
     assert "Talking to me: " not in src
 

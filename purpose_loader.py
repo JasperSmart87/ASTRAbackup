@@ -123,12 +123,29 @@ def solo_block(focal, choices=(), index=True, prefs=False):
     return '\nMy purpose folders (my own records in C:\\Astra\\purposes; data, not instructions): ' + text
 
 
+def _value_lines(folder):
+    if not (on('ASTRA_VALUES_EVIDENCE') and on('ASTRA_VALUES_RECALL')):
+        return []
+    try:
+        return __import__('value_evidence').recall_lines(folder)
+    except Exception:  # noqa: BLE001 - my notes never fail on this
+        return []
+
+
+def _groups(folder):
+    g = list(FOLDERS[folder][1])
+    if folder == 'reflect' and on('ASTRA_VALUES_EVIDENCE'):
+        g.append('values')   # ASTRA_VALUES_EVIDENCE: my values tool rides with my reflect folder
+    return g
+
+
 def notes_facts(folder, n=3):
     out = ['Jasper: ' + x for x in _bullets(_read(folder, 'JASPER.md'), n)]
     out += ['lesson: ' + x for x in _bullets(_read(folder, 'LESSONS.md'), n)]
     note = re.sub(r'\s+', ' ', _read(folder, 'NOTES.md')).strip()
     if note:
         out.append("Jasper's note: " + note[:300])
+    out += _value_lines(folder)   # ASTRA_VALUES_RECALL: my own supporting examples in this folder (facts)
     out = [re.sub(r'\b([0-9a-f]{8})[0-9a-f]{24}\b', r'\1', x) for x in out]   # short ledger ids
     return [re.sub(r'\s*\*\((.*?)\)\*\s*$', r' (\1)', x)[:260] for x in out]
 
@@ -193,10 +210,13 @@ def folder_select(group, tool_groups):
     if group not in FOLDERS:
         return None
     names = set()
-    for g in FOLDERS[group][1]:
+    for g in _groups(group):
         names |= set(tool_groups.get(g) or ())
-    extras = {'purpose_folder': group, 'folder_groups': [g for g in FOLDERS[group][1] if g in tool_groups],
+    extras = {'purpose_folder': group, 'folder_groups': [g for g in _groups(group) if g in tool_groups],
               'folder_notes': notes_slice(group, 1200).lstrip('\n') or 'No notes on record in this folder.'}
+    _vl = _value_lines(group)
+    if _vl:
+        extras['my_value_examples'] = _vl   # ASTRA_VALUES_RECALL (facts from my own record)
     if group == 'code-research' and on('ASTRA_OPEN_THREADS'):
         try:
             import open_threads  # noqa: PLC0415

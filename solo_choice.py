@@ -114,11 +114,21 @@ def tiredness(item, turns, now=None):
 
 
 def unchanged(item, turns):
-    """How many focus turns in a row this activity has had at its current revision."""
+    """How many focus turns in a row this activity has had at its current revision.
+    ASTRA_DRAFT_NOTEBOOK_LINK: a revision made only by a draft link counts as the revision before it."""
     n = 0
+    cur, canon = item.get('revision'), None
+    try:
+        import draft_link as _dl  # noqa: PLC0415
+        if _dl.on():
+            _links = _dl._load()
+            canon = lambda rev: _dl.canonical(item.get('id'), rev, _links)  # noqa: E731
+            cur = canon(cur)
+    except Exception:  # noqa: BLE001
+        canon = None
     for t in turns:
         if t['kind'] == 'cont' and t['ref'] == item.get('id'):
-            if t['rev'] is not None and t['rev'] != item.get('revision'):
+            if t['rev'] is not None and (canon(t['rev']) if canon else t['rev']) != cur:
                 break
             n += 1
         elif t['kind'] == 'cont':
@@ -203,7 +213,8 @@ def facts_block(item, now=None, turns=None, satiation=True, unchanged_fact=True)
         if n >= UNCHANGED_K and item.get('updated_at'):
             out += (f'\nUNCHANGED: "{title}" is at revision {item.get("revision")}, written at {_hm(float(item["updated_at"]))}, '
                     f'unchanged in my last {n} quiet turns on it. Pausing it with a review time and rewriting its next step '
-                    'are both available through update_activity.')
+                    'are both available through update_activity.'
+                    + (f' Its id is {item.get("id")}.' if on('ASTRA_ACTIVITY_ID_FIX') and item.get('id') else ''))
     return out
 
 
@@ -215,10 +226,13 @@ def cadence_prompt(choices, context, reason, now=None, items=None, turns=None, p
         items = activities.listing()
     sv = __import__('solo_variety')
     own = [i for i in items if not i.get('participants')]
-    open_ = [{'title': c.get('title'), 'revision': c.get('revision'), 'next_step': str(c.get('next_step') or '')[:160]} for c in choices[:3]]
+    _ids = on('ASTRA_ACTIVITY_ID_FIX')   # ASTRA_ACTIVITY_ID_FIX (Wren, 20 Oct 2026; Jasper approved 22:47 BST): each listed activity carries its id
+    open_ = [{**({'id': c.get('id')} if _ids else {}), 'title': c.get('title'), 'revision': c.get('revision'),
+              'next_step': str(c.get('next_step') or '')[:160]} for c in choices[:3]]
     fams = sv.families(own)
     cur = {_family(c) for c in choices[:3]}
-    kinds = [f'{k} (e.g. "{str(v[0].get("title"))[:50]}", {len(v)} so far)' for k, v in fams.items() if k not in cur][:5]
+    kinds = [f'{k} (e.g. "{str(v[0].get("title"))[:50]}"' + (f' id {v[0].get("id")}' if _ids and v[0].get('id') else '')
+             + f', {len(v)} so far)' for k, v in fams.items() if k not in cur][:5]
     try:
         quiet = []
         import turn_journal  # noqa: PLC0415
@@ -232,7 +246,8 @@ def cadence_prompt(choices, context, reason, now=None, items=None, turns=None, p
         ints = [str(i.get('title') or '')[:60] for i in __import__('interests').listing(now)[:5]]
     except Exception:  # noqa: BLE001
         ints = []
-    parked = [str(i.get('title') or '')[:60] for i in (parked or [])][:4]
+    parked = [str(i.get('title') or '')[:60] + (f" (id {i.get('id')})" if _ids and isinstance(i, dict) and i.get('id') else '')
+              for i in (parked or [])][:4]
     try:
         folders = list(__import__('purpose_loader').FOLDERS)
     except Exception:  # noqa: BLE001

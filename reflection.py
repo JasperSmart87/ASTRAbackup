@@ -1100,6 +1100,12 @@ def run_pass(context: str = "manual", *, model: Optional[Callable[[str], str]] =
     _write("reflection", line, {**summary, "rejected": rejected[:20], "event": "pass"},
            "pass:" + _sha(f"{cursor}|{now}|{context}", 16), at=now)
     log.info(line)
+    if os.environ.get("ASTRA_VALUES_EVIDENCE", "0").strip() == "1":
+        try:  # expired holds, supporting suggestions (ASTRA_VALUES_SUGGEST) and my values views
+            import value_evidence as _ve  # noqa: PLC0415
+            summary["values"] = _ve.nightly(context)
+        except Exception as exc:  # noqa: BLE001
+            log.warning(f"[REFLECT] values nightly skipped: {type(exc).__name__}: {exc}")
     return summary
 
 

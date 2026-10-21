@@ -794,6 +794,18 @@ _MEANINGFUL = re.compile(r"\d|\?|\b(?:because|found|result|claim|experiment|reme
                          r"learn|paint|research|feel|want|plan|build|fix)\w*", re.I)
 
 
+def _values_confirm_async(speaker: Any, user_text: str) -> None:
+    """ASTRA_VALUES_EVIDENCE: the reply never waits on the ledger; value_evidence checks who is speaking."""
+    def _run():
+        try:
+            import value_evidence as _ve  # noqa: PLC0415
+            for r in _ve.chat_confirm(speaker, user_text):
+                log.info(f"[TIMELINE] values confirm from chat: {r}")
+        except Exception as exc:  # noqa: BLE001
+            log.warning(f"[TIMELINE] values confirm failed in background: {type(exc).__name__}: {exc}")
+    threading.Thread(target=_run, name="timeline-values-confirm", daemon=True).start()
+
+
 def note_chat(speaker: str, user_text: str, reply: str, *, channel: str = "chat",
               affect: Any = None, at: Optional[float] = None,
               refs: Optional[Dict[str, Any]] = None) -> bool:
@@ -805,6 +817,8 @@ def note_chat(speaker: str, user_text: str, reply: str, *, channel: str = "chat"
     who was there, who it named, the room) and, for a voice turn written once
     playback is confirmed, `at` (when it was said). Both None: exactly as before."""
     u = " ".join(str(user_text or "").split())
+    if opt_in("ASTRA_VALUES_EVIDENCE") and "against v:" in u.lower():
+        _values_confirm_async(speaker, user_text)   # 'confirm against v:<id>' from a trusted speaker only
     if opt_in(SW_LESSONS):
         note_lesson_async(speaker, user_text, reply, channel=channel, affect=affect)
     if not u or len(u.split()) < 4 or not _MEANINGFUL.search(u):

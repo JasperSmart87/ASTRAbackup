@@ -74,6 +74,46 @@ _known_encodings: list = []
 _known_names: List[str] = []
 _loaded = False
 
+# ---- ASTRA_FACE_OOM_BACKOFF (Wren, 21 Oct 2026; Jasper approved 11:00) ----
+# 20 Oct: 25 "bad allocation" warnings, one per frame, while memory was short. On: an out-of-memory failure
+# pauses face reading 5 s, doubling each time it happens again (cap 5 min); one log line per step; the first
+# success resets it. While paused identify() returns [] -- the same answer as any failure, so callers see no
+# new shape. Off: every frame tries and warns, as before.
+import time as _oom_time
+
+_OOM_FIRST_S = 5.0
+_OOM_CAP_S = 300.0
+_oom = {"until": 0.0, "delay": 0.0, "steps": 0}
+
+
+def _oom_on() -> bool:
+    return os.environ.get("ASTRA_FACE_OOM_BACKOFF", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+def _is_oom(error) -> bool:
+    if isinstance(error, MemoryError):
+        return True
+    text = str(error).lower()
+    return "bad allocation" in text or "bad_alloc" in text or "out of memory" in text
+
+
+def _oom_paused() -> bool:
+    return _oom["steps"] > 0 and _oom_time.monotonic() < _oom["until"]
+
+
+def _oom_step(error) -> None:
+    _oom["delay"] = _OOM_FIRST_S if _oom["steps"] == 0 else min(_OOM_CAP_S, _oom["delay"] * 2.0)
+    _oom["steps"] += 1
+    _oom["until"] = _oom_time.monotonic() + _oom["delay"]
+    log.warning(f"[FACES] identify out of memory ({type(error).__name__}: {str(error)[:80]}); "
+                f"face reading paused {_oom['delay']:.0f}s (step {_oom['steps']}, ASTRA_FACE_OOM_BACKOFF)")
+
+
+def _oom_reset() -> None:
+    if _oom["steps"]:
+        log.info(f"[FACES] face reading back after {_oom['steps']} out-of-memory pause(s)")
+    _oom.update(until=0.0, delay=0.0, steps=0)
+
 
 def _lib():
     """Import face_recognition once; remember failure quietly.
@@ -187,6 +227,8 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
     fr = _lib()
     if fr is None or frame_bgr is None:
         return []
+    if _oom_on() and _oom_paused():
+        return []
     _load_known()
     try:
         import numpy as _np
@@ -201,6 +243,8 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
             return []
         locs = fr.face_locations(rgb)
         if not locs:
+            if _oom_on():
+                _oom_reset()
             return []
         encs = fr.face_encodings(rgb, locs)
         landmarks = fr.face_landmarks(rgb)
@@ -219,8 +263,13 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
                     looking = gaze_centered(lm["left_eye"], lm["right_eye"],
                                             lm["nose_tip"])
             out.append((name, looking))
+        if _oom_on():
+            _oom_reset()
         return out
     except Exception as e:  # noqa: BLE001
+        if _oom_on() and _is_oom(e):
+            _oom_step(e)
+            return []
         log.warning(f"[FACES] identify suppressed: {e}")
         return []
 

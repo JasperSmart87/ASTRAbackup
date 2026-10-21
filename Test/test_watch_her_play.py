@@ -309,7 +309,10 @@ def test_the_channels_default_is_her_actual_channel():
         rows = json.load(io.open(p, encoding="utf-8"))
     except ValueError:
         pytest.skip("channels.json unreadable here")
+    # (20261020-2000) run_astra.bat now names her channel by its Discord id; a
+    # recorded id is as much "a channel she has" as a recorded name.
     names = {str(r.get("name") or "").lstrip("#") for r in (rows or []) if isinstance(r, dict)}
+    names |= {str(r.get("id")) for r in (rows or []) if isinstance(r, dict) and r.get("id")}
     if not names:
         pytest.skip("no channels recorded yet")
     for c in m.group(1).split(","):
@@ -531,12 +534,17 @@ def test_the_discord_panel_says_whether_the_bridge_is_running():
 
 
 def test_the_bat_handles_already_running_and_a_tokenless_shell():
-    assert BAT.index("if not defined ASTRA_DISCORD_TOKEN (") < BAT.index("start_discord_bridge.ps1")
+    # (20261020-2000) the tokenless-shell check moved from the bat into the helper
+    # (it reads the User token itself and exits 3 without one); the bat gates the
+    # bridge on ASTRA_DISCORD before calling the helper. Original: tests_updated\.
+    gate = 'if not "%ASTRA_DISCORD%"=="1" goto :bridge_done'
+    assert gate in BAT and BAT.index(gate) < BAT.index("start_discord_bridge.ps1") < BAT.index("\n:bridge_done")
+    assert BRIDGE_HELPER.index("if (-not $env:ASTRA_DISCORD_TOKEN) {") < BRIDGE_HELPER.index("if ($LASTEXITCODE -eq 3) { exit 3 }")
     assert "if ($LASTEXITCODE -eq 3) { exit 3 }" in BRIDGE_HELPER
     assert "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" in BRIDGE_HELPER
     assert "if errorlevel 1 echo" in BAT
     assert "run this again" not in BAT, "she boots regardless; that line was false"
-    assert "<" not in _between(BAT, "if not defined ASTRA_DISCORD_TOKEN (", ":bridge_done"), (
+    assert "<" not in _between(BAT, gate, "\n:bridge_done"), (
         "no redirection characters inside an echo")
 
 

@@ -2799,6 +2799,15 @@ class Artificer:
         file_path, _ = self._secure_path(filename)
         if not os.path.exists(file_path):
             return f"ERROR: Cannot VIEW '{filename}'. File does not exist in workspace."
+        # ASTRA_VIEW_TEXT_HINT (Wren, 21 Oct 2026; Jasper approved 08:38 BST): VIEW of her own .py
+        # script went to the image reader (live 21 Oct 07:25:48 "cannot identify image file"; 8 times
+        # since 14 Oct). On: a text/code file gets a plain fact instead. Other files: unchanged.
+        if os.environ.get("ASTRA_VIEW_TEXT_HINT", "0") == "1":
+            _ext = os.path.splitext(str(file_path))[1].lower()
+            if _ext in (".py", ".txt", ".md", ".json", ".jsonl", ".csv", ".log", ".yaml", ".yml",
+                        ".toml", ".ini", ".cfg", ".html", ".js", ".css", ".tex", ".bat", ".ps1", ".sh"):
+                return (f"ERROR: '{filename}' is a text/code file, not an image; "
+                        f"READ: {filename} shows its contents.")
         try:
             with Image.open(file_path) as img:
                 if img.mode != "RGB":

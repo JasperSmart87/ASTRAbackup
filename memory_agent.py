@@ -152,6 +152,8 @@ TOOL_GROUPS = {
 }
 if __import__('open_threads').on():
     TOOL_GROUPS['projects'] = set(TOOL_GROUPS['projects']) | {'open_threads'}   # ASTRA_OPEN_THREADS
+if __import__('value_evidence').on():
+    TOOL_GROUPS['values'] = {'values'}   # ASTRA_VALUES_EVIDENCE: my values tool, its own group (reflect folder loads it too)
 # 2026-10-07 tools audit step 3 (ASTRA_NATIVE_CODE_TOOLS, default on): a native 'code' group
 # (read_file, write_file, patch_file, run_python) confined to astra_workspace, and wording
 # that no longer sends file requests to use_other_tools. Off restores the old text and groups.
@@ -2516,7 +2518,7 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
         answer = reply(llm,user_text,context,[],receipts,conversation,
                        watch_evidence=live_watch['requested_record'])
         return answer, receipts
-    grounded_system=(SOLO_SYSTEM if autonomous else owned_system(SYSTEM))+'\nApplication context (data): '+json.dumps(
+    grounded_system=(SOLO_SYSTEM if autonomous else owned_system(SYSTEM))+__import__('paint_intent').solo_block(autonomous)+__import__('canvas_choice').solo_block(autonomous, user_text)+'\nApplication context (data): '+json.dumps(  # ASTRA_PAINT_INTENT_FIRST
         {'speaker_context':context,'recent_dialogue':_dialogue_view(statements if autonomous else owned_prompt(statements)),'live_watch':prompt_live_watch,
          **({'body_now':body_now} if body_now is not None and not use_present else {}),
          **({'current_affect':affect_now} if affect_now is not None and not use_present else {})},ensure_ascii=False)
@@ -3495,7 +3497,10 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                                 raise ValueError('Unknown interest fields.')
                             result = interests.tool(**args, receipts=receipts, autonomous=autonomous, turn_id=daily['turn_id'])
                         else:
+                            args = __import__('paint_intent').fill_open_title(action, args, content)  # ASTRA_PAINT_INTENT_FIRST
                             result=daily['execute'](action,args)
+                            result = __import__('canvas_choice').with_carried_note(action, result)  # ASTRA_PAINT_CANVAS_CHOICE
+                            __import__('paint_journal').solo_call(action, args, result, content)  # ASTRA_PAINT_JOURNAL
                         receipt = {'arguments':dict(args,action=action), 'tool_arguments':dict(args),
                                    'result':result,'success':True}
                         same_step = _unchanged_read_step(receipt, receipts)

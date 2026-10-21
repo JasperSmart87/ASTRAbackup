@@ -537,6 +537,16 @@ def _sm_settle(st, s, cap, after_img):
 # '128 128', '128 64', '64x64', '64,64' -- and int() refused it with a bare ValueError. Those forms (and 64\u00d764,
 # 64 x 64, 128.0) are the size; anything else is refused with an example of the form that works.
 OPEN_EXAMPLE = "open 256 256 Evening field (a size written 256x256, 256,256 or '256 256' also works)"
+# ASTRA_PAINT_NEUTRAL_EXAMPLES (Wren, 20 Oct 2026; Jasper approved 22:47 BST; default off): no example title.
+OPEN_EXAMPLE_NEUTRAL = "open 256 256 <title> (a size written 256x256, 256,256 or '256 256' also works)"
+
+
+def _neutral_on():
+    return os.environ.get("ASTRA_PAINT_NEUTRAL_EXAMPLES", "0").strip() == "1"
+
+
+def _open_example():
+    return OPEN_EXAMPLE_NEUTRAL if _neutral_on() else OPEN_EXAMPLE
 
 
 def parse_open_args(args):
@@ -563,7 +573,7 @@ def parse_open_args(args):
             return int(float(args[0])), 512, []
         if re.fullmatch(r'\s*' + number + r'\s*', args[1]):
             return int(float(args[0])), int(float(args[1])), args[2:]
-    raise ValueError("open needs the size first, then the title: " + OPEN_EXAMPLE
+    raise ValueError("open needs the size first, then the title: " + _open_example()
                      + ". I could not read a size from {!r}.".format(" ".join(args)[:60]))
 
 
@@ -929,6 +939,8 @@ def _plus_on():
 
 def _plus_forms():
     import brush_plus as _bpf
+    if _neutral_on() and hasattr(_bpf, "forms"):   # ASTRA_PAINT_NEUTRAL_EXAMPLES
+        return _bpf.forms() + "COLOURS: any CSS colour name or #rrggbb; a name I invent is refused, never painted as something else."
     return (_bpf.FORMS + "COLOURS: any CSS name (teal, goldenrod, darkslateblue...) or #rrggbb; "
             "a name I invent is refused, not painted black.")
 
@@ -1103,7 +1115,7 @@ def cmd_consider(args):
     if not args:
         return _report(st, "Consider what? I name a colour I want to move "
                        "toward, or `flatter`:\n"
-                       "  EXECUTE_TOOL: brush.py | consider teal [how far 0-1]\n"
+                       "  EXECUTE_TOOL: brush.py | consider " + ("<colour>" if _neutral_on() else "teal") + " [how far 0-1]\n"
                        "  EXECUTE_TOOL: brush.py | consider flatter [how much 0-1]",
                        look=False)
 

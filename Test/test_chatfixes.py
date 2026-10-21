@@ -102,6 +102,7 @@ def test_e2e_open_question_is_not_refused(monkeypatch, tmp_path, caplog):
 def test_e2e_strict_off_restores_old_refusal_path(monkeypatch, tmp_path):
     import memory_agent
     monkeypatch.setenv("ASTRA_WATCH_DISCUSSION_STRICT", "0")
+    monkeypatch.setenv("ASTRA_WATCH_REFUSAL_STRICT", "0")   # 20261020-2000: the later refusal filter (her live switch) pinned off too
     live = {"active": True, "window_title": "Some video"}
     out = memory_agent.reply(Mock(), "what would you like to talk about?", {'name': None}, [], [], None, watch_evidence=live)
     assert "saved Watch record" in str(out)

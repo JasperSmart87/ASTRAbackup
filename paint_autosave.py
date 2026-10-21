@@ -3,7 +3,13 @@
 At the end of a solo turn, a canvas still open with strokes is rendered to a DRAFT copy in
 astra_workspace/brush/drafts (<title>_draft_<YYYYmmdd_HHMM>.png; the newest KEEP kept). The canvas stays open and
 unchanged; her saved paintings folder is never written. Her next quiet turn carries one fact line about it, and the
-wrap-up round says the canvas is open and unsaved. Saving it as a finished piece stays her own paint save."""
+wrap-up round says the canvas is open and unsaved. Saving it as a finished piece stays her own paint save.
+
+ASTRA_PAINT_AUTOSAVE_ON_SHUTDOWN (20261020-2000, default off): a clean /api/shutdown makes the same draft copy
+(same folder, newest KEEP kept) and leaves the same one-line fact for her next quiet turn, saying it was the
+shutdown and that it was not saved as a finished piece. The canvas itself is left exactly as it was.
+ASTRA_DRAFT_NOTEBOOK_LINK (draft_link.py, default off): each draft is also linked, append-only, in the notebook
+of the activity the canvas belongs to."""
 import json
 import os
 import time
@@ -46,19 +52,36 @@ def _safe(title):
     return (s[:50].rstrip('_-') or 'untitled')
 
 
-def after_turn(now=None):
+def shutdown_on():
+    return os.environ.get('ASTRA_PAINT_AUTOSAVE_ON_SHUTDOWN', '0').strip() == '1'
+
+
+def after_turn(now=None, focal=None, receipts=None, reason='turn end'):
     """Draft copy of an open, unsaved canvas with strokes. Returns the draft path or ''."""
     try:
         now = time.time() if now is None else now
         brush = _brush()
-        with brush.TOOL_LOCK:
+        _dl = None
+        try:
+            import draft_link as _dl  # noqa: PLC0415
+            if not _dl.on():
+                _dl = None
+        except Exception:  # noqa: BLE001
+            _dl = None
+        if not brush.TOOL_LOCK.acquire(timeout=10):
+            return ''
+        try:
             st = brush._load()
+            if _dl is not None and receipts is not None and st and st.get('open'):
+                _dl.remember_canvas(st, _dl.activity_for_turn(focal, receipts))
             if not st or not st.get('open') or not st.get('strokes'):
                 return ''
             d = _drafts_dir()
             os.makedirs(d, exist_ok=True)
             path = os.path.join(d, '{}_draft_{}.png'.format(_safe(st.get('title')), time.strftime('%Y%m%d_%H%M', time.localtime(now))))
             brush._render(st, path)
+        finally:
+            brush.TOOL_LOCK.release()
         old = sorted((os.path.join(d, f) for f in os.listdir(d) if f.endswith('.png')), key=os.path.getmtime)
         for f in old[:-KEEP]:
             try:
@@ -66,7 +89,9 @@ def after_turn(now=None):
             except OSError:
                 pass
         _write({'path': path, 'title': str(st.get('title') or 'untitled'), 'opened_ts': st.get('opened_ts'),
-                'strokes': len(st.get('strokes') or []), 'at': now, 'shown': False})
+                'strokes': len(st.get('strokes') or []), 'at': now, 'shown': False, 'reason': reason})
+        if _dl is not None:
+            _dl.link(st, path, reason, now)
         return path
     except Exception:  # noqa: BLE001 - a draft is a convenience; it never costs the canvas
         return ''
@@ -84,6 +109,9 @@ def next_fact():
         if st.get('saved_to') and float(st.get('closed_ts') or 0) > float(rec.get('at') or 0):
             return ''
         hm = time.strftime('%H:%M', time.localtime(float(rec.get('at') or time.time())))
+        if rec.get('reason') == 'shutdown':
+            return (f'\nMy canvas "{rec.get("title")}" was open when I was shut down at {hm} BST and was not saved by me as a '
+                    f'finished piece; a draft copy is at {rec.get("path")} ({rec.get("strokes")} strokes).')
         return (f'\nMy canvas "{rec.get("title")}" from {hm} BST was not saved by me; a draft copy is at {rec.get("path")} '
                 f'({rec.get("strokes")} strokes). The draft is not one of my saved paintings.')
     except Exception:  # noqa: BLE001
@@ -100,3 +128,10 @@ def wrapup_fact():
                 'paint save would keep it as a finished piece, and otherwise a draft copy is made when this turn ends.')
     except Exception:  # noqa: BLE001
         return ''
+
+
+def on_shutdown():
+    """ASTRA_PAINT_AUTOSAVE_ON_SHUTDOWN: app._clean_shutdown, after my cycle has finished. Draft path or ''."""
+    if not shutdown_on():
+        return ''
+    return after_turn(reason='shutdown')

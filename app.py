@@ -856,6 +856,16 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
         log.info(f"[SHUTDOWN] waited {_waited:.1f}s for my cycle to finish "
                  f"({'finished' if _waited < 25.0 else 'gave it up'}).")
 
+    # 1b. ASTRA_PAINT_AUTOSAVE_ON_SHUTDOWN (default off): an open canvas with strokes gets a draft copy
+    #     (brush/drafts) and a one-line fact for my next quiet turn; the canvas itself is left as it is.
+    try:
+        import paint_autosave as _pa_s  # noqa: PLC0415
+        _draft_s = _pa_s.on_shutdown()
+        if _draft_s:
+            log.info(f"[SHUTDOWN] open canvas kept as a draft copy (not a finished piece): {_draft_s}")
+    except Exception as _pae:  # noqa: BLE001
+        log.warning(f"[SHUTDOWN] canvas draft skipped: {type(_pae).__name__}: {_pae}")
+
     # 2. Lay the body down as CHOSEN, exactly as the sleep path does --
     #    otherwise the newest record on disk stays interoception's periodic
     #    carry (clean=False) and I wake reading this as a crash.
@@ -2114,6 +2124,16 @@ def audio_capture_loop() -> None:
 
 
 def audio_process_loop() -> None:
+    """ASTRA_ROOM_MIC_GUARD (Wren, 21 Oct 2026; Jasper approved 11:00): one exception in a room-voice turn used to
+    end this thread for good, and the room mic stayed deaf until a restart. On: the loop is re-entered after a
+    logged traceback and a short, capped back-off; shutdown is respected. Off: exactly the old loop."""
+    import room_mic_guard as _rmg  # noqa: PLC0415
+    if not _rmg.on():
+        return _audio_process_loop_inner()
+    return _rmg.run_guarded(_audio_process_loop_inner, log=log, shutting_down=lambda: _shutting_down)
+
+
+def _audio_process_loop_inner() -> None:
     """Drains the voice buffer when the brain is free, so the mic never blocks."""
     global _voice_buffer, last_interaction_time, last_human_time
     while True:
@@ -5658,13 +5678,15 @@ def _impulse_act(kind: str, answer: str) -> str:
     _impulse_acting[0] = kind
     try:
         if kind == "paint":
-            q2 = "What do I want to paint? A few words."
+            q2 = (__import__('paint_intent').impulse_question() if __import__('paint_intent').on()   # ASTRA_PAINT_INTENT_FIRST
+                  else "What do I want to paint? A few words.")
             push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
             a2, busy2 = _ask_her(q2, speaker="my wanting")
             if busy2 or not _reply_is_hers(a2 or ""):
                 return "yes, then no answer for what"
             push_event("message", {"sender": "astra", "text": a2})
-            res = _open_and_paint(_title_from_her_words(a2))
+            res = _open_and_paint(__import__('paint_intent').title_for(a2, _title_from_her_words)   # ASTRA_PAINT_INTENT_FIRST
+                                  if __import__('paint_intent').on() else _title_from_her_words(a2))
             if res.get("painting"):
                 return "painting " + repr(str(res.get("subject") or "")[:60])
             return "yes, but the easel: " + " ".join(str(res.get("tool") or res).split())[:80]
@@ -5755,12 +5777,14 @@ def _impulse_ask(kind: str, outcome: str, shown: str = "", wait=None) -> tuple:
     if shown:
         w = _im.word_of(out) if len(re.findall(r"[A-Za-z']+", str(out))) <= 3 else ""
         log.info(f"[WANT] shadow word on {kind}: {w or '(none)'}; she said: {said[:100]!r}")
+        __import__('paint_journal').word(kind, w, said, shadow=True)  # ASTRA_PAINT_JOURNAL
         return w, q, said
     w = _im.word_of(out)
     if not w:
         log.info(f"[WANT] my word on {kind} could not be read; she said: {said!r}")
     else:
         log.info(f"[WANT] my word on {kind}: {w}; she said: {said!r}")
+    __import__('paint_journal').word(kind, w, said, shadow=False)  # ASTRA_PAINT_JOURNAL
     return w, q, said
 
 
@@ -6008,6 +6032,8 @@ def _activity_review_step() -> str:
             push_event('daily_activity', result)
             log.info(f"[AGENDA] solo activity turn {result['id']}: {result['actions']} tool receipts; "
                      f"end={result.get('end_reason', 'unknown')}; failed={result.get('failed', 0)}")
+            __import__('canvas_choice').turn_ended(result.get('end_reason'))  # ASTRA_PAINT_CANVAS_OFFER_ON_COMPLETE
+            __import__('paint_journal').solo_turn_end(result.get('end_reason'))  # ASTRA_PAINT_JOURNAL
             log.info(f"[VOICE] solo activity wrapped up for Jasper's invitation; presenting the voice choice now")
             result = activity_review.run(lock=cognitive_lock, available=available, brain=brain)
     elif _voice_gate_log_on() and cognitive_lock.locked() and time.time() - _VOICE_GATE_LOG_AT[0] >= 60.0:
@@ -6025,6 +6051,8 @@ def _activity_review_step() -> str:
         push_event('daily_activity', result)
         log.info(f"[AGENDA] solo activity turn {result['id']}: {result['actions']} tool receipts; "
                  f"end={result.get('end_reason', 'unknown')}; failed={result.get('failed', 0)}")
+        __import__('canvas_choice').turn_ended(result.get('end_reason'))  # ASTRA_PAINT_CANVAS_OFFER_ON_COMPLETE
+        __import__('paint_journal').solo_turn_end(result.get('end_reason'))  # ASTRA_PAINT_JOURNAL
         return 'activity reviewed'
     return 'no activity due'
 
@@ -6508,6 +6536,7 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
                  "second loop on the canvas.")
         return
     _sitting_who[0] = "the easel"
+    __import__('paint_journal').sitting_begin(title)  # ASTRA_PAINT_JOURNAL
     # So the canvas can say whether a hand is on it. Without this her prompt
     # reads I AM PAINTING RIGHT NOW off an open canvas.json alone, which
     # outlives the thread and the process.
@@ -6524,6 +6553,7 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
             _bs_done.sitting_end()
         except Exception:  # noqa: BLE001
             _astra_silent_note('app._paint_until_finished', 6190)
+        __import__('paint_journal').sitting_ended('interrupted')  # ASTRA_PAINT_JOURNAL
         _sitting_who[0] = ""
         _sitting.release()
 
@@ -6572,7 +6602,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 "line -- as many as this stage of the picture needs. If the "
                 "picture is finished I say FINISHED instead and put down no "
                 "more."
-            ).format(title, seen, _back)
+            ).format(title, seen, _back) + __import__('paint_intent').sitting_line(title)   # ASTRA_PAINT_INTENT_FIRST
             # Her chat identity suppresses tool syntax by design -- "Talk like
             # someone in the room. No stage directions" -- and brain.py strips
             # calls out of chat replies elsewhere. Measured: through that
@@ -6592,7 +6622,9 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
             )
             try:
                 with cognitive_lock:
-                    reply = brain.query_lm(ask, system=_paint_sys, temp=0.8)
+                    with __import__('paint_sight').for_next_query():   # ASTRA_PAINT_SEE_CANVAS
+                        reply = brain.query_lm(ask, system=_paint_sys, temp=0.8)
+                __import__('paint_journal').sitting_round(_round, seen, reply)  # ASTRA_PAINT_JOURNAL
             except Exception as _qe:  # noqa: BLE001
                 log.warning("[BRUSH] asking for the next stroke failed: {}".format(_qe))
                 return
@@ -6662,6 +6694,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 if _no:
                     refused.append("{}  ->  {}".format(" ".join(c)[:60],
                                                        _first[:100]))
+                    __import__('paint_journal').sitting_refused(" ".join(c)[:60], _first[:100])  # ASTRA_PAINT_JOURNAL
                     log.info("[BRUSH] refused: {} :: {}".format(
                         " ".join(c)[:60], _first[:100]))
                     continue
@@ -6671,6 +6704,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
             if _abandoned:
                 log.info("[BRUSH] she abandoned the canvas after {} stroke(s); "
                          "nothing saved.".format(laid))
+                __import__('paint_journal').sitting_ended('abandoned')  # ASTRA_PAINT_JOURNAL
                 _impulse_done("paint", "abandoned", _opened_ts)
                 try:
                     import brush_journal as _bj_a  # noqa: PLC0415
@@ -6691,6 +6725,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
         log.info("[BRUSH] {} stroke(s) down. {}".format(
             laid, (out or "").splitlines()[0][:160] if out else "saved"))
         _finished_by = _ended
+        __import__('paint_journal').sitting_saved(title, laid, out, _finished_by)  # ASTRA_PAINT_JOURNAL
         try:
             import brush_journal as _bj_s  # noqa: PLC0415
             _bj_s.record_save(title, laid, out, finished_by=_finished_by)
@@ -6780,6 +6815,7 @@ def _open_and_paint(title):
                 "open": bool(_on), "painting": True, "already": True,
                 "tool": "I am already painting {!r}. One canvas at a time: "
                         "I finish it or abandon it first.".format(_on)}
+    __import__('canvas_choice').offer_for_wish(title, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)   # ASTRA_PAINT_CANVAS_CHOICE
     _bs.offer()
     _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
                           "astra_tools", "brush.py")
@@ -6832,6 +6868,9 @@ def api_brush_paint():
             return jsonify({"error": "no subject",
                             "open": bool(_bs.canvas())}), 400
         _already = _bs.canvas()
+        if (_already and _already.get("open") and (_already.get("strokes") or []) and not _sitting_in_progress()
+                and __import__('canvas_choice').offer_for_wish(subject, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers) == 'new'):
+            _already = None   # ASTRA_PAINT_CANVAS_CHOICE: set aside as a draft by her choice; the new canvas opens below
         if _already and _already.get("open") and (_already.get("strokes") or []):
             # Work is on the easel. `open` would decline anyway; carry on with
             # that one rather than caption it with a different subject.

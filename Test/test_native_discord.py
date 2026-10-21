@@ -23,7 +23,7 @@ def test_discord_is_native_and_selectable():
 @pytest.mark.parametrize('action,args',[
     ('post',{'channel':'general','text':'Hello'}),
     ('reply',{'message_id':'44','text':'Hello'}),
-    ('react',{'message_id':'44','emoji':':)'}),
+    ('react',{'message_id':'44','emoji':'👍'}),   # Wren 21 Oct 2026: a real emoji, so ASTRA_DISCORD_REACT_GUARD on or off queues it
 ])
 def test_native_actions_queue_once_without_claiming_delivery(mirror, action, args):
     result=daily_tools.execute('discord',dict(action=action,**args))

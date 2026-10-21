@@ -193,7 +193,9 @@ def test_the_light_reply_path_never_carried_them_and_still_does_not(store):
     with patch('body_sense.read', return_value={'skeletal': {'available': False}, 'internal': {'available': False}}), \
          patch('watch_memory.conversation_evidence', return_value={'active': False}), \
          patch('person_memory.profile', side_effect=KeyError('none')):
-        memory_agent.run(llm, 'what are you working on?', 'Jasper', how_known='seen', max_rounds=2,
+        # 20261020-2000: 'what are you working on?' now takes the evidence path ('work' is a memory cue, so her
+        # activities can be read); this test is about the light path, so it uses a turn that still takes it.
+        memory_agent.run(llm, 'how is your evening going?', 'Jasper', how_known='seen', max_rounds=2,
                          daily={'schema': daily_tools.SCHEMA, 'execute': lambda n, a, brain=None: {}, 'selective_tools': True}, conversation={'emit': lambda s: None})
     assert llm.query.called and not llm.query_tools.called
     system = llm.query.call_args.kwargs['system']

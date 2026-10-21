@@ -13,12 +13,37 @@ import re
 import threading
 from collections import OrderedDict
 from urllib.parse import urlsplit
+import os as _os          # ASTRA_VOICE_TURN_PRIORITY / ASTRA_VOICE_TURN_TRACE (Wren, 21 Oct 2026)
+import time as _time
+import traceback as _traceback
 
 from flask import Blueprint, jsonify, request
 
 import discord_voice_state as state
 import turn_journal as journal
 from discord_voice_text import cap_reply, cap_chars
+from log import get_logger
+
+log = get_logger("VOICE_TURN")
+
+
+def _switch(name):
+    """Wren switches default off: unset or 0 = exactly the old behaviour."""
+    return _os.environ.get(name, '0').strip().lower() in ('1', 'on', 'true', 'yes')
+
+
+def _turn_lock_wait_s():
+    """ASTRA_VOICE_TURN_PRIORITY (Wren, 21 Oct 2026; Jasper approved 11:00). How long one voice line waits for
+    the cognitive lock. The bridge (astra_voice/runtime.py:request_turn) retries an explicit 'busy' for 15 s; one
+    wait of 15.5 s covers that whole window in a single request, so the bridge sees at most one 'busy' and stops
+    at its own deadline. ASTRA_VOICE_TURN_LOCK_WAIT_S overrides (0.2 .. 30 s)."""
+    try:
+        value = float(_os.environ.get('ASTRA_VOICE_TURN_LOCK_WAIT_S', '15.5'))
+    except ValueError:
+        value = 15.5
+    if not math.isfinite(value):
+        value = 15.5
+    return max(0.2, min(30.0, value))
 
 
 def _local_request():
@@ -148,10 +173,30 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                     receipts.pop(key, None)
                     return jsonify(status="busy"), 202
                 receipts.pop(old_key)
-        if not cognitive_lock.acquire(timeout=0.2):
+        # ASTRA_VOICE_TURN_PRIORITY: a voice line counts as a waiting human (chat_priority, as /chat does), so a
+        # solo or paint turn yields at its next check, and the line waits long enough to get in. Off: 0.2 s, as before.
+        _prio = _switch('ASTRA_VOICE_TURN_PRIORITY')
+        _prio_counted = False
+        _wait = 0.2
+        _asked = _time.monotonic()
+        if _prio:
+            import chat_priority as _chat_prio  # noqa: PLC0415
+            _prio_counted = _chat_prio.arrive()
+            _wait = _turn_lock_wait_s()
+        try:
+            _got = cognitive_lock.acquire(timeout=_wait)
+        finally:
+            if _prio:
+                _chat_prio.admitted(_prio_counted)
+        if not _got:
             with receipts_lock:
                 receipts.pop(key, None)
+            if _prio:
+                log.warning(f"[VOICE_TURN] line {turn_id} unanswered: busy -- the cognitive lock was still held after "
+                            f"{_time.monotonic() - _asked:.1f}s (another turn or activity had it); the bridge may retry")
             return jsonify(status="busy"), 202
+        if _prio and _time.monotonic() - _asked >= 1.0:
+            log.info(f"[VOICE_TURN] line {turn_id} waited {_time.monotonic() - _asked:.1f}s for the cognitive lock")
         result = {"status": "failed", "reply": "", "spoken_reply": "", "turn_id": turn_id}
         capture = None
         brain = None
@@ -238,11 +283,19 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
             # The bridge gets no private exception text and never retries an unknown thought.
             result["error"] = type(exc).__name__
             result.update(status='failed', reply='', spoken_reply='')
+            if _switch('ASTRA_VOICE_TURN_TRACE'):
+                # ASTRA_VOICE_TURN_TRACE (Wren, 21 Oct 2026): the full traceback goes to her own log; the bridge
+                # still gets only the type name, so the reply shape is unchanged. Off: nothing logged, as before.
+                log.error(f"[VOICE_TURN] line {turn_id} failed while thinking ({type(exc).__name__}); "
+                          f"nothing was spoken\n{_traceback.format_exc()}")
             if capture and capture.get('journal_id'):
                 try:
                     journal.approve_voice(capture, composed_response='', spoken_text='', status='failed',
                         authenticated=lambda: authenticated_context(token,session,context))
                 except Exception:
+                    if _switch('ASTRA_VOICE_TURN_TRACE'):
+                        log.warning(f"[VOICE_TURN] line {turn_id}: the failed turn could not be closed in the journal "
+                                    f"(it stays pending and unplayed)\n{_traceback.format_exc()}")
                     pass  # A durable pending row stays unplayed and cannot start another thought.
         finally:
             if (brain is not None and capture and capture.get('journal_id')
@@ -251,6 +304,13 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
             cognitive_lock.release()
             with receipts_lock:
                 receipts[key] = (fingerprint, result)
+            if _prio and result.get('status') not in ('answered', 'already_delivered', 'processing'):
+                log.warning(f"[VOICE_TURN] line {turn_id} unanswered: {result.get('status')}"
+                            + (f" ({result['error']})" if result.get('error') else '')
+                            + (' -- the call ended or changed room while I was thinking'
+                               if result.get('status') == 'expired' else ''))
+            elif _prio and result.get('status') == 'answered' and not result.get('spoken_reply'):
+                log.info(f"[VOICE_TURN] line {turn_id} answered but nothing to speak (empty, or not a reply of mine)")
         return jsonify(result)
 
     @blueprint.post("/api/discord/voice/delivery")

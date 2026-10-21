@@ -531,6 +531,11 @@ class LLMClient:
         # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
         # prompt types here. ASTRA_LLM_LOCAL_ONLY=1 skips the remote endpoint entirely
         # when the local model is enabled (user does not need LM Studio open).
+        try:  # ASTRA_PAINT_SEE_CANVAS (Wren, 20 Oct 2026): a sitting round may carry the newest canvas
+            import paint_sight as _psight  # noqa: PLC0415
+            messages = _psight.attach_to_query(messages, _pest, max_tokens or 0, ptype=_ptype)
+        except Exception as _pse:  # noqa: BLE001
+            log.debug(f"[PAINT_SIGHT] canvas image skipped: {_pse}")
         _local_only = local_only()
         try:
             import local_architect as _la
@@ -1015,6 +1020,11 @@ class LLMClient:
         messages, _role_changes = _roles.alternate_roles(messages)
         if _role_changes:
             log.info(f"[LLM] role alternation: {_role_changes} change(s) before the tools call ({_sent} -> {len(messages)} messages).")
+        try:  # ASTRA_PAINT_SEE_CANVAS (Wren, 20 Oct 2026): the newest canvas rides on the newest paint result
+            import paint_sight as _psight  # noqa: PLC0415
+            messages = _psight.attach_to_tools(messages, _pest + _schema_cost, want)
+        except Exception as _pse:  # noqa: BLE001
+            log.debug(f"[PAINT_SIGHT] canvas image skipped: {_pse}")
         try:
             import chat_priority as _cp_t  # noqa: PLC0415 -- ASTRA_DREAM_YIELD
             _tkw = dict(model=_model_for(_prompt_type(_sys)), messages=messages, tools=tools or [],

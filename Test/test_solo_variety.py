@@ -14,7 +14,8 @@ import solo_variety as sv
 import turn_journal
 import waking_mind
 
-SW = ('ASTRA_SOLO_FRESH_INPUTS', 'ASTRA_SOLO_THEME_FACTS', 'ASTRA_SOLO_TEMP')
+SW = ('ASTRA_SOLO_FRESH_INPUTS', 'ASTRA_SOLO_THEME_FACTS', 'ASTRA_SOLO_TEMP',
+      'ASTRA_ASK_COUNT_OPEN_ONLY')   # 20261020-2000: the open-only count has its own test (test_temp_autosave_tests.py)
 TITLES = ['Testing Subtle Green\u2192Blue Gradient Thresholds', 'Testing Subtle Green\u2192Blue Gradient Thresholds',
           'Rhythm Test: Midpoint Alignment Verification', 'Hypothetical Rhythm Test: Green \u2192 Blue Cycle',
           'Iterative Colour Loop Experiment: Proximity and Feedback', 'Fibonacci Spiral Rhythm Test',

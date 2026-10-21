@@ -165,7 +165,9 @@ class MemoryAgentTests(unittest.TestCase):
         class Model:
             def query_tools(self,*args,**kwargs):return 'Is this philosophical?',[]
             def query(self,prompt,**kwargs):
-                self.evidence=json.loads(kwargs['system'].split('\nEvidence: ',1)[1])
+                # 20261020-2000: directives now follow the Evidence line (body-state wording etc.); the evidence is
+                # still that one JSON line, so parse up to its end instead of to the end of the system text.
+                self.evidence=json.loads(kwargs['system'].split('\nEvidence: ',1)[1].split('\n',1)[0])
                 return 'Generated answer'
         model=Model()
         # 2026-09-16: the conversation evidence is the journal's recent dialogue (each exchange labelled by who spoke),

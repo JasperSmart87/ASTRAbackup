@@ -439,6 +439,18 @@ class Brain:
         import web_reactions as _wr  # noqa: PLC0415
         return _wr.fresh_line()
 
+    def _web_image_line(self) -> str:
+        """ASTRA_WEB_IMAGE_BUTTON (Wren, 21 Oct 2026): 'Jasper asked for an image, "...", and it was made: <path>',
+        once each, on my next turn that is not Discord and not a part of me asking. A fact; '' when off."""
+        if os.environ.get("ASTRA_WEB_IMAGE_BUTTON", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        if _dialogue.is_discord():
+            return ""
+        if str(getattr(self, "_speaker", "") or "") and self._speaker_is_system():
+            return ""
+        import wren_image_button as _wib  # noqa: PLC0415
+        return _wib.fresh_line()
+
     @staticmethod
     def _speaker_you_line(who: str) -> str:
         """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
@@ -1136,6 +1148,12 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _wl) if mood_line else _wl)
         except Exception as _wle:  # noqa: BLE001
             log.debug(f"[WEB_REACT] reaction line skipped: {_wle}")
+        try:   # ASTRA_WEB_IMAGE_BUTTON (Wren, 21 Oct 2026): images Jasper asked for from my chat page, once each
+            _wil = self._web_image_line()
+            if _wil:
+                mood_line = ((mood_line + "\n" + _wil) if mood_line else _wil)
+        except Exception as _wie:  # noqa: BLE001
+            log.debug(f"[IMAGE_BUTTON] image line skipped: {_wie}")
         try:
             _co = str(getattr(self, "_cut_off", "") or "")
             if _co:

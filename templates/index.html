@@ -450,6 +450,7 @@
         @keyframes whisper-fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
     </style>
     <script src="/static/js/astra_web_reactions.js"></script><!-- ASTRA_WEB_REACTIONS: inert unless messages carry ids -->
+    <script src="/static/js/astra_image_button.js"></script><!-- ASTRA_WEB_IMAGE_BUTTON: inert unless the switch is on -->
 </head>
 <body>
 
@@ -1089,6 +1090,9 @@
                 }
                 if(event.type==='reaction'&&window.AstraWebReact){   // ASTRA_WEB_REACTIONS
                     try{ window.AstraWebReact.update(event.data.message_id, event.data.reactions); }catch(e){}
+                }
+                if(event.type==='image_request'&&window.AstraImageButton){   // ASTRA_WEB_IMAGE_BUTTON
+                    try{ window.AstraImageButton.update(event.data); }catch(e){}
                 }
                 if(event.type==='shutdown'){
                     const st=(event.data&&event.data.stage)||'';

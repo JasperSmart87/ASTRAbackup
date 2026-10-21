@@ -331,6 +331,14 @@ _WEB_REACTIONS = os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() in (
 if _WEB_REACTIONS:
     import web_reactions as _web_reactions
     app.register_blueprint(_web_reactions.blueprint(CONFIG.web.port))
+# ASTRA_WEB_IMAGE_BUTTON (Wren, 21 Oct 2026; default 0 = exactly the old app: module not imported, no route):
+# Jasper's image button in my browser chat (wren_image_button.py). The push hook is set after push_event.
+_WEB_IMAGE_BUTTON = os.environ.get("ASTRA_WEB_IMAGE_BUTTON", "0").strip().lower() in ("1", "on", "yes", "true")
+if _WEB_IMAGE_BUTTON:
+    import wren_image_button as _wren_image_button
+    app.register_blueprint(_wren_image_button.blueprint(
+        CONFIG.web.port,
+        lambda: getattr(getattr(brain, "artificer", None), "_comfy_tool", None)))
 # A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
 # cached the template and every edit to my dashboard needed a full restart of
 # me to appear -- a wake and a sleep in my ledger, a lost working context, and
@@ -1022,6 +1030,8 @@ def push_event(event_type: str, data: dict) -> None:
 
 if _WEB_REACTIONS:
     _web_reactions.set_push(push_event)   # her reactions and his reach every open page over /stream
+if _WEB_IMAGE_BUTTON:
+    _wren_image_button.set_push(push_event)   # image-button status reaches every open page over /stream
 
 
 # Longest utterance the vessel bus will carry. A `say` op is stored, pushed over

@@ -173,8 +173,12 @@ def _swaps_last_hour() -> int:
     return len(_swaps)
 
 
-def gate(bridge: Any) -> Tuple[str, str]:
-    """('ok', '') | ('refuse', fact) | ('fallback', why) - fallback = no swap possible, use the old policy."""
+def gate(bridge: Any, jasper_request: bool = False) -> Tuple[str, str]:
+    """('ok', '') | ('refuse', fact) | ('fallback', why) - fallback = no swap possible, use the old policy.
+
+    jasper_request=True (ASTRA_WEB_IMAGE_BUTTON, Jasper asked from my chat page): skips ONLY the quiet window
+    and the hourly cap, and waits up to ASTRA_IMAGE_BUTTON_TURN_WAIT_S (60) for an in-flight turn instead of
+    refusing at once. The voice-call, shutdown, ComfyUI and hold checks are the same."""
     try:
         ms = _ms()
         if not ms.booted():
@@ -188,18 +192,28 @@ def gate(bridge: Any) -> Tuple[str, str]:
         return "refuse", "I am shutting down, so I am not making an image."
     if _voice_busy():
         return "refuse", "I am in a Discord voice call, so making an image waits until the call ends."
-    quiet = _f("ASTRA_COMFY_SWAP_QUIET_S", 120)
-    ago = time.time() - _last_human()
-    if ago < quiet:
-        return "refuse", f"Someone spoke with me {ago:.0f}s ago; making an image waits for {quiet:.0f}s of quiet."
+    if not jasper_request:
+        quiet = _f("ASTRA_COMFY_SWAP_QUIET_S", 120)
+        ago = time.time() - _last_human()
+        if ago < quiet:
+            return "refuse", f"Someone spoke with me {ago:.0f}s ago; making an image waits for {quiet:.0f}s of quiet."
     if _human_active():
-        return "refuse", "A conversation turn is in flight, so making an image waits for it to finish."
+        if not jasper_request:
+            return "refuse", "A conversation turn is in flight, so making an image waits for it to finish."
+        wait_s = _f("ASTRA_IMAGE_BUTTON_TURN_WAIT_S", 60)
+        end = time.monotonic() + wait_s
+        while _human_active() and time.monotonic() < end:
+            time.sleep(0.5)
+        if _human_active():
+            return "refuse", f"A conversation turn was still in flight after {wait_s:.0f}s, so the image was not made."
+        if _voice_busy():
+            return "refuse", "I am in a Discord voice call, so making an image waits until the call ends."
     from wren_comfy_hookup import reachable
     if not reachable(bridge):
         return "refuse", "ComfyUI is not running, so I cannot make an image right now."
     cap = int(_f("ASTRA_COMFY_SWAP_MAX_PER_HOUR", 4))
     n = _swaps_last_hour()
-    if n >= cap:
+    if n >= cap and not jasper_request:
         return "refuse", f"I have made {n} images this hour, which is my cap of {cap}."
     return "ok", ""
 
@@ -242,8 +256,10 @@ def _restart_watchdog(ms) -> None:
     t.start()
 
 
-def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]]) -> Tuple[str, List[bytes]]:
-    """Run job() with her model paused. Returns job()'s (prompt_id, images) or ('COMFY ERROR: <fact>', [])."""
+def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]],
+                jasper_request: bool = False) -> Tuple[str, List[bytes]]:
+    """Run job() with her model paused. Returns job()'s (prompt_id, images) or ('COMFY ERROR: <fact>', []).
+    jasper_request: see gate(); his requests are not counted toward her hourly cap."""
     from wren_comfy_hookup import free_after, system_stats
     if not _swap_lock.acquire(blocking=False):
         return "COMFY ERROR: another image is already being made.", []
@@ -251,7 +267,7 @@ def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]]) -> Tupl
     ms = _ms()
     stopped = False
     try:
-        kind, why = gate(bridge)                       # re-check right before pausing
+        kind, why = gate(bridge, jasper_request)       # re-check right before pausing
         if kind != "ok":
             return f"COMFY ERROR: {why}", []
         t = time.monotonic()
@@ -277,7 +293,8 @@ def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]]) -> Tupl
             return "COMFY ERROR: my model watchdog was busy, so I did not pause my model.", []
         ms.stop("comfy swap: making an image")
         stopped = True
-        _swaps.append(time.monotonic())
+        if not jasper_request:
+            _swaps.append(time.monotonic())
         log.info(f"[COMFY_SWAP] model paused in {time.monotonic() - t:.1f}s")
         t = time.monotonic()
         try:

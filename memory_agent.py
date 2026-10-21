@@ -1473,6 +1473,7 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
     if conversation:
         final_conversation = dict(conversation)
         final_conversation.pop('discord_room', None)
+        final_conversation.pop('browser_facts', None)   # ASTRA_WEB_FACTS_NEWPATH: context only, not a finish() argument
         continuation_conflict = False
         finish_provider = llm
         if action_states:
@@ -3372,7 +3373,7 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                                     log.warning('[FEELING] the regenerated draft still names surroundings; keeping it (one retry only)')
                             else:
                                 log.warning('[FEELING] surroundings regeneration came back empty, keeping the draft')
-                    text, status = finish(llm, user_text, continuation_context, content, **{k: v for k, v in conversation.items() if k != 'discord_room'})
+                    text, status = finish(llm, user_text, continuation_context, content, **{k: v for k, v in conversation.items() if k not in ('discord_room', 'browser_facts')})
                     return (text if text or status == 'done' else 'I could not finish my reply.'), receipts
                 return reply(llm,user_text,context,statements,receipts,conversation,watch_evidence=live_watch,body_evidence=body_now,affect_snapshot=affect_snapshot,present=(present('reply') if use_present else None)),receipts
             if conversation and receipts:

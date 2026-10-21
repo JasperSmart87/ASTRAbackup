@@ -37,7 +37,7 @@ except Exception:  # noqa: BLE001
     import logging
     log = logging.getLogger("COMFY_SWAP")
 
-PAINTING_FACT = "I'm painting, back in a moment."
+IMAGE_FACT = "I'm making an image, back in a moment."
 
 _cond = threading.Condition()
 _paused = [False]
@@ -70,7 +70,7 @@ def wren_enter() -> None:
         if _paused[0]:
             hold = _f("ASTRA_COMFY_SWAP_HOLD_S", 900)
             t0 = time.monotonic()
-            log.info(f"[COMFY_SWAP] a model call waits: {PAINTING_FACT}")
+            log.info(f"[COMFY_SWAP] a model call waits: {IMAGE_FACT}")
             while _paused[0] and time.monotonic() - t0 < hold:
                 _cond.wait(1.0)
             if _paused[0]:
@@ -182,25 +182,25 @@ def gate(bridge: Any) -> Tuple[str, str]:
     except Exception as e:  # noqa: BLE001
         return "fallback", f"model_server unavailable ({e})"
     if _httpx is None:
-        return "refuse", "The model hold is unavailable (httpx missing), so I am not painting."
+        return "refuse", "The model hold is unavailable (httpx missing), so I am not making an image."
     a = _app()
     if a is not None and getattr(a, "_shutting_down", False):
-        return "refuse", "I am shutting down, so I am not painting."
+        return "refuse", "I am shutting down, so I am not making an image."
     if _voice_busy():
-        return "refuse", "I am in a Discord voice call, so painting waits until the call ends."
+        return "refuse", "I am in a Discord voice call, so making an image waits until the call ends."
     quiet = _f("ASTRA_COMFY_SWAP_QUIET_S", 120)
     ago = time.time() - _last_human()
     if ago < quiet:
-        return "refuse", f"Someone spoke with me {ago:.0f}s ago; painting waits for {quiet:.0f}s of quiet."
+        return "refuse", f"Someone spoke with me {ago:.0f}s ago; making an image waits for {quiet:.0f}s of quiet."
     if _human_active():
-        return "refuse", "A conversation turn is in flight, so painting waits for it to finish."
+        return "refuse", "A conversation turn is in flight, so making an image waits for it to finish."
     from wren_comfy_hookup import reachable
     if not reachable(bridge):
-        return "refuse", "ComfyUI is not running, so I cannot paint right now."
+        return "refuse", "ComfyUI is not running, so I cannot make an image right now."
     cap = int(_f("ASTRA_COMFY_SWAP_MAX_PER_HOUR", 4))
     n = _swaps_last_hour()
     if n >= cap:
-        return "refuse", f"I have painted {n} times this hour, which is my cap of {cap}."
+        return "refuse", f"I have made {n} images this hour, which is my cap of {cap}."
     return "ok", ""
 
 
@@ -246,7 +246,7 @@ def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]]) -> Tupl
     """Run job() with her model paused. Returns job()'s (prompt_id, images) or ('COMFY ERROR: <fact>', [])."""
     from wren_comfy_hookup import free_after, system_stats
     if not _swap_lock.acquire(blocking=False):
-        return "COMFY ERROR: another painting is already running.", []
+        return "COMFY ERROR: another image is already being made.", []
     t_all = time.monotonic()
     ms = _ms()
     stopped = False
@@ -268,14 +268,14 @@ def run_swapped(bridge: Any, job: Callable[[], Tuple[str, List[bytes]]]) -> Tupl
             log.info(f"[COMFY_SWAP] called off: {busy} model call(s) still running after {drain:.0f}s")
             return "COMFY ERROR: a model call was still running, so I did not pause my model.", []
         log.info(f"[COMFY_SWAP] hold on, drained in {time.monotonic() - t:.1f}s")
-        _push("painting", PAINTING_FACT)
+        _push("making_image", IMAGE_FACT)
         t = time.monotonic()
         if not _stop_watchdog(ms):
             _restart_watchdog(ms)
             _release()
             log.warning("[COMFY_SWAP] called off: the model watchdog did not stop within the join timeout")
             return "COMFY ERROR: my model watchdog was busy, so I did not pause my model.", []
-        ms.stop("comfy swap: painting")
+        ms.stop("comfy swap: making an image")
         stopped = True
         _swaps.append(time.monotonic())
         log.info(f"[COMFY_SWAP] model paused in {time.monotonic() - t:.1f}s")

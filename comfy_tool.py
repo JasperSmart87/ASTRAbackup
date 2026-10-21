@@ -138,7 +138,7 @@ class ComfyTool:
         """
         Main generation entry point. Returns a human-readable result string.
 
-        intent        — natural language: "a glowing forest at twilight, oil painting style"
+        intent        — natural language: "<what I want to see, and the style>"
         workflow_hint — "auto" (LLM picks) or a key from the manifest ("txt2img", "portrait"…)
         model         — checkpoint name override; falls back to config default
         extra_params  — additional {{PLACEHOLDER}} overrides for the workflow template
@@ -155,7 +155,7 @@ class ComfyTool:
         if swap:
             kind, why = _wcs.gate(self.bridge)
             if kind == "refuse":
-                return "NOT PAINTING: " + why
+                return "NO IMAGE: " + why
             if kind == "fallback":
                 log.info(f"[COMFY_SWAP] not swapping ({why}); VRAM policy applies")
                 swap = False

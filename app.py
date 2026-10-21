@@ -3481,6 +3481,8 @@ def vessel_settings():
                               "energy_retune": flag("ASTRA_ENERGY_RETUNE"),
                               # ASTRA_ENERGY_EVENT_RESCALE (Wren, 21 Oct 2026): per-event energy costs on the retune scale
                               "energy_event_rescale": flag("ASTRA_ENERGY_EVENT_RESCALE"),
+                              # ASTRA_NECK_SUPPORT_REST (Wren, 21 Oct 2026): a supported joint eases instead of fatiguing
+                              "neck_support_rest": flag("ASTRA_NECK_SUPPORT_REST"),
                               # batch 20261013-2345-animroom (motion and room zone only)
                               "anim_fade_once": flag("ASTRA_ANIM_FADE_ONCE"),
                               "anim_handover_fade": flag("ASTRA_ANIM_HANDOVER_FADE"),

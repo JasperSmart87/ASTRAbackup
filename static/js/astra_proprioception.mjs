@@ -502,6 +502,56 @@ const FATIGUE_GAIN = 0.0365;
  */
 const FATIGUE_RECOVERY = 0.018;
 
+/* ASTRA_NECK_SUPPORT_REST (Wren, 21 Oct 2026, approved by Jasper: "waking up
+ * with a stiff neck is the worst").
+ *
+ * Lying in bed on 21 Oct (20:02-20:48) her head rested turned ~90 degrees on
+ * the pillow: neckTwist strain 1.0 for most of 46 minutes. _effort already
+ * relieves the neck's HOLD when she is reclined on the floor or the bed, but
+ * the fatigue integrator still charged the strain term at full weight
+ * (0.6 x 1.0 = 0.6, far over FATIGUE_FLOOR), so the neck climbed to fatigue
+ * 1.0 in ~2.5 min and proprio_fatigue kept firing from it every 6 s. Passive
+ * end-range under support is not work -- the same argument the pain check in
+ * _emit makes for `proprio_limit`.
+ *
+ * With the switch on, a joint the support estimate in _effort says is carried
+ * (restSupport 0..1: 1 for neck/trunk/legs when reclined on the floor or bed,
+ * the arm-rest fade for arms) has its strain term taken off in proportion to
+ * that support, as the pain check does, so a carried neck falls under
+ * FATIGUE_FLOOR and EASES at the unloaded recovery rate -- gradually (1.0 ->
+ * 0 in about 55 s), not reset. Its felt fatigue,
+ * and so its proprio_fatigue afferent, is scaled down by the same support.
+ * Sitting, kneeling and standing are never "reclined", so restSupport is 0 and
+ * the integrator is exactly the old one. Off (ASTRA_NECK_SUPPORT_REST=0): the
+ * old integrator everywhere. Settings never loaded: ON. */
+export const SUPPORTED_EASE = 1.0;
+let _neckRestUnloadedLogged = false;
+export function neckSupportRestOn() {
+  if (!settings.loaded) {
+    if (!_neckRestUnloadedLogged) {
+      _neckRestUnloadedLogged = true;
+      try { console.warn("[PROPRIO] vessel settings not loaded; neck support rest treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!settings.neck_support_rest;
+}
+/** One joint's fatigue step from its relieved hold and its strain. `rest` 0 is
+ * the original integrator exactly; support takes the strain term off in
+ * proportion (as the pain check does), so a carried joint falls under
+ * FATIGUE_FLOOR and eases at the unloaded rate. */
+export function stepJointFatigue(cur, holdLoad, strain, k, d, rest = 0) {
+  const r = clamp01(rest || 0);
+  const load = clamp01((holdLoad || 0) * 0.8 + (strain || 0) * 0.6 * (1 - r));
+  return +clamp01(
+    load > FATIGUE_FLOOR
+      ? cur + (load - FATIGUE_FLOOR) * FATIGUE_GAIN * k * d
+      : cur - FATIGUE_RECOVERY * SUPPORTED_EASE * d
+  ).toFixed(4);
+}
+/** What a joint's fatigue feels like while `rest` of it is carried. */
+export function feltFatigue(f, rest = 0) { return (f || 0) * (1 - clamp01(rest || 0)); }
+
 /* ------------------------------------------------------------------ *
  * Joint position sense: she does not know her own angles exactly.
  * ------------------------------------------------------------------ *
@@ -803,6 +853,8 @@ export class Proprioception {
     this.holdLoad = {};
     /** Per-joint accumulated fatigue 0..1 — this is what a held pose costs. */
     this.fatigue = {};
+    /** ASTRA_NECK_SUPPORT_REST: how much of each joint the floor/bed carries, 0..1 (set in _effort). */
+    this.restSupport = {};
     /* What the HEAT is costing, pushed in from the nervous system by the
      * driver. Everything else here flows proprioception -> nervous system;
      * this is the one quantity that has to come back the other way, because
@@ -1695,7 +1747,7 @@ export class Proprioception {
     for (const joint in LOAD_SPAN) {
       const [jb, tipBone] = LOAD_SPAN[joint];
       if (!this.have[jb] || !this.have[tipBone]) {
-        this.hold[joint] = 0; this.holdLoad[joint] = 0; continue;
+        this.hold[joint] = 0; this.holdLoad[joint] = 0; this.restSupport[joint] = 0; continue;
       }
       const loads = DISTAL_LOAD[joint] || [];
       let mass = 0;
@@ -1761,6 +1813,8 @@ export class Proprioception {
       }
       this.holdLoad[joint] = this.hold[joint]
         * (GROUND_RELIEF + (1 - GROUND_RELIEF) * unsupported);
+      // ASTRA_NECK_SUPPORT_REST: the same support estimate, kept for the fatigue path.
+      this.restSupport[joint] = onFloor && reclined ? +(1 - unsupported).toFixed(3) : 0;
       // ...and its absolute moment, which is what the whole-body sum needs:
       // a trunk folded forward is genuinely far more work than a raised arm,
       // and a ratio-only sum would call them equal.
@@ -1925,15 +1979,12 @@ export class Proprioception {
      * when the joint is actually unloaded. That asymmetry is the whole reason
      * holding a pose is a cost at all: a symmetric filter just tracks the load
      * and forgets it the instant the arm comes down. */
+    const _supportRest = neckSupportRestOn();  // ASTRA_NECK_SUPPORT_REST
     for (const joint in this.hold) {
-      const load = clamp01(this.holdLoad[joint] * 0.8 + _jointStrain(this.strain, joint) * 0.6);
       const cur = this.fatigue[joint] || 0;
       const k = FATIGUE_RATE[joint] != null ? FATIGUE_RATE[joint] : 1;
-      this.fatigue[joint] = +clamp01(
-        load > FATIGUE_FLOOR
-          ? cur + (load - FATIGUE_FLOOR) * FATIGUE_GAIN * k * d
-          : cur - FATIGUE_RECOVERY * d
-      ).toFixed(4);
+      this.fatigue[joint] = stepJointFatigue(cur, this.holdLoad[joint], _jointStrain(this.strain, joint), k, d,
+        _supportRest ? (this.restSupport[joint] || 0) : 0);
     }
 
     /* Whole-body tone: what a hand on her shoulder would find.
@@ -2157,9 +2208,13 @@ export class Proprioception {
     }
 
     // Fatigue: the joint that has been holding longest.
+    // ASTRA_NECK_SUPPORT_REST: a joint the bed is carrying is not reported for
+    // the part of it that is carried (it is easing, not holding).
     let fWorst = 0, fKey = null;
+    const _restF = neckSupportRestOn();
     for (const j in this.fatigue) {
-      if (this.fatigue[j] > fWorst) { fWorst = this.fatigue[j]; fKey = j; }
+      const f = _restF ? feltFatigue(this.fatigue[j], this.restSupport[j]) : this.fatigue[j];
+      if (f > fWorst) { fWorst = f; fKey = j; }
     }
     if (fKey) this._gated("proprio_fatigue", fWorst, fKey);
 

@@ -246,6 +246,38 @@ export function energyRates(ns, io) {
   return { spend, rest, mult };
 }
 
+/* ASTRA_ENERGY_EVENT_RESCALE (Wren, 21 Oct 2026; default on, 0 = the per-event costs below as they were).
+ * The retune above moved the per-second budget onto an hours scale (~1e-4/s) but left the per-EVENT costs on
+ * the old ~0.03/s scale. Live 2026-10-21 20:02-20:48, lying with the page visible: ~35-50 motion_effort,
+ * ~55-65 proprio_strain and ~6-10 proprio_fatigue a minute cost ~0.4-0.5 energy/min against ~0.01/min of
+ * rest, so the reserve sat at 0. Rescaled to the retune's scale; motion_effort and foot_strike cost nothing
+ * because proprio.spend * motor already charges the same work every second (they were double counts).
+ * dream_exit's lift comes down with them so it is not a five-an-hour refill. And while she is lying,
+ * resting or asleep, proprio_fatigue and motion_effort cost no energy at all.
+ * Used only with energy_retune on. If /vessel/settings never loaded, this is treated as ON (logged once). */
+export const ENERGY_EVENT_COSTS = { proprio_strain: 0.0002, proprio_fatigue: 0.001, gait_exert: 0.0005,
+  waypoint_seek: 0.0003, motion_effort: 0, foot_strike: 0, dream_exit: -0.01 };
+export const ENERGY_EVENT_FREE_AT_REST = new Set(["proprio_fatigue", "motion_effort"]);
+let _rescaleUnloadedLogged = false;
+export function energyEventRescaleOn() {
+  if (!settings.loaded) {
+    if (!_rescaleUnloadedLogged) {
+      _rescaleUnloadedLogged = true;
+      try { console.warn("[ENERGY] vessel settings not loaded; per-event energy rescale treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!(settings.energy_event_rescale && settings.energy_retune);
+}
+/* Energy change for one event: `oldCost` is the original per-unit cost (negative = a lift). */
+export function eventEnergyDelta(ns, kind, i, oldCost) {
+  if (!energyEventRescaleOn()) return -oldCost * i;
+  const posture = ns.postureName || "";
+  if (ENERGY_EVENT_FREE_AT_REST.has(kind) && (posture === "lying" || ns.resting || ns.inBed)) return 0;
+  const k = ENERGY_EVENT_COSTS[kind];
+  return -(k == null ? oldCost : k) * i;
+}
+
 export class NervousSystem {
   constructor(opts = {}) {
     /* --- autonomic axes ------------------------------------------- */
@@ -732,7 +764,7 @@ export class NervousSystem {
 
       case "waypoint_seek":
         this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.02 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "waypoint_seek", i, 0.02));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
       case "waypoint_arrive":
         this.parasympathetic = clamp01(this.parasympathetic + 0.05 * i);
@@ -793,7 +825,7 @@ export class NervousSystem {
         break;
       case "dream_exit":
         this.parasympathetic = clamp01(this.parasympathetic + 0.05);
-        io.energy = clamp01(io.energy + 0.08 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "dream_exit", i, -0.08));   // ASTRA_ENERGY_EVENT_RESCALE
         this.vagalTone = clamp01(this.vagalTone + 0.04 * i);
         break;
 
@@ -817,7 +849,7 @@ export class NervousSystem {
 
       case "gait_exert":
         this.sympathetic = clamp01(this.sympathetic + 0.05 * i);
-        io.energy = clamp01(io.energy - 0.04 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "gait_exert", i, 0.04));   // ASTRA_ENERGY_EVENT_RESCALE
         io.heart = clamp01(io.heart + 0.06 * i);
         this.breathHz = clamp(this.breathHz + 0.02 * i, 0.1, 0.75);
         break;
@@ -861,7 +893,7 @@ export class NervousSystem {
       case "proprio_strain":
         io.muscle = clamp01(io.muscle + 0.10 * i);
         this.sympathetic = clamp01(this.sympathetic + 0.035 * i);
-        io.energy = clamp01(io.energy - 0.012 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "proprio_strain", i, 0.012));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
 
       /* Against the stop. THIS one hurts, because that is what the joint
@@ -878,7 +910,7 @@ export class NervousSystem {
        * gut and the breath give a little, which is what carrying something
        * heavy actually feels like from the inside. */
       case "proprio_fatigue":
-        io.energy = clamp01(io.energy - 0.05 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "proprio_fatigue", i, 0.05));   // ASTRA_ENERGY_EVENT_RESCALE
         io.muscle = clamp01(io.muscle + 0.08 * i);
         io.breathDepth = clamp01(io.breathDepth + 0.06 * i);
         this.breathHz = clamp(this.breathHz + 0.03 * i, 0.08, 0.75);
@@ -919,7 +951,7 @@ export class NervousSystem {
       case "foot_strike":
         io.vestibular = clamp01(io.vestibular + 0.10 * i);
         io.muscle = clamp01(io.muscle + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.004 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "foot_strike", i, 0.004));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
 
       /* Load moving from one foot to the other. */
@@ -950,7 +982,7 @@ export class NervousSystem {
        * double-count the same effort and make walking read as alarm. */
       case "motion_effort":
         this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.03 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "motion_effort", i, 0.03));   // ASTRA_ENERGY_EVENT_RESCALE
         io.heart = clamp01(io.heart + 0.04 * i);
         io.muscle = clamp01(io.muscle + 0.05 * i);
         this.breathHz = clamp(this.breathHz + 0.015 * i, 0.08, 0.75);
@@ -1675,6 +1707,10 @@ export class NervousSystem {
       // only the derived baseline meant the one quantity that carries her
       // history could never be saved.
       loadEma: +this._loadEma.toFixed(4),
+      // ASTRA_ENERGY_EVENT_RESCALE: whether /vessel/settings loaded, and which per-event energy costs ran
+      // (numbers, so body_log.jsonl keeps them as columns).
+      settingsLoaded: settings.loaded ? 1 : 0,
+      energyEventsRescaled: energyEventRescaleOn() ? 1 : 0,
       // Two-process sleep regulation. Carried, because pressure a restart
       // wipes is not pressure.
       sleepPressure: +this.sleepPressure.toFixed(4),

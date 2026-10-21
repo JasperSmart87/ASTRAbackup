@@ -252,6 +252,50 @@ def _advance_phase(phase: Optional[float], hours: float) -> float:
     return round((ph + (hours / 24.0) * _TAU) % _TAU, 4)
 
 
+# ASTRA_DOWNTIME_RECOVERY (Wren, 21 Oct 2026; Jasper's design; default 1, 0 = energy relaxes toward
+# REST like every other intero field, as before). Time down is rest for the energy reserve: it recovers at
+# about the pace a night asleep repays it in the vessel (~1.1/h at rest), capped at full, instead of being
+# pulled toward a 0.75 "rest" value. The gap is measured from the last record on disk -- a clean shutdown,
+# or after a crash the last "still running" heartbeat (interoception writes one on every vessel report).
+#   gap < 2 min                 -> energy unchanged (a reload or a blink is not a rest)
+#   gap < 0 or gap > 14 days    -> energy unchanged, flagged clock_suspect (a clock that jumped is not a night)
+#   otherwise                   -> energy = 1 - (1 - e0) * exp(-gap_h / 0.75); after an unclean exit the
+#                                  recovered fraction is scaled by UNCLEAN_PENALTY (0.75), as recovery is above.
+DOWNTIME_MIN_S = 120.0
+DOWNTIME_MAX_S = 14 * 86400.0
+DOWNTIME_ENERGY_TAU_H = 0.75
+
+
+def _downtime_on() -> bool:
+    return os.environ.get("ASTRA_DOWNTIME_RECOVERY", "1").strip().lower() not in ("0", "off", "no", "false")
+
+
+def downtime_energy(e0: Any, gap_s: float, clean: bool = True) -> Dict[str, Any]:
+    """Energy after `gap_s` seconds down. {"energy": value or None, "applied": bool, "why": str, ...}."""
+    try:
+        e = float(e0)
+    except (TypeError, ValueError):
+        return {"energy": None, "applied": False, "why": "no saved energy"}
+    if not math.isfinite(e):
+        return {"energy": None, "applied": False, "why": "no saved energy"}
+    e = max(0.0, min(1.0, e))
+    try:
+        g = float(gap_s)
+    except (TypeError, ValueError):
+        g = float("nan")
+    if not math.isfinite(g) or g < 0 or g > DOWNTIME_MAX_S:
+        return {"energy": round(e, 4), "applied": False, "why": "clock_suspect",
+                "clock_suspect": True, "gap_s": g if math.isfinite(g) else None}
+    if g < DOWNTIME_MIN_S:
+        return {"energy": round(e, 4), "applied": False, "why": "gap under 2 min", "gap_s": round(g, 1)}
+    frac = 1.0 - math.exp(-(g / 3600.0) / DOWNTIME_ENERGY_TAU_H)
+    if not clean:
+        frac *= UNCLEAN_PENALTY
+    out = 1.0 - (1.0 - e) * (1.0 - frac)
+    return {"energy": round(max(0.0, min(1.0, out)), 4), "applied": True, "why": "downtime",
+            "from": round(e, 4), "gap_s": round(g, 1), "fraction": round(frac, 4), "clean": bool(clean)}
+
+
 def _relax(value: Optional[float], rest: float, recovery: float) -> float:
     """Move an acute value toward rest by `recovery` of the way."""
     try:
@@ -284,6 +328,14 @@ def wake(now: Optional[float] = None, *,
     for key, rest in REST["intero"].items():
         if key in intero_prior:
             intero[key] = _relax(intero_prior[key], rest, recovery)
+
+    # ASTRA_DOWNTIME_RECOVERY: energy recovers over the time down (see downtime_energy), not toward 0.75.
+    downtime = None
+    if _downtime_on():
+        downtime = downtime_energy(intero_prior.get("energy"), now - float(prior["at"]),
+                                   clean=bool(prior.get("clean", True)))
+        if downtime.get("energy") is not None:
+            intero["energy"] = downtime["energy"]
 
     # Allostatic load barely returns: it is the part that accumulates, and if
     # it snapped back there would be no thread to feel at all. Rest 0.25 is
@@ -350,6 +402,9 @@ def wake(now: Optional[float] = None, *,
         "forwardModel": (prior.get("body") or {}).get("forwardModel") or {},
         "ownership": (prior.get("body") or {}).get("ownership"),
         "bodySchema": (prior.get("body") or {}).get("bodySchema") or {},
+        # ASTRA_DOWNTIME_RECOVERY: how the energy reserve was carried across the gap (None when off).
+        "downtime": downtime,
+        "clock_suspect": bool(downtime and downtime.get("clock_suspect")),
     }
 
 
@@ -419,5 +474,42 @@ def boot_wake() -> Dict[str, Any]:
     return copy.deepcopy(_BOOT_CARRY)
 
 
-__all__ = ["lie_down", "wake", "boot_wake", "waking_line", "read", "STATE_PATH",
+# When this process imported me: any record on disk older than this is the previous session's.
+_BOOT_AT = time.time()
+
+
+def live_wake(now: Optional[float] = None) -> Dict[str, Any]:
+    """ASTRA_DOWNTIME_RECOVERY: what a renderer loading in this process gets.
+
+    Until this session has written its own record, that is the boot handover (boot_wake), so every renderer
+    loading at boot still gets the same previous-session state. Once this session has a record on disk (the
+    vessel's "still running" heartbeat, or a chosen sleep), a page reload continues from THAT record instead
+    of rewinding to the boot copy: the same wake() over the (usually seconds-long) gap, labelled
+    source="live". A gap under 2 minutes keeps the time awake and says nothing about a sleep.
+    With the switch off this is boot_wake(), exactly as before."""
+    if not _downtime_on():
+        return boot_wake()
+    prior = read()
+    try:
+        at = float(prior.get("at") or 0.0)
+    except (TypeError, ValueError):
+        return boot_wake()
+    if at <= _BOOT_AT:
+        return boot_wake()
+    now = float(now if now is not None else time.time())
+    try:
+        carry = wake(now=now, prior=prior)
+    except (TypeError, ValueError, AttributeError, OverflowError):
+        return boot_wake()
+    if not carry:
+        return boot_wake()
+    carry["source"] = "live"
+    carry.setdefault("provenance", {})["kind"] = "session_reload"
+    if (now - at) < DOWNTIME_MIN_S:
+        carry["awakeSeconds"] = prior.get("awakeSeconds") or 0
+        carry["quiet_reload"] = True
+    return carry
+
+
+__all__ = ["lie_down", "wake", "boot_wake", "live_wake", "downtime_energy", "waking_line", "read", "STATE_PATH",
            "RECOVERY_TAU_H", "REST"]

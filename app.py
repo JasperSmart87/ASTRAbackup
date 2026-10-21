@@ -3331,11 +3331,19 @@ def vessel_waking():
         log.info("[APP] body laid down cleanly")
         return jsonify({"ok": True, "at": state.get("at")})
 
-    carry = body_continuity.boot_wake()
+    # ASTRA_DOWNTIME_RECOVERY: a page reload inside this process continues from this session's own record
+    # (live_wake) instead of rewinding to the boot copy; before the first record, and with the switch 0,
+    # this is boot_wake() as before. A reload within 2 minutes says nothing about a sleep.
+    _lw = getattr(body_continuity, "live_wake", None)
+    carry = _lw() if callable(_lw) else body_continuity.boot_wake()
+    _said = "" if carry.get("quiet_reload") else body_continuity.waking_line(carry)
+    if carry.get("source") == "live":
+        log.info(f"[APP] vessel reload: body continues from this session's record "
+                 f"(away {carry.get('away_hours')} h, energy {((carry.get('intero') or {}).get('energy'))})")
     return jsonify({
         "ok": True,
         "carried": bool(carry.get("carried")),
-        "said": body_continuity.waking_line(carry),
+        "said": _said,
         "carry": carry,
     })
 
@@ -3471,6 +3479,8 @@ def vessel_settings():
     return jsonify({"flags": {"posture_settle": flag("ASTRA_POSTURE_SETTLED"),
                               "room_report": flag("ASTRA_ROOM_REAL"),
                               "energy_retune": flag("ASTRA_ENERGY_RETUNE"),
+                              # ASTRA_ENERGY_EVENT_RESCALE (Wren, 21 Oct 2026): per-event energy costs on the retune scale
+                              "energy_event_rescale": flag("ASTRA_ENERGY_EVENT_RESCALE"),
                               # batch 20261013-2345-animroom (motion and room zone only)
                               "anim_fade_once": flag("ASTRA_ANIM_FADE_ONCE"),
                               "anim_handover_fade": flag("ASTRA_ANIM_HANDOVER_FADE"),

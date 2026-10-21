@@ -26,6 +26,7 @@
  * Batch 20261014-0920-bodyextras (astra_body_extras.mjs; physics, springs, layers untouched):
  *   look_before_walk    ASTRA_LOOK_BEFORE_WALK    eyes and head go to a new walk target first
  *   touch_glow          ASTRA_TOUCH_GLOW          the touched spot glows for about 0.7 s
+ *   energy_event_rescale ASTRA_ENERGY_EVENT_RESCALE per-event energy costs on the retune scale; none for fatigue/effort at rest
  *   energy_blink        ASTRA_ENERGY_BLINK        energy sets her blink rate and her ring's size and brightness
  *   sun_patches         ASTRA_SUN_PATCHES         sunlight patches on the floor following her real sun
  *   activity_label      ASTRA_ACTIVITY_LABEL      a small label with what she is doing now
@@ -58,13 +59,14 @@ export const FLAG_NAMES = ["posture_settle", "room_report", "energy_retune",
   "room_zone_fix", "report_timer",
   "look_before_walk", "touch_glow", "energy_blink", "sun_patches", "activity_label",
   "clip_smooth", "skirt_drape", "underskirt_visible", "hand_clear", "skirt_hands", "sleeve_follow", "cloth_lining", "cuff_deform",
-  "room_route_unstick", "bed_dblclick"];
+  "room_route_unstick", "bed_dblclick", "energy_event_rescale"];
 export const settings = { posture_settle: false, room_report: false, energy_retune: false,
   anim_fade_once: false, anim_handover_fade: false, anim_clip_speed: false, anim_clip_trim: false,
   pixel_cap: false, glb_crossfade: false, room_zone_fix: false, report_timer: false,
   look_before_walk: false, touch_glow: false, energy_blink: false, sun_patches: false, activity_label: false,
   clip_smooth: false, skirt_drape: false, underskirt_visible: false, hand_clear: false, skirt_hands: false, sleeve_follow: false, cloth_lining: false, cuff_deform: false,
   room_route_unstick: false,
+  energy_event_rescale: false,  // ASTRA_ENERGY_EVENT_RESCALE (read through energyEventRescaleOn: ON when settings never load)
   bed_dblclick: false,  // ASTRA_BED_DBLCLICK=1: double-click ON the bed = lie on it (batch 20261018-bed-dblclick)
   loaded: false };
 
@@ -78,6 +80,7 @@ export function loadSettings(fetchFn = (typeof fetch === "function" ? fetch : nu
       const flags = (j && j.flags) || {};
       for (const k of FLAG_NAMES) settings[k] = flags[k] === true;
       settings.loaded = true;
+      try { console.info(`[SETTINGS] vessel settings loaded: energy_retune=${settings.energy_retune} energy_event_rescale=${settings.energy_event_rescale}`); } catch (_) {}
       return settings;
     })
     .catch((e) => {

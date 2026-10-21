@@ -318,7 +318,7 @@ def test_brain_tool_and_line_are_switched():
     body = s[j:j + 1400]
     assert 'os.environ.get("ASTRA_WEB_REACTIONS", "0")' in body and "_dialogue.is_discord()" in body
     assert "_speaker_is_system()" in body and "fresh_line()" in body
-    assert s.count("self._web_reaction_line()") == 1
+    assert s.count("self._web_reaction_line()") == 2      # the older section + ASTRA_WEB_FACTS_NEWPATH (_web_facts_now)
 
 
 def test_brain_web_line_off(monkeypatch):

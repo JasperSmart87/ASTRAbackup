@@ -1197,6 +1197,10 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
     if _people_here:
         # ASTRA_PEOPLE_GRAPH_RECALL: its own evidence item, so the deep budget fallback can drop it
         context = {k: v for k, v in context.items() if k != 'people_here'}
+    _browser_facts = context.get('browser_chat_facts') if isinstance(context, dict) else None
+    if _browser_facts:
+        # ASTRA_WEB_FACTS_NEWPATH: my own item, not part of the speaker block (which a tight budget shortens)
+        context = {k: v for k, v in context.items() if k != 'browser_chat_facts'}
     evidence={'current_speaker':context,'recent_dialogue':_dialogue_view(owned_prompt(statements)),
               'tool_phase_ended': True,
               'action_states':action_states,
@@ -1236,6 +1240,8 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
         evidence['body_at_turn_start']=body_evidence
     if _people_here:
         evidence['people_here'] = _people_here
+    if _browser_facts:
+        evidence['browser_chat_facts'] = _browser_facts
     import voice_lean as _vlean
     _vturn = _vlean.current()
     if _vturn and _vturn.get('lean'):
@@ -2337,6 +2343,10 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
         if _pg_ctx.recall_on() and _pg_ctx.current():
             # ASTRA_PEOPLE_GRAPH_RECALL: beside the room / call roster, capped at 600 chars
             context['people_here'] = _pg_ctx.current()[:_pg_ctx.TOTAL_CHARS]
+        if conversation.get('browser_facts'):
+            # ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026): facts from my browser chat (his reactions, images he
+            # asked for), first person, nothing to answer. brain.py set it ('' when off); its own item in the reply.
+            context['browser_chat_facts'] = str(conversation['browser_facts'])[:1200]
     if wants_camera(user_text) and daily and not all_tools_forbidden and not remote and not (daily.get('autonomous') and daily.get('voice_choice')):
         try:
             observation = daily['execute']('observe_room', {'question':user_text})

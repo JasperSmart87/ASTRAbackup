@@ -452,6 +452,31 @@ class Brain:
         return _wib.fresh_line()
 
     @staticmethod
+    def _web_facts_newpath_on() -> bool:
+        """ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026; default 1 here, 0 = the old behaviour): my browser-chat
+        facts (his reactions, the images he asked for) also reach my ordinary conversation path, which returns
+        before the older section that carried them, and his reactions are filed into his people folder there."""
+        return os.environ.get("ASTRA_WEB_FACTS_NEWPATH", "1").strip().lower() in ("1", "on", "yes", "true")
+
+    def _web_facts_now(self) -> str:
+        """The same two lines the older section adds (and the same people-folder filing), consumed once each:
+        web_reactions keeps told.json and wren_image_button its pending list, so a later call returns ''."""
+        parts = []
+        try:
+            _wl = self._web_reaction_line()      # also runs people_folders.ingest_reactions, as there
+            if _wl:
+                parts.append(_wl)
+        except Exception as _wle:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] reaction line skipped: {_wle}")
+        try:
+            _wil = self._web_image_line()
+            if _wil:
+                parts.append(_wil)
+        except Exception as _wie:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] image line skipped: {_wie}")
+        return "\n".join(parts)
+
+    @staticmethod
     def _speaker_you_line(who: str) -> str:
         """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
         Live 2026-10-08 14:01 I said "Jasper's point ..." to Jasper; this synthesis path never carried the
@@ -850,6 +875,18 @@ class Brain:
                                        'at': time.time(), 'values': values}
             except Exception as error:  # noqa: BLE001
                 log.debug(f'[AFFECT] Conversation snapshot unavailable: {type(error).__name__}')
+        # ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026): my browser-chat facts for this turn, taken once. If this
+        # path does not answer (memory_reply None), the older section below gets the same text from the carry.
+        _web_facts = ""
+        if self._web_facts_newpath_on():
+            try:
+                _web_facts = self._web_facts_now()
+            except Exception as _wfe:  # noqa: BLE001
+                log.debug(f"[WEB_FACTS] skipped: {_wfe}")
+            if _web_facts:
+                log.info(f"[WEB_FACTS] {_web_facts.count(chr(10)) + 1} browser-chat fact line(s) in this turn: "
+                         f"{_web_facts[:160]}")
+        self._web_facts_carry = _web_facts
         try:
             memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
                 record_evidence=self._record_evidence_for_chat(locals().get('_body')) if not _voice_lean_now() else None,
@@ -859,6 +896,7 @@ class Brain:
                               'cancelled': cancelled,
                               'discord_room': (str(getattr(self, '_discord_room_context', '') or '')
                                                if _dialogue.is_discord() else ''),
+                              'browser_facts': _web_facts,   # ASTRA_WEB_FACTS_NEWPATH ('' = nothing added)
                               'on_status': lambda status: setattr(self, '_speech_completion', status)},
                 on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
                 on_present=lambda log: turn_journal.present(turn_id, log),
@@ -877,6 +915,7 @@ class Brain:
             # ASTRA_VOICE_NO_FAKE_ACTION (20 Oct 2026): this turn's receipts, so a live action no tool did is caught
             memory_reply = _vl_check.check_and_rewrite(self.llm, user_text, memory_reply, receipts=memory_receipts)
         if memory_reply is not None:
+            self._web_facts_carry = ""          # ASTRA_WEB_FACTS_NEWPATH: delivered on this path
             import turn_journal
             if cancelled and cancelled():
                 self._speech_completion = 'interrupted'
@@ -1142,6 +1181,13 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
+        try:   # ASTRA_WEB_FACTS_NEWPATH: taken before the conversation path, which did not answer -> said here
+            _carry = str(getattr(self, "_web_facts_carry", "") or "")
+            self._web_facts_carry = ""
+            if _carry:
+                mood_line = ((mood_line + "\n" + _carry) if mood_line else _carry)
+        except Exception as _wce:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] carry skipped: {_wce}")
         try:   # ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): his browser-chat reactions to my lines, once each, as facts
             _wl = self._web_reaction_line()
             if _wl:

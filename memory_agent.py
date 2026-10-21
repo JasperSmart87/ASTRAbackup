@@ -115,6 +115,17 @@ SCHEMA = [{'type':'function','function':{'name':action,'description':description
     ('read_watch_source','Read the selected Watch window and publisher page title. Use for source/title questions, not the current scene or spoken topic. Does not verify identities or claims.', [], []),
     ('use_other_tools','Delegate actions outside the listed tool groups, such as opening a file. For notebooks, games, painting, virtual objects, camera or rest, load their group with select_tools instead. Never for personal questions.', [], [])]]
 
+# ASTRA_PEOPLE_FOLDERS (Wren, 21 Oct 2026): reclassify_reaction -- say whether a negative reaction to my
+# message was about a THING or about ME (identity r:<id>, text thing|me), or, when Jasper or Wren is the
+# speaker, text=confirm. Offered only when the message is about reactions. Unset: SCHEMA is as before.
+if str(os.environ.get('ASTRA_PEOPLE_FOLDERS', '0')).strip().lower() in ('1', 'true', 'yes', 'on'):
+    SCHEMA.append({'type':'function','function':{'name':'reclassify_reaction',
+        'description':'Say what a negative reaction to my message was about: text=thing or text=me (held). '
+                      'text=confirm only when Jasper or Wren is speaking. identity is the r:<id> shown in their folder.',
+        'parameters':{'type':'object','properties':{'identity':{'type':'string','description':'Reaction id like r:1a2b3c4d'},
+                                                    'text':{'type':'string','enum':['thing','me','confirm']}},
+                      'required':['identity','text'],'additionalProperties':False}}})
+
 # ASTRA_PERSON_RENAME (2026-10-15, Wren; Jasper asked for it): rename_person lets me give
 # someone already in my people book a new main name, keeping the old one as another name
 # (people.rename_primary). Offered in conversation only, when the wording is about names;
@@ -527,6 +538,8 @@ def _conversation_memory_tools(user_text, live_watch=None):
         names.update({'search', 'read_memory', 'read_exchange', 'search_actions', 'shared_work'})
     if watch:
         names.update({'read_watch_history', 'read_watch_source'})
+    if _people_folders_on() and re.search(r'\breact(?:ion|ions|ed)?\b|r:[0-9a-f]{6}', lower):   # ASTRA_PEOPLE_FOLDERS
+        names.add('reclassify_reaction')
     if _person_rename_on() and _RENAME_WORDS.search(text):   # ASTRA_PERSON_RENAME
         names.add('rename_person')
     return [tool for tool in SCHEMA if tool.get('function', {}).get('name') in names]
@@ -925,6 +938,12 @@ def execute(args,user_text):
         if set(args)-{'action','person','quote','who','new_name','reason'}:raise ValueError('Unknown rename fields.')
         return people.rename_primary(str(args.get('who') or person),str(args.get('new_name') or ''),
                                      reason=str(args.get('reason') or ''),requested_by=person)
+    if action=='reclassify_reaction' and _people_folders_on():   # ASTRA_PEOPLE_FOLDERS
+        import people_folders as _pf
+        verdict=str(args.get('text','')).strip().lower()
+        if verdict=='confirm':
+            return _pf.confirm(args.get('identity',''),person)
+        return _pf.reclassify(args.get('identity',''),verdict,person if _pf._trusted(person) else 'Astra')
     if action not in ('save_person','correct_person'):raise ValueError('Unknown memory action.')
     quote=args.get('quote','')
     if not isinstance(quote,str) or len(quote.strip())<3 or quote not in user_text:
@@ -2147,6 +2166,28 @@ def _run_outer(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receip
 _PEOPLE_CUE = re.compile(r"\b(?:remember\w*|meet(?:s|ing)?|met|people|persons?|forget\w*|forgot\w*|recogni[sz]\w*)\b", re.I)
 
 
+def _people_folders_on():
+    return str(os.environ.get('ASTRA_PEOPLE_FOLDERS', '0')).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _named_other_person(user_text, speaker):
+    """The first person in my book named (as a whole word) in this message who is not the speaker, or ''."""
+    text = str(user_text or '')
+    try:
+        me = people.resolve(speaker) if speaker else ''
+        for key in people.known_names(kinds=['person', 'discord', 'agent']):
+            main = people.resolve(key)
+            if not main or main == me:
+                continue
+            for n in [key] + list(people.aliases_of(key)):
+                n = str(n or '').strip()
+                if len(n) >= 3 and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', text, re.I):
+                    return main
+    except Exception:  # noqa: BLE001
+        return ''
+    return ''
+
+
 def people_cue(user_text):
     return (os.environ.get('ASTRA_PEOPLE_SELFKNOWLEDGE', '1') != '0'
             and bool(_PEOPLE_CUE.search(str(user_text or ''))))
@@ -2329,6 +2370,17 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                 context['digest'] = _people_digest
         except Exception:  # noqa: BLE001
             _astra_silent_note('memory_agent._run', 1690)
+    if conversation and not (daily or {}).get('autonomous') and _people_folders_on():
+        # ASTRA_PEOPLE_FOLDERS: someone named in this message who is not the speaker -> that one folder, capped
+        try:
+            _about = _named_other_person(user_text, speaker)
+            if _about:
+                import people_folders as _pf
+                _ab = _pf.person_block(_about, about=True)
+                if _ab:
+                    context['about_person'] = _ab
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('memory_agent._run people_folders', 1)
     # RECENT DIALOGUE: a bounded, chronological view of the last completed turns
     # from the journal, her delivered replies included, with each turn's identity,
     # origin, delivery status and recorded actions. Built once here and frozen for

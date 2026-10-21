@@ -219,6 +219,14 @@ def _save(d: Dict[str, Any]) -> None:
                 os.unlink(tmp)
             except OSError:
                 pass
+    if os.environ.get("ASTRA_PEOPLE_FOLDERS", "0").strip().lower() in ("1", "on", "yes", "true"):
+        # ASTRA_PEOPLE_FOLDERS (Wren, 21 Oct 2026): keep C:\\Astra\\people\\<id>\\ in step with this book.
+        # After the write succeeded; never raises (people_folders.after_save logs and carries on).
+        try:
+            import people_folders as _pf  # noqa: PLC0415
+            _pf.after_save(d, STATE_PATH)
+        except Exception as _pfe:  # noqa: BLE001
+            _astra_note_catch("people._save folders", _pfe)
 
 
 # ASTRA_PERSON_RENAME (2026-10-15, Wren; Jasper asked for it): her own tool to change

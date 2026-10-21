@@ -54,7 +54,11 @@ def test_the_tool_is_registered_with_the_flags_and_not_without_them(registry, mo
     # no max_chars on the text: with schemas on it would cut a long message mid-sentence and send it
     assert t.schema == {"person": {"required": True, "max_chars": 60}, "text": {"required": True}}
     assert "at most 400 characters" in t.args["text"], "she is told the limit up front"
-    assert t.example.startswith('CALL: {"fn": "discord_message", "args": {"person": "Liam", "text": ')
+    if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1":   # Wren 21 Oct 2026: placeholders
+        assert t.example.startswith('CALL: {"fn": "discord_message", "args": {"person": "<their name>", "text": ')
+        assert "Liam" not in t.example and "Liam" not in t.args["person"]
+    else:
+        assert t.example.startswith('CALL: {"fn": "discord_message", "args": {"person": "Liam", "text": ')
     assert "Morgan" not in t.example and "Morgan" not in " ".join(t.args.values()), "no real person in what primes her"
     assert "private message" in t.what and "in my words" in t.what
     assert "discord_message(person, text) -- send one person a private message of my own, in my words" in reg.manual()

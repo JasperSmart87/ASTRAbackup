@@ -965,6 +965,23 @@ class Inbound:
         self._stop = True
 
 
+async def handle_reaction(payload, user) -> str:
+    """One raw reaction from the gateway -> discord_state.note_reaction. Never raises."""
+    try:
+        me = str(getattr(user, "id", "") or "")
+        member = getattr(payload, "member", None)
+        row = {"user_id": str(getattr(payload, "user_id", "") or ""),
+               "message_id": str(getattr(payload, "message_id", "") or ""),
+               "emoji": str(getattr(payload, "emoji", "") or ""),
+               "channel_id": str(getattr(payload, "channel_id", "") or ""),
+               "guild_id": str(getattr(payload, "guild_id", "") or ""),
+               "user_name": str(getattr(member, "display_name", "") or "") if member is not None else ""}
+        return await asyncio.to_thread(ds.note_reaction, row, me)
+    except Exception as e:  # noqa: BLE001
+        _log(f"could not note a reaction: {type(e).__name__}: {str(e)[:100]}")
+        return "error"
+
+
 async def handle_message(message, user, allow: List[str], inbound: Inbound) -> Optional[str]:
     """One message from the gateway: mirror it, then decide what it is to her.
     Returns what became of it (for the tests), or None when it is not hers to
@@ -1682,6 +1699,16 @@ def main(voice_factory=None) -> int:
         if await lifecycle.check():
             return
         await handle_message(message, client.user, allow, inbound)
+
+    if ds.reaction_percepts_on():
+        # ASTRA_DISCORD_REACTION_PERCEPTS (Wren, 21 Oct 2026): a reaction is a fact for her folder, never a
+        # turn: it goes to discord_state.note_reaction (her messages only, not her own, capped), not the inbox.
+        @client.event
+        async def on_raw_reaction_add(payload):
+            if await lifecycle.check():
+                return
+            await handle_reaction(payload, client.user)
+        _log("reaction listener on (ASTRA_DISCORD_REACTION_PERCEPTS): reactions to my messages are filed as facts, never turns")
 
     @client.event
     async def on_voice_state_update(member, before, after):

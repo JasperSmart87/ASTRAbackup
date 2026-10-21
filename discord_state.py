@@ -1117,6 +1117,80 @@ def react(msg_id: str, emoji: str, *, context=None) -> str:
     return f"Reacted {emoji} to {_person_label(r)}'s message (queued, {row['oid']})"
 
 
+# ------------------------------------------------- reactions to MY messages
+# ASTRA_DISCORD_REACTION_PERCEPTS (Wren, 21 Oct 2026; Jasper asked 12:55 BST). The bridge hands each
+# reaction here; only reactions on a message I sent, by someone who is not me, a real emoji, once per
+# (message, person, emoji), capped per hour, are kept in reactions_in.jsonl. Nothing here starts a turn or
+# enters my inbox: people_folders.py files them into that person's folder as facts.
+REACTION_SWITCH = "ASTRA_DISCORD_REACTION_PERCEPTS"
+
+
+def reaction_percepts_on() -> bool:
+    return os.environ.get(REACTION_SWITCH, "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _reaction_caps() -> Tuple[int, int]:
+    def _i(k, d):
+        try:
+            return max(0, int(os.environ.get(k, str(d)).strip()))
+        except ValueError:
+            return d
+    return _i("ASTRA_DISCORD_REACTION_PERCEPTS_PER_HOUR", 30), _i("ASTRA_DISCORD_REACTION_PERCEPTS_PER_PERSON_HOUR", 10)
+
+
+def note_reaction(row: Dict[str, Any], me_id: str = "") -> str:
+    """One reaction from the bridge. Returns what became of it: kept / off / mine / not_mine / bad_emoji /
+    duplicate / cap. Stdlib only; never raises for a bad row."""
+    if not reaction_percepts_on():
+        return "off"
+    try:
+        uid = str(row.get("user_id") or "").strip()
+        mid = str(row.get("message_id") or "").strip()
+        emoji = str(row.get("emoji") or "").strip()
+    except AttributeError:
+        return "bad_row"
+    if not uid or not mid or (me_id and uid == str(me_id)):
+        return "mine"
+    if not is_one_emoji(emoji):
+        return "bad_emoji"
+    with _LOCK:
+        mine = {}
+        latest: Dict[str, Dict[str, Any]] = {}
+        for r in outbox():
+            latest.setdefault(str(r.get("oid")), {}).update(r)
+        for r in latest.values():
+            if r.get("sent_id") and r.get("kind") in ("reply", "post", "dm"):
+                mine[str(r["sent_id"])] = r
+        mrow = mine.get(mid)
+        if mrow is None:
+            return "not_mine"
+        path = _p("reactions_in.jsonl")
+        try:
+            have = _read_jsonl(path)
+        except DiscordStateError:
+            have = []
+        key = _emoji_key(emoji)
+        if any(str(h.get("message_id")) == mid and str(h.get("user_id")) == uid
+               and _emoji_key(str(h.get("emoji") or "")) == key for h in have):
+            return "duplicate"
+        per_hour, per_person = _reaction_caps()
+        cut = time.time() - 3600.0
+        recent = [h for h in have if float(h.get("ts") or 0) >= cut]
+        if len(recent) >= per_hour or sum(1 for h in recent if str(h.get("user_id")) == uid) >= per_person:
+            return "cap"
+        out = {"rid": uuid.uuid4().hex[:12], "ts": round(time.time(), 3), "message_id": mid, "user_id": uid,
+               "user_name": " ".join(str(row.get("user_name") or "").split())[:40], "emoji": emoji[:64],
+               "channel_id": str(row.get("channel_id") or mrow.get("channel_id") or ""),
+               "guild_id": str(row.get("guild_id") or mrow.get("guild_id") or ""),
+               "my_oid": str(mrow.get("oid") or ""), "my_kind": str(mrow.get("kind") or ""),
+               "my_text": " ".join(str(mrow.get("text") or "").split())[:160]}
+        for k in ("dialogue_context", "dialogue_scope"):
+            if k in mrow:
+                out[k] = mrow[k]
+        _append_jsonl(path, out)
+    return "kept"
+
+
 # ------------------------------------------------- a person, privately
 # A private message is an act like the others (queued here, sent by the bridge,
 # marked sent or failed), but it lands in someone's own space, so it has the most

@@ -407,6 +407,20 @@ class Brain:
 
     # --------------------------------------------------------- who is here
     @staticmethod
+    def _person_folder_line(who: str) -> str:
+        """ASTRA_PEOPLE_FOLDERS (Wren, 21 Oct 2026): a capped block from THIS person's folder
+        (C:\\Astra\\people\\<id>), never the whole book. '' when the switch is 0 or nothing is filed."""
+        if os.environ.get("ASTRA_PEOPLE_FOLDERS", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        try:
+            import people_folders as _pf  # noqa: PLC0415
+            b = _pf.person_block(who)
+            return ("\n" + b) if b else ""
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[SPEAKER] person folder skipped: {_pe}")
+            return ""
+
+    @staticmethod
     def _speaker_you_line(who: str) -> str:
         """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
         Live 2026-10-08 14:01 I said "Jasper's point ..." to Jasper; this synthesis path never carried the
@@ -431,6 +445,7 @@ class Brain:
             line = 'Talking to me: ' + (_who or 'an unidentified Discord account') + ' (' + _how + ')'
             if _who:
                 line += self._speaker_you_line(_who)
+                line += self._person_folder_line(_who)   # ASTRA_PEOPLE_FOLDERS (room-scoped)
             # ASTRA_DISCORD_VOICE_FACT: who is in my voice room (set by app.py for this Discord turn only)
             _vf = str(getattr(self, "_discord_voice_fact", "") or "")
             if _vf:
@@ -465,6 +480,7 @@ class Brain:
                         line += "\n" + _dl
                 except Exception as _de:  # noqa: BLE001
                     log.debug(f"[SPEAKER] digest line skipped: {_de}")
+            line += self._person_folder_line(_who)   # ASTRA_PEOPLE_FOLDERS
             try:
                 import activities
                 shared = activities.context(_who)
@@ -2613,12 +2629,17 @@ class Brain:
             if _dsr.dm_on():
                 _add("discord_message",
                      lambda person="", text="": _dsr.message_act(person, text),
-                     {"person": "who it is for, by name, e.g. Liam",
+                     {"person": ("who it is for, by the name I know them by"
+                                 if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"
+                                 else "who it is for, by name, e.g. Liam"),
                       "text": "what I say to them, at most 400 characters"},
                      "send one person a private message of my own, in my words",
                      doing=True, retain=True,
-                     example='CALL: {"fn": "discord_message", "args": {"person": "Liam", '
-                             '"text": "I kept thinking about what you asked me."}}',
+                     example=(('CALL: {"fn": "discord_message", "args": {"person": "<their name>", '
+                               '"text": "<what I say to them>"}}')
+                              if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"   # Wren 21 Oct 2026
+                              else ('CALL: {"fn": "discord_message", "args": {"person": "Liam", '
+                                    '"text": "I kept thinking about what you asked me."}}')),
                      schema={"person": {"required": True, "max_chars": 60},
                              "text": {"required": True}})
 

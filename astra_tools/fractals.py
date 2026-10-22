@@ -89,6 +89,14 @@ def mandelbrot(n_points: int = 8000, seed: int = 0, max_iter: int = 40) -> np.nd
 mandelbrot_interior = mandelbrot
 
 
+def _largest_k(n_pts: int) -> int:
+    """Largest k_max with 8 * 2**k_max <= n_pts (the sampling rule below)."""
+    k = 0
+    while 8 * (2 ** (k + 1)) <= n_pts:
+        k += 1
+    return k
+
+
 def box_count_dimension(points: np.ndarray, k_min: int = 2, k_max: int = 7) -> float:
     """Minkowski–Bouligand box-count dimension estimate for 2D point clouds.
 
@@ -106,7 +114,12 @@ def box_count_dimension(points: np.ndarray, k_min: int = 2, k_max: int = 7) -> f
     n_need = 8 * (2 ** k_max)
     if n_pts < n_need:
         raise ValueError(
-            f"under-sampled: n={n_pts} needs n>={n_need} for k_max={k_max}"
+            f"under-sampled: n={n_pts} needs n>={n_need} for k_max={k_max}. "
+            f"Either generate at least {n_need} points, or pass a smaller k_max: "
+            + (f"with {n_pts} points k_max={_largest_k(n_pts)} is the most this cloud supports "
+               f"(box_count_dimension(points, k_max={_largest_k(n_pts)}))."
+               if _largest_k(n_pts) > k_min else
+               f"{n_pts} points are too few for any box count (need >= {8 * 2 ** (k_min + 1)} for k_min={k_min}).")
         )
     lo = pts.min(axis=0)
     hi = pts.max(axis=0)
@@ -452,14 +465,16 @@ def main():
     # Generate random numbers
     random_numbers = generate_random_numbers()
 
-    # Calculate statistics
-    average = calculate_average(random_numbers)
-    variance = calculate_variance(random_numbers, average)
+    # Print generated numbers
+    print("Generated random numbers:", random_numbers)
 
-    # Print results
-    print(f"Generated Numbers: {random_numbers}")
-    print(f"Average: {average:.2f}")
-    print(f"Variance: {variance:.2f}")
+    # Calculate and print average
+    avg = calculate_average(random_numbers)
+    print(f"Average: {avg:.2f}")
+
+    # Calculate and print variance
+    var = calculate_variance(random_numbers, avg)
+    print(f"Variance: {var:.2f}")
 
 if __name__ == "__main__":
     main()
@@ -473,3 +488,11 @@ from scipy.spatial import KDTree
 import numpy as np
 
 from scipy.spatial import Delaunay
+
+
+import random
+
+import math
+
+if __name__ == "__main__":
+    main()

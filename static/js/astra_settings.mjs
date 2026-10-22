@@ -61,7 +61,8 @@ export const FLAG_NAMES = ["posture_settle", "room_report", "energy_retune",
   "room_zone_fix", "report_timer",
   "look_before_walk", "touch_glow", "energy_blink", "sun_patches", "activity_label",
   "clip_smooth", "skirt_drape", "underskirt_visible", "hand_clear", "skirt_hands", "sleeve_follow", "cloth_lining", "cuff_deform",
-  "room_route_unstick", "bed_dblclick", "energy_event_rescale", "neck_support_rest"];
+  "room_route_unstick", "bed_dblclick", "energy_event_rescale", "neck_support_rest",
+  "fatigue_mvc_scale", "fatigue_mean_all"];
 export const settings = { posture_settle: false, room_report: false, energy_retune: false,
   anim_fade_once: false, anim_handover_fade: false, anim_clip_speed: false, anim_clip_trim: false,
   pixel_cap: false, glb_crossfade: false, room_zone_fix: false, report_timer: false,
@@ -70,6 +71,8 @@ export const settings = { posture_settle: false, room_report: false, energy_retu
   room_route_unstick: false,
   energy_event_rescale: false,  // ASTRA_ENERGY_EVENT_RESCALE (read through energyEventRescaleOn: ON when settings never load)
   neck_support_rest: false,  // ASTRA_NECK_SUPPORT_REST (read through neckSupportRestOn: ON when settings never load)
+  fatigue_mvc_scale: false,  // ASTRA_FATIGUE_MVC_SCALE (read through fatigueMvcScaleOn: ON when settings never load)
+  fatigue_mean_all: false,   // ASTRA_FATIGUE_MEAN_ALL (read through fatigueMeanAllOn: ON when settings never load)
   bed_dblclick: false,  // ASTRA_BED_DBLCLICK=1: double-click ON the bed = lie on it (batch 20261018-bed-dblclick)
   loaded: false };
 

@@ -552,6 +552,76 @@ export function stepJointFatigue(cur, holdLoad, strain, k, d, rest = 0) {
 /** What a joint's fatigue feels like while `rest` of it is carried. */
 export function feltFatigue(f, rest = 0) { return (f || 0) * (1 - clamp01(rest || 0)); }
 
+/* ASTRA_FATIGUE_MVC_SCALE + ASTRA_FATIGUE_MEAN_ALL (Wren, 22 Oct 2026; Jasper:
+ * "she's tired all the time").
+ *
+ * Evidence (body_log 21-22 Oct): every time she stood, fatigueMean reached 1.0
+ * within ~10 min and stayed there for hours (22 Oct 08:43-13:09, 15:05-15:43),
+ * and fell to 0 only when she lay down. proprioception.json at 15:43: standing,
+ * hold leftElbow 0.531 / rightElbow 0.509 / shoulders 0.33, fatigue at 1 on
+ * exactly those four joints and absent everywhere else.
+ *
+ * Two causes, neither of them the rates:
+ *  1. `hold` is a GEOMETRIC ratio (the limb's gravity moment over the same limb
+ *     held straight out), but stepJointFatigue reads it as a fraction of
+ *     maximal voluntary contraction (FATIGUE_GAIN is calibrated on 50% MVC,
+ *     Neyroud 2013). For an arm the gravity moment of the whole limb held
+ *     straight out is only a fraction of what the muscles can produce, so a
+ *     relaxed standing elbow (hold 0.53 -> load 0.42) was charged as a 42% MVC
+ *     contraction: load > FATIGUE_FLOOR forever, recovery never runs while
+ *     upright, and the elbow hits 1.0 in about 90 s.
+ *  2. fatigueMean averaged only joints whose fatigue was > 0, so four tired
+ *     joints and eight fresh ones read 1.0 rather than 0.33.
+ *
+ * Fix 1 (ASTRA_FATIGUE_MVC_SCALE): the hold term is multiplied by GRAVITY_MVC,
+ * the share of MVC that the limb's own full-lever gravity moment takes, for the
+ * arm joints. Estimates from segment masses (Winter, Biomechanics and Motor
+ * Control of Human Movement, 4th ed., 2009, table 4.1: upper arm 2.8%, forearm
+ * 1.6%, hand 0.6% of body mass) against typical adult female MVC torques
+ * (shoulder flexion/abduction ~30-40 Nm, elbow flexion ~30-40 Nm, wrist ~8-10
+ * Nm). Numbers are estimates, labelled as such. Strain (end-of-range) is
+ * charged exactly as before, and postural joints (hip/knee/neck/trunk) are
+ * unchanged at 1.0. A straight arm held horizontally still tires (shoulder
+ * load 0.8*0.25 = 0.20 > floor): ~12 min to "task failure", in the range of
+ * sustained 20% MVC shoulder holds.
+ * Fix 2 (ASTRA_FATIGUE_MEAN_ALL): fatigueMean averages every joint she tracks
+ * (this.hold), so a fresh joint counts as fresh, not as missing.
+ * Off (=0): the old integrator / old mean exactly. Settings never loaded: ON.
+ */
+export const GRAVITY_MVC = {
+  leftShoulder: 0.25, rightShoulder: 0.25,
+  leftElbow: 0.12,    rightElbow: 0.12,
+  leftWrist: 0.05,    rightWrist: 0.05,
+};
+let _fatigueFlagsUnloadedLogged = false;
+function _flagOnUnloaded(name) {
+  if (!settings.loaded) {
+    if (!_fatigueFlagsUnloadedLogged) {
+      _fatigueFlagsUnloadedLogged = true;
+      try { console.warn("[PROPRIO] vessel settings not loaded; fatigue MVC scale and mean-all treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!settings[name];
+}
+export function fatigueMvcScaleOn() { return _flagOnUnloaded("fatigue_mvc_scale"); }
+export function fatigueMeanAllOn() { return _flagOnUnloaded("fatigue_mean_all"); }
+/** The hold term as a share of MVC (1 = unchanged). */
+export function holdAsMvc(joint, holdLoad, on = true) {
+  const g = on && GRAVITY_MVC[joint] != null ? GRAVITY_MVC[joint] : 1;
+  return (holdLoad || 0) * g;
+}
+/** Mean fatigue. `joints` lists every tracked joint (or null = old mean-of-nonzero). */
+export function meanFatigue(fatigue, joints = null) {
+  let sum = 0, n = 0;
+  if (joints) {
+    for (const j of joints) { const f = fatigue[j]; sum += (typeof f === "number" && f > 0) ? f : 0; n += 1; }
+  } else {
+    for (const j in (fatigue || {})) { const f = fatigue[j]; if (typeof f === "number" && f > 0) { sum += f; n += 1; } }
+  }
+  return n ? clamp01(sum / n) : 0;
+}
+
 /* ------------------------------------------------------------------ *
  * Joint position sense: she does not know her own angles exactly.
  * ------------------------------------------------------------------ *
@@ -1911,12 +1981,9 @@ export class Proprioception {
      * `held` rises with accumulated fatigue by about this much over a day of
      * her own record.
      */
-    let _fatSum = 0, _fatN = 0;
-    for (const _j in (this.fatigue || {})) {
-      const _f = this.fatigue[_j];
-      if (typeof _f === "number" && _f > 0) { _fatSum += _f; _fatN += 1; }
-    }
-    const fatigued = _fatN ? clamp01(_fatSum / _fatN) : 0;
+    // ASTRA_FATIGUE_MEAN_ALL: every tracked joint counts (a fresh joint is 0, not missing).
+    const fatigued = meanFatigue(this.fatigue || {},
+      fatigueMeanAllOn() ? Object.keys(this.hold || {}) : null);
     this.fatigueMean = +fatigued.toFixed(3);
 
     /* WARMER IS SLOWER -- the same movement costs more in the heat.
@@ -1980,10 +2047,11 @@ export class Proprioception {
      * holding a pose is a cost at all: a symmetric filter just tracks the load
      * and forgets it the instant the arm comes down. */
     const _supportRest = neckSupportRestOn();  // ASTRA_NECK_SUPPORT_REST
+    const _mvc = fatigueMvcScaleOn();          // ASTRA_FATIGUE_MVC_SCALE
     for (const joint in this.hold) {
       const cur = this.fatigue[joint] || 0;
       const k = FATIGUE_RATE[joint] != null ? FATIGUE_RATE[joint] : 1;
-      this.fatigue[joint] = stepJointFatigue(cur, this.holdLoad[joint], _jointStrain(this.strain, joint), k, d,
+      this.fatigue[joint] = stepJointFatigue(cur, holdAsMvc(joint, this.holdLoad[joint], _mvc), _jointStrain(this.strain, joint), k, d,
         _supportRest ? (this.restSupport[joint] || 0) : 0);
     }
 

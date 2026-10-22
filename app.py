@@ -3483,6 +3483,9 @@ def vessel_settings():
                               "energy_event_rescale": flag("ASTRA_ENERGY_EVENT_RESCALE"),
                               # ASTRA_NECK_SUPPORT_REST (Wren, 21 Oct 2026): a supported joint eases instead of fatiguing
                               "neck_support_rest": flag("ASTRA_NECK_SUPPORT_REST"),
+                              # ASTRA_FATIGUE_MVC_SCALE / ASTRA_FATIGUE_MEAN_ALL (Wren, 22 Oct 2026): standing arms are not a held contraction; fatigueMean averages every joint
+                              "fatigue_mvc_scale": flag("ASTRA_FATIGUE_MVC_SCALE"),
+                              "fatigue_mean_all": flag("ASTRA_FATIGUE_MEAN_ALL"),
                               # batch 20261013-2345-animroom (motion and room zone only)
                               "anim_fade_once": flag("ASTRA_ANIM_FADE_ONCE"),
                               "anim_handover_fade": flag("ASTRA_ANIM_HANDOVER_FADE"),

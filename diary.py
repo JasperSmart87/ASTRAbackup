@@ -174,6 +174,9 @@ def _yesterday_lead(date_str: str) -> str:
         return lead
     # A page written before this switch: the subject it led with is the most-returned one it quoted.
     text = str(page.get("text") or "")
+    _rp = str((page.get("counts") or {}).get("reappraisal_line") or "")
+    if _rp:   # ASTRA_REAPPRAISE_DIARY: the reappraisal line is never a lead
+        text = text.replace(_rp, "")
     pre = _load_json(os.path.join(BASE, "preoccupations.json")) or []
     best = ""
     for r in sorted(pre, key=lambda r: -(r.get("touches") or 0)):
@@ -357,6 +360,13 @@ def gather_day(date_str: str) -> Dict[str, Any]:
         digest.append(f"I woke {wakes} time(s) that day; "
                       f"{unclean} of the runs before them ended uncleanly.")
 
+    try:   # ASTRA_REAPPRAISE_DIARY (R4): after the lead subject above; names no subject, never noted as a topic
+        _rp_line = __import__("reappraise").diary_line(lo, hi)
+    except Exception:  # noqa: BLE001
+        _rp_line = ""
+    if _rp_line:
+        digest.append(_rp_line)
+        counts["reappraisal_line"] = _rp_line
     material = bool(born or answered or testi or moved or _new_lines)
     if _new_lines:
         digest[:0] = ["New today:"] + _new_lines

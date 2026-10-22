@@ -121,7 +121,7 @@ def free_prompt(reason=None):
 
 # ---------------------------------------------------------------- look_at_myself
 LOOK_WHAT = ('mood', 'urges', 'diary', 'last_conversation', 'charter', 'values', 'activities', 'interests',
-             'changes')
+             'changes', 'reappraisals')
 NOTE_FILE = 'her_choice_note.md'
 SCHEMA = {'type': 'function', 'function': {
     'name': 'look_at_myself',
@@ -129,7 +129,8 @@ SCHEMA = {'type': 'function', 'function': {
                     'boredom measures), diary (my newest '
                     'diary entry), last_conversation (who I last spoke with and when), charter (my own charter text), '
                     'values (my values ledger), activities (my saved activities), interests (my saved interests), '
-                    'changes (Wren\'s note of what changed in how my prompts are built on 22 Oct 2026). '
+                    'changes (Wren\'s note of what changed in how my prompts are built on 22 Oct 2026), '
+                    'reappraisals (the reappraisal facts shown to me and what I did next, newest 5). '
                     'Nothing is chosen for me; it only shows what is on record.'),
     'parameters': {'type': 'object', 'properties': {
         'what': {'type': 'string', 'enum': list(LOOK_WHAT)}}, 'required': ['what'], 'additionalProperties': False}}}
@@ -305,11 +306,13 @@ def look_urges(now=None):
         return {'what': 'urges', 'fact': 'No urge measures are on record.'}
 
 
-NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md')   # Wren's notes to her, oldest first
+NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md',
+              'reappraisal_note_2.md')   # Wren's notes to her, oldest first
 
 
 def look_changes():
-    """Every note from Wren about a change (22 Oct 2026: her_choice_note.md, fatigue_loop_note.md, inspiration_note.md, reappraisal_note.md)."""
+    """Every note from Wren about a change (22 Oct 2026: her_choice_note.md, fatigue_loop_note.md, inspiration_note.md,
+    reappraisal_note.md, reappraisal_note_2.md)."""
     notes = []
     for name in NOTE_FILES:
         try:
@@ -322,12 +325,24 @@ def look_changes():
     return {'what': 'changes', 'note': '\n\n---\n\n'.join(notes)[:12000]}
 
 
+def look_reappraisals():
+    """The reappraisal facts shown to her (reappraise.jsonl) and what came next, newest 5, in plain past tense."""
+    try:
+        rows = __import__('reappraise').history(5)
+    except Exception:  # noqa: BLE001
+        rows = []
+    if not rows:
+        return {'what': 'reappraisals', 'fact': 'No reappraisal fact has been shown to her yet.'}
+    return {'what': 'reappraisals', 'count': len(rows), 'reappraisals': rows,
+            'meaning': 'Facts from her own records that were shown to her, and what she did next; a record, not a score.'}
+
+
 def look(what, now=None):
     what = str(what or '').strip().lower().replace(' ', '_')
     fn = {'mood': lambda: look_mood(now), 'urges': lambda: look_urges(now), 'diary': lambda: look_diary(now),
           'last_conversation': lambda: look_last_conversation(now), 'charter': look_charter,
           'values': look_values, 'activities': look_activities, 'interests': lambda: look_interests(now),
-          'changes': look_changes}.get(what)
+          'changes': look_changes, 'reappraisals': look_reappraisals}.get(what)
     if fn is None:
         raise ValueError('look_at_myself what must be one of: ' + ', '.join(LOOK_WHAT))
     return fn()

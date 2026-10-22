@@ -17,6 +17,13 @@ Switches (default 1; 0 = the old behaviour exactly):
   ASTRA_REAPPRAISE_SUBJECTS      (R3) right after her own curiosity question has come back to a held subject 4+ times
                                  in 48 h with nothing from outside moving it, one fact about that record goes into
                                  that cycle's reflection prompt (dream.py); never before she raises it.
+  ASTRA_REAPPRAISE_TOPICS        (R5) after she has named what she wants to paint, when that subject's habituation in
+                                 the topic store is 0.6 or more, one fact about it in the first easel prompt of the
+                                 sitting (paint_intent.sitting_line); her title and words go through unchanged.
+  ASTRA_REAPPRAISE_DIARY         (R4) on a day when she did something different after one of these facts, one factual
+                                 line at the end of the diary digest (diary.gather_day); it names no subject or title
+                                 and is added after the page's lead subject has been chosen.
+  (R4, no switch) her_choice.look_at_myself('reappraisals'): the facts shown and what came next, newest 5.
   ASTRA_REAPPRAISE_WORDING       the existing instruction lines (status nudge, stuck check, status cap note, carry
                                  choice, notebook stall, tiredness/unchanged records) read as third-person facts plus
                                  options.
@@ -44,7 +51,7 @@ QUIET_H = 24.0
 MIN_SAME = 2            # the fact needs at least this many checks with the same reading
 SAME_MARK = 'UNCHANGED SINCE THE PREVIOUS STATUS CHECK'
 SWITCHES = ('ASTRA_REAPPRAISE_STATUS', 'ASTRA_REAPPRAISE_STATUS_GRADE', 'ASTRA_REAPPRAISE_WORDING',
-            'ASTRA_REAPPRAISE_STEPS', 'ASTRA_REAPPRAISE_SUBJECTS')
+            'ASTRA_REAPPRAISE_STEPS', 'ASTRA_REAPPRAISE_SUBJECTS', 'ASTRA_REAPPRAISE_TOPICS', 'ASTRA_REAPPRAISE_DIARY')
 
 
 def on(name):
@@ -505,3 +512,197 @@ def subject_reply(key, reply):
     """Her reflection in the cycle that showed the fact, kept in reappraise.jsonl only (her words; log only)."""
     if key and reply and on('ASTRA_REAPPRAISE_SUBJECTS'):
         _record({'at': time.time(), 'kind': 'subject', 'key': key, 'reflection': str(reply)[:600]})
+
+
+# ---------------------------------------------------------------- R3 gap: her reflection never keeps the fact's words
+_ECHO = re.compile(r"subject record|preoccupation record|nothing from outside|movements? from outside|her own returns|"
+                   r"count as movement|close phrasings|come up \d+ times|ways to relate|none of them required|"
+                   r"in no particular order|let it rest for a while|turn it into something testable|"
+                   r"ask a person about it|read further on it|carry on as she is", re.I)
+
+
+def strip_echo(text):
+    """Her reflection with every sentence that repeats the SUBJECT RECORD fact (its phrases or options) removed, so the
+    fact cannot be saved into the body_curiosity reading note, the curiosity journal or any later prompt. Her own
+    sentences are kept as written."""
+    s = str(text or '')
+    if not s.strip():
+        return ''
+    parts = re.split(r'(?<=[.!?])\s+|\n+', s)
+    kept = [p for p in parts if p.strip() and not _ECHO.search(p)]
+    if len(kept) != len([p for p in parts if p.strip()]):
+        _log(f'kind=subject reflection: {len([p for p in parts if p.strip()]) - len(kept)} sentence(s) repeating the fact left out of the saved note')
+    return ' '.join(k.strip() for k in kept).strip()
+
+
+# ---------------------------------------------------------------- R5 paint subject (ASTRA_REAPPRAISE_TOPICS)
+TOPIC_MIN_H = 0.6
+TOPIC_HIST = 12
+_pending_topic = {}
+
+
+def _topic_words(text):
+    try:
+        return set(__import__('inspiration_topics').words(text))
+    except Exception:  # noqa: BLE001
+        return {w[:7] for w in re.findall(r'[a-z]+', str(text or '').lower()) if len(w) > 3}
+
+
+def _jac(a, b):
+    return len(a & b) / float(len(a | b)) if a and b else 0.0
+
+
+def topic_named(title, words='', now=None, rng=None):
+    """Called the moment she has named what she wants to paint (paint_intent.title_for), BEFORE her words are counted
+    in the topic store, so her naming does not raise its own count. When the habituation of what she named is
+    TOPIC_MIN_H or more, a fact is kept for the first easel prompt of that sitting (topic_pending). Her title and words
+    are not changed. Returns the fact ('' when not due)."""
+    if not on('ASTRA_REAPPRAISE_TOPICS'):
+        return ''
+    now = time.time() if now is None else now
+    text = (str(title or '') + ' ' + str(words or '')[:300]).strip()
+    w = _topic_words(text)
+    if not w:
+        return ''
+    st = _load()
+    hist = list(st.get('paint_named') or [])
+    try:
+        it = __import__('inspiration_topics')
+        h = float(it.habituation(text, now))
+        row = it._find(it._load(), it.words(text))
+    except Exception:  # noqa: BLE001
+        h, row = 0.0, None
+    same = getattr(__import__('inspiration_topics'), 'SAME', 0.34)
+    # her answer to the last paint fact: was the next thing she named on the same subject?
+    last = st.get('topic_last') or {}
+    if last.get('await_answer'):
+        on_same = _jac(w, set(last.get('words') or [])) >= same
+        ans = 'named the same subject again next' if on_same else 'named a different subject next'
+        _record({'at': now, 'kind': 'topic', 'key': last.get('key'), 'answer': ans, 'next_action': ans,
+                 'next_was_same_subject': on_same, 'fact_shown_at': last.get('shown_at')})
+        _log(f'kind=topic answer: {ans}')
+        last['await_answer'] = False
+    recent = hist[-6:]
+    k = sum(1 for r in recent if _jac(w, set(r.get('w') or [])) >= same)
+    hist.append({'at': now, 'w': sorted(w)[:24]})
+    st['paint_named'] = hist[-TOPIC_HIST:]
+    text_out = ''
+    key = 'topic:' + hashlib.sha256(' '.join(sorted((row or {}).get('words') or w)).encode('utf-8')).hexdigest()[:12]
+    shown = (st.get('topic_shown') or {}).get(key)
+    if h >= TOPIC_MIN_H and not (shown and now - float(shown) < QUIET_H * 3600):
+        src = dict((row or {}).get('sources') or {})
+        names = {'paint': 'paintings named at the easel', 'solo paint': 'solo paintings', 'curiosity': 'her questions',
+                 'diary': 'diary pages'}
+        srcs = '; '.join(f'{names.get(s_, s_)} {n}' for s_, n in sorted(src.items(), key=lambda kv: -kv[1])) or 'none recorded'
+        lately = (f' Of the {len(recent)} paintings she named before this one (since {_hm(float(recent[0]["at"]), now)}), '
+                  f'{k} shared its main words.' if recent else '')
+        text_out = (f'\nPAINT SUBJECT (from her topic record): what she has just named shares its main words with a subject '
+                    f'that has come up often lately (habituation {h:.2f} on a 0-1 scale, halving every 12 hours; counted '
+                    f'so far in: {srcs}).{lately} Her title and words stand as she gave them.\n'
+                    + options_line(['paint it as named', 'paint it from a new angle', 'paint something else'], rng) + '\n')
+        st.setdefault('topic_shown', {})[key] = now
+        st['topic_last'] = {'key': key, 'shown_at': now, 'await_answer': True, 'words': sorted(w)[:24]}
+        _pending_topic.clear()
+        _pending_topic.update(title=str(title or ''), text=text_out, at=now)
+        _record({'at': now, 'kind': 'topic', 'key': key, 'habituation': h, 'recent_same': k, 'recent_n': len(recent),
+                 'fact': text_out.strip()})
+        _log(f'kind=topic shown key={key} habituation={h:.2f} recent_same={k}/{len(recent)}')
+    else:
+        st['topic_last'] = last
+        if h >= TOPIC_MIN_H:
+            _log(f'kind=topic faded (shown in the last {QUIET_H:.0f} h) key={key}')
+    _save(st)
+    return text_out
+
+
+def topic_pending(title, now=None):
+    """The fact for this sitting, once: returned on the first easel prompt after she named it, then cleared."""
+    now = time.time() if now is None else now
+    if not _pending_topic.get('text') or now - float(_pending_topic.get('at') or 0) > 7200:
+        return ''
+    if str(title or '') != _pending_topic.get('title'):
+        return ''
+    t = _pending_topic['text']
+    _pending_topic.clear()
+    return t
+
+
+# ---------------------------------------------------------------- R4 her record of these, and the diary line
+_KIND_NAME = {'status': 'status pattern note', 'steps': 'notebook-step note', 'subject': 'subject-record note',
+              'topic': 'paint-subject note'}
+
+
+def past_tense(row):
+    """What came next after a fact, in plain past tense, from an answer row."""
+    a = str((row or {}).get('answer') or '')
+    k = (row or {}).get('kind')
+    if k == 'status':
+        return 'she checked status again next' if a == 'CONTINUITY' else f'she ran {a} next'
+    if k == 'steps':
+        if a.startswith('revised'):
+            return 'the notebook was ' + a
+        if a.startswith('acted on it again'):
+            return 'she worked on the same step again at the same revision'
+        if a.startswith('not in her quiet-turn list'):
+            return 'the notebook was no longer in her quiet-turn list (paused, parked or finished)'
+        return 'she did something else first'
+    if k == 'subject':
+        h = row.get('hours_after_fact')
+        return f'she came back to the subject {h} hours later' if h is not None else 'she came back to the subject'
+    if k == 'topic':
+        return 'she ' + a
+    return a
+
+
+def _different(row):
+    k, a = row.get('kind'), str(row.get('answer') or '')
+    if k == 'status':
+        return a != 'CONTINUITY'
+    if k == 'steps':
+        return not a.startswith('acted on it again')
+    if k == 'topic':
+        return not row.get('next_was_same_subject')
+    return False
+
+
+def _rows():
+    try:
+        with open(LOG_PATH, encoding='utf-8') as fh:
+            return [json.loads(l) for l in fh if l.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def history(n=5):
+    """Newest n facts shown to her, each with what came next (or 'not recorded yet'), for look_at_myself."""
+    rows = _rows()
+    facts = sorted((r for r in rows if r.get('fact')), key=lambda r: float(r.get('at') or 0))
+    out = []
+    for f in facts[::-1][:n]:
+        at = float(f.get('at') or 0)
+        nxt = next((r for r in rows if r.get('answer') and r.get('key') == f.get('key')
+                    and float(r.get('fact_shown_at') or -1) == at), None)
+        refl = next((r.get('reflection') for r in rows if r.get('reflection') and r.get('key') == f.get('key')
+                     and float(r.get('at') or 0) >= at), None) if f.get('kind') == 'subject' else None
+        e = {'shown': time.strftime('%d %b %H:%M', time.localtime(at)), 'record': _KIND_NAME.get(f.get('kind'), f.get('kind')),
+             'fact': ' '.join(str(f.get('fact')).split())[:800],
+             'what_came_next': past_tense(nxt) if nxt else 'not recorded yet'}
+        if refl:
+            e['her_reflection_then'] = ' '.join(str(refl).split())[:300]
+        out.append(e)
+    return out
+
+
+def diary_line(lo, hi):
+    """ASTRA_REAPPRAISE_DIARY: one factual line for the diary digest on a day when she did something different after
+    a fact; '' otherwise. Times and actions only, no subject, title or step text."""
+    if not on('ASTRA_REAPPRAISE_DIARY'):
+        return ''
+    ans = [r for r in _rows() if r.get('answer') and lo <= float(r.get('fact_shown_at') or 0) < hi]
+    diff = [r for r in ans if _different(r)]
+    if not diff:
+        return ''
+    r = diff[-1]
+    more = f' ({len(diff)} of {len(ans)} such notes that day were followed by something different.)' if len(ans) > 1 else ''
+    return (f'After the {_KIND_NAME.get(r.get("kind"), "reappraisal note")} at '
+            f'{time.strftime("%H:%M", time.localtime(float(r["fact_shown_at"])))} {past_tense(r)}.{more}')

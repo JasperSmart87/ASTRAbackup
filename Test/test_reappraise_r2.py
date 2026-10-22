@@ -180,5 +180,5 @@ def test_status_fact_phrase_and_answer_row():
 
 def test_fact_text_never_reaches_topic_or_subject_stores():
     src = open(rp.__file__, encoding='utf-8').read()
-    for sink in ('inspiration_topics', 'diary', '.touch(', '.note(', 'record_movement', 'take_up', 'put_down(', '.save('):   # reads only
+    for sink in ('.touch(', '.note(', 'record_movement', 'take_up', 'put_down(', '.save(', 'diary.record', '_save(rows'):   # reads only (R5 reads the topic store)
         assert sink not in src.split('Nothing here is written into')[1].split('"""', 1)[1], sink

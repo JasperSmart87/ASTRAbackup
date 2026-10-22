@@ -6308,6 +6308,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     log.info(f"[CURIOSITY] I think: {thoughts[:200]}")
                     if _r3_fact:
                         __import__("reappraise").subject_reply(_r3_key, thoughts)
+                        # R3: the fact's own words are not kept in the reading note, journal or later prompts
+                        thoughts = __import__("reappraise").strip_echo(thoughts)
             except Exception as _te:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] reflection suppressed: {_te}")
             # The console shows [:200] of these; the record keeps them

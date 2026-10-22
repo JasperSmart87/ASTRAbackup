@@ -217,6 +217,10 @@ def title_for(said, fn=None):
         first = re.split(r'(?<=[.!?])\s+|\n+', " ".join(text.split('\n')[:3]).strip(), maxsplit=1)[0] if text.strip() else ''
         title = fn(first or text)
     note(title, text)
+    try:   # ASTRA_REAPPRAISE_TOPICS (R5): measured before her words are counted, shown at the easel, title unchanged
+        __import__('reappraise').topic_named(title, text)
+    except Exception:  # noqa: BLE001
+        pass
     try:   # ASTRA_INSPIRE_TOPICS (stage B): her title and wish counted in the shared topic store
         __import__('inspiration_topics').note(str(title or '') + ' ' + _clip(text, 300), 'paint')
     except Exception:  # noqa: BLE001
@@ -237,9 +241,13 @@ def note(title, intent):
 
 
 def sitting_line(title):
+    try:   # ASTRA_REAPPRAISE_TOPICS (R5): once, on the first easel prompt after she named it
+        fact = __import__('reappraise').topic_pending(title)
+    except Exception:  # noqa: BLE001
+        fact = ''
     if not on() or not _note['intent'] or _note['title'] != str(title or '') or time.time() - _note['at'] > 7200:
-        return ''
-    return "\n\nWhat I said I wanted when I began: {!r}".format(_clip(_note['intent'], 240))
+        return ('\n' + fact) if fact else ''
+    return "\n\nWhat I said I wanted when I began: {!r}".format(_clip(_note['intent'], 240)) + (('\n' + fact) if fact else '')
 
 
 def fill_open_title(action, args, words):

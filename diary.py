@@ -307,6 +307,10 @@ def gather_day(date_str: str) -> Dict[str, Any]:
             digest.append("I came back to: " + str(r.get("subject") or "")[:120])
         if _pick:
             counts["lead_subject"] = str(_pick[0].get("subject") or "")[:160]
+            try:   # ASTRA_INSPIRE_TOPICS (stage B)
+                __import__("inspiration_topics").note(counts["lead_subject"], "diary")
+            except Exception:  # noqa: BLE001
+                pass
         counts["new_that_day"] = len(_new_lines)
     else:
         for r in sorted(moved, key=lambda r: -(r.get("touches") or 0))[:2]:

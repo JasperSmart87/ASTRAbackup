@@ -166,6 +166,12 @@ def impulse_question():
     if __import__('her_choice').on('ASTRA_HER_CHOICE_PAINT'):   # ASTRA_HER_CHOICE_PAINT: no facts, no wants written for her
         hc = __import__('her_choice')
         q = hc.PAINT_ASK + ' ' + hc.LOOK_HINT
+        try:   # ASTRA_INSPIRE_WINDOW (stage B): a few dated third-person lines from real new input, or none
+            _w = __import__('inspiration').window('paint')
+            if _w:
+                q = hc.PAINT_ASK + _w + hc.LOOK_HINT
+        except Exception:  # noqa: BLE001
+            pass
         _journal('note_facts', {}, q, 'impulse')
         _last_ask.update(q=q, at=time.time())
         return q
@@ -211,6 +217,10 @@ def title_for(said, fn=None):
         first = re.split(r'(?<=[.!?])\s+|\n+', " ".join(text.split('\n')[:3]).strip(), maxsplit=1)[0] if text.strip() else ''
         title = fn(first or text)
     note(title, text)
+    try:   # ASTRA_INSPIRE_TOPICS (stage B): her title and wish counted in the shared topic store
+        __import__('inspiration_topics').note(str(title or '') + ' ' + _clip(text, 300), 'paint')
+    except Exception:  # noqa: BLE001
+        pass
     echo_check(title, text, _last_ask['q'] if time.time() - _last_ask['at'] < 900 else PLAIN_ASK)
     return title
 

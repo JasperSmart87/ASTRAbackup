@@ -56,6 +56,34 @@ def _isolate_self_improvement_files():
 _isolate_self_improvement_files()
 
 
+# Inspiration stage A/B (22 Oct 2026): the window, the topic store and the preoccupation rest/restore files sit beside her
+# own state. Any test that reaches paint_intent / daily_agenda / dream / preoccupations would otherwise write them.
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_inspiration_state(tmp_path_factory):
+    d = tmp_path_factory.mktemp("inspiration_state")
+    saved = []
+    try:
+        import inspiration as _insp
+        import inspiration_topics as _top
+        for mod, attr, name in ((_insp, "OFFERED", "offered.json"), (_insp, "READS", "reads.jsonl"),
+                                (_insp, "PEOPLE_SHOWN", "people_shown.json"), (_top, "STATE", "topics.json")):
+            saved.append((mod, attr, getattr(mod, attr)))
+            setattr(mod, attr, str(d / name))
+    except Exception:
+        pass
+    try:
+        import preoccupations as _pre
+        for attr, name in (("SHOWN_PATH", "pre_shown.json"), ("RESTORE_PATH", "pre_restore.jsonl")):
+            if hasattr(_pre, attr):
+                saved.append((_pre, attr, getattr(_pre, attr)))
+                setattr(_pre, attr, type(getattr(_pre, attr))(d / name))
+    except Exception:
+        pass
+    yield d
+    for mod, attr, val in saved:
+        setattr(mod, attr, val)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_edit_ledger(tmp_path_factory):
     """No test may append to her real tools/edit_ledger.jsonl.

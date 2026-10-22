@@ -57,6 +57,8 @@ FACTS_22_OCT = {'mood': 'My mood right now: buoyant and energised, and itching t
 
 def test_paint_ask_carries_no_facts_and_no_wants(monkeypatch):
     import paint_intent
+    # ASTRA_INSPIRE_WINDOW=0: the bare her-choice ask. With it on (stage B) the window adds outside records; see the test below.
+    monkeypatch.setenv('ASTRA_INSPIRE_WINDOW', '0')
     monkeypatch.setattr(paint_intent, 'facts', lambda: dict(FACTS_22_OCT))
     seen = []
     monkeypatch.setattr(paint_intent, '_journal', lambda *a: seen.append(a))
@@ -319,3 +321,16 @@ def test_a_reply_is_not_prefaced_by_mood_or_urges():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parent.parent / 'brain.py').read_text(encoding='utf-8')
     assert src.count('her_choice").on("ASTRA_HER_CHOICE_ASK_ONLY")') == 2
+
+
+def test_paint_ask_with_inspiration_window_stays_hers(monkeypatch):
+    # Stage B (22 Oct 2026): the ask itself is unchanged and fact-free; after it comes the labelled window of outside
+    # records, which ends with "Nothing is a fine answer too." and never carries a want or "true for me".
+    import paint_intent, inspiration
+    monkeypatch.setenv('ASTRA_INSPIRE_WINDOW', '1')
+    monkeypatch.setattr(paint_intent, 'facts', lambda: dict(FACTS_22_OCT))
+    monkeypatch.setattr(paint_intent, '_journal', lambda *a: None)
+    q = paint_intent.impulse_question()
+    head = q.split(inspiration.HEADER)[0]
+    assert _clean(head) == []
+    assert inspiration.NOTHING in q and 'true for me' not in q.lower() and 'i want to paint.' not in q.lower()

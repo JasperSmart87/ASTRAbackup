@@ -660,7 +660,20 @@ def _block_sampled(rows: List[Dict[str, Any]], rng=None) -> str:
     if not pool:   # one held subject, shown last time: this time nothing
         _shown_write({"at": round(time.time(), 3), "shown": []})
         return ""
-    pick = rng.sample(pool, min(len(pool), rng.choice((1, 2))))
+    try:   # ASTRA_INSPIRE_TOPICS (stage B): a subject that has gone round lately in her outputs is shown less often
+        import inspiration_topics as _it  # noqa: PLC0415
+        _w = [max(0.05, 1.0 - _it.habituation(key(r))) for r in pool]
+    except Exception:  # noqa: BLE001
+        _w = [1.0] * len(pool)
+    pick = []
+    _c = list(zip(_w, pool))
+    for _ in range(min(len(pool), rng.choice((1, 2)))):
+        _x, _acc = rng.random() * sum(w for w, _ in _c), 0.0
+        for _j, (_wj, _r) in enumerate(_c):
+            _acc += _wj
+            if _acc >= _x:
+                break
+        pick.append(_c.pop(_j)[1])
     _shown_write({"at": round(time.time(), 3), "shown": [key(r) for r in pick]})
     lines = ["SOME OF WHAT HAS HAD MY ATTENTION LATELY (not a task; picked at random from what I carry):"]
     for r in pick:

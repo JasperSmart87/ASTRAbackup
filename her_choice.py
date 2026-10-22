@@ -305,12 +305,21 @@ def look_urges(now=None):
         return {'what': 'urges', 'fact': 'No urge measures are on record.'}
 
 
+NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md')   # Wren's notes to her, oldest first
+
+
 def look_changes():
-    try:
-        with open(os.path.join(_HERE, NOTE_FILE), encoding='utf-8') as fh:
-            return {'what': 'changes', 'note': fh.read().strip()[:4000]}
-    except OSError:
+    """Every note from Wren about a change (22 Oct 2026: her_choice_note.md, fatigue_loop_note.md, inspiration_note.md)."""
+    notes = []
+    for name in NOTE_FILES:
+        try:
+            with open(os.path.join(_HERE, name), encoding='utf-8') as fh:
+                notes.append(fh.read().strip()[:4000])
+        except OSError:
+            continue
+    if not notes:
         return {'what': 'changes', 'fact': 'No note about changes is on record.'}
+    return {'what': 'changes', 'note': '\n\n---\n\n'.join(notes)[:12000]}
 
 
 def look(what, now=None):

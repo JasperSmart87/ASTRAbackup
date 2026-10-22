@@ -559,6 +559,10 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     _bare = bool((discovering or _cadence) and not voice_opportunity and _hc.on('ASTRA_HER_CHOICE_FREE'))
     if _bare:
         prompt = _hc.free_prompt(_cadence if isinstance(_cadence, str) else None)
+        try:   # ASTRA_INSPIRE_WINDOW (stage B): the blank free-choice ask gets 0-3 dated lines from real new input
+            prompt += __import__('inspiration').window('free')
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.inspiration_window', 560, tb=True)
         focal, focus_line = None, ''
     # ASTRA_HER_CHOICE_SOLO_QUIET (same date; default 1): a continuation turn keeps her own chosen activities but not the
     # kind counts, the recent-activity titles, "what's new", quoted lessons or interest lists added after them.

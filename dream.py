@@ -4806,6 +4806,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # it. Only people (kind person) are listed, and only those her book has a rhythm for.
                 names = [n for n in _pp.known_names(kinds=("person",))
                          if (_pp.rhythm(n) or "").strip()][:4]
+            if __import__('inspiration').on('ASTRA_INSPIRE_PEOPLE'):
+                # ASTRA_INSPIRE_PEOPLE (Wren, 22 Oct 2026, stage B; default 1, 0 = the lines above): a fair, rotating
+                # pick of people weighted by last real contact, Jasper always in; agents are not people.
+                names = __import__('inspiration').people_for_dream(3) or names
             if names:
                 bits = []
                 for n in names[:4]:
@@ -5482,6 +5486,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         "\nAND THESE ARE THINGS YOU CAN READ ABOUT YOUR LIFE, "
                         "not only my insides -- I have been keeping them "
                         "all along:\n" + _all + "\n")
+                try:   # ASTRA_INSPIRE_WINDOW (stage B): 0-3 dated lines from real new input, or none
+                    _life_block += __import__('inspiration').window('dream')
+                except Exception:  # noqa: BLE001
+                    pass
             except Exception as _fe:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] focus skipped: {_fe}")
                 _focus_key, _focus_label, _focus_recs = "body", "my own body", ""
@@ -5947,6 +5955,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if not qid or not question:
             return None
         log.info(f"[CURIOSITY] I ask myself: {question}")
+        try:   # ASTRA_INSPIRE_TOPICS (stage B): the question counted in the shared topic store
+            __import__('inspiration_topics').note(question, 'curiosity')
+        except Exception:  # noqa: BLE001
+            pass
 
         # 2. My own answer, from the record -- which I have to actually be
         #    SHOWN.
@@ -6231,6 +6243,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[CURIOSITY] web search suppressed: {_we}")
         if read and not self._is_offline(read):
             log.info(f"[CURIOSITY] I read: {read[:200]}")
+            try:   # ASTRA_INSPIRE_WINDOW (stage B): what she read can come back as a dated line in the window
+                __import__('inspiration').note_read(question, read)
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 t_prompt = (
                     "You asked yourself: " + question + "\n"

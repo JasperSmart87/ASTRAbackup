@@ -17,6 +17,18 @@ behaviour before.
   ASTRA_PAINT_NO_CHOICE_LEAVE  asked keep/new about the open canvas and no choice read: the easel
                                is left as it is this time, and the question comes up again next
                                time (no 'not again' cap).
+
+P2 (gaps 3, 4, 8), same rule (default 1, 0 = before):
+  ASTRA_PAINT_COLOUR_WORDS     the sitting prompt and its refusal note say 'any CSS colour name or
+                               #rrggbb' (not 'one I have been given' / 'from the list'); the paint
+                               schema gains the `colours` command.
+  ASTRA_PAINT_FLAGS_ANYWHERE   --new-canvas / --set-aside are read anywhere in open's words, also
+                               inside one multi-word argument.
+  ASTRA_PAINT_SAVE_DRAFT       in a sitting, `save --draft` runs as the draft it says (brush.py
+                               saves a draft and the canvas stays open); it is not read as finishing.
+  ASTRA_PAINT_PLACEHOLDER_MARKS the paint schema writes its forms with <...> placeholders and says a
+                               placeholder written as-is is refused.
+The brush tools themselves (astra_tools/brush.py, brush_plus.py) are fixed directly, no switch.
 """
 import json
 import os
@@ -200,3 +212,78 @@ def set_title(title):
 def left_fact(title_on_easel):
     return ("No choice was read about the open canvas {!r}, so it was left as it is this time; nothing was "
             "opened, saved or painted. The same choice comes up next time.").format(str(title_on_easel or 'untitled'))
+
+
+# ------------------------------------------------------------------ P2 (22 Oct 2026)
+def colour_on():
+    return on('ASTRA_PAINT_COLOUR_WORDS')
+
+
+def flags_on():
+    return on('ASTRA_PAINT_FLAGS_ANYWHERE')
+
+
+def draft_on():
+    return on('ASTRA_PAINT_SAVE_DRAFT')
+
+
+def placeholder_on():
+    return on('ASTRA_PAINT_PLACEHOLDER_MARKS')
+
+
+REFUSED_COLOUR_NOTE = ("A colour is any CSS colour name (EXECUTE_TOOL: brush.py | colours lists the 148) "
+                       "or a #rrggbb value.")
+SYS_COLOUR = "The colour is any CSS colour name or a #rrggbb value."
+
+
+def is_draft_save(args):
+    return any(str(a).strip().lower().lstrip('-') == 'draft' for a in (args or []))
+
+
+_DRAFT_LINE = re.compile(r"brush\.py\s*\|\s*save\s+-*draft\b[^\n]*", re.I)
+
+
+def without_draft_saves(reply):
+    """The reply with `save --draft` lines taken out, so a draft is never read as her finishing."""
+    if not draft_on():
+        return reply
+    return _DRAFT_LINE.sub('', str(reply or ''))
+
+
+def flags_anywhere(tokens, known):
+    """(flags found, tokens without them): a flag is seen inside a multi-word argument too; other words keep their
+    grouping, and an argument with no flag in it is passed on exactly as given."""
+    found, clean = set(), []
+    for t in [str(x) for x in tokens]:
+        ws = t.split()
+        hit = [w for w in ws if w in known]
+        if not hit:
+            clean.append(t)
+            continue
+        found.update(hit)
+        rest = " ".join(w for w in ws if w not in known)
+        if rest:
+            clean.append(rest)
+    return found, clean
+
+
+_PH_NAMES = ('x1', 'y1', 'x2', 'y2', 'x3', 'y3', 'cx', 'cy', 'colour1', 'colour2', 'colour', 'width', 'outline',
+             'alpha', 'r', 'x', 'y', 'size', 'W', 'H', 'title')
+
+
+def mark_placeholders(desc):
+    """The schema's 'Shapes:' forms with each placeholder written <like this>, plus the fact about them."""
+    if not placeholder_on() or 'Shapes:' not in desc:
+        return desc
+    head, _, shapes = desc.partition('Shapes:')
+    tail = ''
+    if 'Colours:' in shapes:
+        shapes, _, tail = shapes.partition('Colours:')
+        tail = 'Colours:' + tail
+    pat = re.compile(r'(?<![<\w#=])(' + '|'.join(sorted(_PH_NAMES, key=len, reverse=True)) + r')(?![\w>=])')
+    shapes = shapes.replace('[outline]', '[<outline width>]').replace('[width]', '[<width>]')
+    shapes = pat.sub(lambda m: '<' + m.group(1) + '>', shapes).replace('"words"', '"<words>"')
+    head = head.replace('open W H title', 'open <width> <height> <title>')
+    out = head + 'Shapes:' + shapes + tail
+    return out.rstrip() + (' <...> stands for a number or a colour to fill in; a placeholder written as-is is '
+                           'refused, and nothing is painted for it.')

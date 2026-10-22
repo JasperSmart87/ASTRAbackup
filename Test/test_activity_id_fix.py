@@ -129,6 +129,7 @@ def test_paint_help_is_neutral_with_the_old_switch_off(monkeypatch):
 def _load_dt(monkeypatch, **env):
     for k in ('ASTRA_PAINT_STROKES_PLUS', 'ASTRA_PAINT_FORMS', 'ASTRA_PAINT_NEUTRAL_EXAMPLES'):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv('ASTRA_PAINT_PLACEHOLDER_MARKS', '0')   # 22 Oct 2026: pins the unmarked forms; test_paint_fixes_p2 covers on
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     spec = importlib.util.spec_from_file_location('wren_dt_probe', os.path.join(ROOT, 'daily_tools.py'))

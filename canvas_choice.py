@@ -297,6 +297,8 @@ def solo_open(brush, st, tokens, command, started=None):
     tokens = [str(t) for t in tokens]
     flags = {t for t in tokens if t in (NEW_FLAG, ASIDE_FLAG)}
     clean = [t for t in tokens if t not in (NEW_FLAG, ASIDE_FLAG)]
+    if __import__('paint_fixes').flags_on():   # ASTRA_PAINT_FLAGS_ANYWHERE (0 = only a flag given as its own argument)
+        flags, clean = __import__('paint_fixes').flags_anywhere(tokens, (NEW_FLAG, ASIDE_FLAG))
     if _has_work(st) and ASIDE_FLAG in flags:
         path = set_aside(st, 'put aside by her choice')
         return {'return': {'text': 'The canvas {!r} ({} strokes) was saved as a draft and put aside: {}. The easel is empty.'.format(

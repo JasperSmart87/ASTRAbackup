@@ -61,6 +61,7 @@ def test_daily_agenda_off_is_untouched():
 
 # ---- paint (fix 2)
 def _paint_tool(monkeypatch, forms):
+    monkeypatch.setenv('ASTRA_PAINT_PLACEHOLDER_MARKS', '0')   # 22 Oct 2026: these pin the unmarked forms; test_paint_fixes_p2 covers on
     if forms:
         monkeypatch.setenv('ASTRA_PAINT_FORMS', '1')
     import daily_tools
@@ -122,7 +123,10 @@ def test_honest_on_label_on_gradient_is_reported(monkeypatch):
 def test_honest_on_whole_canvas_gradient(monkeypatch):
     monkeypatch.setenv('ASTRA_PAINT_HONEST', '1')
     bp = _bp()
-    on = bp._parse_one('gradient linear green blue start=(0,50) end=(400,50)'.split(), 800, 600)
+    with pytest.raises(bp.Refusal) as e:   # 22 Oct 2026 (her tool, no switch): no box, region or whole = the area is asked for
+        bp._parse_one('gradient linear green blue start=(0,50) end=(400,50)'.split(), 800, 600)
+    assert 'needs its area' in str(e.value)
+    on = bp._parse_one('gradient linear green blue start=(0,50) end=(400,50) whole'.split(), 800, 600)
     assert 'fills the whole 800x600 canvas' in on.get('note', '')
     line = bp._parse_one('gradient 0 180 800 180 green blue'.split(), 800, 600)
     assert 'gradient LINE 3px wide' in line.get('note', '')

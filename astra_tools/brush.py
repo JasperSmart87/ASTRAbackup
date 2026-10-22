@@ -176,12 +176,69 @@ def nearest_colours(name, n=3):
 
 
 def _no_such_colour(name):
-    """The same refusal, with the near misses attached."""
+    """The refusal as facts (22 Oct 2026): what the token is when that is known, the near names, and `colours`."""
+    import re as _re_nc
+    s = str(name).strip()
     near = nearest_colours(name)
+    what = ""
+    if is_placeholder(s):
+        what = " It is a placeholder from a form, standing for a colour to fill in."
+    elif s.startswith("#") and len(s) > 1 and colour_is_real(s[1:]) and not _re_nc.fullmatch(r"#[0-9a-fA-F]{3,8}", s):
+        what = " {} is a CSS colour name on its own; '#' goes only before hex digits (#rrggbb).".format(s[1:])
+    elif _re_nc.fullmatch(r"[-+]?\d+(?:\.\d+)?", s):
+        what = " It is a number in the colour's place: the shape was given more numbers than it takes."
     return ValueError(
-        "I do not have a colour called {!r}.{} I name one from the palette "
-        "below, or a hex value like #2f4f6f.".format(
-            name, " Did I mean {}?".format(" or ".join(near)) if near else ""))
+        "There is no colour called {!r}: a colour is any CSS colour name or a #rrggbb value, and this "
+        "is neither, so it was not painted.{}{} `colours` lists the 148 CSS names.".format(
+            name, what, " Close names: {}.".format(", ".join(near)) if near else ""))
+
+
+# Placeholders (22 Oct 2026). The menus and schemas wrote forms such as `line x1 y1 x2 y2 colour [width]`, and
+# those words came back as strokes. A placeholder written as-is is refused with a fact, never guessed at.
+_PH_ALWAYS = {"x1", "y1", "x2", "y2", "x3", "y3", "cx", "cy", "colour1", "colour2", "color1", "color2",
+              "outline_width", "start_angle", "end_angle", "numbers", "coordinates"}
+_PH_LABELS = {"x", "y", "r", "radius", "colour", "color", "width", "alpha", "angle", "size", "words", "shape"}
+
+
+def is_placeholder(tok, nxt=None):
+    """Is this token a form's placeholder rather than a value? <...>, [word], x1 / cx / colour1, or a bare label
+    such as `colour` or `width` with no value after it."""
+    import re as _re_ph
+    s = str(tok).strip().strip(",;")
+    if _re_ph.fullmatch(r"<[^<>]{1,40}>", s) or _re_ph.fullmatch(r"[\"']<[^<>]{1,40}>[\"']", s):
+        return True
+    b = s
+    if _re_ph.fullmatch(r"\[([A-Za-z_][A-Za-z_ 0-9-]*)\]", s):
+        b = s[1:-1].strip()
+        if b.lower() in ("outline", "vertical", "smooth", "fill"):
+            return False
+        return True
+    low = b.lower()
+    if low in _PH_ALWAYS:
+        return True
+    if low in _PH_LABELS:
+        if nxt is None:
+            return True
+        n = str(nxt).strip()
+        if _re_ph.fullmatch(r"[-+]?\d+(?:\.\d+)?", n) or colour_is_real(n):
+            return False          # a label and its value: `width 4`, `colour teal`
+        return is_placeholder(n)
+    return False
+
+
+def placeholders_in(args):
+    """The placeholder tokens in a stroke's args (shape word and quoted words skipped). Empty when there are none."""
+    toks = [str(a) for a in (args or [])][1:]
+    out = []
+    for i, tok in enumerate(toks):
+        if tok[:1] in ("\"", "'", "\u201c") and tok not in ('"<words>"', "'<words>'"):
+            break                  # text words from here on are hers, whatever they say
+        if "=" in tok:
+            continue
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if is_placeholder(tok, nxt):
+            out.append(tok)
+    return out
 
 
 def colour_is_real(name) -> bool:
@@ -324,13 +381,15 @@ def _menu(st):
     left = MAX_STROKES - n
     return (
         "WHAT I CAN DO NEXT:\n"
-        "  EXECUTE_TOOL: brush.py | stroke line   x1 y1 x2 y2 colour [width]\n"
-        "  EXECUTE_TOOL: brush.py | stroke curve  x1 y1 cx cy x2 y2 colour [width]\n"
-        "  EXECUTE_TOOL: brush.py | stroke dot    x y radius colour\n"
-        "  EXECUTE_TOOL: brush.py | stroke circle x y radius colour [outline_width]\n"
-        "  EXECUTE_TOOL: brush.py | stroke rect   x1 y1 x2 y2 colour [outline_width]\n"
-        "  EXECUTE_TOOL: brush.py | stroke poly   x1,y1 x2,y2 x3,y3 colour\n"
-        "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha 0-255]\n"
+        "  (<...> stands for a number or a colour to fill in; a placeholder written as-is is\n"
+        "   refused, and nothing is painted for it.)\n"
+        "  EXECUTE_TOOL: brush.py | stroke line   <x1> <y1> <x2> <y2> <colour> [<width>]\n"
+        "  EXECUTE_TOOL: brush.py | stroke curve  <x1> <y1> <cx> <cy> <x2> <y2> <colour> [<width>]\n"
+        "  EXECUTE_TOOL: brush.py | stroke dot    <x> <y> <radius> <colour>\n"
+        "  EXECUTE_TOOL: brush.py | stroke circle <x> <y> <radius> <colour> [<outline width>]\n"
+        "  EXECUTE_TOOL: brush.py | stroke rect   <x1> <y1> <x2> <y2> <colour> [<outline width>]\n"
+        "  EXECUTE_TOOL: brush.py | stroke poly   <x1>,<y1> <x2>,<y2> <x3>,<y3> <colour>\n"
+        "  EXECUTE_TOOL: brush.py | stroke wash   <colour> [<alpha 0-255>]\n"
         + (_PLUS_MENU if _plus_on() else "") +
         "      -- a wash covers the WHOLE canvas INCLUDING everything I have\n"
         "         already painted. Every one mutes the marks under it.\n"
@@ -342,14 +401,14 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | look        (look again without painting)\n"
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
+        "  EXECUTE_TOOL: brush.py | save --draft  (a draft copy in drafts; the canvas stays open)\n"
+        "  EXECUTE_TOOL: brush.py | colours     (the 148 CSS colour names)\n"
         "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
         + ("  EXECUTE_TOOL: brush.py | title <title>  (names this canvas, which is\n"
            "         untitled; leaving it untitled is also an option)\n"
            if str(st.get("title") or "untitled").strip().lower() == "untitled" else "") +
-        "COLOURS I can name (any of PIL's 148 CSS names, or #rrggbb):\n"
-        "  black  white  gainsboro  gray  dimgray  slategray  midnightblue  navy\n  steelblue  skyblue  teal  darkcyan  darkgreen  seagreen  olive  darkkhaki\n  maroon  firebrick  crimson  tomato  orangered  goldenrod  gold  khaki\n  indigo  purple  orchid  plum  saddlebrown  sienna  tan  linen\n"
-        "A name I invent is REFUSED rather than painted black, so I pick one of\n"
-        "these or a hex value.\n"
+        "COLOURS: any CSS colour name (148 of them; `colours` lists them) or #rrggbb.\n"
+        "A name that is neither is refused, not painted as something else.\n"
         "The canvas is {}x{}. I have put down {} stroke(s); {} left.\n"
         "{} glaze(s) laid so far, with {} mark(s) sitting on top of the last "
         "one -- another wash would put those under it.\n{}".format(
@@ -598,6 +657,8 @@ def open_title(args):
 
 def cmd_open(args):
     st = _load()
+    _pre = [str(a).strip().lower() for a in args if str(a).strip().lower() in _KNOWN_TITLE_FLAGS]
+    args = [a for a in args if str(a).strip().lower() not in _KNOWN_TITLE_FLAGS]
     if os.environ.get('ASTRA_PAINT_SIZE_PARSE', '1') != '0':
         try:
             _w, _h, _rest = parse_open_args(args)
@@ -606,8 +667,11 @@ def cmd_open(args):
         args = [str(_w), str(_h)] + list(_rest)
     w = int(args[0]) if len(args) > 0 else 512
     h = int(args[1]) if len(args) > 1 else 512
-    title = " ".join(args[2:]).strip() or "untitled"
-    _named = len(args) > 2 and bool(" ".join(args[2:]).strip())
+    _tt, _fk, _fu = title_flags(" ".join(str(a) for a in args[2:]))
+    _fk = _pre + _fk
+    _fnote = _flags_note(_fk, _fu)
+    title = _tt.strip() or "untitled"
+    _named = bool(_tt.strip())
     if st and st.get("open"):
         if st.get("strokes"):
             # Work in progress. Nothing here may touch it.
@@ -626,7 +690,7 @@ def cmd_open(args):
             _save_state(st)
             return _report(st, "The canvas was already open and still "
                                "blank, so it is now titled {!r} (it was "
-                               "{!r}).".format(title, was))
+                               "{!r}).{}".format(title, was, _fnote))
         return _report(st, "A blank canvas is already open, titled "
                            "{!r}.".format(st.get("title")))
     w, h = max(64, min(1536, w)), max(64, min(1536, h))
@@ -636,8 +700,50 @@ def cmd_open(args):
     _save_state(st)
     _untitled = "" if _named else (" No title was given, so it is untitled (fact). Options: "
                                    "`title <title>` names it, or it stays untitled.")
-    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.{}".format(
-        w, h, title, _untitled))
+    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.{}{}".format(
+        w, h, title, _untitled, _fnote))
+
+
+_KNOWN_TITLE_FLAGS = {"--new-canvas": "sets aside a canvas that has work on it before a new one opens",
+                      "--set-aside": "puts a canvas that has work on it aside as a draft",
+                      "--draft": "is an option of save (save --draft)",
+                      "--title": "marks the title"}
+
+
+def title_flags(text):
+    """(title, known flags taken out, unknown flags left in) -- flags anywhere in the words, glued --titleX included."""
+    import re
+    known, unknown, kept = [], [], []
+    for w in str(text or "").split():
+        m = re.fullmatch(r"(--[A-Za-z][A-Za-z-]*)(.*)", w)
+        if not m:
+            kept.append(w)
+            continue
+        flag, rest = m.group(1).lower(), m.group(2)
+        if flag in _KNOWN_TITLE_FLAGS and not rest:
+            known.append(flag)
+        elif flag.startswith("--title") and m.group(0)[7:]:
+            known.append("--title")
+            kept.append(m.group(0)[7:].lstrip("=:"))
+        elif flag in _KNOWN_TITLE_FLAGS and rest[:1] in ("=", ":"):
+            known.append(flag)
+            if rest[1:]:
+                kept.append(rest[1:])
+        else:
+            unknown.append(w)
+            kept.append(w)
+    return " ".join(k for k in kept if k), known, unknown
+
+
+def _flags_note(known, unknown):
+    out = ""
+    if known:
+        out += " Taken out of the title as options, not title words: {} ({}).".format(
+            ", ".join(dict.fromkeys(known)), "; ".join("{} {}".format(f, _KNOWN_TITLE_FLAGS[f]) for f in dict.fromkeys(known)))
+    if unknown:
+        out += " Not a known option, so left in the title as written: {}. The known ones are {}.".format(
+            ", ".join(unknown), ", ".join(_KNOWN_TITLE_FLAGS))
+    return out
 
 
 def _clean_title(s):
@@ -656,14 +762,15 @@ def cmd_title(args):
     st = _load()
     if not st or not st.get("open"):
         return "No canvas is open, so there is nothing to title."
-    t = _clean_title(" ".join(str(a) for a in args))
+    _tt, _fk, _fu = title_flags(" ".join(str(a) for a in args))
+    t = _clean_title(_tt)
     if not t:
         return "The canvas is titled {!r}. `title <title>` names it; with no words nothing changed.".format(
             st.get("title") or "untitled")
     was = st.get("title") or "untitled"
     st["title"] = t
     _save_state(st)
-    return "The canvas is now titled {!r} (it was {!r}).".format(t, was)
+    return "The canvas is now titled {!r} (it was {!r}).{}".format(t, was, _flags_note(_fk, _fu))
 
 
 def _wash_tally(st):
@@ -734,6 +841,21 @@ def _isnum(x):
         return True
     except (TypeError, ValueError):
         return False
+
+
+_DEFAULTS = []   # what the last parse filled in because the stroke did not say (22 Oct 2026); named in its result
+
+
+def _defaults_line(s):
+    """' Defaults applied: ...' for the stroke just laid, or ''."""
+    d = list(_DEFAULTS)
+    if s.get("plus"):
+        try:
+            import brush_plus as _bpd
+            d += [x for x in getattr(_bpd, "DEFAULTS", []) if x not in d]
+        except Exception:
+            pass
+    return (" Defaults applied (not given in the stroke): " + "; ".join(d) + ".") if d else ""
 
 
 def _parse_stroke(args):
@@ -817,6 +939,10 @@ def _parse_stroke(args):
     if shape == "wash":
         col = rest[0] if rest else "white"
         alpha = _alpha_of(rest[1], 40) if len(rest) > 1 else 40
+        if not rest:
+            _DEFAULTS.append("colour white (none given)")
+        if len(rest) < 2:
+            _DEFAULTS.append("alpha 40 of 255 (none given)")
         _st_now = _load()
         _w, _fresh = _wash_tally(_st_now)
         # Washing a bare canvas as a ground is free -- nothing under it to
@@ -861,6 +987,8 @@ def _parse_stroke(args):
                 break
         if len(pts) < 3:
             raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
+        if col == "black" and not any("," not in tok for tok in rest):
+            _DEFAULTS.append("colour black (none given)")
         if not all(math.isfinite(value) for point in pts for value in point):
             raise ValueError("poly coordinates must be finite numbers")
         if not colour_is_real(col):
@@ -946,14 +1074,21 @@ def _parse_stroke(args):
                 break
     _default_w = 3 if shape in ("line", "curve") else 0
     width = _default_w
+    _wgiven = False
     if len(rest) > k + 1:
         try:
             width = int(float(rest[k + 1]))
+            _wgiven = True
         except (TypeError, ValueError):
             # She named a real colour and then gave its hex as well; the extra
             # token lands here. Refusing the whole stroke over an argument the
             # menu marks optional throws away a mark that was otherwise clear.
             width = _default_w
+    if not _wgiven:
+        if shape in ("line", "curve"):
+            _DEFAULTS.append("width 3 (none given)")
+        elif shape in ("circle", "rect"):
+            _DEFAULTS.append("filled, no outline width given")
     if not colour_is_real(col):
         raise _no_such_colour(col)
     return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
@@ -963,8 +1098,9 @@ def _parse_stroke(args):
 # could not read (key=value, start=(x,y), many-point curves, #name colours) or shapes I did not
 # have (gradient, text, arc, ellipse, bezier, band). With the switch on, a stroke the old parser
 # refuses gets a second look in brush_plus; anything the old parser accepts is untouched.
-_PLUS_MENU = ("  EXECUTE_TOOL: brush.py | stroke gradient / text / ellipse / arc / bezier / spray /\n"
-              "         blur / fill / custom  (a stroke that does not parse lists every form)\n")
+_PLUS_MENU = ("  EXECUTE_TOOL: brush.py | stroke <shape> ...   where <shape> is also one of: gradient,\n"
+              "         text, ellipse, arc, bezier, spray, blur, fill, custom (a stroke that does not\n"
+              "         parse lists every form)\n")
 
 
 def _plus_on():
@@ -974,7 +1110,9 @@ def _plus_on():
 def _plus_forms():
     import brush_plus as _bpf
     if _neutral_on() and hasattr(_bpf, "forms"):   # ASTRA_PAINT_NEUTRAL_EXAMPLES
-        return _bpf.forms() + "COLOURS: any CSS colour name or #rrggbb; a name I invent is refused, never painted as something else."
+        return _bpf.forms() + ("COLOURS: any CSS colour name (`colours` lists the 148) or #rrggbb; a name that is "
+                               "neither is refused, never painted as something else.\n"
+                               "<...> stands for a value to fill in; a placeholder written as-is is refused.")
     return (_bpf.FORMS + "COLOURS: any CSS name (teal, goldenrod, darkslateblue...) or #rrggbb; "
             "a name I invent is refused, not painted black.")
 
@@ -1034,6 +1172,25 @@ def cmd_stroke(args):
             MAX_STROKES, _menu(st)))
     if not args:
         return "A stroke needs a shape.\n\n" + _menu(st)
+    _ph = placeholders_in(args)
+    if _ph:
+        e = ValueError("{} {} placeholder{} from a form, standing for a number or a colour to fill in, not "
+                       "{}; nothing was painted.".format(", ".join(repr(p) for p in _ph[:6]),
+                                                          "is a" if len(_ph) == 1 else "are",
+                                                          "" if len(_ph) == 1 else "s",
+                                                          "a value" if len(_ph) == 1 else "values"))
+        try:
+            import brush_predictor as _bp_ph
+            _bp_ph.log_refusal(st, args, e)
+        except Exception:
+            pass
+        return "That stroke did not parse: {}\n\n{}".format(e, _plus_forms() if _plus_on() else _menu(st))
+    del _DEFAULTS[:]
+    try:
+        import brush_plus as _bpz
+        del _bpz.DEFAULTS[:]
+    except Exception:
+        pass
     _ms = _multi_shape(args)  # ASTRA_PAINT_MULTI_SHAPE_SPLIT; False when off
     try:
         if _ms:
@@ -1078,11 +1235,11 @@ def cmd_stroke(args):
     if _plus_on() and s.get("plus"):
         _shown = (s.get("label") or s.get("colour", "")) if os.environ.get(
             "ASTRA_PAINT_GRADIENT_LABEL", "0").strip() == "1" else s.get("colour", "")  # ASTRA_PAINT_GRADIENT_LABEL
-        return _report(st, "Stroke {} laid down: {} {}.{}".format(
+        return _report(st, "Stroke {} laid down: {} {}.{}{}".format(
             len(st["strokes"]), s["shape"], _shown,
-            " ({})".format(s["note"]) if s.get("note") else ""), look=False)
-    return _report(st, "Stroke {} laid down: {} {}.".format(
-        len(st["strokes"]), s["shape"], s.get("colour", "")), look=False)
+            " ({})".format(s["note"]) if s.get("note") else "", _defaults_line(s)), look=False)
+    return _report(st, "Stroke {} laid down: {} {}.{}".format(
+        len(st["strokes"]), s["shape"], s.get("colour", ""), _defaults_line(s)), look=False)
 
 
 CONSIDER_ALPHAS = [15, 30, 50, 75, 100, 130, 160, 190, 220]
@@ -1174,8 +1331,7 @@ def cmd_consider(args):
     else:
         colour = what
         if not colour_is_real(colour):
-            return _report(st, "I do not have a colour called {!r}.".format(colour),
-                           look=False)
+            return _report(st, str(_no_such_colour(colour)), look=False)
         from PIL import ImageColor
         tc = [c / 255.0 for c in ImageColor.getrgb(colour)[:3]]
         target = {
@@ -1376,6 +1532,12 @@ def cmd_save(_args):
         return "No canvas is open, so there is nothing to save."
     if not st["strokes"]:
         return "The canvas is still blank. Put a stroke down, or `abandon`."
+    _opts = [str(a).strip() for a in (_args or []) if str(a).strip()]
+    _draft = any(a.lower().lstrip("-") == "draft" for a in _opts)
+    _unused = [a for a in _opts if a.lower().lstrip("-") != "draft"]
+    if _draft:
+        return _save_draft(st, _unused)
+    _unused_note = (" save takes one option, --draft; not used: {}.".format(", ".join(_unused))) if _unused else ""
     os.makedirs(_SAVED, exist_ok=True)
     safe = "".join(c for c in str(st.get("title") or "untitled")
                    if c.isalnum() or c in " -_").strip().replace(" ", "_") or "untitled"
@@ -1416,9 +1578,32 @@ def cmd_save(_args):
     st["closed_ts"] = time.time()
     _save_state(st)
     _refresh_canvas_state(st)
-    return ("Saved: {}\n{} stroke(s), {}x{}.\nWhat the finished picture looks "
+    return ("Saved: {}\n{} stroke(s), {}x{}.{}\nWhat the finished picture looks "
             "like:\n  {}\n\nThe canvas is closed. `open` starts a new one."
-            .format(out, len(st["strokes"]), st["width"], st["height"], seen))
+            .format(out, len(st["strokes"]), st["width"], st["height"], _unused_note, seen))
+
+
+def _save_draft(st, unused=()):
+    """save --draft (22 Oct 2026): a draft copy (PNG + state JSON) under brush/drafts/saved; the canvas stays open."""
+    d = os.path.join(_DIR, "drafts", "saved")
+    os.makedirs(d, exist_ok=True)
+    safe = "".join(c for c in str(st.get("title") or "untitled")
+                   if c.isalnum() or c in " -_").strip().replace(" ", "_")[:60].rstrip("_-") or "untitled"
+    stem = os.path.join(d, "{}_{}".format(time.strftime("%Y%m%d_%H%M%S"), safe))
+    try:
+        _render(st, stem + ".png")
+        with open(stem + ".json", "w", encoding="utf-8") as f:
+            json.dump(st, f)
+    except Exception as e:
+        return "Could not save the draft: {}: {}".format(type(e).__name__, e)
+    st["last_draft"] = stem + ".png"
+    st["last_draft_ts"] = time.time()
+    _save_state(st)
+    return ("Saved as a draft, not as a finished painting: {}\n{} stroke(s), {}x{}, titled {!r}.{}\n"
+            "The canvas stays open: more strokes continue it, `save` finishes it, `abandon` closes it "
+            "without saving.".format(stem + ".png", len(st["strokes"]), st["width"], st["height"],
+                                     st.get("title") or "untitled",
+                                     (" Not used: {}.".format(", ".join(unused))) if unused else ""))
 
 
 def cmd_abandon(_args):
@@ -1473,11 +1658,21 @@ def cmd_ask(_args):
     return "I said yes, but the canvas did not open."
 
 
+def cmd_colours(_args):
+    """Every CSS colour name the brush paints (22 Oct 2026). #rrggbb works as well."""
+    from PIL import ImageColor
+    names = sorted(ImageColor.colormap)
+    rows = ["  " + "  ".join(names[i:i + 8]) for i in range(0, len(names), 8)]
+    return ("The {} CSS colour names; any of them, or a #rrggbb value, is a colour:\n{}".format(
+        len(names), "\n".join(rows)))
+
+
 COMMANDS = {"open": cmd_open, "stroke": cmd_stroke, "look": cmd_look,
             "consider": cmd_consider,
             "ask": cmd_ask,
             "status": cmd_status, "undo": cmd_undo, "save": cmd_save,
-            "abandon": cmd_abandon, "title": cmd_title}
+            "abandon": cmd_abandon, "title": cmd_title,
+            "colours": cmd_colours, "colors": cmd_colours}
 
 
 def main(argv):

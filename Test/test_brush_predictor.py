@@ -667,7 +667,7 @@ def test_consider_hands_back_a_command_and_lays_nothing(sandbox):
 def test_consider_refuses_a_colour_it_does_not_have(sandbox):
     _open_canvas()
     _marks_then_washes()
-    assert "do not have a colour" in brush.cmd_consider(["moonsilver"])
+    assert "no colour called" in brush.cmd_consider(["moonsilver"])
 
 
 def test_consider_says_when_it_replayed(sandbox):
@@ -871,7 +871,7 @@ def test_a_refused_stroke_is_recorded_as_something_that_did_not_happen(sandbox):
     """
     _open_canvas()
     out = brush.cmd_stroke(["dot", "40", "40", "9", "moonsilver"])
-    assert "do not have a colour" in out
+    assert "no colour called" in out
 
     log = _read_log(sandbox)
     assert len(log) == 1, "a refusal left no trace"
@@ -892,7 +892,7 @@ def test_a_refusal_trains_nothing_and_is_skipped_by_every_reader(sandbox):
     out = brush.cmd_stroke(["wash", "notacolour", "40"])
     # Assert the premise: the refusal must actually have happened, or this
     # test passes by doing nothing.
-    assert "do not have a colour" in out, out[:120]
+    assert "no colour called" in out, out[:120]
     assert len(_read_log(sandbox)) == n_log + 1, "the refusal was not recorded"
     assert bp.load_artifact()["n_samples"] == before, "it trained on a non-event"
 
@@ -1212,7 +1212,7 @@ def test_a_refusal_says_what_would_have_worked(sandbox):
 
     with pytest.raises(Exception) as e:
         brush._parse_stroke(["wash", "golden", "150"])
-    assert "gold" in str(e.value) and "Did I mean" in str(e.value)
+    assert "gold" in str(e.value) and "Close names" in str(e.value)
 
     with pytest.raises(Exception) as e:
         brush._parse_stroke(["dot", "10", "10", "5", "peach"])

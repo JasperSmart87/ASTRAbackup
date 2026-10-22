@@ -6651,7 +6651,8 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 # the loop fails identically forever while looking busy.
                 _back = ("\n\nMy last strokes that did NOT go down, and why:\n  "
                          + "\n  ".join(refused[:4])
-                         + "\nI use a colour from the list, or a #rrggbb value.\n")
+                         + "\n" + (_pf.REFUSED_COLOUR_NOTE if _pf.colour_on()     # ASTRA_PAINT_COLOUR_WORDS
+                                   else "I use a colour from the list, or a #rrggbb value.") + "\n")
             if told:
                 # She asked (consider, undo...). This is the answer, in front
                 # of her before she decides anything.
@@ -6678,8 +6679,10 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 "EXECUTE_TOOL: brush.py | stroke <shape> <numbers> <colour>\n"
                 "or any other line from WHAT I CAN DO NEXT, written as it is "
                 "shown there (consider, undo, abandon). "
-                "Numbers are separated by spaces. The colour is one I have been "
-                "given or a #rrggbb value. If the picture is finished I answer "
+                "Numbers are separated by spaces. "
+                + (_pf.SYS_COLOUR + " " if _pf.colour_on()     # ASTRA_PAINT_COLOUR_WORDS
+                   else "The colour is one I have been given or a #rrggbb value. ")
+                + "If the picture is finished I answer "
                 "with the single word FINISHED and nothing else."
             )
             try:
@@ -6699,9 +6702,10 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 return
 
             # save is her finishing word and is handled below as one.
-            cmds = [c for c in _commands_in(reply) if c[0] != "save"]
+            cmds = [c for c in _commands_in(reply) if c[0] != "save"
+                    or (_pf.draft_on() and _pf.is_draft_save(c[1]))]   # ASTRA_PAINT_SAVE_DRAFT: save --draft is a draft, run as written
             if not cmds:
-                if _says_finished(reply):
+                if _says_finished(_pf.without_draft_saves(reply)):
                     log.info("[BRUSH] she says it is finished after {} stroke(s).".format(laid))
                     _ended = "she said FINISHED"
                     break
@@ -6779,9 +6783,9 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                     log.debug(f"[BRUSH] abandon not journaled: {_bja}")
                 return
             if laid >= max_strokes:
-                _ended = "she said FINISHED" if _says_finished(reply) else "the stroke bound"
+                _ended = "she said FINISHED" if _says_finished(_pf.without_draft_saves(reply)) else "the stroke bound"
                 break
-            if _says_finished(reply):
+            if _says_finished(_pf.without_draft_saves(reply)):
                 log.info("[BRUSH] she finished on the same breath as her last strokes.")
                 _ended = "she said FINISHED"
                 break

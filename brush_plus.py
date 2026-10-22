@@ -75,8 +75,8 @@ FORMS_NEUTRAL = (
     "  arc 64 64 30 0 180 <colour> 3   (cx cy r start end)\n"
     "  text 40 60 24 <colour> \"<words>\"   (x y size colour words)\n"
     "  gradient 0 0 400 100 <colour1> <colour2> [vertical | angle=45]   (fills that box)\n"
-    "  gradient linear <colour1> <colour2> start=(0,50) end=(400,50) [region=0,0,400,100 | width=6]\n"
-    "  gradient radial 200 50 60 <colour1> <colour2>\n"
+    "  gradient linear <colour1> <colour2> start=(0,50) end=(400,50) region=0,0,400,100 | width=6 | whole\n"
+    "  gradient radial 200 50 60 <colour1> <colour2>   (a gradient with no box, region or whole is refused)\n"
     "  wash <colour> 60 | spray 120 80 25 <colour> 200 | blur 0 0 200 100 4 | fill 50 50 <colour>\n"
     "  any stroke: alpha=0.5 blur=2 blend=multiply colour=gradient(<colour1>,<colour2>)\n"
     "  custom path 10,10 80,60 150,20 colour=<colour> width=5 smooth ; ellipse 80 80 30 15 <colour> alpha=0.6\n"
@@ -142,7 +142,14 @@ NO_SUCH_COLOUR = None   # brush.py hands in its own refusal (with the near misse
 def _no_colour(name):
     if NO_SUCH_COLOUR is not None:
         return NO_SUCH_COLOUR(name)
-    return Refusal("I do not have a colour called {!r}. I name a CSS colour or a hex value like #2f4f6f.".format(name))
+    return Refusal("There is no colour called {!r}: a colour is any CSS colour name or a #rrggbb value, and this is "
+                   "neither, so it was not painted.".format(name))
+
+
+DEFAULTS = []   # what the last parse filled in because the stroke did not say (22 Oct 2026); brush.py names them
+AREA_ASK = ("a gradient needs its area, and none was given: the box x1 y1 x2 y2 before the colours "
+            "(gradient 0 0 400 100 <colour1> <colour2>), or region=x1,y1,x2,y2, or the word whole for the whole "
+            "canvas. Nothing was painted.")
 
 
 # --------------------------------------------------------------- colours
@@ -404,6 +411,8 @@ class Parsed(object):
         if w is None and self.post:
             w = self.post[0]
         if w is None:
+            if default:
+                DEFAULTS.append("width {} (none given)".format(default))
             return default
         return max(0, min(MAX_WIDTH, int(round(w if w >= 1 or w == 0 else 1))))
 
@@ -624,6 +633,7 @@ def _parse_multi(segs, width, height):
 
 def parse(args, width, height):
     """A plus stroke dict for a stroke the old parser refused. Raises Refusal."""
+    del DEFAULTS[:]
     _finite_guard(args)
     segs = split_shapes(args)  # ASTRA_PAINT_MULTI_SHAPE_SPLIT; None when off or a single shape
     if segs:
@@ -830,8 +840,9 @@ def _box(ns):
 
 def shape_ops(shape, P, width, height):
     note = None
-    if P.unknown:
-        note = "ignored: " + ", ".join(P.unknown[:4])
+    _unk = [u for u in P.unknown if not (shape == "gradient" and u.lower() in ("whole", "everywhere", "canvas"))]
+    if _unk:   # 22 Oct 2026: `whole` is a gradient's area, used, not ignored
+        note = "ignored: " + ", ".join(_unk[:4])
     if shape in ("line", "curve", "bezier"):
         pts = P.points([("x1", "y1"), ("start_x", "start_y"), ("cx", "cy"), ("x2", "y2"), ("end_x", "end_y"), ("x3", "y3")])
         if len(pts) < 4:
@@ -1040,6 +1051,9 @@ def _gradient_ops(P, width, height, note):
     for k in ("region", "box", "area", "rect", "bounds"):
         if k in P.kv and len(nums_in(P.kv[k])) >= 4:
             region = _box(nums_in(P.kv[k]))
+    _whole = P.word("whole", "everywhere") or P.word("canvas") and not region   # 22 Oct 2026: the whole canvas, said
+    if _whole and region is None:
+        region = [0, 0, width, height]
     radial = P.word("radial") or "radius" in P.kv or "r" in P.kv
     angle = P.num("angle", "direction_deg", "rotation")
     vertical = P.word("vertical", "down", "up", "top", "bottom")
@@ -1055,18 +1069,26 @@ def _gradient_ops(P, width, height, note):
             r = math.hypot(b[2] - b[0], b[3] - b[1]) / 2.0
         if region is None and len(nums) >= 2:
             b = [0, 0, width, height]
+        if region is None and len(nums) < 2 and r is None:
+            raise Refusal(AREA_ASK)
+        if region is None:
+            DEFAULTS.append("area: the whole canvas, beyond r the last colour (no region given)")
         op = {"op": "rect", "box": b, "width": 0,
               "gradient": {"kind": "radial", "stops": stops, "centre": [cx, cy], "r": max(1.0, abs(r))}}
         return [_common(op, P)], note
     has_axis = "start" in P.kv or "end" in P.kv
     if len(nums) == 3 and not has_axis:
         # three numbers read as a circle: centre and radius
+        if region is None:
+            DEFAULTS.append("area: the whole canvas, beyond r the last colour (no region given)")
         op = {"op": "rect", "box": region or [0, 0, width, height], "width": 0,
               "gradient": {"kind": "radial", "stops": stops, "centre": nums[:2], "r": max(1.0, abs(nums[2]))}}
         note = ((note + "; ") if note else "") + "three numbers read as a radial gradient (cx cy r)"
         return [_common(op, P)], note
     if len(nums) == 2 and not has_axis:
         a, b2 = nums
+        if region is None:
+            DEFAULTS.append("the band runs the full {} of the canvas (no region given)".format("width" if vertical else "height"))
         if vertical:
             box = region or [0, min(a, b2), width, max(a, b2)]
             frm, to = [0, a], [0, b2]
@@ -1086,16 +1108,22 @@ def _gradient_ops(P, width, height, note):
                 op = {"op": "path", "mode": "path", "points": [frm, to], "width": int(_clampf(w, 1, MAX_WIDTH)),
                       "gradient": {"kind": "linear", "stops": stops, "from": frm, "to": to}}
                 return [_common(op, P)], note
+            if region is None:
+                raise Refusal(AREA_ASK)
             op = {"op": "rect", "box": region or [0, 0, width, height], "width": 0,
                   "gradient": {"kind": "linear", "stops": stops, "from": frm, "to": to}}
             return [_common(op, P)], note
         b = region or _box(nums)
         if flat:
+            if region is None:
+                DEFAULTS.append("area: the whole canvas (fill with a flat box, no region given)")
             b = region or [0, 0, width, height]
         frm, to = _direction(b, vertical, angle)
         op = {"op": "rect", "box": b, "width": 0,
               "gradient": {"kind": "linear", "stops": stops, "from": frm, "to": to}}
         return [_common(op, P)], note
+    if region is None:
+        raise Refusal(AREA_ASK)
     b = region or [0, 0, width, height]
     frm, to = _direction(b, vertical, angle)
     op = {"op": "rect", "box": b, "width": 0, "gradient": {"kind": "linear", "stops": stops, "from": frm, "to": to}}

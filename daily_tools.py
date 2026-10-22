@@ -157,6 +157,22 @@ if os.environ.get('ASTRA_PAINT_TITLE_PARSE', '1').strip().lower() not in ('0', '
             _tool['function']['description'] += ' title <title> names the open canvas (an untitled canvas can also stay untitled).'
             if 'title' not in _tool['function']['parameters']['properties']['command']['enum']:
                 _tool['function']['parameters']['properties']['command']['enum'].append('title')
+# ASTRA_PAINT_COLOUR_WORDS / _SAVE_DRAFT / _PLACEHOLDER_MARKS (Wren, 22 Oct 2026; default 1, 0 = as above): any CSS
+# colour name or #rrggbb, with `colours` to list them; save --draft; forms written with <...> placeholders.
+import paint_fixes as _pf_schema
+for _tool in SCHEMA:
+    if _tool['function']['name'] == 'paint':
+        _d = _tool['function']['description']
+        if _pf_schema.colour_on():
+            if 'Colours: CSS names or #rrggbb.' in _d:
+                _d = _d.replace('Colours: CSS names or #rrggbb.', 'Colours: any CSS colour name (colours lists them) or #rrggbb.')
+            else:
+                _d += ' A colour is any CSS colour name (colours lists them) or #rrggbb.'
+            if 'colours' not in _tool['function']['parameters']['properties']['command']['enum']:
+                _tool['function']['parameters']['properties']['command']['enum'].append('colours')
+        if _pf_schema.draft_on():
+            _d += ' save --draft saves a draft copy and the canvas stays open.'
+        _tool['function']['description'] = _pf_schema.mark_placeholders(_d)
 # Task loop (rea study, 17 Oct 2026; see activities.py). Unset or 0 = these schemas unchanged.
 if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
     for _tool in SCHEMA:
@@ -750,6 +766,8 @@ def _creative(name, args, speaker, brain):
             text = brush.main(['abandon'])
             return {'text': text[:2500], 'canvas': _canvas_summary(brush._load()),
                     'abandoned': bool(before and before.get('open'))}
+        if command in ('colours', 'colors') and __import__('paint_fixes').colour_on():   # ASTRA_PAINT_COLOUR_WORDS
+            return {'text': brush.main(['colours'])[:2500], 'canvas': _canvas_summary(brush._load())}
         if command == 'title' and __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
             text = brush.main(['title'] + [str(a) for a in args.get('args', [])])
             return {'text': text[:2500], 'canvas': _canvas_summary(brush._load())}

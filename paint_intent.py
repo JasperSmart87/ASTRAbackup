@@ -192,6 +192,40 @@ def _canvas_open():
         return False
 
 
+def _open_title():
+    try:
+        import brush_state  # noqa: PLC0415
+        return str((brush_state.canvas() or {}).get('title') or '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def topic_block(autonomous):
+    """ASTRA_REAPPRAISE_TOPICS (R5gaps): a quiet turn while the canvas she titled is open carries its paint-subject
+    fact, once ('' otherwise)."""
+    if not autonomous:
+        return ''
+    try:
+        fact = __import__('reappraise').topic_pending(_open_title()) if _canvas_open() else ''
+    except Exception:  # noqa: BLE001
+        fact = ''
+    return ('\nMy open canvas (data): ' + json.dumps({'paint_subject': fact.strip()}, ensure_ascii=False)) if fact else ''
+
+
+def with_topic_fact(action, receipt):
+    """memory_agent: ASTRA_REAPPRAISE_TOPICS (R5gaps): the copy of her paint receipt that goes into her next prompt
+    carries the paint-subject fact for the canvas she titled, once. The kept receipt is not changed, so the fact
+    reaches no store."""
+    if action != 'paint' or not isinstance(receipt, dict) or not isinstance(receipt.get('result'), dict):
+        return receipt
+    try:
+        cv = receipt['result'].get('canvas') if isinstance(receipt['result'].get('canvas'), dict) else {}
+        fact = __import__('reappraise').topic_pending(cv.get('title')) if cv.get('open') else ''
+    except Exception:  # noqa: BLE001
+        fact = ''
+    return dict(receipt, result=dict(receipt['result'], paint_subject=fact.strip())) if fact else receipt
+
+
 def solo_block(autonomous):
     """Extra system text for a solo turn while no canvas is open ('' otherwise)."""
     if not on() or not autonomous or _canvas_open():
@@ -274,6 +308,10 @@ def _note_solo_title(args, words):
         from astra_tools import brush  # noqa: PLC0415
         title = brush.open_title([str(a) for a in (args.get('args') or [])])
         if title:                        # an untitled open is counted by title_for when it is named
+            try:   # ASTRA_REAPPRAISE_TOPICS (R5gaps): measured before her title is counted; shown at her next step on it
+                __import__('reappraise').topic_named(title, words)
+            except Exception:  # noqa: BLE001
+                pass
             __import__('inspiration_topics').note(str(title) + ' ' + _clip(words, 300), 'solo paint')
     except Exception:  # noqa: BLE001
         pass

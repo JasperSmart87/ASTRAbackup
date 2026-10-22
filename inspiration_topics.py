@@ -1,7 +1,12 @@
 """One shared topic store across her outputs, with recency decay (Wren, 22 Oct 2026, inspiration stage B, plan item 3;
 Jasper approved "Build all eight, in stages" 17:46 BST).
 
-ASTRA_INSPIRE_TOPICS (default 1; 0 = nothing is noted and habituation() is 0.0 everywhere, i.e. as before).
+ASTRA_INSPIRE_TOPICS (default 1; 0 = nothing is noted and habituation() is 0.0 everywhere, i.e. as before;
+'legacy' = on, with the first-build row words: the first 16-24 content words in alphabetical order).
+R5gaps (Wren, 22 Oct 2026): a row keeps its main words, not the alphabetically first ones: content words deduped,
+stopwords removed, in the order she used them, ranked by how many of the row's outputs used them (ties: the
+earliest seen), capped at WORDS_CAP; and a run-together title (GreenToBlueCycleTest) is read as its words. Matching
+(_find: Jaccard of content words, SAME) is otherwise unchanged.
 Her outputs (paint titles and wishes, solo canvas titles, the questions she asks herself, a diary page's lead subject)
 are noted here, grouped by shared content words, with a count that halves every 12 h. habituation(text) =
 1 - exp(-count/3): 0 for a fresh topic, near 1 for one that has gone round many times lately. It is read by the
@@ -16,6 +21,7 @@ HALF_LIFE_H = 12.0
 SCALE = 3.0
 SAME = 0.34          # word overlap (Jaccard of content words) that makes two outputs one topic
 MAX_TOPICS = 300
+WORDS_CAP = 24        # main words kept per row (R5gaps)
 _STOP = set('''the and for with that this what when where which while from into onto over under about after before
 again than then them they their there here have has had was were are is be been being not but its it's my me mine
 i you your our we us of to in on at by as an a or if so do does did can could would should will just more most very
@@ -27,8 +33,41 @@ def on():
     return os.environ.get('ASTRA_INSPIRE_TOPICS', '1').strip().lower() not in ('0', 'off', 'false', 'no')
 
 
+def _tokens(text):
+    if _legacy():
+        return re.findall(r"[a-z]+", str(text or '').lower())
+    # R5gaps: a run-together title of hers (GreenToBlueCycleTest) is its words
+    return [w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", str(text or ''))]
+
+
 def words(text):
-    return {w[:7] for w in re.findall(r"[a-z]+", str(text or '').lower()) if len(w) > 3 and w not in _STOP}
+    return {w[:7] for w in _tokens(text) if len(w) > 3 and w not in _STOP}
+
+
+def ordered(text):
+    """Her content words in the order she first used them, deduped (same filter as words())."""
+    out, seen = [], set()
+    for w in _tokens(text):
+        if len(w) > 3 and w not in _STOP and w[:7] not in seen:
+            seen.add(w[:7])
+            out.append(w[:7])
+    return out
+
+
+def _legacy():
+    return os.environ.get('ASTRA_INSPIRE_TOPICS', '1').strip().lower() == 'legacy'
+
+
+def _main_words(r, order, fresh):
+    """R5gaps: rank the row's words by how many of its outputs used them, ties by first seen; keep WORDS_CAP."""
+    wf = dict(r.get('wf')) if isinstance(r.get('wf'), dict) else {}
+    if not wf and not fresh:                  # a row from before R5gaps: its kept words count once each
+        wf = {x: 1 for x in (r.get('words') or [])}
+    for x in order:
+        wf[x] = int(wf.get(x, 0)) + 1
+    ranked = sorted(wf, key=lambda x: -wf[x])  # stable: earlier-seen words win ties
+    r['words'] = ranked[:WORDS_CAP]
+    r['wf'] = {x: wf[x] for x in ranked[:WORDS_CAP * 2]}
 
 
 def _jac(a, b):
@@ -77,13 +116,18 @@ def note(text, source, now=None):
     now = time.time() if now is None else now
     rows = _load()
     r = _find(rows, w)
-    if r is None:
-        r = {'words': sorted(w)[:16], 'count': 0.0, 'at': now, 'example': str(text)[:120], 'sources': {}}
+    fresh = r is None
+    if fresh:
+        r = {'words': sorted(w)[:16] if _legacy() else [], 'count': 0.0, 'at': now, 'example': str(text)[:120],
+             'sources': {}}
         rows.append(r)
     r['count'] = _decayed(r, now) + 1.0
     r['at'] = now
     r['sources'][source] = int(r['sources'].get(source, 0)) + 1
-    r['words'] = sorted((set(r.get('words') or []) | w))[:24] if len(r['words']) < 24 else r['words']
+    if _legacy():
+        r['words'] = sorted((set(r.get('words') or []) | w))[:24] if len(r['words']) < 24 else r['words']
+    else:
+        _main_words(r, ordered(text), fresh)
     rows.sort(key=lambda x: -_decayed(x, now))
     _save(rows[:MAX_TOPICS])
     return r['count']

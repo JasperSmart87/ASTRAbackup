@@ -19,8 +19,10 @@ Switches (default 1; 0 = the old behaviour exactly):
                                  that cycle's reflection prompt (dream.py); never before she raises it.
   ASTRA_REAPPRAISE_TOPICS        (R5) after she has named what she wants to paint, when a main word of the subject she
                                  named (title / bold words, stock words left out; R5fix) scores 0.35 or more in the
-                                 topic store, one fact about it in the first easel prompt of the
-                                 sitting (paint_intent.sitting_line); her title and words go through unchanged.
+                                 topic store, one fact about it at her next prompt for that canvas: the first easel
+                                 prompt of the sitting (paint_intent.sitting_line), or for a canvas she opened and
+                                 titled herself the result of her next paint step on it or a quiet turn while it is
+                                 open (R5gaps); her title and words go through unchanged.
   ASTRA_REAPPRAISE_DIARY         (R4) on a day when she did something different after one of these facts, one factual
                                  line at the end of the diary digest (diary.gather_day); it names no subject or title
                                  and is added after the page's lead subject has been chosen.
@@ -565,6 +567,7 @@ def _norm(w):
 
 
 _STOCK_N = {_norm(w) for w in _TOPIC_STOCK}
+_CAMEL = re.compile(r'[A-Z]?[a-z]+|[A-Z]+(?![a-z])')
 
 
 def _subject_map(title, words=''):
@@ -574,7 +577,7 @@ def _subject_map(title, words=''):
         stop = set()
 
     def keys(t, out):
-        for w in re.findall(r'[A-Za-z]+', str(t or '')):
+        for w in _CAMEL.findall(str(t or '')):         # R5gaps: her run-together titles (GreenToBlueCycleTest) split
             lw = w.lower()
             if len(lw) < 4 or lw in stop or lw in _TOPIC_STOCK or _norm(lw) in _STOCK_N or re.fullmatch(r'v\d*', lw):
                 continue
@@ -598,7 +601,7 @@ def subject_keys(title, words=''):
 
 
 def _row_keys(row):
-    ws = set(row.get('words') or []) | set(re.findall(r'[a-z]+', str(row.get('example') or '').lower()))
+    ws = set(row.get('words') or []) | {w.lower() for w in _CAMEL.findall(str(row.get('example') or ''))}
     return {_norm(w) for w in ws if len(w) >= 4}
 
 
@@ -661,7 +664,8 @@ def topic_named(title, words='', now=None, rng=None):
         last['await_answer'] = False
     recent = hist[-6:]
     k = sum(1 for r in recent if set(r.get('w') or []) & keys)
-    hist.append({'at': now, 'w': sorted(keys)[:12]})
+    if not (hist and set(hist[-1].get('w') or []) == set(sorted(keys)[:12]) and now - float(hist[-1].get('at') or 0) < 1800):
+        hist.append({'at': now, 'w': sorted(keys)[:12]})          # a repeated open of the same canvas is one naming
     st['paint_named'] = hist[-TOPIC_HIST:]
     text_out = ''
     def _k(stem):
@@ -697,15 +701,21 @@ def topic_named(title, words='', now=None, rng=None):
     return text_out
 
 
+def _tnorm(t):
+    return re.sub(r'[^a-z0-9]', '', str(t or '').lower())
+
+
 def topic_pending(title, now=None):
-    """The fact for this sitting, once: returned on the first easel prompt after she named it, then cleared."""
+    """The fact for this subject, once: returned at her next prompt for the canvas she named (the easel prompt, the
+    result of her next paint step on it, or a quiet turn while it is open), then cleared. Held in memory only."""
     now = time.time() if now is None else now
     if not _pending_topic.get('text') or now - float(_pending_topic.get('at') or 0) > 7200:
         return ''
-    if str(title or '') != _pending_topic.get('title'):
+    if not _tnorm(title) or _tnorm(title) != _tnorm(_pending_topic.get('title')):
         return ''
     t = _pending_topic['text']
     _pending_topic.clear()
+    _log('kind=topic fact handed to her prompt')
     return t
 
 

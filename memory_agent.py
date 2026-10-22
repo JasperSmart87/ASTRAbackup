@@ -2622,7 +2622,7 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
         answer = reply(llm,user_text,context,[],receipts,conversation,
                        watch_evidence=live_watch['requested_record'])
         return answer, receipts
-    grounded_system=(SOLO_SYSTEM if autonomous else owned_system(SYSTEM))+__import__('paint_intent').solo_block(autonomous)+__import__('canvas_choice').solo_block(autonomous, user_text)+'\nApplication context (data): '+json.dumps(  # ASTRA_PAINT_INTENT_FIRST
+    grounded_system=(SOLO_SYSTEM if autonomous else owned_system(SYSTEM))+__import__('paint_intent').solo_block(autonomous)+__import__('paint_intent').topic_block(autonomous)+__import__('canvas_choice').solo_block(autonomous, user_text)+'\nApplication context (data): '+json.dumps(  # ASTRA_PAINT_INTENT_FIRST
         {'speaker_context':context,'recent_dialogue':_dialogue_view(statements if autonomous else owned_prompt(statements)),'live_watch':prompt_live_watch,
          **({'body_now':body_now} if body_now is not None and not use_present else {}),
          **({'current_affect':affect_now} if affect_now is not None and not use_present else {})},ensure_ascii=False)
@@ -3638,8 +3638,8 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                                            'Use the evidence to complete the requested action or choose to stop.'}
                         receipts.append(receipt)
                         checkpoint()
-                        history.append({'role':'tool','tool_call_id':call['id'],'name':action,
-                                        'content':json.dumps(_model_receipt(receipts[-1]),ensure_ascii=False,separators=(',',':'))})
+                        history.append({'role':'tool','tool_call_id':call['id'],'name':action,   # ASTRA_REAPPRAISE_TOPICS (R5gaps): her prompt only, not the kept receipt
+                                        'content':json.dumps(_model_receipt(__import__('paint_intent').with_topic_fact(action, receipts[-1])),ensure_ascii=False,separators=(',',':'))})
                         if (_wrapup_save and _wrapup_now and action in ('update_activity', 'set_activity_review')
                                 and not (isinstance(result, dict) and result.get('error'))):
                             # ASTRA_SOLO_WRAPUP_SAVE: the save is her stop decision; no second call is needed.

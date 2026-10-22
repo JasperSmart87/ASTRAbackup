@@ -17,8 +17,12 @@ in her questions, diary leads and paintings with a score of 0.35 or more on the 
 the first easel prompt of that sitting includes one "PAINT SUBJECT (from her topic record)" fact: the word, the score,
 where it has been counted, how many of the paintings named before it shared a main word, and a shuffled list of
 possibilities (paint it as named, from a new angle, something else, carry on as she is, nothing). Her title and words
-stand as she gave them. It is shown at most once a day for the same word. The topic record only began at 18:09 on 22 Oct, so the score was checked against
-her 20-22 Oct record rebuilt on a copy, not yet against a live day.
+stand as she gave them. It is shown at most once a day for the same word. For a canvas she titles herself, it is shown
+once in her next prompt for that canvas (her next paint step on it, or a quiet turn while it is open), never in a kept
+record. The score was checked on copies of her 15-22 Oct record, not yet on a live day.
+
+**Topic record words.** Each topic row keeps its main words (no stopwords; the most used first; at most 24), and a
+run-together title such as GreenToBlueCycleTest is read as its words. ASTRA_INSPIRE_TOPICS=legacy keeps the old rows.
 
 **Reflection on a subject record.** When the subject record fact from part 3 was in a reflection prompt, sentences in
 her reflection that repeat the fact's own phrases or options are left out of the saved reading note and the curiosity

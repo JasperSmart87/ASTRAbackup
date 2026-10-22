@@ -91,8 +91,38 @@ def fact_line(item, now=None, rows=None):
             f'{_hm(since, time.time() if now is None else now)}; the activity is still at revision {item.get("revision")} with the same next_step.')
 
 
+def _reappraise_steps(available, now, rows):
+    """ASTRA_REAPPRAISE_STEPS (R2): her answer to the last notebook-step fact is logged, and the first activity due a
+    fact at this revision gets it in place of its record line (one per block). {} when off."""
+    try:
+        rp = __import__('reappraise')
+        if not rp.on('ASTRA_REAPPRAISE_STEPS'):
+            return {}
+        now_ = time.time() if now is None else now
+        items = [i for i in (available or [])[:12] if isinstance(i, dict)]
+        acted_map = {str(i.get('id')): acted(i, now_, rows) for i in items}
+        rp.steps_answers(available, acted_map, now_)
+        pa = park_after() if os.environ.get('ASTRA_ACTIVITY_PARK', '0').strip() == '1' else None
+        for i in items:
+            n, since = acted_map[str(i.get('id'))]
+            if n >= MIN_FACT and str(i.get('next_step') or '').strip():
+                text = rp.steps_fact(i, n, since, now_, park_after=pa)
+                if text:
+                    return {str(i.get('id')): text}
+    except Exception as e:  # noqa: BLE001
+        _log(f'reappraise steps skipped: {e}')
+    return {}
+
+
 def facts_block(available, now=None, rows=None):
-    lines = [l for l in (fact_line(i, now, rows) for i in (available or [])[:12]) if l]
+    facts = _reappraise_steps(available, now, rows)
+    lines = [l for l in (fact_line(i, now, rows) for i in (available or [])[:12]
+                         if str(i.get('id')) not in facts) if l]
+    if facts:
+        _log('reappraise steps fact: ' + next(iter(facts)))
+        rp = __import__('reappraise')
+        head = rp.notebook_header() if rp.on('ASTRA_REAPPRAISE_WORDING') else '\nMY OWN RECORD, MEASURED (notebook steps):\n'
+        return ''.join(facts.values()) + ((head + '\n'.join(lines[:3]) + '\n') if lines else '')
     if not lines:
         return ''
     _log('facts: ' + ' | '.join(l[:90] for l in lines[:3]))

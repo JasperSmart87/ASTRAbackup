@@ -2375,15 +2375,16 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             _inv = (
                 " BLOCKER: import/symbol failure — inventory first: "
                 "READ: astra_tools then GREP: def | astra_tools before PATCH."
-            )
+            ) if not _reappraise_wording() else __import__("reappraise").IMPORT_HINT
         return (
             "ACTIVE OBLIGATION: REPAIR\n"
             f"Target file: {_fname}\n"
             f"Exception: {_exc}\n"
             f"Failing source: {obligation.get('source', 'see debug output')}\n"
             f"Required next move: {required}\n"
-            "Do not rotate projects, pursue a hobby, or read unrelated files until this "
-            "is resolved by PATCH, RECORD, VERIFY, or a recorded limitation."
+            + (__import__("reappraise").ob_tail("repair", obligation) if _reappraise_wording() else
+               "Do not rotate projects, pursue a hobby, or read unrelated files until this "
+               "is resolved by PATCH, RECORD, VERIFY, or a recorded limitation.")
             + (f"\n{_inv.strip()}" if _inv else "")
         )
     if mode == "record_experiment":
@@ -2393,7 +2394,12 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             open_ids = [open_ids]
         open_ids = [str(x) for x in open_ids if str(x).strip()]
         cid = str(obligation.get("claim_id") or "").strip()
-        if open_ids:
+        _rw = _reappraise_wording()   # ASTRA_REAPPRAISE_WORDING: facts plus options, same facts
+        if open_ids and _rw:
+            claims_line = __import__("reappraise").RECORD_OPEN_IDS.format(ids=", ".join(open_ids))
+        elif _rw:
+            claims_line = __import__("reappraise").RECORD_NO_IDS
+        elif open_ids:
             claims_line = (
                 f"Open claim ids (use exactly one of these): {', '.join(open_ids)}\n"
             )
@@ -2402,7 +2408,10 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
                 "Open claim ids: none — HYPOTHESIZE first "
                 "(do NOT invent C42/C43/etc.; ids only come from HYPOTHESIZE).\n"
             )
-        if cid and open_ids and cid not in open_ids:
+        if cid and open_ids and cid not in open_ids and _rw:
+            cid_note = __import__("reappraise").RECORD_BAD_ID.format(
+                cid=cid, which=f"id is {open_ids[0]}" if len(open_ids) == 1 else "ids are listed above")
+        elif cid and open_ids and cid not in open_ids:
             cid_note = (
                 f"Bound claim_id {cid!r} is NOT in the open set — "
                 f"use {open_ids[0] if len(open_ids) == 1 else 'an id from the list above'}.\n"
@@ -2419,8 +2428,9 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"{claims_line}"
             f"{cid_note}"
             f"Required next move: {required}\n"
-            "The experiment has produced evidence; attach the actual result to a REAL "
-            "claim id (from the list above) before starting a new experiment."
+            + (__import__("reappraise").ob_tail("record_experiment", obligation) if _rw else
+               "The experiment has produced evidence; attach the actual result to a REAL "
+               "claim id (from the list above) before starting a new experiment.")
         )
     if mode == "gather_evidence":
         return (
@@ -2429,8 +2439,9 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"Reason: {obligation.get('reason') or 'claim has no attached evidence yet'}\n"
             f"Evidence count: {obligation.get('evidence_count', 0)}\n"
             f"Required next move: {required}\n"
-            "Do not rotate projects, pursue a hobby, or read unrelated files until "
-            "this claim has evidence, a revised hypothesis, or a recorded limitation."
+            + (__import__("reappraise").ob_tail("gather_evidence", obligation) if _reappraise_wording() else
+               "Do not rotate projects, pursue a hobby, or read unrelated files until "
+               "this claim has evidence, a revised hypothesis, or a recorded limitation.")
             + stuck_note(obligation)
         )
     if mode == "cite_research":
@@ -2440,8 +2451,9 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"Research query: {obligation.get('query', 'latest research')}\n"
             f"Source hint: {obligation.get('source_hint') or 'see latest research output'}\n"
             f"Required next move: {required}\n"
-            "A literature/web result is visible; attach the actual source or finding "
-            "to a claim before starting a new research branch."
+            + (__import__("reappraise").ob_tail("cite_research", obligation) if _reappraise_wording() else
+               "A literature/web result is visible; attach the actual source or finding "
+               "to a claim before starting a new research branch.")
         )
     if mode == "verify_claim":
         return (
@@ -2460,10 +2472,12 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             "How this fired: CODE_BUG_DETECTED history, recurring pipeline "
             "exceptions, arbiter-block thrash, or retired-experiment loops — "
             "NOT a science EXPERIMENT obligation.\n"
-            "Protocol — three steps, never skip:\n"
-            "  Step 1: SELF_IMPROVE: <file> | <description>  (take pre-snapshot)\n"
-            "  Step 2: PATCH: <file> | <old_text> | <new_text>  (apply the fix)\n"
-            "  Step 3: SELF_IMPROVE: --post  (compile, eval, commit or rollback)\n"
+            + (__import__("reappraise").SELF_IMPROVE_PROTOCOL if _reappraise_wording() else
+               "Protocol — three steps, never skip:\n"
+               "  Step 1: SELF_IMPROVE: <file> | <description>  (take pre-snapshot)\n"
+               "  Step 2: PATCH: <file> | <old_text> | <new_text>  (apply the fix)\n"
+               "  Step 3: SELF_IMPROVE: --post  (compile, eval, commit or rollback)\n")
+            +
             "Whitelisted files: astra_v4/arbiter.py, continuity.py, "
             "dream_exec.py, honesty.py, affect.py"
         )

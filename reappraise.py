@@ -12,6 +12,11 @@ Switches (default 1; 0 = the old behaviour exactly):
                                  predicts GOAL_ADVANCED for a status check; the free-mode line is a fact, not an order.
   ASTRA_REAPPRAISE_STATUS_GRADE  a status check that finds nothing new since the previous check is left ungraded by the
                                  critic (neither rewarded nor punished).
+  ASTRA_REAPPRAISE_STEPS         (R2) once per activity revision, a notebook step acted on in 3+ quiet turns with no
+                                 change reads as a third-person fact plus options (inspiration_steps.facts_block).
+  ASTRA_REAPPRAISE_SUBJECTS      (R3) right after her own curiosity question has come back to a held subject 4+ times
+                                 in 48 h with nothing from outside moving it, one fact about that record goes into
+                                 that cycle's reflection prompt (dream.py); never before she raises it.
   ASTRA_REAPPRAISE_WORDING       the existing instruction lines (status nudge, stuck check, status cap note, carry
                                  choice, notebook stall, tiredness/unchanged records) read as third-person facts plus
                                  options.
@@ -38,7 +43,8 @@ THRESHOLD = 1.5
 QUIET_H = 24.0
 MIN_SAME = 2            # the fact needs at least this many checks with the same reading
 SAME_MARK = 'UNCHANGED SINCE THE PREVIOUS STATUS CHECK'
-SWITCHES = ('ASTRA_REAPPRAISE_STATUS', 'ASTRA_REAPPRAISE_STATUS_GRADE', 'ASTRA_REAPPRAISE_WORDING')
+SWITCHES = ('ASTRA_REAPPRAISE_STATUS', 'ASTRA_REAPPRAISE_STATUS_GRADE', 'ASTRA_REAPPRAISE_WORDING',
+            'ASTRA_REAPPRAISE_STEPS', 'ASTRA_REAPPRAISE_SUBJECTS')
 
 
 def on(name):
@@ -187,7 +193,9 @@ def status_check(workspace, obligation, claims, events, now=None, rng=None):
         nxt = str(after[0].get('verb') or '').upper() if after else 'CONTINUITY'
         if nxt == 'CONTINUITY':
             rec['quiet_until'] = now + QUIET_H * 3600
-        _record({'at': now, 'kind': 'status', 'key': key, 'answer': nxt})
+        _record({'at': now, 'kind': 'status', 'key': key, 'answer': nxt, 'next_action': nxt,
+                 'next_was_status_check': nxt == 'CONTINUITY', 'fact_shown_at': rec.get('last_shown_at'),
+                 'quiet_until': rec.get('quiet_until') if nxt == 'CONTINUITY' else None})
         _log(f'kind=status answer next_verb={nxt}' + (' -> quiet 24 h (carry on)' if nxt == 'CONTINUITY' else ''))
         rec['await_answer'] = False
     same = rec.get('fp') == fp and rec.get('last_check_at') is not None
@@ -219,10 +227,11 @@ def status_check(workspace, obligation, claims, events, now=None, rng=None):
             between = _verbs_between(evs, since)
             ob = obligation if isinstance(obligation, dict) else {}
             cid = str(ob.get('claim_id') or '').strip()
-            what = (f'the obligation{f" on {cid}" if cid else ""} and the claims' if ob else 'no obligation is active, and the claims')
+            what = f'the obligation{f" on {cid}" if cid else ""} and the claims' if ob else 'the claims'
             vb = ', '.join(f'{n} {v}' for v, n in sorted(between.items(), key=lambda kv: -kv[1])) or 'no other action'
             block = (f'\nSTATUS PATTERN (from her continuity ledger): she has checked status {rec["n_same"]} times since '
-                     f'{_hm(since, now)}, and {what} read the same at each of those checks. Between them she ran {vb}; '
+                     f'{_hm(since, now)}, and {what} read the same at each of those checks'
+                     f'{"" if ob else " (no obligation is active)"}. Between them she ran {vb}; '
                      'those results are in the ledger whether or not status is checked.\n'
                      + options_line(status_options(obligation), rng))
             rec['weight'] = w + 1.0
@@ -312,3 +321,187 @@ STALL = ('Notebook note not saved: three consecutive saved notes kept the same n
 
 def notebook_header():
     return '\nHER OWN RECORD, MEASURED (notebook steps):\n'
+
+
+# ---------------------------------------------------------------- R2 notebook steps (ASTRA_REAPPRAISE_STEPS)
+STEPS_MIN = 3
+
+
+def _steps_key(item):
+    return 'steps:' + str((item or {}).get('id') or '')
+
+
+def steps_answers(available, acted_map, now=None):
+    """What she did after a notebook-step fact, read at the next quiet-turn prompt: the activity was revised, is no
+    longer in her list, was acted on again at the same revision, or she did something else first. Log only."""
+    if not on('ASTRA_REAPPRAISE_STEPS'):
+        return []
+    now = time.time() if now is None else now
+    st, out = _load(), []
+    by_id = {str(i.get('id')): i for i in (available or []) if isinstance(i, dict)}
+    for key, rec in list(st.items()):
+        if not key.startswith('steps:') or not (rec or {}).get('await_answer'):
+            continue
+        iid = key.split(':', 1)[1]
+        it = by_id.get(iid)
+        if it is None:
+            ans = 'not in her quiet-turn list now (paused, parked or finished)'
+        elif it.get('revision') != rec.get('rev'):
+            ans = f'revised (revision {rec.get("rev")} -> {it.get("revision")})'
+        elif int((acted_map.get(iid) or (0, None))[0]) > int(rec.get('n_at_show') or 0):
+            ans = 'acted on it again at the same revision'
+        else:
+            ans = 'something else first'
+        rec = dict(rec, await_answer=False)
+        st[key] = rec
+        row = {'at': now, 'kind': 'steps', 'key': key, 'answer': ans, 'next_action': ans,
+               'next_was_same_step': ans.startswith('acted on it again'), 'fact_shown_at': rec.get('shown_at')}
+        _record(row)
+        _log(f'kind=steps answer {iid[:8]}: {ans}')
+        out.append(row)
+    if out:
+        _save(st)
+    return out
+
+
+def steps_fact(item, n, since, now=None, rng=None, park_after=None):
+    """Once per activity revision: the record of a next step acted on n >= STEPS_MIN times with no change, as a
+    third-person fact plus shuffled options. '' when not due (already shown at this revision, or below the count)."""
+    if not on('ASTRA_REAPPRAISE_STEPS') or not item or n < STEPS_MIN or since is None:
+        return ''
+    now = time.time() if now is None else now
+    key = _steps_key(item)
+    st = _load()
+    rec = dict(st.get(key) or {})
+    if rec.get('rev') == item.get('revision') and rec.get('shown_at'):
+        return ''
+    title = str(item.get('title') or '')[:90]
+    step = ' '.join(str(item.get('next_step') or '').split()).replace('"', "'")
+    step = step if len(step) <= 140 else step[:139].rstrip() + '…'
+    park = (f' At {park_after} such turns it is parked out of quiet time until a saved change brings it back.'
+            if park_after and n < park_after else '')
+    text = (f'\nNOTEBOOK STEP (from her quiet-turn record): her notebook "{title}" has been worked on in {n} quiet turns '
+            f'since {_hm(since, now)}; it is still at revision {item.get("revision")} with the same next step '
+            f'("{step}").{park}\n'
+            + options_line(['rewrite its next step (update_activity)', 'pause it with a review time (update_activity)',
+                            'finish it (update_activity)', 'spend the time on something else'], rng) + '\n')
+    st[key] = {'rev': item.get('revision'), 'shown_at': now, 'n_at_show': n, 'await_answer': True, 'title': title}
+    _save(st)
+    _record({'at': now, 'kind': 'steps', 'key': key, 'rev': item.get('revision'), 'n': n, 'since': since,
+             'fact': text.strip()})
+    _log(f'kind=steps shown {str(item.get("id"))[:8]} rev={item.get("revision")} n={n}')
+    return text
+
+
+# ---------------------------------------------------------------- obligation wording (ASTRA_REAPPRAISE_WORDING)
+def _ob_rng(obligation, mode):
+    ob = obligation if isinstance(obligation, dict) else {}
+    seed = '|'.join(str(ob.get(k) or '') for k in ('claim_id', 'filename', 'experiment', 'query')) + mode
+    return random.Random(int(hashlib.sha256(seed.encode('utf-8')).hexdigest()[:8], 16))   # stable for one obligation
+
+
+def ob_tail(mode, obligation=None):
+    """The closing line of an ACTIVE OBLIGATION banner as a fact plus options (was 'Do not rotate projects...',
+    'attach the actual result...', 'attach the actual source...')."""
+    rng = _ob_rng(obligation, mode)
+    if mode == 'repair':
+        return ('The obligation stays open until it is resolved by PATCH, RECORD, VERIFY or a recorded limitation; '
+                'other projects, a hobby or unrelated files leave it as it is.\n'
+                + options_line(['PATCH the target file', 'RECORD or VERIFY', 'record a limitation', 'ASK_JASPER'], rng))
+    if mode == 'gather_evidence':
+        return ('The obligation stays open until this claim has evidence, a revised hypothesis or a recorded '
+                'limitation; other projects, a hobby or unrelated files leave it as it is.\n'
+                + options_line(['the required move above', 'HYPOTHESIZE a revised version', 'record a limitation',
+                                'ASK_JASPER'], rng))
+    if mode == 'record_experiment':
+        return ('The experiment has produced evidence that is not yet attached to a claim. A RECORD of the actual '
+                'result on a real claim id from the list above closes this obligation; a new experiment leaves it '
+                'open.\n' + options_line(['RECORD the result on a listed claim id', 'HYPOTHESIZE a new claim first',
+                                          'ASK_JASPER'], rng))
+    if mode == 'cite_research':
+        return ('A literature/web result is visible and not yet attached to a claim. Attaching the source or finding '
+                'to a claim closes this obligation; a new research branch leaves it open.\n'
+                + options_line(['attach the finding to a claim', 'HYPOTHESIZE a revised claim', 'ASK_JASPER'], rng))
+    return ''
+
+
+RECORD_OPEN_IDS = 'Open claim ids (a RECORD names exactly one of these): {ids}\n'
+RECORD_NO_IDS = ('Open claim ids: none. Claim ids come only from HYPOTHESIZE, so a RECORD needs HYPOTHESIZE first '
+                 '(ids such as C42/C43 that HYPOTHESIZE has not made do not exist).\n')
+RECORD_BAD_ID = "Bound claim_id {cid!r} is NOT in the open set; the open {which}.\n"
+IMPORT_HINT = (' BLOCKER: import/symbol failure. An inventory is available before PATCH: READ: astra_tools, then '
+               'GREP: def | astra_tools.')
+SELF_IMPROVE_PROTOCOL = ('The SELF_IMPROVE protocol has three steps, taken in this order:\n'
+                         '  Step 1: SELF_IMPROVE: <file> | <description>  (takes a pre-snapshot)\n'
+                         '  Step 2: PATCH: <file> | <old_text> | <new_text>  (applies the fix)\n'
+                         '  Step 3: SELF_IMPROVE: --post  (compile, eval, commit or rollback)\n')
+
+
+def cadence_focus(title, n, rev):
+    return f'"{title}" was the focus of her last {n} quiet turns in a row, at revision {rev}'
+
+
+def cadence_free(since_free, n):
+    return f'{since_free} quiet turns since her last free choice; one in every {n} is a free choice'
+
+
+# ---------------------------------------------------------------- R3 held subjects (ASTRA_REAPPRAISE_SUBJECTS)
+SUBJ_MIN, SUBJ_WINDOW_H = 4, 48.0
+
+
+def _subj_key(row):
+    return 'subject:' + hashlib.sha256(str((row or {}).get('subject') or '').encode('utf-8')).hexdigest()[:12]
+
+
+def subject_fact(row, now=None, rng=None):
+    """Called only right after her own question touched this subject (preoccupations.touch returned its row).
+    Returns (key, text); text is '' when not due. Due when the subject came up SUBJ_MIN+ times in SUBJ_WINDOW_H with
+    nothing from outside moving it since before the first of those; once per (subject, last outside movement), and
+    again only after QUIET_H hours. The subject itself is not quoted: she has just asked it."""
+    if not on('ASTRA_REAPPRAISE_SUBJECTS') or not isinstance(row, dict) or not row.get('subject'):
+        return '', ''
+    now = time.time() if now is None else now
+    times = sorted(float(x) for x in (row.get('touch_times') or []) if now - float(x) <= SUBJ_WINDOW_H * 3600)
+    try:
+        last_out = float(__import__('preoccupations')._last_outside(row))
+    except Exception:  # noqa: BLE001
+        last_out = float(row.get('last_outside') or 0)
+    key = _subj_key(row)
+    st = _load()
+    rec = dict(st.get(key) or {})
+    if rec.get('await_answer'):        # her next return to it: logged, not scored
+        _record({'at': now, 'kind': 'subject', 'key': key, 'answer': 'came back to it again',
+                 'next_action': 'came back to it again', 'hours_after_fact': round((now - float(rec.get('shown_at') or now)) / 3600, 2),
+                 'moved_from_outside_since': last_out > float(rec.get('shown_at') or now), 'fact_shown_at': rec.get('shown_at')})
+        rec['await_answer'] = False
+    if len(times) < SUBJ_MIN or last_out >= times[0]:
+        st[key] = rec
+        _save(st)
+        return key, ''
+    fp = f'{last_out:.0f}'
+    if rec.get('fp') == fp and now - float(rec.get('shown_at') or 0) < QUIET_H * 3600:
+        _log(f'kind=subject faded (shown at this record) key={key}')
+        st[key] = rec
+        _save(st)
+        return key, ''
+    out = (f'the last movement from outside on record is {_hm(last_out, now)}' if last_out
+           else 'no movement from outside is on record for it')
+    text = (f'\nSUBJECT RECORD (from her preoccupation record): the subject of this question, in this or close phrasings, '
+            f'has come up {len(times)} times since {_hm(times[0], now)}. In that time nothing from outside (a changed '
+            f'verdict, a grounded answer, a recorded movement) has moved it; {out}. Her own returns are recorded, and '
+            'they do not count as movement.\n'
+            + options_line(['read further on it', 'ask a person about it', 'turn it into something testable',
+                            'let it rest for a while'], rng) + '\n')
+    rec.update({'fp': fp, 'shown_at': now, 'await_answer': True, 'n': len(times)})
+    st[key] = rec
+    _save(st)
+    _record({'at': now, 'kind': 'subject', 'key': key, 'returns_48h': len(times), 'since': times[0],
+             'last_outside': last_out, 'fact': text.strip()})
+    _log(f'kind=subject shown key={key} returns_48h={len(times)}')
+    return key, text
+
+
+def subject_reply(key, reply):
+    """Her reflection in the cycle that showed the fact, kept in reappraise.jsonl only (her words; log only)."""
+    if key and reply and on('ASTRA_REAPPRAISE_SUBJECTS'):
+        _record({'at': time.time(), 'kind': 'subject', 'key': key, 'reflection': str(reply)[:600]})

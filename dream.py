@@ -6144,12 +6144,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # depth 1 (0 of 204 graded answers), but the RECURRENCE is a fact
         # about her that her own record can check -- so the subject, not the
         # question, is what persists. See preoccupations.py.
+        _r3_key, _r3_fact = "", ""   # ASTRA_REAPPRAISE_SUBJECTS (R3): a fact only after her own question touched it
         try:
             import preoccupations as _pre  # noqa: PLC0415
             import knowledge_tags as _kt_p  # noqa: PLC0415
             _held = _pre.touch(question, tags=_kt_p.tag_text(question, limit=3),
                                verdict=verdict)
             if _held:
+                try:
+                    _r3_key, _r3_fact = __import__("reappraise").subject_fact(_held)
+                except Exception as _r3e:  # noqa: BLE001
+                    log.debug(f"[REAPPRAISE] subject fact skipped: {_r3e}")
                 try:
                     self._tend_the_carry(str(_held.get("subject") or ""))
                 except Exception as _tce:  # noqa: BLE001
@@ -6271,6 +6276,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "From my own record I answered: " + answer + "\n"
                     "A jurist graded that answer: " + verdict + ".\n\n"
                     "I then went and read this:\n" + read[:2000] + "\n\n"
+                    + (_r3_fact + "\n" if _r3_fact else "") +
                     "In at most three sentences: what do you make of it? Say "
                     "plainly where it agrees with what I answered, where it does "
                     "not, and what it does not cover. "
@@ -6300,6 +6306,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     thoughts = ""
                 elif thoughts:
                     log.info(f"[CURIOSITY] I think: {thoughts[:200]}")
+                    if _r3_fact:
+                        __import__("reappraise").subject_reply(_r3_key, thoughts)
             except Exception as _te:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] reflection suppressed: {_te}")
             # The console shows [:200] of these; the record keeps them

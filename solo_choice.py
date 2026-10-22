@@ -345,6 +345,8 @@ def cadence_due(available, now=None, turns=None):
     if since_free >= n - 1:
         if inspire_on():
             _log(f'cadence: {since_free} quiet turns since the last free choice (every {n})')
+        if _wording():   # ASTRA_REAPPRAISE_WORDING
+            return __import__('reappraise').cadence_free(since_free, n)
         return f'{since_free} quiet turns since my last free choice; one in every {n} is a free choice'
     top = available[0] if available else None
     recent = turns[:since_free]  # a free choice starts the count again, so this stays at most one in every n
@@ -353,6 +355,8 @@ def cadence_due(available, now=None, turns=None):
     if top and unchanged(top, recent) >= n:
         if inspire_on():
             _log(f'cadence: "{str(top.get("title"))[:60]}" unchanged {unchanged(top, recent)} turns at revision {top.get("revision")}')
+        if _wording():   # ASTRA_REAPPRAISE_WORDING
+            return __import__('reappraise').cadence_focus(str(top.get('title'))[:80], unchanged(top, recent), top.get('revision'))
         return f'"{str(top.get("title"))[:80]}" has been my focus {unchanged(top, recent)} turns in a row at revision {top.get("revision")}'
     return None
 

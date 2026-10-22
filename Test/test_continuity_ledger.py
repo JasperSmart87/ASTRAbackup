@@ -46,7 +46,7 @@ def test_repair_failure_becomes_active_obligation():
     assert obligation["required_next_move"].startswith("PATCH: fractals.py")
     prompt = format_obligation_for_prompt(obligation)
     assert "ACTIVE OBLIGATION: REPAIR" in prompt
-    assert "Do not rotate projects" in prompt
+    assert "Do not rotate projects" in prompt or "The obligation stays open until" in prompt   # ASTRA_REAPPRAISE_WORDING
 
 
 def test_repair_obligation_resolves_after_patch():
@@ -496,7 +496,7 @@ def test_open_claim_without_evidence_requires_gather_evidence():
         "RESEARCH: symbolic traces expose a stable attention invariant")
     prompt = format_obligation_for_prompt(obligation)
     assert "ACTIVE OBLIGATION: GATHER EVIDENCE" in prompt
-    assert "Do not rotate projects" in prompt
+    assert "Do not rotate projects" in prompt or "The obligation stays open until" in prompt   # ASTRA_REAPPRAISE_WORDING
 
 
 def test_uncertain_claim_with_evidence_requires_more_evidence_not_reverify():

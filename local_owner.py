@@ -30,7 +30,19 @@ HOW = "assumed: typed in the owner's own chat window on this PC (ASTRA_LOCAL_CHA
 
 
 def on() -> bool:
-    return os.environ.get("ASTRA_LOCAL_CHAT_OWNER", "0") == "1"
+    return os.environ.get("ASTRA_LOCAL_CHAT_OWNER", "0") == "1" or web_speaker_default_on()
+
+
+# ASTRA_WEB_SPEAKER_DEFAULT (Wren, 22 Oct 2026, conversation flow build 1; default 1, 0 = exactly as before).
+# All 9 of Jasper's web turns on 21 Oct reached the journal with no speaker ("unknown speaker" in her recent dialogue),
+# while Discord and voice turns name him. A turn nothing else named, typed in this app's own page over loopback, is his
+# dashboard: it is attributed to the owner, said as an assumption (how_known), never as seen. The Origin/Referer and
+# loopback checks below are unchanged, so scripts and agents posting to /chat stay unattributed.
+HOW_DEFAULT = "assumed: this is Jasper's dashboard, typed in this app's own chat page on this PC (ASTRA_WEB_SPEAKER_DEFAULT)"
+
+
+def web_speaker_default_on() -> bool:
+    return os.environ.get("ASTRA_WEB_SPEAKER_DEFAULT", "1").strip().lower() in ("1", "on", "yes", "true")
 
 
 def owner_name() -> str:
@@ -62,5 +74,6 @@ def owner_for(remote_addr, headers, port):
         _log.info("[LOCAL_OWNER] not the owner's window: no Origin/Referer from this app's page (a script or agent)")
         return None
     name = owner_name()
-    _log.info(f"[LOCAL_OWNER] typed turn from this app's own page over loopback: speaker {name} ({HOW})")
-    return name, HOW
+    how = HOW if os.environ.get("ASTRA_LOCAL_CHAT_OWNER", "0") == "1" else HOW_DEFAULT
+    _log.info(f"[LOCAL_OWNER] typed turn from this app's own page over loopback: speaker {name} ({how})")
+    return name, how

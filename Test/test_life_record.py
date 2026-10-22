@@ -481,6 +481,7 @@ UNTOLD_BLOCK = {'mode': 'untold', 'items': [{'what': "won a game of mastermind i
 
 
 def test_a_greeting_gets_only_the_untold_block_with_its_own_directive(root, monkeypatch):
+    monkeypatch.setenv('ASTRA_LATELY_GREETING_FACT', '0')   # the old directive (conversation flow build 1: test_wren_conversation_flow.py)
     monkeypatch.setenv('ASTRA_BARKS', '0')            # the model-written telling (barks.py composes it by code when on: Test/test_barks.py)
     with patch.object(lr, 'build', return_value=UNTOLD_BLOCK) as build:
         present = _loop('good morning Astra!')
@@ -495,6 +496,7 @@ def test_a_self_directed_question_still_gets_the_full_block_and_its_directive(ro
 
 
 def test_the_directive_is_chosen_by_the_block_and_absent_without_one(monkeypatch):
+    monkeypatch.setenv('ASTRA_LATELY_GREETING_FACT', '0')   # the old directive (conversation flow build 1)
     monkeypatch.setenv('ASTRA_LATELY_VOICE', '0')
     assert gp.lately_directive({}) == '' and gp.lately_directive({'lately': None}) == ''
     assert gp.lately_directive({'lately': BLOCK}) == gp.LATELY_DIRECTIVE

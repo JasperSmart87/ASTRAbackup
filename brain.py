@@ -729,6 +729,55 @@ class Brain:
             return "We have been talking about: " + self._thread_gist
         return ""
 
+    # ---------------------------------------------- rolling summary on the newer path (Wren, 22 Oct 2026)
+    @staticmethod
+    def _rolling_summary_on() -> bool:
+        """ASTRA_ROLLING_SUMMARY (default 1; 0 = exactly as before; needs ASTRA_THREAD_GIST, which config sets to 1):
+        on my ordinary conversation path (memory_agent),
+        turns that leave the verbatim window are folded into the thread gist by _compact_history, off the reply path,
+        and the gist rides into the next turns. Before this, that path threw away what _record_turn dropped, and
+        _compact_history only ran on the older section, which web chat no longer reaches."""
+        return os.environ.get("ASTRA_ROLLING_SUMMARY", "1").strip().lower() in ("1", "on", "yes", "true")
+
+    def _roll_summary(self, dropped) -> None:
+        """Fold this room's turns older than the verbatim window (verbatim_turns, default 4 = what recent_dialogue
+        shows word for word), each once, plus anything _record_turn trimmed that was never folded. Off-thread."""
+        try:
+            if (not self._rolling_summary_on() or not self._thread_gist_on() or _dialogue.is_discord()
+                    or self._speaker_is_system()):
+                return
+            keep = max(1, int(self._web_int("verbatim_turns", 4))) * 2
+            fold = []
+            with self._history_lock:
+                history = self._room_history()
+                for m in list(dropped or []) + list(history[:-keep] if len(history) > keep else []):
+                    if isinstance(m, dict) and not m.get("_gisted"):
+                        m["_gisted"] = True
+                        fold.append(dict(m))
+        except Exception as _re:  # noqa: BLE001
+            log.debug(f"[GIST] rolling summary skipped: {_re}")
+            return
+        if not fold:
+            return
+        log.info(f"[GIST] rolling summary: folding {len(fold)} message(s) older than the last {keep // 2} turns")
+        threading.Thread(target=self._compact_history, args=(fold,), daemon=True).start()
+
+    def _flow_score(self, user_text, reply) -> None:
+        """ASTRA_CONV_FLOW_SCORE (default 1): one log-only [FLOW] line for a web or voice reply. Changes nothing."""
+        try:
+            if _dialogue.is_discord() or self._speaker_is_system():
+                return
+            import conversation_flow as _cf  # noqa: PLC0415
+            if not _cf.flow_score_on():
+                return
+            import turn_journal as _tj_f  # noqa: PLC0415
+            voice = bool(_tj_f.captured_voice_id()) or _voice_turn_active()
+            previous = [m.get("content") or "" for m in self._history_snapshot() if m.get("role") == "assistant"][-6:]
+            _cf.log_score(user_text, reply or "", previous, channel=("voice" if voice else "chat"),
+                          speaker=str(getattr(self, "_speaker", "") or ""))
+        except Exception as _fe:  # noqa: BLE001
+            log.debug(f"[FLOW] scorecard skipped: {_fe}")
+
     def _note_retained(self, lines) -> None:
         """What my retained calls returned this turn, kept for the next
         retain_turns turns."""
@@ -887,6 +936,13 @@ class Brain:
                 log.info(f"[WEB_FACTS] {_web_facts.count(chr(10)) + 1} browser-chat fact line(s) in this turn: "
                          f"{_web_facts[:160]}")
         self._web_facts_carry = _web_facts
+        _gist_token = None
+        if self._rolling_summary_on() and self._thread_gist_on() and not _dialogue.is_discord():
+            try:   # ASTRA_ROLLING_SUMMARY: what this sitting's older turns were about, for this turn only
+                import conversation_flow as _cf_g  # noqa: PLC0415
+                _gist_token = _cf_g.set_gist(self._thread_gist if (self._gist_this_sitting and self._thread_gist) else "")
+            except Exception as _cge:  # noqa: BLE001
+                log.debug(f"[GIST] not handed to this turn: {_cge}")
         try:
             memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
                 record_evidence=self._record_evidence_for_chat(locals().get('_body')) if not _voice_lean_now() else None,
@@ -906,6 +962,9 @@ class Brain:
                                                       else daily_tools.execute(name, args, self._speaker, self))})
         finally:
             _persona_anchor, _persona_packet = _persona_capture.finish_bundle(_capture_token)
+            if _gist_token is not None:
+                import conversation_flow as _cf_g  # noqa: PLC0415
+                _cf_g.reset_gist(_gist_token)
             if _pg_token is not None:
                 import people_graph as _pg_r
                 _pg_r._CTX.reset(_pg_token)
@@ -944,7 +1003,9 @@ class Brain:
                                 log.warning(f'[TURN] Private persona staging skipped: {type(escrow_error).__name__}')
                 except Exception as error:  # noqa: BLE001
                     log.warning(f'[TURN] Persona context anchor skipped: {error}')
-            self._record_turn(user_text, memory_reply)
+            self._flow_score(user_text, memory_reply)              # ASTRA_CONV_FLOW_SCORE: log only
+            _dropped_new = self._record_turn(user_text, memory_reply)
+            self._roll_summary(_dropped_new)                        # ASTRA_ROLLING_SUMMARY: off-thread
             self._after_breath = ""
             self._breath_said = memory_reply
             self._did_calls = memory_receipts

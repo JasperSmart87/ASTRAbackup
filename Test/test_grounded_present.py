@@ -41,9 +41,10 @@ def test_measured_zero_is_a_value_and_absence_is_absence():
     b = p['body']
     assert b['subject'] == gp.BODY_SUBJECT and b['freshness'] == 'current' and b['source'] == 'reading at turn start'
     assert b['effort'] == _effort(0.0, 'at ease')
-    assert b['fatigue']['status'] == 'no channel reported' and 'not a reading of zero' in b['fatigue']['meaning']
+    # ASTRA_FATIGUE_EMPTY_IS_FRESH (default on): a current reading with no joint over 0.02 is fresh, not unknown.
+    assert b['fatigue'] == gp.FATIGUE_FRESH
     assert b['energy_reserve']['status'] == 'not reported in this reading'
-    assert 'current fatigue: no channel reported (not zero)' in p['unknowns'] and 'current energy reserve: not reported' in p['unknowns']
+    assert not any('fatigue' in u for u in p['unknowns']) and 'current energy reserve: not reported' in p['unknowns']
     assert not any('effort' in u for u in p['unknowns'])                      # zero was reported; it is not unknown
 
 
@@ -73,8 +74,15 @@ def test_a_historical_record_stays_known_while_the_current_value_is_unknown():
     assert p['history'] == [{'record': 'rest', 'id': 'rec-1', 'status': 'timer_elapsed', 'started_at': NOW - 5000,
                              'last_observed_at': NOW - 4400, 'current': False,
                              'meaning': 'a retained historical observation, not the present state'}]
-    assert p['body']['fatigue']['status'] == 'no channel reported'
+    assert p['body']['fatigue'] == gp.FATIGUE_FRESH                       # ASTRA_FATIGUE_EMPTY_IS_FRESH
     assert any(u.startswith('historical rest records') for u in p['unknowns'])
+
+
+def test_fatigue_empty_is_fresh_switch_off_keeps_the_old_wording(monkeypatch):
+    monkeypatch.setenv('ASTRA_FATIGUE_EMPTY_IS_FRESH', '0')
+    p = gp.build(body=packet(effort=0.0, fatigue={}, energy='missing'), now=NOW)
+    assert p['body']['fatigue']['status'] == 'no channel reported' and 'not a reading of zero' in p['body']['fatigue']['meaning']
+    assert 'current fatigue: no channel reported (not zero)' in p['unknowns']
 
 
 # ---------------------------------------------------------------- subject, actor, request identity

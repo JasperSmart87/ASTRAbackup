@@ -1393,6 +1393,7 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
     system = identity_context + '\n' + system
     system += agent_reply_role(context)
     system += levels_in_words(user_text)               # ASTRA_LEVELS_IN_WORDS
+    system += body_reading_newer(user_text)            # ASTRA_BODY_READING_NEWER
     if conversation:                                    # after every branch that rebuilds `system` (watch recap, discussion), so the recap and the MORE continuation carry it too
         system += speaker_you()
         system += records_not_speaker(context.get('name') if isinstance(context, dict) else None)
@@ -1411,6 +1412,13 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
                 present=present, model_receipts=evidence['tool_results'],
                 available_tool_names=[], user_message=user_text)
     system = owned_system(system)                      # ASTRA_OWNER_KEYS=1: after the persona anchor's template check, never before it
+    _flow_open = ''
+    if conversation and not prepared_complete:
+        # ASTRA_CONV_OPEN_PAIR (Wren, 22 Oct 2026): what his last message left open, as one plain fact, last in the system
+        # text (Lost in the Middle: the end is used best). Web chat only; '' for voice, Discord, solo and system askers.
+        import conversation_flow as _cf_open
+        _flow_open = _cf_open.open_line(user_text, context.get('name') if isinstance(context, dict) else '',
+                                        voice=bool(_vturn), discord=_dialogue.is_discord())
     repair_failed = False
     _budget_honest = None                              # ASTRA_BUDGET_DEEP_FALLBACK
     if prepared_complete and draft_conflict:
@@ -1421,7 +1429,7 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
         raw = initial
     else:
         try:
-            _q_system = system + ('\n'+PROTOCOL if conversation and not narrative_reply else '')
+            _q_system = system + ('\n'+PROTOCOL if conversation and not narrative_reply else '') + _flow_open
             _q_max = 450 if narrative_reply else (384 if discussion_reply else 192)
             if _vturn:
                 _q_max = _vlean.gen_tokens(_q_max)    # ASTRA_VOICE_GEN_TOKENS: voice turns only; unset = unchanged
@@ -1509,7 +1517,7 @@ def reply(llm,user_text,context,statements,receipts,conversation=None,initial=No
             # A silent DONE is a model control signal, not an answer reporting
             # this failed request. Decide its status after actual speech cleanup.
             final_conversation['on_status'] = deferred_status.append
-        text, status = finish(finish_provider, user_text, system, raw, composed_first=bool(initial_composed and initial is not None and not draft_conflict and not _voice_regenerated), **final_conversation)
+        text, status = finish(finish_provider, user_text, system + _flow_open, raw, composed_first=bool(initial_composed and initial is not None and not draft_conflict and not _voice_regenerated), **final_conversation)
         if failed_step and not text and status == 'done':
             acknowledgement = 'A requested tool step failed. I could not produce an answer from its recorded outcome.'
             acknowledgement_conversation = dict(final_conversation)
@@ -2106,6 +2114,23 @@ def levels_in_words(user_text):
             '"low on energy"). Do not quote decimal readings such as 0.352 unless the speaker asks for exact numbers.')
 
 
+# ASTRA_BODY_READING_NEWER (Wren, 21 Oct 2026, approved by Jasper; default 1). On a turn about her body or how
+# she feels, one fact beside the levels note: the reading at turn start is newer than anything she said earlier
+# about her body. On 21 Oct she answered "more rested?" with "knackered in the way it did before", carried from
+# her own 20:47 reply while her reading said energy full and fatigue none. A fact, not an instruction.
+_BODY_STATE_ASK = re.compile(r'\b(?:rest(?:ed|ing)?|energetic|knackered|exhausted|sleepy|weary|stiffness|feel(?:s|ing)?)\b', re.I)
+BODY_READING_NEWER = '\nMy current body reading is newer than anything I said earlier about my body.'
+
+
+def body_reading_newer(user_text):
+    """ASTRA_BODY_READING_NEWER (default 1): on a body/feeling turn, the fact that her current reading is newer
+    than her earlier words about her body. 0 = no line, as before."""
+    if os.environ.get('ASTRA_BODY_READING_NEWER', '1').strip() == '0':
+        return ''
+    text = str(user_text or '')
+    return BODY_READING_NEWER if (_BODY_ASK.search(text) or _BODY_STATE_ASK.search(text)) else ''
+
+
 _EXACT_NUMBERS = re.compile(r'\b(?:exact(?:ly)?|precise(?:ly)?|numbers?|values?|percent(?:age)?|how much (?:energy|reserve)|decimal)\b', re.I)
 # "exactly, Astra" is agreement, not a request for decimals: exact/precise count only beside a number word.
 _EXACT_NUMBERS_STRICT = re.compile(r'\b(?:numbers?|values?|percent(?:age)?|decimals?|how much (?:energy|reserve)|'
@@ -2348,6 +2373,12 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
             # ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026): facts from my browser chat (his reactions, images he
             # asked for), first person, nothing to answer. brain.py set it ('' when off); its own item in the reply.
             context['browser_chat_facts'] = str(conversation['browser_facts'])[:1200]
+        if not remote and not (daily or {}).get('autonomous'):
+            # ASTRA_ROLLING_SUMMARY (Wren, 22 Oct 2026): what this sitting's older turns were about ('' = nothing yet)
+            import conversation_flow as _cf_gist
+            _gist_now = _cf_gist.turn_gist()
+            if _gist_now:
+                context['earlier_in_this_conversation'] = {'summary': _gist_now, 'meaning': _cf_gist.GIST_MEANING}
     if wants_camera(user_text) and daily and not all_tools_forbidden and not remote and not (daily.get('autonomous') and daily.get('voice_choice')):
         try:
             observation = daily['execute']('observe_room', {'question':user_text})
@@ -2520,7 +2551,13 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                 lately = _lr_p.build(skip=('painting',) if artworks else ())
             elif _lr_p.enabled() and _lr_p.wants_greeting(user_text, speaker):
                 # A greeting: the moment she can say what she has been waiting to tell them (only what she has told no one).
-                lately = _lr_p.build(only_untold=True)
+                import conversation_flow as _cf_greet
+                if _cf_greet.greeting_fact_on() and _cf_greet.greeting_carries_ask(user_text):
+                    # ASTRA_LATELY_GREETING_FACT (Wren, 22 Oct 2026): the greeting also asks something, and that answer is
+                    # due first (Levinson and Torreira 2015), so the untold list is not added on this turn.
+                    log.info('[FLOW] greeting carries a question/request/offer: no untold list this turn (ASTRA_LATELY_GREETING_FACT)')
+                else:
+                    lately = _lr_p.build(only_untold=True)
         except Exception as _le:  # noqa: BLE001
             log.debug(f'[PRESENT] lived record skipped: {_le}')
     # Something she said first, on her own, minutes before this message (a wanting said aloud, news she volunteered): the
@@ -2700,6 +2737,12 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
         try:
             import barks as _barks
             _bark = _barks.pick(user_text, speaker)
+            import conversation_flow as _cf_bark
+            if (_bark and str(_bark.get('id') or '').startswith('greeting_') and _cf_bark.greeting_fact_on()
+                    and _cf_bark.greeting_carries_ask(user_text)):
+                # ASTRA_LATELY_GREETING_FACT: no composed "I have something to tell you" opening in front of an answer that is due
+                log.info(f"[FLOW] greeting carries a question/request/offer: {_bark['id']} opening not used (ASTRA_LATELY_GREETING_FACT)")
+                _bark = None
         except Exception as _be:  # noqa: BLE001
             _bark = None
             log.debug(f'[BARK] pick skipped: {_be}')
@@ -2799,6 +2842,11 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                                       for o in daily['offered'] if isinstance(o, dict) and o.get('id')], ensure_ascii=False))
     if __import__('solo_variety').on('ASTRA_SOLO_TEMP') and autonomous and not voice_choice and not conversation:
         llm = __import__('solo_variety').with_temp(llm)   # ASTRA_SOLO_TEMP: solo rounds sample at that temperature
+    _flow_open_tool = ''
+    if conversation and not autonomous:
+        # ASTRA_CONV_OPEN_PAIR: the same plain fact on the tool path, last in each round's system text
+        import conversation_flow as _cf_open_t
+        _flow_open_tool = _cf_open_t.open_line(user_text, speaker, voice=bool(__import__('voice_lean').current()), discord=remote)
     while round_index < max_rounds + (1 if _wrapup else 0):
         round_index += 1
         if __import__('purpose_steps').on('ASTRA_PURPOSE_SOLO_TOOLS') and autonomous and not voice_choice:
@@ -3154,7 +3202,7 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                         present=present_log[-1], model_receipts=[],
                         available_tool_names=[tool['function']['name'] for tool in current_tools],
                         user_message=user_text)
-            content,calls=odysseus_evidence.query_tools(llm,user_text,system=current_system + ((speaker_you() + records_not_speaker(speaker)) if conversation and not autonomous else '') + __import__('voice_lean').prompt_block() + __import__('term_recall').prompt_block() + __import__('term_recall').person_block(),tools=current_tools,
+            content,calls=odysseus_evidence.query_tools(llm,user_text,system=current_system + ((speaker_you() + records_not_speaker(speaker)) if conversation and not autonomous else '') + __import__('voice_lean').prompt_block() + __import__('term_recall').prompt_block() + __import__('term_recall').person_block() + _flow_open_tool,tools=current_tools,
                                         **({'on_delta':delivery.feed} if delivery and not receipts and not reasoning_requested and not wants_web_search(user_text)
                                            and not (calculation_requested and not any(
                                                _tool_name(r) == 'calculate' and r.get('success') for r in receipts)) else {}),

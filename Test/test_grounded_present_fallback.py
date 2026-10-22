@@ -99,7 +99,7 @@ def test_the_fallback_synthesis_uses_one_grounded_present_and_journals_it(fallba
     assert snap['path'] == 'brain_synthesis' and snap['subject']['body_readings'] == gp.BODY_SUBJECT
     assert snap['subject']['speaker'] == {'name': 'Jasper', 'how_known': 'seen', 'body': 'not measured by any evidence here'}
     assert snap['body']['sampled_at'] == NOW - 1.5 and snap['body']['freshness'] == 'current'
-    assert snap['body']['effort'] == _effort(0.0, 'at ease') and snap['body']['fatigue']['status'] == 'no channel reported'
+    assert snap['body']['effort'] == _effort(0.0, 'at ease') and snap['body']['fatigue'] == gp.FATIGUE_FRESH   # ASTRA_FATIGUE_EMPTY_IS_FRESH
     assert snap['requests_this_turn'] == 'none on record for this turn'
     assert "the speaker's body: not measured" in snap['unknowns'] and 'current energy reserve: not reported' in snap['unknowns']
     # the model call was made with the assembled system text carrying that block, once

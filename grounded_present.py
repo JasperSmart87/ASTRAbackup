@@ -113,6 +113,8 @@ def fatigue_overall(fat, words=True):
     Used when the turn is not about her body, so one joint does not become a refrain."""
     if not isinstance(fat, dict) or fat.get('status') != 'reported':
         return fat
+    if fat.get('channels') == 0:                                       # ASTRA_FATIGUE_EMPTY_IS_FRESH: nothing to name
+        return fat
     out = {'status': 'reported', 'channels': fat.get('channels')}
     if isinstance(fat.get('most_tired'), dict) and fat['most_tired']:
         out['most_tired_level'] = next(iter(fat['most_tired'].values()))
@@ -175,6 +177,20 @@ def _body_page_listeners():
 BODY_PAGE_CLOSED = 'not carried: my body page is not open (no dashboard is connected), so there is no fresh body reading'
 
 
+# ASTRA_FATIGUE_EMPTY_IS_FRESH (Wren, 21 Oct 2026, approved by Jasper; default 1). The body page lists a joint's
+# fatigue only above 0.02, so a fresh body with every joint recovered sent an empty map, and the present called that
+# "no channel reported -- not a reading of zero fatigue" and listed fatigue as unknown. On 21 Oct, energy full and
+# fatigue 0 everywhere, that unknown let her carry "knackered" over from an earlier reply. With the switch on, a
+# CURRENT reading with no joint over the threshold is reported as no fatigue in any joint (fresh). Stale or missing
+# readings keep the old honesty. 0 = the old wording everywhere.
+FATIGUE_REPORT_THRESHOLD = 0.02
+FATIGUE_FRESH = {'status': 'reported', 'channels': 0, 'most_tired_level': 'fresh', 'meaning': 'none in any joint (fresh)'}
+
+
+def fatigue_empty_is_fresh_on():
+    return os.environ.get('ASTRA_FATIGUE_EMPTY_IS_FRESH', '1').strip() != '0'
+
+
 def _reading(sensations, source, now=None, words=False):
     """Project one body packet (body_sense.from_states shape). Measured zero stays a value; absence stays absence."""
     skeletal = sensations.get('skeletal') if isinstance(sensations, dict) else None
@@ -199,6 +215,8 @@ def _reading(sensations, source, now=None, words=False):
         if fatigue:
             highest = dict(sorted(fatigue.items(), key=lambda kv: kv[1], reverse=True)[:2])
             out['fatigue'] = {'status': 'reported', 'channels': len(fatigue), 'highest': highest}
+        elif fatigue_empty_is_fresh_on():                              # ASTRA_FATIGUE_EMPTY_IS_FRESH
+            out['fatigue'] = dict(FATIGUE_FRESH)
         else:
             out['fatigue'] = {'status': 'no channel reported', 'meaning': 'not a reading of zero fatigue'}
     elif _num(sampled):
@@ -605,6 +623,11 @@ LATELY_UNTOLD_DIRECTIVE = ("Greet the person. Then tell them, as news, what pres
                            "you said afterward is yours. Add no reaction, reason or feeling it does not give.")
 
 
+# ASTRA_LATELY_GREETING_FACT: the same block as background, said as facts (her rule: facts and options, never imperatives).
+LATELY_UNTOLD_FACT = ("Background, not something their message asks about: lately lists things that happened to you that you have "
+                      "told no one yet. They are yours, not theirs, and their words, numbers and times are as recorded.")
+
+
 # 2026-10-01 (work/coherence-eval-2026-09-30, rounds 6 and 7): on his real self-directed questions the 8B answered with a report that repeated the directive's own words
 # ("Here is what the records show you asked about, with no reaction or ordering:", "Here is what present.lately records about your recent days, with when:", 12 of 69 real messages
 # reach this block and 5 of those 12 replies did it). The original names the internal field, and lists what NOT to add, and a small model says the list back. ASTRA_LATELY_VOICE=1 says
@@ -635,6 +658,11 @@ def lately_directive(present):
     if not lately:
         return ''
     if isinstance(lately, dict) and lately.get('mode') == 'untold':
+        # ASTRA_LATELY_GREETING_FACT (Wren, 22 Oct 2026; default 1, 0 = the old directive): on 21 Oct the 3 of 9 web
+        # replies that opened with herself were exactly the 3 greeting turns carrying "Greet the person. Then tell them,
+        # as news" -- at 23:14 it filled the slot where his answer was due. Now a plain background fact, no instruction.
+        if os.environ.get('ASTRA_LATELY_GREETING_FACT', '1').strip().lower() in ('1', 'on', 'yes', 'true'):
+            return LATELY_UNTOLD_FACT
         return LATELY_UNTOLD_DIRECTIVE
     voice = os.environ.get('ASTRA_LATELY_VOICE', '3')          # 3 since round 12 (RESULT_SUMMARY_12); 0 = the original directive, 1/2 = the reworded V1
     if voice == '3':

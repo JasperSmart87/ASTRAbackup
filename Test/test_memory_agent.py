@@ -39,6 +39,11 @@ class MemoryAgentTests(unittest.TestCase):
         root=Path(self.temp.name)
         for target,value in [('people.STATE_PATH',str(root/'people.json')),('people.BASE',str(root))]:
             p=patch(target,value);p.start();self.addCleanup(p.stop)
+        # 22 Oct 2026 (Wren, Jasper approved): every test here gets a scratch turn journal. Brain.think journals the turn, so
+        # test_brain_keeps_direct_answer_without_entering_old_persona wrote 'hello Astra, who am i?' into her LIVE journal on each
+        # run (07:40:13 and 07:42:15 today), and her paint wanting then quoted it as her last conversation.
+        import turn_journal
+        p=patch.object(turn_journal,'PATH',root/'turn_journal.sqlite3');p.start();self.addCleanup(p.stop)
         person_memory.introduce('Rowan')
 
     def test_save_requires_quote_from_user(self):

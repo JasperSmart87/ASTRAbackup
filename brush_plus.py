@@ -85,7 +85,10 @@ FORMS_NEUTRAL = (
 
 
 def neutral_on():
-    return os.environ.get(NEUTRAL_SWITCH, "0").strip() == "1"
+    """Always on (Wren, 22 Oct 2026; Jasper asked 15:46 BST; her own tool, fixed directly with no switch): no example
+    names a colour or a title, so nothing in her brush's help suggests what to paint. The green/blue examples were
+    where the gradient loop began. ASTRA_PAINT_NEUTRAL_EXAMPLES no longer turns this off; FORMS is kept for reference."""
+    return True
 
 
 def forms():

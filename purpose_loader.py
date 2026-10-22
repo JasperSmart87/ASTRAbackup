@@ -98,8 +98,14 @@ def index_text():
 
 def solo_block(focal, choices=(), index=True, prefs=False):
     """The text added to a solo turn's request: one JSON record of facts (so solo_trim reads it as data, not as
-    tool wording), in my own voice."""
+    tool wording), in my own voice.
+
+    ASTRA_HER_CHOICE_PURPOSE (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = as before): nothing names a
+    folder for "this turn" or puts that folder's notes in front of her; the index stays, and select_tools with a
+    folder name loads it when she wants it."""
     folder, why = choose(focal, choices)
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_PURPOSE'):
+        folder, why, prefs = '', '', False
     rec = {}
     if index:
         rec['folders'] = index_text()

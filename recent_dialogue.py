@@ -212,6 +212,8 @@ def view(*, limit=4, now=None, max_chars=400):
     for row in rows:                                                    # newest first
         if _kind(row.get('speaker')) in ('system', 'agent') and now - float(row.get('at') or 0) > STALE_NONPERSON_S:
             continue
+        if __import__('her_choice').is_check_row(row):
+            continue   # ASTRA_HER_CHOICE_CHECKS (Wren, 22 Oct 2026): a Wren health check is not a conversation of hers
         kept.append(row)
         if len(kept) >= limit:
             break

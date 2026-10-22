@@ -542,7 +542,10 @@ OPEN_EXAMPLE_NEUTRAL = "open 256 256 <title> (a size written 256x256, 256,256 or
 
 
 def _neutral_on():
-    return os.environ.get("ASTRA_PAINT_NEUTRAL_EXAMPLES", "0").strip() == "1"
+    # Always on (Wren, 22 Oct 2026; Jasper asked 15:46 BST; my own tool, fixed directly with no switch): no example in my
+    # brush's help names a colour or a title, so nothing here suggests what to paint. ASTRA_PAINT_NEUTRAL_EXAMPLES no
+    # longer turns it off.
+    return True
 
 
 def _open_example():

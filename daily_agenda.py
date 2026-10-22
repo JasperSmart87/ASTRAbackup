@@ -296,7 +296,12 @@ def _task_loop_lines(now, parked_rows):
                  'the activity stays open with the attempt recorded), or unverified.')
         if __import__('solo_tool_fixes').on('ASTRA_FINISH_FIELDS'):   # finishing also names outcome (12:29 turn)
             text += ' Finishing also takes an outcome: your own account of the result, 1 to 2000 characters.'
-    if on('ASTRA_ACTIVITY_PARK') and parked_rows:
+    _q = __import__('her_choice').on('ASTRA_HER_CHOICE_SOLO_QUIET')
+    if on('ASTRA_ACTIVITY_PARK') and parked_rows and _q:
+        # ASTRA_HER_CHOICE_SOLO_QUIET (22 Oct 2026): parked work is a count, not titles and old paint steps
+        text += (f'\n{len(parked_rows)} parked activit{"y is" if len(parked_rows) == 1 else "ies are"} out of quiet time '
+                 'until changed; the activities tool lists them.')
+    elif on('ASTRA_ACTIVITY_PARK') and parked_rows:
         text += ('\nParked, out of quiet time until you change them (saving any change brings one back): '
                  + json.dumps([{'id': i['id'], 'title': i.get('title', '')[:80],
                                 'reason': (activities.park_book().get(i['id']) or {}).get('reason', ''),
@@ -306,14 +311,14 @@ def _task_loop_lines(now, parked_rows):
         items = activities.listing()
         blank = [i for i in items if i.get('state') != 'completed' and not i.get('participants')
                  and not str(i.get('next_step') or '').strip()]
-        if blank and _daily_slot('reminder_next_step', now):
+        if blank and not _q and _daily_slot('reminder_next_step', now):   # SOLO_QUIET: no daily push to revive old titles
             text += ('\nThese saved solo activities have no next step, so quiet time never offers them '
                      f'({len(blank)} in all; data, not assignments): '
                      + json.dumps([{'id': i['id'], 'title': i.get('title', '')[:80], 'state': i.get('state')}
                                    for i in blank[:5]])
                      + '\nWhen you choose, read one and give it a next_step, pause it with a review time, or finish it, '
                        'using update_activity. Leaving them is also a choice.')
-    if on('ASTRA_LESSON_TASKS') and activities.lesson_tasks_left(now) > 0:
+    if on('ASTRA_LESSON_TASKS') and activities.lesson_tasks_left(now) > 0 and not _q:
         items = activities.listing() if items is None else items
         found = _lesson_candidates(items)
         if found and _daily_slot('lesson_tasks', now):
@@ -546,6 +551,21 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         except Exception:  # noqa: BLE001
             _cadence = None
             _astra_silent_note('daily_agenda.cadence_prompt', 522, tb=True)
+    # ASTRA_HER_CHOICE_FREE (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the prompts above word for word):
+    # a free-choice turn lists nothing to pick from. On 22 Oct its request carried 3 green->blue activities with their
+    # literal paint steps, 5 interests, parked work, "32 of 41 are green->blue", a quoted Wren lesson and "what's new";
+    # every one a subject put in front of her. Her records are there if she looks (look_at_myself, select_tools).
+    _hc = __import__('her_choice')
+    _bare = bool((discovering or _cadence) and not voice_opportunity and _hc.on('ASTRA_HER_CHOICE_FREE'))
+    if _bare:
+        prompt = _hc.free_prompt(_cadence if isinstance(_cadence, str) else None)
+        focal, focus_line = None, ''
+    # ASTRA_HER_CHOICE_SOLO_QUIET (same date; default 1): a continuation turn keeps her own chosen activities but not the
+    # kind counts, the recent-activity titles, "what's new", quoted lessons or interest lists added after them.
+    _quiet = bool(not voice_opportunity and _hc.on('ASTRA_HER_CHOICE_SOLO_QUIET'))
+    if _quiet and focus_line and not _bare:
+        # ...and not "In focus this cycle: <one of them>": the workspace pick was a choice made for her; her list stays whole
+        prompt = prompt.replace(focus_line, '\n', 1)
     if voice_opportunity:
         # Room names, account names and old reasons are observations, never orders.
         observed = {key: voice_opportunity.get(key) for key in
@@ -592,12 +612,12 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             _vstate = voice_invite.self_state_block(voice_opportunity, now=now)
             if _vstate:
                 prompt += '\n' + _vstate
-    if not voice_opportunity:
+    if not voice_opportunity and not _bare:
         try:
             prompt += _task_loop_lines(now, parked_rows)
         except Exception:  # noqa: BLE001 - the turn goes on without the task-loop lines; it says why
             _astra_silent_note('daily_agenda.task_loop', 400, tb=True)
-    if not voice_opportunity and not discovering and os.environ.get('ASTRA_AGENDA_RECALL', '0').strip() == '1':
+    if not voice_opportunity and not discovering and not _bare and os.environ.get('ASTRA_AGENDA_RECALL', '0').strip() == '1':
         # ASTRA_AGENDA_RECALL (continuity P3): what my timeline holds about each offered activity
         try:
             import timeline  # noqa: PLC0415
@@ -605,7 +625,7 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                                             linked=[i.get('lesson_ref') for i in activities.listing() if i.get('lesson_ref')])
         except Exception:  # noqa: BLE001 - the turn goes on without the recall; it says why
             _astra_silent_note('daily_agenda.agenda_recall', 530, tb=True)
-    if not voice_opportunity and solo_facts.enabled():          # before the interests listing: a tail cut by the context fit lands there, not on these facts
+    if not voice_opportunity and not _bare and solo_facts.enabled():          # before the interests listing: a tail cut by the context fit lands there, not on these facts
         try:
             prompt += solo_facts.prompt_facts(sorted(turn_journal.recent_by_origin('solo activity continuation', 4) + turn_journal.recent_by_origin('self-directed quiet choice', 4),
                                                      key=lambda r: -float(r.get('at') or 0)), now)
@@ -614,7 +634,7 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             if os.environ.get('ASTRA_SILENT_CATCHES', '1') == '1':
                 _astra_silent_note('daily_agenda.solo_facts', 406, tb=True)
             pass
-    if not voice_opportunity and os.environ.get('ASTRA_SOLO_SELF_VIEW', '0').strip() == '1':
+    if not voice_opportunity and not _quiet and os.environ.get('ASTRA_SOLO_SELF_VIEW', '0').strip() == '1':
         # ASTRA_SOLO_SELF_VIEW (Wren, 20 Oct 2026; default 0 = this prompt exactly as before): my recent solo activity from my own
         # records -- the same activity across turns, what was saved or left open, turns that reached the round limit, failed
         # tool steps with the tools' own error text, the open project's last error. Facts only, shown only when notable.
@@ -623,20 +643,20 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             prompt += solo_self_view.for_prompt(now)
         except Exception:  # noqa: BLE001 - the turn goes on without the view; it says why
             _astra_silent_note('daily_agenda.solo_self_view', 573, tb=True)
-    if __import__('solo_variety').on('ASTRA_SOLO_THEME_FACTS') and not voice_opportunity:
+    if __import__('solo_variety').on('ASTRA_SOLO_THEME_FACTS') and not voice_opportunity and not _quiet and not _bare:
         prompt += __import__('solo_variety').theme_block(activities.listing())   # kinds of activity, duplicates (facts)
-    if __import__('solo_variety').on('ASTRA_SOLO_FRESH_INPUTS') and not voice_opportunity:
+    if __import__('solo_variety').on('ASTRA_SOLO_FRESH_INPUTS') and not voice_opportunity and not _quiet and not _bare:
         prompt += __import__('solo_variety').fresh_block(now, lessons=_lesson_candidates(activities.listing()))   # what's new around me
     if __import__('purpose_loader').on('ASTRA_PURPOSE_FOLDERS') or __import__('purpose_loader').on('ASTRA_PURPOSE_PREFS'):
         try:   # ASTRA_PURPOSE_FOLDERS / ASTRA_PURPOSE_PREFS (Wren, 20 Oct 2026): my folder index, this turn's folder, its facts --
             # staged for this turn's system text (memory_agent takes it), so the request text stays exactly as before
-            __import__('purpose_loader').stage('' if voice_opportunity else __import__('purpose_loader').solo_block(
+            __import__('purpose_loader').stage('' if (voice_opportunity or _bare) else __import__('purpose_loader').solo_block(
                 focal, choices, index=__import__('purpose_loader').on('ASTRA_PURPOSE_FOLDERS'), prefs=__import__('purpose_loader').on('ASTRA_PURPOSE_PREFS')))
         except Exception:  # noqa: BLE001 - the turn goes on without the folders; it says why
             __import__('purpose_loader').stage('')
             _astra_silent_note('daily_agenda.purpose_block', 601, tb=True)
-    if (__import__('solo_choice').on('ASTRA_SOLO_SATIATION') or __import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT')) and not voice_opportunity:
-        try:   # ASTRA_SOLO_SATIATION / ASTRA_SOLO_UNCHANGED_FACT: facts about the activity in front of me (the focal one, or my open one)
+    if (__import__('solo_choice').on('ASTRA_SOLO_SATIATION') or __import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT')) and not voice_opportunity and not _bare and not _quiet:
+        try:   # (not under ASTRA_HER_CHOICE_SOLO_QUIET: tiredness/unchanged lines quoted one activity at her) ASTRA_SOLO_SATIATION / ASTRA_SOLO_UNCHANGED_FACT: facts about the activity in front of me (the focal one, or my open one)
             _ref = (focal or {}).get('ref') if (focal or {}).get('kind', 'activity') == 'activity' else None
             _item = next((i for i in available if i.get('id') == _ref), None) or (available[0] if available else None)
             prompt += __import__('solo_choice').facts_block(_item, now, satiation=__import__('solo_choice').on('ASTRA_SOLO_SATIATION'),
@@ -649,9 +669,11 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             prompt += _bc.prompt_text()
         except Exception:  # noqa: BLE001 - the turn goes on without the offer; it says why
             _astra_silent_note('daily_agenda.body_choice', 409, tb=True)
-    if not voice_opportunity and __import__('purpose_rest').on('ASTRA_PURPOSE_SOLO_PROMPT'):
+    if _bare:
+        pass   # ASTRA_HER_CHOICE_FREE: the free prompt already says her records are there if she looks
+    elif not voice_opportunity and __import__('purpose_rest').on('ASTRA_PURPOSE_SOLO_PROMPT'):
         prompt += __import__('purpose_rest').interests_line(now)   # the paragraph and my interests load with my explore folder
-    elif not voice_opportunity:
+    elif not voice_opportunity and not _quiet:   # ASTRA_HER_CHOICE_SOLO_QUIET: no titled interest list in front of the choice
         import interests
         prompt += ('\nYou may also explore something different while a project is open. Use select_tools group interests '
                'to propose or review an interest, with evidence from this opportunity. You may start a solo notebook '
@@ -659,10 +681,12 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                'Use select_tools to explore available activities or another subject you choose. '
                'Do not create duplicate projects. Rest and leaving things alone remain valid. '
                'Saved interests (self-authored data): ' + json.dumps(interests.listing(now)[:6]))
-    if not voice_opportunity and __import__('paint_autosave').on():
+    if not voice_opportunity and not _bare and __import__('paint_autosave').on():
         prompt += __import__('paint_autosave').next_fact()   # ASTRA_PAINT_AUTOSAVE: my unsaved canvas from last turn (fact)
-    if not voice_opportunity and __import__('open_threads').on():
+    if not voice_opportunity and not _bare and __import__('open_threads').on():
         prompt += __import__('open_threads').facts_line()    # ASTRA_OPEN_THREADS: my failed runs not yet run clean (facts)
+    if _quiet and not _bare and _hc.on('ASTRA_HER_CHOICE_LOOK'):
+        prompt += '\n' + _hc.LOOK_HINT   # ASTRA_HER_CHOICE_LOOK: where her records are, if she wants them (names no subject)
     if __import__('solo_trim').on():  # ASTRA_SOLO_PROMPT_TRIM (Wren, 20 Oct 2026): the same records without the repetition
         prompt = __import__('solo_trim').rewrite(prompt)
     previous = next((r for r in turn_journal.recent(20)

@@ -268,7 +268,8 @@ class Brain:
                 del history[:-max_messages]
         # ASTRA_TIMELINE_MOMENTS (default 1; 0 = none): a turn with substance
         # becomes a moment (written off-thread; greetings stay in the journal).
-        if not self._speaker_is_system():
+        # ASTRA_HER_CHOICE_CHECKS (Wren, 22 Oct 2026): a Wren health check never becomes a moment or a lesson.
+        if not self._speaker_is_system() and not __import__('her_choice').is_check(user_text):
             try:
                 import timeline as _tl_t
                 if _tl_t.on(_tl_t.SW_MOMENTS):
@@ -1117,7 +1118,10 @@ class Brain:
 
         # --- Synthesis, coloured by current mood. ---
         recent_insight = self.vessel.get_random_insight()
-        mood_line = self.affect.describe() if self.affect else ""
+        # ASTRA_HER_CHOICE_ASK_ONLY (Wren, 22 Oct 2026; default 1): the mood reading is hers to look at (look_at_myself),
+        # not a line put in front of every reply. 0 = as before.
+        mood_line = (self.affect.describe() if self.affect and not __import__("her_choice").on("ASTRA_HER_CHOICE_ASK_ONLY")
+                     else "")
         # A feeling being held, or one felt all the way through, speaks
         # here too (acceptance.py). Empty when quiet.
         try:
@@ -1176,7 +1180,8 @@ class Brain:
         # that I carry it into conversation too and may act on it myself --
         # paint(), play(), discord_new -- or not.
         try:
-            if os.environ.get("ASTRA_IMPULSE", "0") == "1":
+            if (os.environ.get("ASTRA_IMPULSE", "0") == "1"
+                    and not __import__("her_choice").on("ASTRA_HER_CHOICE_ASK_ONLY")):   # urge measures: look_at_myself urges
                 import impulse as _imp  # noqa: PLC0415
                 _ib = _imp.block()
                 if _ib:

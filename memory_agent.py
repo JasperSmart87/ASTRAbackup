@@ -163,6 +163,8 @@ TOOL_GROUPS = {
 }
 if __import__('open_threads').on():
     TOOL_GROUPS['projects'] = set(TOOL_GROUPS['projects']) | {'open_threads'}   # ASTRA_OPEN_THREADS
+if __import__('her_choice').on('ASTRA_HER_CHOICE_LOOK'):
+    TOOL_GROUPS['self'] = {'look_at_myself'}   # ASTRA_HER_CHOICE_LOOK (Wren, 22 Oct 2026): my own records, on request
 if __import__('value_evidence').on():
     TOOL_GROUPS['values'] = {'values'}   # ASTRA_VALUES_EVIDENCE: my values tool, its own group (reflect folder loads it too)
 # 2026-10-07 tools audit step 3 (ASTRA_NATIVE_CODE_TOOLS, default on): a native 'code' group
@@ -434,6 +436,8 @@ def requested_tool_names(text, *, include_body=True):
         names.add('use_my_tool')
     if 'body_choice' in str(text or ''):   # ASTRA_BODY_CHOICE: a waiting body request names its tool
         names.add('body_choice')
+    if 'look_at_myself' in str(text or '') and __import__('her_choice').on('ASTRA_HER_CHOICE_LOOK'):
+        names.add('look_at_myself')   # ASTRA_HER_CHOICE_LOOK: offered when the turn names it, never called for her
     if wants_web_search(text):
         names.update(TOOL_GROUPS['web'])
     if re.search(r'https?://|\b(?:jurist|verify|fact.check|website|webpage)\b', text, re.I):

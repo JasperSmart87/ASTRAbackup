@@ -885,7 +885,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                          if isinstance(t, dict) and t.get("text")]
             except Exception:  # noqa: BLE001
                 turns = []
-        human = [t for t in turns if t.get("sender") == "user"]
+        human = [t for t in turns if t.get("sender") == "user"
+                 and not __import__('her_choice').is_check(t.get("text"))]   # ASTRA_HER_CHOICE_CHECKS: Wren checks teach nothing about anyone
         if len(human) < 2:
             log.info(f"[PEOPLE] {_from} holds {len(human)} of his turns for "
                      f"{date_str or 'today'}, so there is nothing to learn "
@@ -4798,6 +4799,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         try:
             import people as _pp  # noqa: PLC0415
             names = _pp.known_names()
+            if __import__('her_choice').on('ASTRA_HER_CHOICE_PEOPLE_RECORDS'):
+                # ASTRA_HER_CHOICE_PEOPLE_RECORDS (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = as before):
+                # names[:4] of an alphabetical list put Astra Keeper (Wren), Chrissy, Claude and Codex in front of every
+                # question she asked herself, and never Jasper: 107 [DREAM] lines naming Claude on 20-21 Oct came from
+                # it. Only people (kind person) are listed, and only those her book has a rhythm for.
+                names = [n for n in _pp.known_names(kinds=("person",))
+                         if (_pp.rhythm(n) or "").strip()][:4]
             if names:
                 bits = []
                 for n in names[:4]:

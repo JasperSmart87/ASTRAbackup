@@ -50,25 +50,64 @@ _FOCUS = re.compile(r'\nIn focus this cycle: (.+?) \(eligible because')
 _MARK = 'These are your saved solo activities: '
 
 
+def _touched(row):
+    """The activity id her own tool calls in this turn named (the first one), or None. Wren, 22 Oct 2026."""
+    for r in (row.get('receipts') or []):
+        if not isinstance(r, dict):
+            continue
+        a = r.get('tool_arguments') or r.get('arguments') or {}
+        if isinstance(a, dict):
+            v = a.get('identity') or a.get('activity_id') or a.get('id')
+            if isinstance(v, str) and len(v) >= 8 and (r.get('arguments') or {}).get('action', '') != 'paint':
+                return v[:36]
+    return None
+
+
+def _canvas_title(row):
+    """The title of the first canvas she opened in this turn, or ''."""
+    for r in (row.get('receipts') or []):
+        a = (r or {}).get('arguments') or {}
+        args = a.get('args') if isinstance(a, dict) else None
+        if a.get('action') == 'paint' and a.get('command') == 'open' and isinstance(args, list) and len(args) >= 3:
+            return ' '.join(str(x) for x in args[2:] if not str(x).startswith('--'))[:120]
+    return ''
+
+
 def parse_turn(row):
-    """{at, kind, ref, rev, title, family} for one journal row of a quiet turn."""
+    """{at, kind, ref, rev, title, family} for one journal row of a quiet turn.
+
+    The activity is the one named "In focus this cycle"; with no focus line (ASTRA_HER_CHOICE_SOLO_QUIET, 22 Oct 2026)
+    it is the one her own tool calls named, or for a turn spent only painting, the kind of the canvas she opened."""
     req = str(row.get('request') or '')
     kind = 'free' if str(row.get('origin') or '').startswith(FREE) else 'cont'
     out = {'at': float(row.get('at') or 0), 'kind': kind, 'ref': None, 'rev': None, 'title': '', 'family': None}
+    if kind != 'cont':
+        return out
     m = _FOCUS.search(req)
-    if kind == 'cont' and m:
+    touched = None if m else _touched(row)
+    if not m and not touched:
+        canvas = _canvas_title(row)
+        if canvas:
+            out['title'], out['family'] = canvas, _family({'title': canvas})
+        return out
+    try:
+        i = req.index(_MARK) + len(_MARK)
+        choices, _ = json.JSONDecoder().raw_decode(req[i:])
+    except ValueError:
+        choices = []
+    if m:
         out['title'] = m.group(1)
-        try:
-            i = req.index(_MARK) + len(_MARK)
-            choices, _ = json.JSONDecoder().raw_decode(req[i:])
-        except ValueError:
-            choices = []
         item = next((c for c in choices if isinstance(c, dict) and c.get('title') == out['title']), None)
-        if item:
-            out['ref'], out['rev'] = item.get('id'), item.get('revision')
-            out['family'] = _family(item)
-        else:
-            out['family'] = _family({'title': out['title']})
+    else:
+        item = next((c for c in choices if isinstance(c, dict) and str(c.get('id') or '').startswith(touched)), None)
+        if item is None:
+            return out
+        out['title'] = item.get('title') or ''
+    if item:
+        out['ref'], out['rev'] = item.get('id'), item.get('revision')
+        out['family'] = _family(item)
+    else:
+        out['family'] = _family({'title': out['title']})
     return out
 
 

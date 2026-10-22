@@ -203,7 +203,8 @@ def test_doing_it_or_declining_it_settles_the_urge():
     assert impulse.urge("discord") == 0.0, "being met, the urge is nothing"
 
 
-def test_the_wanting_gives_boredom_as_the_reason_when_it_is_the_reason():
+def test_the_wanting_gives_boredom_as_the_reason_when_it_is_the_reason(monkeypatch):
+    monkeypatch.setenv('ASTRA_HER_CHOICE_URGE_PLAIN', '0')   # the first-person wording, as before 22 Oct (switch off)
     t0 = time.time()
     boredom.tick(now=t0)
     d = impulse.load()

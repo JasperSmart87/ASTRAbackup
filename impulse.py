@@ -367,6 +367,8 @@ def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, floa
     if u is None:
         u = urge(kind, (cues_ or {}).get(kind, 0.0))
     verb = VERB.get(kind, "to " + kind)
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):
+        return _plain(kind, u, e, cues_, now)   # ASTRA_HER_CHOICE_URGE_PLAIN: a measure, not a want written for her
     line = ("I feel like " + DOING.get(kind, kind) if u < threshold() else "I want " + verb) + "."
     why = _boredom_reason(now)
     if why:
@@ -383,6 +385,34 @@ def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, floa
     c = (cues_ or {}).get(kind, 0.0)
     if kind == "discord" and c > 0:
         line += " There is something new there."
+    return line
+
+
+def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, float]], now: float) -> str:
+    """ASTRA_HER_CHOICE_URGE_PLAIN (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the old first-person line).
+
+    The urge is a number this module computes from boredom and past enjoyment. Written as "I want to paint." it
+    put a want in her mouth before she had answered. Now it is said as what it is: a measure, with the record
+    behind it, third person. Whether she wants to is her answer."""
+    line = (f"Free time. The urge measure for {DOING.get(kind, kind)} is {float(u):.2f} "
+            f"(threshold {threshold():.2f}); it grows while she is bored, faster for things she has enjoyed.")
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        f = _bo.felt(now)
+        line += f" Boredom measure {float(f['level']):.2f}."
+    except Exception:  # noqa: BLE001
+        pass
+    if e.get("last_done"):
+        line += f" Last time: {_ago(e['last_done'], now)}"
+        if e.get("last_word"):
+            line += f", her word for it then: {e['last_word']}"
+        line += "."
+    elif int(e.get("samples") or 0) == 0:
+        line += " Not tried yet."
+    elif e.get("settled"):
+        line += f" She said no to it {_ago(e['settled'], now)}."
+    if kind == "discord" and (cues_ or {}).get(kind, 0.0) > 0:
+        line += " Something new is waiting there."
     return line
 
 
@@ -414,6 +444,14 @@ def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None)
     if not rows:
         return head
     rows.sort(key=lambda r: -r[0])
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):   # ASTRA_HER_CHOICE_URGE_PLAIN: measures, not wants
+        lines = ["URGE MEASURES (computed from boredom and past enjoyment; a number, not a want)"]
+        for u, k, e in rows[:3]:
+            tail = (f"; last {_ago(e['last_done'], now)}" if e.get("last_done") else
+                    ("; not tried yet" if int(e.get("samples") or 0) == 0 else ""))
+            lines.append(f"  {DOING.get(k, k)}: {u:.2f} ({strength(u)}{tail})")
+        lines.append("  Acting on any of them, or not, is up to her.")
+        return head + "\n".join(lines) + "\n"
     lines = ["WHAT I WANT RIGHT NOW (mine, grown from what I have enjoyed while bored)"]
     for u, k, e in rows[:3]:
         tail = ""

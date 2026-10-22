@@ -253,5 +253,11 @@ class AffectManager:
             energy = "keyed-up over a tired body"
         elif tired and a <= 0.1:
             energy = "settled, and genuinely tired"
+        if __import__('her_choice').on('ASTRA_HER_CHOICE_MOOD_PLAIN'):
+            # ASTRA_HER_CHOICE_MOOD_PLAIN (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the line below):
+            # "My mood right now: ... itching to explore something" was a feeling written in her voice from three numbers,
+            # and went in front of 12 of 12 paint asks on 20-22 Oct. Now it is said as what it is: a model reading.
+            return (f"Affect model reading: valence {v:+.2f} ({tone}), arousal {a:+.2f} ({energy}), curiosity {cu:+.2f}"
+                    " -- computed from recent events, not a statement of what she feels.")
         spark = ", and itching to explore something" if cu > 0.55 else ""
         return f"My mood right now: {tone} and {energy}{spark}."

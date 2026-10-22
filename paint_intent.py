@@ -1,0 +1,198 @@
+"""ASTRA_PAINT_INTENT_FIRST (Wren, 20 Oct 2026; staged for Jasper's review, default off).
+
+Before a canvas is opened she may -- never must -- say what she wants to paint
+and why, with a few things that are true for her now to draw on: her mood
+line, one recent diary/lesson moment, and the last conversation. Nothing here
+chooses a subject for her.
+
+- Impulse ("do I want to paint?" -> yes): the follow-up question offers the
+  facts and asks nothing more than the old one did. A line `Title: <my title>`
+  in her answer is the title; otherwise her own words become it through the
+  same trimming as app._title_from_her_words.
+- Solo turns: while no canvas is open, the system context carries the same
+  facts as data. If she opens a canvas without a title, the title comes from
+  her own words in that round (none -> unchanged, brush says untitled).
+- The sitting at the easel is reminded of what she said she wanted.
+
+ASTRA_HER_CHOICE_PAINT (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the above word for word): the
+paint ask and solo turns carry no facts and no "true for me" line at all. On 22 Oct the diary line put "Claude's
+name cropped up again" in front of 9 of 9 paint asks, and a test row became her "last conversation". She is asked
+what she wants to paint, in her own words, and her records are there only if she looks (her_choice.look_at_myself).
+"""
+import json
+import os
+import re
+import sys
+import time
+
+INVITATION = ("Before I open a canvas I can, if I like, say what I want to paint and why, in my own words. "
+              "These are true for me now; I can use any of them or none.")
+TITLE_HOW = "If I want a title I can give it on its own line as Title: <my title>; otherwise my own words become the title."
+_note = {'title': '', 'intent': '', 'at': 0.0}
+
+
+def on():
+    return os.environ.get('ASTRA_PAINT_INTENT_FIRST', '0').strip() == '1'
+
+
+def _clip(text, n):
+    s = " ".join(str(text or "").split())
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "\u2026"
+
+
+def title_from_her_words(said) -> str:
+    """Same as app._title_from_her_words (a test checks they agree)."""
+    _said = " ".join(re.sub(r"[*_`]+", "", str(said or "")).split())
+    if len(_said) > 70:
+        _cut = _said[:70].rsplit(" ", 1)[0]
+        title = (_cut or _said[:70]).rstrip(" ,;:-\u2014") + "\u2026"
+    else:
+        title = _said
+    return title or "untitled"
+
+
+def mood_line():
+    for name in ('app', '__main__'):
+        b = getattr(sys.modules.get(name), 'brain', None)
+        aff = getattr(b, 'affect', None)
+        if aff is not None:
+            try:
+                return _clip(aff.describe(), 200)
+            except Exception:  # noqa: BLE001
+                return ''
+    return ''
+
+
+def memory_snippet():
+    try:
+        import timeline  # noqa: PLC0415
+        ms = timeline.moments(limit=200)
+    except Exception:  # noqa: BLE001
+        return ''
+    for kind in ('diary', 'lesson'):
+        rows = [m for m in ms if str(m.get('kind')) == kind and str(m.get('what') or '').strip()]
+        if rows:
+            m = max(rows, key=lambda r: float(r.get('at') or 0))
+            return '{}: {}'.format(kind, _clip(m.get('what'), 200))
+    return ''
+
+
+def last_conversation():
+    try:
+        import recent_dialogue  # noqa: PLC0415
+        ex = (recent_dialogue.view(limit=1, max_chars=200) or {}).get('exchanges') or []
+    except Exception:  # noqa: BLE001
+        return ''
+    if not ex:
+        return ''
+    e = ex[-1]
+    said = _clip(e.get('said'), 160)
+    reply = _clip(e.get('astra_replied'), 160)
+    who = str(e.get('from') or 'someone')
+    return ('{} said: {}'.format(who, said) if said else '') + (' -- I replied: {}'.format(reply) if reply else '')
+
+
+def facts():
+    out = {}
+    for key, fn in (('mood', mood_line), ('from my diary or lessons', memory_snippet),
+                    ('last conversation', last_conversation)):
+        try:
+            v = fn()
+        except Exception:  # noqa: BLE001
+            v = ''
+        if v:
+            out[key] = v
+    return out
+
+
+def impulse_question():
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_PAINT'):   # ASTRA_HER_CHOICE_PAINT: no facts, no wants written for her
+        hc = __import__('her_choice')
+        q = hc.PAINT_ASK + ' ' + hc.LOOK_HINT
+        _journal('note_facts', {}, q, 'impulse')
+        return q
+    lines = [INVITATION]
+    _f = facts()
+    lines += ['- {}: {}'.format(k, v) for k, v in _f.items()]
+    lines.append(TITLE_HOW)
+    _journal('note_facts', _f, "\n".join(lines), 'impulse')
+    return "\n".join(lines)
+
+
+def _canvas_open():
+    try:
+        import brush_state  # noqa: PLC0415
+        return bool(brush_state.is_open())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def solo_block(autonomous):
+    """Extra system text for a solo turn while no canvas is open ('' otherwise)."""
+    if not on() or not autonomous or _canvas_open():
+        return ''
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_PAINT'):   # ASTRA_HER_CHOICE_PAINT: nothing put in front of a solo turn
+        return ''
+    _f = facts()
+    _journal('note_facts', _f, INVITATION, 'solo')
+    return '\nBefore painting (data, optional): ' + json.dumps(
+        {'note': INVITATION, 'facts': _f,
+         'title': 'If I open a canvas without a title, its title comes from what I said in that round.'},
+        ensure_ascii=False)
+
+
+def title_for(said, fn=None):
+    """Her title line, else her first sentence, through the title trimming."""
+    fn = fn or title_from_her_words
+    text = str(said or '')
+    m = re.search(r'(?im)^\s*[*_`]*title[*_`]*\s*:\s*(.+?)\s*$', text)
+    if m:
+        title = fn(m.group(1).strip(' "\''))
+    else:
+        first = re.split(r'(?<=[.!?])\s+|\n+', " ".join(text.split('\n')[:3]).strip(), maxsplit=1)[0] if text.strip() else ''
+        title = fn(first or text)
+    note(title, text)
+    return title
+
+
+def note(title, intent):
+    _note.update(title=str(title or ''), intent=_clip(intent, 400), at=time.time())
+    _journal('note_wish', intent, 'her reply to the paint impulse')
+    try:  # ASTRA_PAINT_CANVAS_CHOICE keeps her latest stated wish across a restart
+        import canvas_choice  # noqa: PLC0415
+        if canvas_choice.on():
+            canvas_choice.remember_wish(intent)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def sitting_line(title):
+    if not on() or not _note['intent'] or _note['title'] != str(title or '') or time.time() - _note['at'] > 7200:
+        return ''
+    return "\n\nWhat I said I wanted when I began: {!r}".format(_clip(_note['intent'], 240))
+
+
+def fill_open_title(action, args, words):
+    """Solo paint open with no title: the title comes from her own words this round."""
+    if not on() or action != 'paint' or not isinstance(args, dict) or args.get('command') != 'open':
+        return args
+    if not str(words or '').strip():
+        return args
+    try:
+        from astra_tools import brush  # noqa: PLC0415
+        raw = [str(a) for a in (args.get('args') or [])]
+        if brush.open_title(raw) != '':
+            return args                      # she named one, or the size is unreadable: hers as written
+        w, h, _rest = brush.parse_open_args(raw)
+    except Exception:  # noqa: BLE001
+        return args
+    return dict(args, args=[str(w), str(h), title_for(words)])
+
+
+def _journal(fn, *a):
+    """ASTRA_PAINT_JOURNAL: what she was shown and what she said she wanted (journal only, never her prompts)."""
+    try:
+        import paint_journal  # noqa: PLC0415
+        getattr(paint_journal, fn)(*a)
+    except Exception:  # noqa: BLE001
+        pass

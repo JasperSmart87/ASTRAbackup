@@ -402,6 +402,8 @@ def moments(limit: int = _LOAD_LIMIT, *, fresh: bool = False) -> List[Dict[str, 
             continue                       # ASTRA_TIMELINE_LESSONS / _LESSON_RECALL off: as before
         if p.get("kind") == "task_verdict" and not opt_in(SW_TASKS):
             continue                       # ASTRA_TIMELINE_TASKS off: as before (rows stay in the ledger)
+        if p.get("kind") == "chat" and __import__("her_choice").is_check_moment(p):
+            continue                       # ASTRA_HER_CHOICE_CHECKS: a Wren check is not a moment of hers (row stays)
         if clean:
             why = moment_hygiene(p)
             if why:
@@ -817,6 +819,8 @@ def note_chat(speaker: str, user_text: str, reply: str, *, channel: str = "chat"
     who was there, who it named, the room) and, for a voice turn written once
     playback is confirmed, `at` (when it was said). Both None: exactly as before."""
     u = " ".join(str(user_text or "").split())
+    if __import__('her_choice').is_check(u):
+        return False   # ASTRA_HER_CHOICE_CHECKS (Wren, 22 Oct 2026): a Wren health check is never a moment or a lesson
     if opt_in("ASTRA_VALUES_EVIDENCE") and "against v:" in u.lower():
         _values_confirm_async(speaker, user_text)   # 'confirm against v:<id>' from a trusted speaker only
     if opt_in(SW_LESSONS):
@@ -2259,6 +2263,8 @@ def agenda_block(items: List[Dict[str, Any]], *, linked: Iterable[str] = (), now
     linked_set = {str(x)[:10] for x in linked if x} | {str(i.get("lesson_ref"))[:10] for i in items if i.get("lesson_ref")}
     old = [m for m in lessons(allm) if now - float(m.get("at") or 0) >= 3 * 86400
            and ("m:" + str(m.get("id") or "")[:8]) not in linked_set and m["id"] not in shown][:2]
+    if old and __import__('her_choice').on('ASTRA_HER_CHOICE_SOLO_QUIET'):
+        old = []   # ASTRA_HER_CHOICE_SOLO_QUIET (Wren, 22 Oct 2026): unlinked lessons are not quoted into quiet turns (on 22 Oct: a Wren message, every turn)
     if old:
         ob = _fit("Lessons older than three days that no task links yet (ref for lesson_ref):",
                   [f"- m:{str(m['id'])[:8]} ({_when(m.get('at'))}): {_clip(m.get('what'), 240)}" for m in old],

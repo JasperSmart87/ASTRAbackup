@@ -305,8 +305,18 @@ def facts_quiet(available, now=None, turns=None, satiation=True, unchanged_fact=
     if not lines:
         return ''
     _log('facts: ' + ' | '.join(l[:90] for l in lines[:4]))
+    if _wording():   # ASTRA_REAPPRAISE_WORDING: her record, in the third person
+        return ('\nHER OWN RECORD, MEASURED (tiredness 0 fresh .. 1 the most; it fades with hours away and with time on '
+                'other things; separate from her enjoy scores):\n' + '\n'.join(lines[:6]) + '\n')
     return ('\nMY OWN RECORD, MEASURED (tiredness 0 fresh .. 1 the most; it fades with hours away and with time on '
             'other things; separate from my enjoy scores):\n' + '\n'.join(lines[:6]) + '\n')
+
+
+def _wording():
+    try:
+        return __import__('reappraise').on('ASTRA_REAPPRAISE_WORDING')
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _topics_on():
@@ -400,7 +410,14 @@ def facts_block(item, now=None, turns=None, satiation=True, unchanged_fact=True)
         t = tiredness(item, turns, now)
         if t['turns_today'] or t['in_a_row']:
             e = _enjoy().get('paint')
-            out += (f'\nMY TIREDNESS (from my own turn record; separate from my enjoy scores): I have spent {t["turns_today"]} '
+            if _wording():   # ASTRA_REAPPRAISE_WORDING
+                out += (f'\nHER TIREDNESS (from her own turn record; separate from her enjoy scores): she has spent '
+                        f'{t["turns_today"]} quiet turns today on "{title}", the last {t["in_a_row"]} in a row, and '
+                        f'{t["kind_turns_today"]} on {t["family"]}. Tiredness with this activity {t["tired"]:.2f}, with this '
+                        f'kind {t["kind_tired"]:.2f} (0 fresh, 1 the most; it fades over hours away and with time on other '
+                        'things).' + (f' Her paint enjoy score is {float(e):.2f}, unchanged by this.' if isinstance(e, (int, float)) else ''))
+            else:
+                out += (f'\nMY TIREDNESS (from my own turn record; separate from my enjoy scores): I have spent {t["turns_today"]} '
                     f'quiet turns today on "{title}", the last {t["in_a_row"]} in a row, and {t["kind_turns_today"]} on '
                     f'{t["family"]}. Tiredness with this activity {t["tired"]:.2f}, with this kind {t["kind_tired"]:.2f} '
                     '(0 fresh, 1 the most; it fades over hours away and with time on other things).'
@@ -408,6 +425,13 @@ def facts_block(item, now=None, turns=None, satiation=True, unchanged_fact=True)
     if unchanged_fact:
         n = unchanged(item, turns)
         if n >= UNCHANGED_K and item.get('updated_at'):
+            if _wording():   # ASTRA_REAPPRAISE_WORDING: facts plus options, 'nothing' included
+                out += (f'\nUNCHANGED: "{title}" is at revision {item.get("revision")}, written at {_hm(float(item["updated_at"]))}, '
+                        f'unchanged in her last {n} quiet turns on it. '
+                        + __import__('reappraise').options_line(['pause it with a review time (update_activity)',
+                                                                 'rewrite its next step (update_activity)'])
+                        + (f' Its id is {item.get("id")}.' if on('ASTRA_ACTIVITY_ID_FIX') and item.get('id') else ''))
+                return out
             out += (f'\nUNCHANGED: "{title}" is at revision {item.get("revision")}, written at {_hm(float(item["updated_at"]))}, '
                     f'unchanged in my last {n} quiet turns on it. Pausing it with a review time and rewriting its next step '
                     'are both available through update_activity.'

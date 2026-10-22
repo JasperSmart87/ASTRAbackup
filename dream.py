@@ -418,6 +418,8 @@ def _unstick_keep_snippets(text: str):
     """ASTRA_UNSTICK_KEEP: [(index, snippet)] for the newest status nudge and loop override in the prompt."""
     out = []
     i = text.rfind("STATUS UNCHANGED:")
+    if i == -1:   # ASTRA_REAPPRAISE_STATUS: the pattern fact stands in for the nudge (two lines: fact, options)
+        i = text.rfind("STATUS PATTERN (")
     if i != -1:
         j = text.find("Concrete next step:", i)
         end = text.find("\n", j) if j != -1 else text.find("\n", text.find("\n", i) + 1)
@@ -1802,7 +1804,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 f"  {i + 1}. {str(r.get('subject') or '')[:150]} "
                 f"({r.get('touches')} returns)"
                 for i, r in enumerate(held_now))
-            prompt = (
+            _rw = False
+            try:
+                _rw = __import__("reappraise").on("ASTRA_REAPPRAISE_WORDING")
+            except Exception:  # noqa: BLE001
+                _rw = False
+            if _rw:   # ASTRA_REAPPRAISE_WORDING: facts and options, no "Either ... Answer in exactly one line"
+                prompt = __import__("reappraise").carry_prompt(listing, subject)
+            else:
+                prompt = (
                 "I can only really carry three things at once, and I "
                 "are carrying these:\n" + listing + "\n\n"
                 "This has become a fourth:\n  " + subject[:200] + "\n\n"
@@ -1814,7 +1824,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 "  KEEP ALL THREE -- <my reason>")
             ans = (self.brain.query_lm(
                 prompt,
-                system="I am deciding what I can actually carry.",
+                system=(__import__("reappraise").CARRY_SYSTEM if _rw
+                        else "I am deciding what I can actually carry."),
                 temp=0.6) or "").strip().splitlines()
             ans = ans[0].strip() if ans else ""
             if not ans or self._is_offline(ans) or self._assistant_leak(ans):
@@ -2901,6 +2912,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception:
             verb = command.split(":", 1)[0].strip().upper()
         expected = self._VERB_HAPPY_PATH.get(verb, "GOAL_ADVANCED")
+        if verb == "CONTINUITY":
+            # ASTRA_REAPPRAISE_STATUS: a status check reports; it does not advance the goal.
+            try:
+                if __import__("reappraise").on("ASTRA_REAPPRAISE_STATUS"):
+                    expected = "CONTINUITY_REPORTED"
+            except Exception:  # noqa: BLE001
+                pass
         # If verb is execution-class and last 2 outcomes were failures, predict failure
         if verb in {"RUN", "PYTHON", "TEST", "EXPERIMENT", "DEBUG"}:
             if recent_outcomes and len(recent_outcomes) >= 2:

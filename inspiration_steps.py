@@ -96,6 +96,11 @@ def facts_block(available, now=None, rows=None):
     if not lines:
         return ''
     _log('facts: ' + ' | '.join(l[:90] for l in lines[:3]))
+    try:   # ASTRA_REAPPRAISE_WORDING: her record, in the third person
+        if __import__('reappraise').on('ASTRA_REAPPRAISE_WORDING'):
+            return __import__('reappraise').notebook_header() + '\n'.join(lines[:4]) + '\n'
+    except Exception:  # noqa: BLE001
+        pass
     return '\nMY OWN RECORD, MEASURED (notebook steps):\n' + '\n'.join(lines[:4]) + '\n'
 
 

@@ -403,7 +403,18 @@ class Omega:
                     # here", not "this earned more than expected". The bandit
                     # still reinforces on eff_reward below; only the advantage
                     # term changes.
-                    advantage = self.critic.resolve_pending(1.0 if good else 0.0)
+                    _actual = 1.0 if good else 0.0
+                    # ASTRA_REAPPRAISE_STATUS_GRADE (Wren, 22 Oct 2026): a status check that found nothing
+                    # new since the previous check is neither rewarded nor punished -- the critic skips it
+                    # (resolve_pending(None) logs "resolve skipped"). Off = the old 1.0/0.0.
+                    try:
+                        import reappraise as _rp  # noqa: PLC0415
+                        if _rp.ungraded_status(action_log):
+                            _actual = None
+                            log.info("[REAPPRAISE] status check left ungraded: nothing new since the previous check")
+                    except Exception:  # noqa: BLE001
+                        pass
+                    advantage = self.critic.resolve_pending(_actual)
                 except Exception as e:  # noqa: BLE001
                     log.warn(f"[CRITIC] resolve failed (no advantage this "
                              f"cycle -- policy falls back to raw reward): {e}")

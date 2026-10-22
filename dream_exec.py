@@ -4789,9 +4789,30 @@ class ChainExecutorMixin:
                         _nudge = _ct.status_nudge(events, _nob, claims)
                     else:
                         _nudge = _ct.status_nudge(events, ledger.active_obligation(), claims)
+                # ASTRA_REAPPRAISE_STATUS / _GRADE (Wren, 22 Oct 2026): a reading that matches the previous check
+                # says so in one line (and the critic leaves it ungraded); a pattern of unchanged checks gets one
+                # faded third-person fact with open options, which then stands in for the nudge.
+                _same, _pattern = "", ""
+                try:
+                    import reappraise as _rp  # noqa: PLC0415
+                    if _rp.on("ASTRA_REAPPRAISE_STATUS") or _rp.on("ASTRA_REAPPRAISE_STATUS_GRADE"):
+                        _rob = None
+                        try:
+                            _rk, _rso = _ct.shown_obligation(workspace)
+                            _rob = _rso if _rk else None
+                        except Exception:  # noqa: BLE001
+                            _rob = None
+                        if _rob is None:
+                            _rob = ledger.active_obligation()
+                        _same, _pattern = _rp.status_check(workspace, _rob, claims, events)
+                except Exception as _rpe:  # noqa: BLE001
+                    log.debug(f"[REAPPRAISE] status check skipped: {_rpe}")
+                if _pattern:
+                    _nudge = _pattern
                 return (
                     "SUCCESS: CONTINUITY STATUS\n"
-                    f"{block}\n"
+                    + (f"{_same}\n" if _same else "")
+                    + f"{block}\n"
                     "Recent continuity events:\n"
                     f"{recent_block}"
                     f"{_nudge}"

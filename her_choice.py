@@ -305,11 +305,11 @@ def look_urges(now=None):
         return {'what': 'urges', 'fact': 'No urge measures are on record.'}
 
 
-NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md')   # Wren's notes to her, oldest first
+NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md')   # Wren's notes to her, oldest first
 
 
 def look_changes():
-    """Every note from Wren about a change (22 Oct 2026: her_choice_note.md, fatigue_loop_note.md, inspiration_note.md)."""
+    """Every note from Wren about a change (22 Oct 2026: her_choice_note.md, fatigue_loop_note.md, inspiration_note.md, reappraisal_note.md)."""
     notes = []
     for name in NOTE_FILES:
         try:

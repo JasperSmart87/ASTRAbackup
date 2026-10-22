@@ -2203,6 +2203,13 @@ def note_noclaim_cycle(workspace: str, obligation: Optional[Dict[str, Any]]) -> 
 # dream.py always adds CONTINUITY to the architect's native tools. After status_cap_after() status checks
 # in a row (ledger events, which survive restarts), CONTINUITY is left out of that cycle's tools and the
 # obligation's required verb is offered instead; it comes back as soon as a different verb is logged.
+def _reappraise_wording() -> bool:
+    try:
+        return __import__("reappraise").on("ASTRA_REAPPRAISE_WORDING")
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def status_cap_on() -> bool:
     return os.environ.get("ASTRA_CONTINUITY_STATUS_CAP", "0").strip() == "1"
 
@@ -2247,7 +2254,10 @@ def status_cap_tools(tool_allowed: List[str], workspace: str):
     req = required_verb(data.get("active_obligation"))
     if req and req not in allowed:
         allowed.append(req)
-    note = (f"\n>>> CONTINUITY is not offered this cycle: I have checked status {streak} times in a row and "
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING: a third-person fact, not an instruction
+        note = __import__("reappraise").cap_text(streak, req)
+    else:
+        note = (f"\n>>> CONTINUITY is not offered this cycle: I have checked status {streak} times in a row and "
             f"nothing changed in between. It comes back after I take a different action."
             + (f" The move my obligation requires is offered as a tool: {req}." if req else "") + "\n")
     from log import get_logger  # noqa: PLC0415
@@ -2267,6 +2277,8 @@ def stuck_note(obligation: Optional[Dict[str, Any]]) -> str:
     if n < max(1, k // 3):
         return ""
     cid = str(obligation.get("claim_id") or "this claim")
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING
+        return __import__("reappraise").stuck_text(cid, n, k)
     return (f"\nSTUCK CHECK: {cid} has held this obligation for {n} of {k} cycles "
             f"with nothing changing. If I cannot move it, the honest moves are: "
             f"HYPOTHESIZE a sharper, measurable version of it; ASK_JASPER for "
@@ -2323,6 +2335,16 @@ def status_nudge(events: List[Dict[str, Any]], obligation: Optional[Dict[str, An
         get_logger("CONTINUITY").info(
             f"[UNSTICK] status nudge shown: check {streak + 1} in a row; "
             f"next: {_step[:160]}")
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING: facts plus options, no "Concrete next step:"
+        _refused = False
+        if (obligation or {}).get("mode") in _STUCK_MODES and str((obligation or {}).get(
+                "required_next_move") or "").strip().upper().startswith(("RESEARCH", "SEARCH")):
+            try:
+                import research_request as _rr  # noqa: PLC0415
+                _refused = bool(_rr.gated() and not _rr.is_open())
+            except ImportError:
+                _refused = False
+        return __import__("reappraise").status_nudge_text(streak, obligation, _refused)
     return (f"\nSTATUS UNCHANGED: this is status check {streak + 1} in a row and "
             f"nothing has changed in between. Checking again will not move it.\n"
             f"Concrete next step: {_step}")
@@ -2330,6 +2352,8 @@ def status_nudge(events: List[Dict[str, Any]], obligation: Optional[Dict[str, An
 
 def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
     if not obligation:
+        if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING
+            return __import__("reappraise").FREE_CONTINUITY
         return (
             "No active continuity obligation. Choose the next move from the paper, "
             "roadmap, and current evidence."

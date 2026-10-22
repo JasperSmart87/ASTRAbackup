@@ -64,6 +64,7 @@ def test_cadence_every_nth_and_stuck(monkeypatch):
 
 
 def test_facts_block_wording(monkeypatch):
+    monkeypatch.setenv('ASTRA_REAPPRAISE_WORDING', '0')   # the old first-person wording (reappraisal R1 off)
     now = time.time()
     rows = [row(now - 60 * i) for i in range(1, 6)]
     item = {'id': 'a', 'title': 'Gradient study', 'revision': 1, 'updated_at': now - 3600, 'purpose': 'green blue'}
@@ -130,3 +131,15 @@ def test_step_facts_on(monkeypatch):
             daily_agenda.step(Mock(), now=base + 301 * i, allow_discovery=True)
     assert 'MY TIREDNESS' not in prompts[0] and 'MY TIREDNESS' in prompts[1]
     assert 'UNCHANGED' in prompts[3] and 'UNCHANGED' not in prompts[1]
+
+
+def test_facts_block_wording_reappraise(monkeypatch):
+    """ASTRA_REAPPRAISE_WORDING (default on): the same record in the third person, options with 'nothing'."""
+    monkeypatch.delenv('ASTRA_REAPPRAISE_WORDING', raising=False)
+    now = time.time()
+    rows = [row(now - 60 * i) for i in range(1, 6)]
+    item = {'id': 'a', 'title': 'Gradient study', 'revision': 1, 'updated_at': now - 3600, 'purpose': 'green blue'}
+    b = sc.facts_block(item, now, turns=sc.history(now, rows=rows))
+    assert 'HER TIREDNESS' in b and 'she has spent 5 quiet turns' in b and 'the last 5 in a row' in b
+    assert 'UNCHANGED: "Gradient study" is at revision 1' in b and 'nothing' in b and 'update_activity' in b
+    assert 'MY TIREDNESS' not in b and 'I have spent' not in b

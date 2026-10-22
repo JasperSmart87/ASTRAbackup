@@ -263,6 +263,8 @@ def _autonomous_notebook_progress(current, args, receipts):
                                         or (r.get('arguments') or {}).get('action')) == 'calculate']
     detail = (' The calculator checked numeric expressions only; it did not verify names or labels.'
               if checked else '')
+    if __import__('reappraise').on('ASTRA_REAPPRAISE_WORDING'):   # ASTRA_REAPPRAISE_WORDING: the same refusal as facts plus options
+        raise ValueError(__import__('reappraise').STALL + detail)
     raise ValueError('Autonomous notebook stalled: three consecutive saved notes kept the same next step. '
                      'No note was saved. Read the current activity, then change next_step, pause, or finish.' + detail)
 

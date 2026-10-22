@@ -76,7 +76,10 @@ def _isolate_inspiration_state(tmp_path_factory):
                                  ("inspiration_steps", "RESTORE_PATH", "activity_park_restore.jsonl"),
                                  ("body_curiosity", "STATE_PATH", "body_questions.json"),
                                  ("solo_choice", "FOCUS_LOG", "satiation_focus.jsonl"),   # stage A focus log
-                                 ("solo_choice", "STATE", "satiation.json")):
+                                 ("solo_choice", "STATE", "satiation.json"),
+                                 # reappraisal R1 (22 Oct 2026): fade state and the shown/answer record
+                                 ("reappraise", "STATE_PATH", "reappraise_state.json"),
+                                 ("reappraise", "LOG_PATH", "reappraise.jsonl")):
         try:
             mod = __import__(mod_name)
             if hasattr(mod, attr):

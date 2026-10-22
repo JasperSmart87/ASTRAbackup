@@ -308,6 +308,12 @@ def _patch_prompt(core: V4Core) -> None:
             if d.mode == "free":
                 base = ("No active obligation. Follow my strongest open "
                         "question; HYPOTHESIZE before I EXPERIMENT.")
+                try:   # ASTRA_REAPPRAISE_STATUS: a fact about free mode, not an order
+                    _rp = __import__("reappraise")
+                    if _rp.on("ASTRA_REAPPRAISE_STATUS"):
+                        base = _rp.FREE_MODE
+                except Exception:  # noqa: BLE001
+                    pass
             else:
                 base = d.prompt_block
         except Exception as e:  # noqa: BLE001

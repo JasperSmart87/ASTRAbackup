@@ -292,6 +292,11 @@ def facts_quiet(available, now=None, turns=None, satiation=True, unchanged_fact=
                 lines.append(f'"{title}": {t["turns_today"]} quiet turns today, {t["in_a_row"]} in a row; tiredness '
                              f'{t["tired"]:.2f}, with its kind ({t["family"]}, {t["kind_turns_today"]} turns or sittings today) '
                              f'{t["kind_tired"]:.2f}.')
+        if satiation and _topics_on():
+            h = _topic(item, now)   # ASTRA_INSPIRE_SATIATION_TOPICS (stage C): its subject in the shared topic store
+            if h >= 0.6:
+                lines.append(f'"{title}": its subject came up across my recent paintings, questions and diary '
+                             f'(topic store {h:.2f}, fades by half in 12 h).')
         if unchanged_fact:
             n = unchanged(item, turns)
             if n >= UNCHANGED_K and item.get('updated_at'):
@@ -302,6 +307,18 @@ def facts_quiet(available, now=None, turns=None, satiation=True, unchanged_fact=
     _log('facts: ' + ' | '.join(l[:90] for l in lines[:4]))
     return ('\nMY OWN RECORD, MEASURED (tiredness 0 fresh .. 1 the most; it fades with hours away and with time on '
             'other things; separate from my enjoy scores):\n' + '\n'.join(lines[:6]) + '\n')
+
+
+def _topics_on():
+    return os.environ.get('ASTRA_INSPIRE_SATIATION_TOPICS', '1').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def _topic(item, now):
+    try:
+        return float(__import__('inspiration_topics').habituation(
+            f"{item.get('title') or ''} {str(item.get('purpose') or '')[:200]}", now))
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 def cadence_due(available, now=None, turns=None):

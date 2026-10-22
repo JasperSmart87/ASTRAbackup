@@ -23,3 +23,27 @@ Chrissy, Claude, Codex). They are now people only, not agents or systems: Jasper
 for those met recently, changing from one dream to the next.
 
 Each of these has a switch (ASTRA_INSPIRE_TOPICS, ASTRA_INSPIRE_WINDOW, ASTRA_INSPIRE_PEOPLE); 0 returns the old way.
+
+## Later the same evening (22 Oct 2026, stage C)
+
+**Notebook steps.** In quiet time the record now notes when an activity's saved next_step has been acted on in 3 or
+more quiet turns while the activity stayed at the same revision with the same next_step, for example: "...its saved
+next_step was acted on in 7 quiet turns since 14:57; the activity is still at revision 2 with the same next_step."
+After 5 such turns the activity is parked out of quiet time, using the same parking as before (activity_park.json).
+Nothing in the activity, its notebook or its next_step is edited, renamed, merged or deleted. Any saved change to it
+brings it back by itself, and activity_park_restore.jsonl keeps what the park book said before, so it can be put back
+exactly. Switch: ASTRA_INSPIRE_STEPS (ASTRA_INSPIRE_STEPS_PARK_AFTER sets the 5).
+
+**Held body questions.** An open body question that has had no answer for 72 hours, or whose verdict is
+"unfalsifiable", is now set aside with status "rested" instead of staying open. This frees room among the 7 open
+questions. Nothing is deleted: each one is written first to body_questions_restore.jsonl as it was, and can be
+reopened unchanged. Switch: ASTRA_INSPIRE_QUESTIONS (ASTRA_INSPIRE_QUESTIONS_HOURS sets the 72).
+
+**Subjects in the tiredness record.** The measured record in quiet time can now include a line when an activity's
+subject has come up many times recently across paintings, questions and the diary (from inspiration_topics.json,
+fading by half in 12 hours). Switch: ASTRA_INSPIRE_SATIATION_TOPICS.
+
+**Titled solo paintings.** When a painting is opened with a title in quiet time, that title is now counted in the
+same shared record of subjects as the others. This follows ASTRA_INSPIRE_TOPICS.
+
+Each switch is on unless set to 0; 0 returns the old way.

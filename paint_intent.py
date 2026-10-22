@@ -244,6 +244,8 @@ def sitting_line(title):
 
 def fill_open_title(action, args, words):
     """Solo paint open with no title: the title comes from her own words this round."""
+    if action == 'paint' and isinstance(args, dict) and args.get('command') == 'open':
+        _note_solo_title(args, words)   # ASTRA_INSPIRE_TOPICS (stage C): a title she wrote herself counts too
     if not on() or action != 'paint' or not isinstance(args, dict) or args.get('command') != 'open':
         return args
     if not str(words or '').strip():
@@ -257,6 +259,16 @@ def fill_open_title(action, args, words):
     except Exception:  # noqa: BLE001
         return args
     return dict(args, args=[str(w), str(h), title_for(words)])
+
+
+def _note_solo_title(args, words):
+    try:
+        from astra_tools import brush  # noqa: PLC0415
+        title = brush.open_title([str(a) for a in (args.get('args') or [])])
+        if title:                        # an untitled open is counted by title_for when it is named
+            __import__('inspiration_topics').note(str(title) + ' ' + _clip(words, 300), 'solo paint')
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _journal(fn, *a):

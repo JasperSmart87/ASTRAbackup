@@ -320,8 +320,33 @@ def _qid(text: str) -> str:
     return "q" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
 
 
+def _rest_held(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """ASTRA_INSPIRE_QUESTIONS (stage C, 22 Oct 2026; default 1, 0 = as before): an open question older than 72 h, or
+    one whose verdict is unfalsifiable, is set aside as 'rested' with a restore note. Nothing is deleted."""
+    try:
+        import questions_rest  # noqa: PLC0415
+        if questions_rest.rest_old(questions, STATE_PATH):
+            save(questions)
+    except Exception:  # noqa: BLE001 - asking goes on as before
+        pass
+    return questions
+
+
+def restore_question(qid: str) -> bool:
+    """Reopen a question that ASTRA_INSPIRE_QUESTIONS set aside, exactly as it was."""
+    questions = load()
+    try:
+        import questions_rest  # noqa: PLC0415
+        if questions_rest.restore(qid, questions, STATE_PATH):
+            save(questions)
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def open_questions() -> List[Dict[str, Any]]:
-    return [q for q in load() if q.get("status") == "open"]
+    return [q for q in _rest_held(load()) if q.get("status") == "open"]
 
 
 def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
@@ -334,7 +359,7 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     if not body.get("present"):
         return []
 
-    questions = load()
+    questions = _rest_held(load())
     made: List[Dict[str, Any]] = []
 
     # A STATE SHE HAS NO WORD FOR IS THE PUREST THING TO BE CURIOUS ABOUT.
@@ -643,7 +668,7 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     text = str(text or "").strip().strip('"').strip("'")
     if not text:
         return None
-    questions = load()
+    questions = _rest_held(load())
     if any(q.get("id") == _qid(text) or q.get("text") == text for q in questions):
         return None
     # A rephrase of a recently covered subject is the treadmill, not a new

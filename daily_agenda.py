@@ -343,6 +343,11 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         # Task loop: parked work leaves quiet time until she changes it (activities.note_offered).
         try:
             _book = activities.park_book()
+            try:   # ASTRA_INSPIRE_STEPS (stage C): acted on N times at one revision -> parked too (restorable, nothing edited)
+                if __import__('inspiration_steps').park_unmoved(available, now):
+                    _book = activities.park_book()
+            except Exception:  # noqa: BLE001
+                _astra_silent_note('daily_agenda.steps_park', 345, tb=True)
             parked_rows = [i for i in available if activities.is_parked(i, _book)]
             available = [i for i in available if not activities.is_parked(i, _book)]
         except Exception:  # noqa: BLE001
@@ -677,6 +682,11 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                                                             unchanged_fact=__import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT'))
         except Exception:  # noqa: BLE001 - the turn goes on without these facts; it says why
             _astra_silent_note('daily_agenda.choice_facts_quiet', 610, tb=True)
+    if not voice_opportunity and not _bare:
+        try:   # ASTRA_INSPIRE_STEPS (stage C): a notebook step acted on 3+ times with no change, as a dated record line
+            prompt += __import__('inspiration_steps').facts_block(available, now)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.steps_facts', 684, tb=True)
     if not voice_opportunity and os.environ.get('ASTRA_BODY_CHOICE', '1') == '1':
         try:
             import body_choice as _bc

@@ -71,6 +71,19 @@ def _isolate_inspiration_state(tmp_path_factory):
             setattr(mod, attr, str(d / name))
     except Exception:
         pass
+    # stage C (22 Oct 2026): the park book and its restore notes, and the body-question ledger with its restore notes
+    for mod_name, attr, name in (("activities", "PARK_PATH", "activity_park.json"),
+                                 ("inspiration_steps", "RESTORE_PATH", "activity_park_restore.jsonl"),
+                                 ("body_curiosity", "STATE_PATH", "body_questions.json"),
+                                 ("solo_choice", "FOCUS_LOG", "satiation_focus.jsonl"),   # stage A focus log
+                                 ("solo_choice", "STATE", "satiation.json")):
+        try:
+            mod = __import__(mod_name)
+            if hasattr(mod, attr):
+                saved.append((mod, attr, getattr(mod, attr)))
+                setattr(mod, attr, type(getattr(mod, attr))(d / name))
+        except Exception:
+            pass
     try:
         import preoccupations as _pre
         for attr, name in (("SHOWN_PATH", "pre_shown.json"), ("RESTORE_PATH", "pre_restore.jsonl")):

@@ -99,6 +99,8 @@ def _clip(text, n):
 
 def title_from_her_words(said) -> str:
     """Same as app._title_from_her_words (a test checks they agree)."""
+    if __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
+        return __import__('paint_fixes').title_or_untitled(said)
     _said = " ".join(re.sub(r"[*_`]+", "", str(said or "")).split())
     if len(_said) > 70:
         _cut = _said[:70].rsplit(" ", 1)[0]
@@ -178,7 +180,7 @@ def impulse_question():
     lines = [INVITATION]
     _f = facts()
     lines += ['- {}: {}'.format(k, v) for k, v in _f.items()]
-    lines.append(TITLE_HOW)
+    lines.append(__import__('paint_fixes').ASK_TITLE_FACT if __import__('paint_fixes').title_on() else TITLE_HOW)   # ASTRA_PAINT_TITLE_PARSE: her words no longer become the title
     _journal('note_facts', _f, "\n".join(lines), 'impulse')
     _last_ask.update(q="\n".join(lines), at=time.time())
     return "\n".join(lines)
@@ -236,7 +238,9 @@ def solo_block(autonomous):
     _journal('note_facts', _f, INVITATION, 'solo')
     return '\nBefore painting (data, optional): ' + json.dumps(
         {'note': INVITATION, 'facts': _f,
-         'title': 'If I open a canvas without a title, its title comes from what I said in that round.'},
+         'title': (('A canvas opened without a title is untitled; title <title> names it, or it stays untitled.')
+                   if __import__('paint_fixes').title_on() else   # ASTRA_PAINT_TITLE_PARSE
+                   'If I open a canvas without a title, its title comes from what I said in that round.')},
         ensure_ascii=False)
 
 
@@ -244,12 +248,18 @@ def title_for(said, fn=None):
     """Her title line, else her first sentence, through the title trimming."""
     fn = fn or title_from_her_words
     text = str(said or '')
+    if __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE: her Title: line whole (or the line after it); no first-sentence title
+        return _after_title(__import__('paint_fixes').title_or_untitled(text), text)
     m = re.search(r'(?im)^\s*[*_`]*title[*_`]*\s*:\s*(.+?)\s*$', text)
     if m:
         title = fn(m.group(1).strip(' "\''))
     else:
         first = re.split(r'(?<=[.!?])\s+|\n+', " ".join(text.split('\n')[:3]).strip(), maxsplit=1)[0] if text.strip() else ''
         title = fn(first or text)
+    return _after_title(title, text)
+
+
+def _after_title(title, text):
     note(title, text)
     try:   # ASTRA_REAPPRAISE_TOPICS (R5): measured before her words are counted, shown at the easel, title unchanged
         __import__('reappraise').topic_named(title, text)
@@ -300,7 +310,10 @@ def fill_open_title(action, args, words):
         w, h, _rest = brush.parse_open_args(raw)
     except Exception:  # noqa: BLE001
         return args
-    return dict(args, args=[str(w), str(h), title_for(words)])
+    _t = title_for(words)
+    if __import__('paint_fixes').title_on() and _t == 'untitled':
+        return args                          # ASTRA_PAINT_TITLE_PARSE: no Title line of hers; the open reports it untitled with the option to name it
+    return dict(args, args=[str(w), str(h), _t])
 
 
 def _note_solo_title(args, words):

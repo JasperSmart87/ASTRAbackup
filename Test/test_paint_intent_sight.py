@@ -14,6 +14,8 @@ IMG = ('data:image/jpeg;base64,AAAA', 384, 144)
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
+    for _s in ('ASTRA_PAINT_BUDGET_FACT', 'ASTRA_PAINT_LIMIT_CHOICE', 'ASTRA_PAINT_TITLE_PARSE', 'ASTRA_PAINT_NO_CHOICE_LEAVE'):
+        monkeypatch.setenv(_s, '0')   # these tests pin the behaviour before 22 Oct; test_paint_fixes_p1 covers the switches on
     for k in ('ASTRA_PAINT_SEE_CANVAS', 'ASTRA_PAINT_INTENT_FIRST', 'ASTRA_PAINT_SEE_CANVAS_TOKENS',
               'ASTRA_PAINT_SEE_CANVAS_MIN_FREE_MB', 'ASTRA_LLM_LOCAL_ONLY'):
         monkeypatch.delenv(k, raising=False)
@@ -177,7 +179,7 @@ def test_hooks_are_in_the_staged_files():
     app = open('app.py', encoding='utf-8-sig').read()
     ma = open('memory_agent.py', encoding='utf-8-sig').read()
     assert llm.count('_psight.attach_to_tools(') == 1 and llm.count('_psight.attach_to_query(') == 1
-    assert app.count("__import__('paint_sight').for_next_query()") == 1
+    assert app.count("__import__('paint_sight').for_next_query()") == 2   # the sitting round and (22 Oct) the limit choice
     assert app.count("__import__('paint_intent').impulse_question()") == 1
     assert app.count("__import__('paint_intent').sitting_line(title)") == 1
     assert ma.count("__import__('paint_intent').fill_open_title(action, args, content)") == 1

@@ -238,7 +238,9 @@ def _log(msg):
 
 
 def offer_for_wish(title, ask, is_hers=None):
-    """Impulse / API path. ask(question) -> (answer, busy). Returns 'new', 'keep' or None (no choice)."""
+    """Impulse / API path. ask(question) -> (answer, busy). Returns 'new', 'keep' or None (no choice).
+    ASTRA_PAINT_NO_CHOICE_LEAVE (22 Oct 2026, default 1): when she was asked and no choice was read,
+    'leave' -- the caller leaves the easel alone this time, and she is asked again next time."""
     if not on():
         return None
     try:
@@ -248,7 +250,8 @@ def offer_for_wish(title, ask, is_hers=None):
         if not _has_work(st) or not title or title == str(st.get('title') or ''):
             return None
         _key = str(st.get('opened_ts') or st.get('title') or '')
-        if _decision_on() and _no_choice.get(_key, 0) >= 2:   # offered again once after no choice; not again
+        _leave = __import__('paint_fixes').leave_on()
+        if _decision_on() and _no_choice.get(_key, 0) >= 2 and not _leave:   # offered again once after no choice; not again
             _log('[CANVAS_CHOICE] not offered again: no choice made twice on this canvas; it carries on')
             return None
         remember_wish(title)
@@ -258,6 +261,9 @@ def offer_for_wish(title, ask, is_hers=None):
         if busy or not answer or (is_hers is not None and not is_hers(answer)):
             _log('[CANVAS_CHOICE] no choice made; the open canvas carries on')
             _journal_choice(q, answer, None, 'not asked or not hers' if busy or not answer else 'not hers')
+            if _leave:
+                _log('[CANVAS_CHOICE] no choice made; the easel is left as it is this time and asked again next time')
+                return 'leave'
             return None
         choice = parse_choice(answer)
         _journal_choice(q, answer, choice, 'decision' if _decision_on() else 'first option word')
@@ -268,7 +274,9 @@ def offer_for_wish(title, ask, is_hers=None):
             if not set_aside(st, 'set aside by her choice for a new canvas: {}'.format(title[:70])):
                 return None
             return 'new'
-        return 'keep' if choice == 'keep' else None
+        if choice == 'keep':
+            return 'keep'
+        return 'leave' if _leave else None
     except Exception as e:  # noqa: BLE001 -- the choice never costs the canvas
         _log('[CANVAS_CHOICE] skipped: {}: {}'.format(type(e).__name__, e))
         return None

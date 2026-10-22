@@ -16,6 +16,8 @@ V9 = 'Gradient Threshold Test v9'
 
 @pytest.fixture(autouse=True)
 def easel(tmp_path, monkeypatch):
+    for _s in ('ASTRA_PAINT_BUDGET_FACT', 'ASTRA_PAINT_LIMIT_CHOICE', 'ASTRA_PAINT_TITLE_PARSE', 'ASTRA_PAINT_NO_CHOICE_LEAVE'):
+        monkeypatch.setenv(_s, '0')   # these tests pin the behaviour before 22 Oct; test_paint_fixes_p1 covers the switches on
     d = tmp_path / 'brush'
     d.mkdir()
     monkeypatch.setattr(brush, '_DIR', str(d))

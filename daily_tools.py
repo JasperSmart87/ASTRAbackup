@@ -149,6 +149,14 @@ if os.environ.get('ASTRA_PAINT_FORMS', '0').strip() == '1':
             if False:  # her own tool's help stays neutral, no switch (Wren, 22 Oct 2026); the 20 Oct wording is kept below for reference
                 _tool['function']['description'] = _tool['function']['description'].replace('open 800 600 <title>', 'open 800 600 Rhythm test')
             _tool['function']['parameters']['properties']['command']['enum'] = ['status', 'open', 'stroke', 'look', 'consider', 'undo', 'save', 'abandon']
+# ASTRA_PAINT_TITLE_PARSE (Wren, 22 Oct 2026; default 1, 0 = as above): 'title <title>' names the open canvas;
+# a canvas opened without a title is untitled, and her first sentence is not used in its place.
+if os.environ.get('ASTRA_PAINT_TITLE_PARSE', '1').strip().lower() not in ('0', 'off', 'false', 'no'):
+    for _tool in SCHEMA:
+        if _tool['function']['name'] == 'paint':
+            _tool['function']['description'] += ' title <title> names the open canvas (an untitled canvas can also stay untitled).'
+            if 'title' not in _tool['function']['parameters']['properties']['command']['enum']:
+                _tool['function']['parameters']['properties']['command']['enum'].append('title')
 # Task loop (rea study, 17 Oct 2026; see activities.py). Unset or 0 = these schemas unchanged.
 if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
     for _tool in SCHEMA:
@@ -742,6 +750,9 @@ def _creative(name, args, speaker, brain):
             text = brush.main(['abandon'])
             return {'text': text[:2500], 'canvas': _canvas_summary(brush._load()),
                     'abandoned': bool(before and before.get('open'))}
+        if command == 'title' and __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
+            text = brush.main(['title'] + [str(a) for a in args.get('args', [])])
+            return {'text': text[:2500], 'canvas': _canvas_summary(brush._load())}
         if command not in ('status', 'open', 'stroke', 'look', 'consider', 'undo', 'save'):
             raise ValueError('Unknown paint command.')
         before = brush._load()

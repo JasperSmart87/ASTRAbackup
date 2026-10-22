@@ -343,6 +343,9 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
         "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
+        + ("  EXECUTE_TOOL: brush.py | title <title>  (names this canvas, which is\n"
+           "         untitled; leaving it untitled is also an option)\n"
+           if str(st.get("title") or "untitled").strip().lower() == "untitled" else "") +
         "COLOURS I can name (any of PIL's 148 CSS names, or #rrggbb):\n"
         "  black  white  gainsboro  gray  dimgray  slategray  midnightblue  navy\n  steelblue  skyblue  teal  darkcyan  darkgreen  seagreen  olive  darkkhaki\n  maroon  firebrick  crimson  tomato  orangered  goldenrod  gold  khaki\n  indigo  purple  orchid  plum  saddlebrown  sienna  tan  linen\n"
         "A name I invent is REFUSED rather than painted black, so I pick one of\n"
@@ -631,8 +634,36 @@ def cmd_open(args):
           "background": "white", "strokes": [],
           "opened_ts": time.time()}
     _save_state(st)
-    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.".format(
-        w, h, title))
+    _untitled = "" if _named else (" No title was given, so it is untitled (fact). Options: "
+                                   "`title <title>` names it, or it stays untitled.")
+    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.{}".format(
+        w, h, title, _untitled))
+
+
+def _clean_title(s):
+    """Markdown and wrapping quotes off, spaces collapsed; never shortened (only a filename is cut)."""
+    import re
+    s = " ".join(re.sub(r"[*_`#]+", "", str(s or "")).split())
+    prev = None
+    while s and s != prev:
+        prev = s
+        s = s.strip().strip('"\'\u201c\u201d\u2018\u2019\u00ab\u00bb\u201e').strip().rstrip(" ,;:").strip()
+    return s
+
+
+def cmd_title(args):
+    """Name the open canvas (22 Oct 2026). With no words, the current title is reported and nothing changes."""
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open, so there is nothing to title."
+    t = _clean_title(" ".join(str(a) for a in args))
+    if not t:
+        return "The canvas is titled {!r}. `title <title>` names it; with no words nothing changed.".format(
+            st.get("title") or "untitled")
+    was = st.get("title") or "untitled"
+    st["title"] = t
+    _save_state(st)
+    return "The canvas is now titled {!r} (it was {!r}).".format(t, was)
 
 
 def _wash_tally(st):
@@ -1446,7 +1477,7 @@ COMMANDS = {"open": cmd_open, "stroke": cmd_stroke, "look": cmd_look,
             "consider": cmd_consider,
             "ask": cmd_ask,
             "status": cmd_status, "undo": cmd_undo, "save": cmd_save,
-            "abandon": cmd_abandon}
+            "abandon": cmd_abandon, "title": cmd_title}
 
 
 def main(argv):

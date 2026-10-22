@@ -874,6 +874,14 @@ def _carry_over_stale_canvas(brush, state, tokens):
         return ''
     strokes = len(state.get('strokes') or [])
     when = time.strftime('%a %H:%M', time.localtime(opened))
+    if strokes and __import__('paint_fixes').carry_drafts_on():
+        # ASTRA_PAINT_CARRY_TO_DRAFTS (22 Oct 2026, gap 5): 6 canvases from 17-20 Oct went into paintings as '(carried over)'
+        # though she never finished them; a canvas left open over a restart is kept as a draft instead.
+        path = __import__('canvas_choice').set_aside(state, 'left open from before this run; set aside by open of a new canvas')
+        after = brush._load()
+        if not path or not after or after.get('open'):
+            raise ValueError('A canvas left open from before this run could not be kept as a draft, so nothing new was opened.')
+        return __import__('paint_fixes').carried_draft_line(old_title, strokes, when, path)
     if strokes:
         brush._save_state(dict(state, title=old_title + ' (carried over)', carried_over=True))
         text = brush.cmd_save([])

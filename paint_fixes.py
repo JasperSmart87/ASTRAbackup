@@ -29,6 +29,14 @@ P2 (gaps 3, 4, 8), same rule (default 1, 0 = before):
   ASTRA_PAINT_PLACEHOLDER_MARKS the paint schema writes its forms with <...> placeholders and says a
                                placeholder written as-is is refused.
 The brush tools themselves (astra_tools/brush.py, brush_plus.py) are fixed directly, no switch.
+
+P3 (gaps 5, 6 and the note), same rule:
+  ASTRA_PAINT_CARRY_TO_DRAFTS  a canvas left open from before this run, met by an open of a new title,
+                               is kept as a draft in brush/drafts/set_aside and closed (a fact line
+                               says where), not saved into the paintings folder as '(carried over)'.
+  ASTRA_PAINT_NOTE_CAP         look_at_myself('changes') holds up to 20000 characters of notes (0 = the
+                               old 12000), so the painting note is read whole next to the older notes.
+  Gap 6 (a vision answer of "I can't see your image" shown as a look) is fixed in brush.py, no switch.
 """
 import json
 import os
@@ -229,6 +237,22 @@ def draft_on():
 
 def placeholder_on():
     return on('ASTRA_PAINT_PLACEHOLDER_MARKS')
+
+
+# ------------------------------------------------------------------ P3 (22 Oct 2026)
+def carry_drafts_on():
+    return on('ASTRA_PAINT_CARRY_TO_DRAFTS')
+
+
+def note_cap():
+    """Total characters look_changes returns: 20000 with ASTRA_PAINT_NOTE_CAP on, else the old 12000."""
+    return 20000 if on('ASTRA_PAINT_NOTE_CAP') else 12000
+
+
+def carried_draft_line(title, strokes, when, path):
+    return ("The canvas left open from before this run ({!r}, {} stroke{}, opened {}) was kept as a draft, not saved as a "
+            "finished painting: {}. It is closed; it is not in the paintings folder.").format(
+                title, strokes, '' if strokes == 1 else 's', when, path)
 
 
 REFUSED_COLOUR_NOTE = ("A colour is any CSS colour name (EXECUTE_TOOL: brush.py | colours lists the 148) "

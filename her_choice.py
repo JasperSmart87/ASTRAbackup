@@ -307,7 +307,15 @@ def look_urges(now=None):
 
 
 NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md',
-              'reappraisal_note_2.md')   # Wren's notes to her, oldest first
+              'reappraisal_note_2.md', 'painting_note.md')   # Wren's notes to her, oldest first (painting_note.md: 22 Oct 2026)
+
+
+def _notes_cap():
+    """ASTRA_PAINT_NOTE_CAP (22 Oct 2026, default on): 20000, so every note (painting_note.md too) is read whole; 0 = the old 12000."""
+    try:
+        return __import__('paint_fixes').note_cap()
+    except Exception:  # noqa: BLE001
+        return 12000
 
 
 def look_changes():
@@ -322,7 +330,7 @@ def look_changes():
             continue
     if not notes:
         return {'what': 'changes', 'fact': 'No note about changes is on record.'}
-    return {'what': 'changes', 'note': '\n\n---\n\n'.join(notes)[:12000]}
+    return {'what': 'changes', 'note': '\n\n---\n\n'.join(notes)[:_notes_cap()]}
 
 
 def look_reappraisals():

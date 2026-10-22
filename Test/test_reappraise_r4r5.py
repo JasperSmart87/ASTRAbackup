@@ -68,9 +68,9 @@ def test_dream_strips_before_the_reading_note_and_journal():
 
 def test_second_note_is_read_whole_by_changes():
     import her_choice
-    assert her_choice.NOTE_FILES[-1] == 'reappraisal_note_2.md'
+    assert 'reappraisal_note_2.md' in her_choice.NOTE_FILES   # 22 Oct 2026: painting_note.md comes after it
     out = her_choice.look('changes')['note']
-    for name in her_choice.NOTE_FILES:
+    for name in her_choice.NOTE_FILES[:her_choice.NOTE_FILES.index('reappraisal_note_2.md') + 1]:   # whole under either cap
         body = (ROOT / name).read_text(encoding='utf-8').strip()
         assert len(body) <= 4000 and body in out, name        # nothing cut off by the per-note or total cap
     note2 = (ROOT / 'reappraisal_note_2.md').read_text(encoding='utf-8')

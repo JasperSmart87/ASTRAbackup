@@ -278,6 +278,24 @@ def _vision_failed(text):
     return isinstance(text, str) and text.strip().startswith(_VISION_FAILED)
 
 
+# 22 Oct 2026 (Wren, gap 6): in all 5 journaled sittings of 21-22 Oct the first look came back as the vision model saying it
+# could not see an image ("I can't see your image or canvas, so I cannot describe what's on it. Please upload ..."), and that
+# text was shown under WHAT I SEE ON THE CANVAS NOW as if it were a description. Such an answer is not a look at the canvas.
+import re as _re_look
+_VISION_REFUSAL = _re_look.compile(
+    r"\bi\s*(?:can(?:no|['\u2019])t|cannot|am unable to|['\u2019]m unable to|am not able to|do not|don['\u2019]t)\s+"
+    r"(?:see|view|access|open|look at)\s+(?:your|the|any|this|an)?\s*(?:image|canvas|picture|photo|attachment)"
+    r"|\bplease\s+(?:upload|provide|share|attach)\s+(?:the\s+|an\s+|your\s+)?(?:image|picture|photo)"
+    r"|\bno\s+image\s+(?:was|is|has\s+been)\s+(?:provided|attached|shared|included)", _re_look.I)
+VISION_REFUSED_FACT = ("(The canvas is rendered, but no look was made: the vision model answered that it could not see an image "
+                       "({!r}), so that answer is not a description of this canvas. The stroke list and the measured numbers are still true.)")
+
+
+def _vision_refused(text):
+    """True when a vision answer says it could not see the image (a refusal, not a description)."""
+    return isinstance(text, str) and bool(_VISION_REFUSAL.search(text[:500]))
+
+
 def _look(st, img=None, strict=False, note=True):
     """Render, then actually LOOK at it with my own eyes. Returns a description.
 
@@ -308,7 +326,7 @@ def _look(st, img=None, strict=False, note=True):
             import canvas_state as _cs_look
             _sha = _bp_look.pixels_sha256(img)
             _seen_sha, _seen_text = _cs_look.last_description()
-            if _sha and _seen_sha == _sha and _seen_text and _seen_text != "(no answer)" and not _vision_failed(_seen_text):
+            if _sha and _seen_sha == _sha and _seen_text and _seen_text != "(no answer)" and not _vision_failed(_seen_text) and not _vision_refused(_seen_text):
                 return _seen_text
         except Exception:
             _sha = None
@@ -331,6 +349,10 @@ def _look(st, img=None, strict=False, note=True):
                 if strict:
                     raise ValueError('The vision model could not look: ' + said.strip()[:160])
                 return '(The canvas is rendered, but no look was made: ' + said.strip()[:160] + ')'
+            if _vision_refused(said):
+                if strict:
+                    raise ValueError('The vision model could not see the image: ' + said.strip()[:160])
+                return VISION_REFUSED_FACT.format(" ".join(said.split())[:90])
             if _sha:
                 import canvas_state
                 canvas_state.note_description(_sha, said)
@@ -358,6 +380,10 @@ def _look(st, img=None, strict=False, note=True):
         _said = (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
         if strict and _said == "(no answer)":
             raise ValueError("The vision model did not answer.")
+        if _vision_refused(_said):
+            if strict:
+                raise ValueError("The vision model could not see the image: " + _said[:160])
+            return VISION_REFUSED_FACT.format(" ".join(_said.split())[:90])
         if _sha:
             try:
                 import canvas_state as _cs_note
@@ -1450,6 +1476,8 @@ def _look_saved_result(args):
     sha = _bl.sha12(img)
     measure = pic.get("measure") or _bl.measure_whole(img)
     stored = _bl.stored_look(pic["file"])
+    if stored and _vision_refused(stored.get("text")):
+        stored = None                                            # a kept "I can't see your image" is not a look; try a fresh one
     ok = True
     if stored:
         text = stored["text"]

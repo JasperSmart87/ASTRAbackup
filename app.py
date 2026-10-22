@@ -5716,6 +5716,8 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
 def _title_from_her_words(said) -> str:
     """Her words as a canvas title, trimmed at a word boundary -- never
     mid-word, and never cut down to whichever clause I think is the subject."""
+    if __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE: her Title: line whole, else 'untitled' (never her first sentence)
+        return __import__('paint_fixes').title_or_untitled(said)
     _said = " ".join(re.sub(r"[*_`]+", "", str(said or "")).split())   # the model's markdown is not her word
     if len(_said) > 70:
         _cut = _said[:70].rsplit(" ", 1)[0]
@@ -5733,6 +5735,8 @@ def _impulse_act(kind: str, answer: str) -> str:
         if kind == "paint":
             q2 = (__import__('paint_intent').impulse_question() if __import__('paint_intent').on()   # ASTRA_PAINT_INTENT_FIRST
                   else "What do I want to paint? A few words.")
+            if not __import__('paint_intent').on() and __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
+                q2 += " " + __import__('paint_fixes').ASK_TITLE_FACT
             push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
             a2, busy2 = _ask_her(q2, speaker="my wanting")
             if busy2 or not _reply_is_hers(a2 or ""):
@@ -6624,6 +6628,8 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
     refused = []          # what the last round would not take, and why
     told = []             # what her other commands answered, shown next round
     _ended = "the round bound"     # why the loop ended, set where it happens (the label 'finished' is given for every ending)
+    import paint_fixes as _pf      # ASTRA_PAINT_BUDGET_FACT / _LIMIT_CHOICE / _TITLE_PARSE (22 Oct 2026)
+    unlaid = []                    # strokes she wrote that the stroke bound kept off the canvas
     try:
         for _round in range(1, max_rounds + 1):
             if _shutting_down or not _bounded_autonomy_allowed():
@@ -6633,6 +6639,8 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
             if not st or not st.get("open"):
                 log.info("[BRUSH] canvas closed mid-paint; stopping.")
                 return
+            if _pf.title_on():   # ASTRA_PAINT_TITLE_PARSE: a title she gave mid-sitting (brush.py | title) is the title from here on
+                title = str(st.get("title") or title)
             seen = _brush("look", "--canvas")                           # the OPEN canvas only: with none open `look` would otherwise look at a SAVED picture (and note that she had)
             if str(seen).startswith(("No canvas is open", "A SAVED PICTURE", "No look could be made of the saved picture")):
                 log.info("[BRUSH] canvas closed mid-paint (the look found none open); stopping.")
@@ -6656,6 +6664,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 "picture is finished I say FINISHED instead and put down no "
                 "more."
             ).format(title, seen, _back) + __import__('paint_intent').sitting_line(title)   # ASTRA_PAINT_INTENT_FIRST
+            ask += _pf.budget_line(_round, max_rounds, laid, max_strokes) + _pf.untitled_line(title)   # ASTRA_PAINT_BUDGET_FACT / ASTRA_PAINT_TITLE_PARSE
             # Her chat identity suppresses tool syntax by design -- "Talk like
             # someone in the room. No stage directions" -- and brain.py strips
             # calls out of chat replies elsewhere. Measured: through that
@@ -6703,7 +6712,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
 
             refused, told = [], []
             _abandoned = False
-            for cmd, c in cmds:
+            for _ci, (cmd, c) in enumerate(cmds):
                 if _shutting_down or not _bounded_autonomy_allowed():
                     log.info("[BRUSH] work paused between strokes; canvas retained.")
                     return
@@ -6738,6 +6747,10 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                     continue
                 if laid >= max_strokes:
                     log.info("[BRUSH] stroke bound reached ({}).".format(max_strokes))
+                    unlaid = [" ".join(_c2) for _k2, _c2 in cmds[_ci:] if _k2 == "stroke"]
+                    if unlaid:
+                        log.info("[BRUSH] {} stroke(s) not laid at the bound: {}".format(
+                            len(unlaid), "; ".join(u[:40] for u in unlaid[:4])))
                     break
                 res = _brush("stroke", *c)
                 _first = (res or "").splitlines()[0] if res else ""
@@ -6773,6 +6786,35 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 _ended = "she said FINISHED"
                 break
 
+        if _ended != "she said FINISHED" and _pf.limit_on():
+            # ASTRA_PAINT_LIMIT_CHOICE: a bound is not her finishing. The facts (what was and was not
+            # laid) and the options go to her; nothing is saved unless she says finish or draft.
+            _choice = _sitting_limit_choice(title, _ended, _round, max_rounds, laid, max_strokes, unlaid, refused)
+            if _choice == "abandon":
+                _ra = _brush("abandon")
+                log.info("[BRUSH] at {} she chose abandon: {}".format(_ended, (_ra or "").splitlines()[0][:100] if _ra else ""))
+                __import__('paint_journal').sitting_ended('abandoned at ' + _ended)  # ASTRA_PAINT_JOURNAL
+                _impulse_done("paint", "abandoned", _opened_ts)
+                try:
+                    import brush_journal as _bj_a2  # noqa: PLC0415
+                    _bj_a2.record_abandon(title, laid)
+                except Exception as _bja2:  # noqa: BLE001
+                    log.debug(f"[BRUSH] abandon not journaled: {_bja2}")
+                return
+            if _choice == "draft":
+                _dp = _pf.save_sitting_draft()
+                log.info("[BRUSH] at {} she chose draft: {} (the canvas stays open)".format(_ended, _dp or "no draft written"))
+                __import__('paint_journal').sitting_ended('draft at ' + _ended)  # ASTRA_PAINT_JOURNAL
+                _impulse_done("paint", "kept as a draft", _opened_ts)
+                return
+            if _choice != "finish":
+                log.info("[BRUSH] at {} {}; the canvas stays open as it is, nothing saved.".format(
+                    _ended, "she chose leave" if _choice == "leave" else "no choice was read"))
+                __import__('paint_journal').sitting_ended(('left open at ' if _choice == "leave" else 'no choice at ') + _ended)  # ASTRA_PAINT_JOURNAL
+                _impulse_done("paint", "left open", _opened_ts)
+                return
+            title = str((_bs.canvas() or {}).get("title") or title)
+            _ended = "she chose finish at " + _ended
         _before = _newest_saved_file()          # a picture that appears after this is the one this sitting saved
         out = _brush("save")
         log.info("[BRUSH] {} stroke(s) down. {}".format(
@@ -6794,6 +6836,34 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
         _impulse_done("paint", "finished", _opened_ts)
     except Exception as _pe:  # noqa: BLE001
         log.warning("[BRUSH] painting stopped: {}: {}".format(type(_pe).__name__, _pe))
+
+
+def _sitting_limit_choice(title, ended, rounds, max_rounds, laid, max_strokes, unlaid, refused):
+    """ASTRA_PAINT_LIMIT_CHOICE: her answer at a bound -> 'finish' | 'draft' | 'abandon' | 'leave' | None."""
+    import paint_fixes as _pf
+    import brush_state as _bs
+    _total = len((_bs.canvas() or {}).get("strokes") or [])
+    q = _pf.limit_question(title, ended, rounds, max_rounds, laid, max_strokes, _total, unlaid, refused)
+    try:
+        with cognitive_lock:
+            with __import__('paint_sight').for_next_query():   # ASTRA_PAINT_SEE_CANVAS
+                a = brain.query_lm(q, system=_pf.LIMIT_SYS, temp=0.6, max_tokens=60)
+    except Exception as _lq:  # noqa: BLE001
+        log.warning("[BRUSH] the limit question failed: {}".format(_lq))
+        return None
+    if not _reply_is_hers(a):
+        return None
+    try:
+        __import__('paint_journal').note_choice(q, a, _pf.read_limit_choice(a), 'limit choice')  # ASTRA_PAINT_JOURNAL
+    except Exception:  # noqa: BLE001
+        pass
+    _named = _pf.title_line(a) if _pf.title_on() else ''
+    if _named:
+        _pf.set_title(_named)
+        log.info("[BRUSH] she named the canvas {!r} at the limit.".format(_named))
+    _c = _pf.read_limit_choice(a)
+    log.info("[BRUSH] limit choice: {} ({!r})".format(_c or "none read", str(a or "")[:80]))
+    return _c
 
 
 def _read_yes_no(text):
@@ -6868,7 +6938,11 @@ def _open_and_paint(title):
                 "open": bool(_on), "painting": True, "already": True,
                 "tool": "I am already painting {!r}. One canvas at a time: "
                         "I finish it or abandon it first.".format(_on)}
-    __import__('canvas_choice').offer_for_wish(title, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)   # ASTRA_PAINT_CANVAS_CHOICE
+    _cc_said = __import__('canvas_choice').offer_for_wish(title, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)   # ASTRA_PAINT_CANVAS_CHOICE
+    if _cc_said == 'leave':   # ASTRA_PAINT_NO_CHOICE_LEAVE: no choice read; the easel is left alone this time
+        _on = str((_bs.canvas() or {}).get("title") or "")
+        return {"subject": _on, "requested": title, "adopted": False, "open": True,
+                "painting": False, "left": True, "tool": __import__('paint_fixes').left_fact(_on)}
     _bs.offer()
     _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
                           "astra_tools", "brush.py")
@@ -6915,15 +6989,22 @@ def api_brush_paint():
     try:
         import brush_state as _bs
         body = request.get_json(silent=True) or {}
-        subject = " ".join(str(body.get("subject") or "").split())[:70]
+        subject = (__import__('paint_fixes').clean_title(body.get("subject"))   # ASTRA_PAINT_TITLE_PARSE: her subject whole; only the filename is cut
+                   if __import__('paint_fixes').title_on() else " ".join(str(body.get("subject") or "").split())[:70])
         _impulse_self[0], _impulse_self[1] = "paint", time.time()    # her own call: unasked
         if not subject:
             return jsonify({"error": "no subject",
                             "open": bool(_bs.canvas())}), 400
         _already = _bs.canvas()
-        if (_already and _already.get("open") and (_already.get("strokes") or []) and not _sitting_in_progress()
-                and __import__('canvas_choice').offer_for_wish(subject, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers) == 'new'):
+        _cc_api = (__import__('canvas_choice').offer_for_wish(subject, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)
+                   if (_already and _already.get("open") and (_already.get("strokes") or []) and not _sitting_in_progress()) else None)
+        if _cc_api == 'new':
             _already = None   # ASTRA_PAINT_CANVAS_CHOICE: set aside as a draft by her choice; the new canvas opens below
+        if _cc_api == 'leave':   # ASTRA_PAINT_NO_CHOICE_LEAVE: no choice read; the easel is left alone this time
+            _t0 = str(_already.get("title") or "")
+            log.info("[BRUSH] paint asked for {!r}; no choice read about {!r}; left as it is.".format(subject, _t0))
+            return jsonify({"resumed": False, "left": True, "subject": _t0, "requested": subject,
+                            "open": True, "painting": False, "tool": __import__('paint_fixes').left_fact(_t0)})
         if _already and _already.get("open") and (_already.get("strokes") or []):
             # Work is on the easel. `open` would decline anyway; carry on with
             # that one rather than caption it with a different subject.
@@ -7048,6 +7129,8 @@ def api_brush_ask():
                             "open": bool(_bs.canvas())})
 
         q2 = "What do you want to paint? Say it in a few words."
+        if __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
+            q2 += " " + __import__('paint_fixes').ASK_TITLE_FACT
         push_event("message", {"sender": "user", "text": "[easel] " + q2})
         console_print("[BRUSH] the easel asked: " + q2)
         a2, _busy2 = _ask_her(q2, speaker=_asker)

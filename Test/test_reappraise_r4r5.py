@@ -84,6 +84,7 @@ def test_look_reappraisals_empty_then_newest_with_what_came_next():
     assert her_choice.tool({'what': 'reappraisals'})['fact'].startswith('No reappraisal fact')
     _circulate('lighthouse storm waves', 6)
     rp.topic_named('Lighthouse in the storm', 'waves on the lighthouse', now=NOW)
+    assert rp.topic_pending('Lighthouse in the storm', now=NOW + 60)   # R5shown: it reaches her easel prompt
     rp.topic_named('Quiet orchard', 'apple trees at dusk', now=NOW + H)
     out = her_choice.tool({'what': 'reappraisals'})
     assert out['count'] == 1
@@ -152,6 +153,7 @@ def test_topic_habituated_fact_once_then_quiet_and_switch(monkeypatch):
     assert 'PAINT SUBJECT (from her topic record)' in t and f'score {h:.2f}' in t
     assert 'nothing' in t and 'carry on as she is' in t and 'Fractured Echoes of the Broken Metronome' not in t
     _lint(t)
+    assert rp.topic_pending('Fractured Echoes of the Broken Metronome', now=NOW + 60) == t   # R5shown: it reaches her easel prompt
     assert rp.topic_named('Broken metronome again', 'fractured echoes metronome', now=NOW + H) == ''   # once a day
     monkeypatch.setenv('ASTRA_REAPPRAISE_TOPICS', '0')
     rp._load().clear()
@@ -186,6 +188,7 @@ def test_title_and_words_unchanged_and_shown_once_at_the_easel(monkeypatch):
 def test_topic_answer_logged_at_next_naming():
     _circulate('broken metronome fractured echoes', 6)
     rp.topic_named('Broken metronome', 'fractured echoes', now=NOW)
+    assert rp.topic_pending('Broken metronome', now=NOW + 60)   # R5shown: it reaches her easel prompt
     rp.topic_named('Broken metronome, slower', 'metronome echoes fractured', now=NOW + 2 * H)
     ans = [r for r in _log() if r.get('answer')][-1]
     assert ans['next_action'] == 'named the same subject again next' and ans['next_was_same_subject'] is True

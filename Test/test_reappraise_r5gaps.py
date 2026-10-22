@@ -96,6 +96,7 @@ def test_only_for_that_canvas_and_not_after_two_hours(monkeypatch):
 def test_once_a_day_per_subject_across_solo_and_easel():
     _series()
     assert rp.topic_named(V9, '', now=T0 + 6 * H)
+    assert rp.topic_pending(V9, now=T0 + 6 * H + 60)   # her next paint step on it
     it.note(V9, 'solo paint', now=T0 + 6 * H)
     assert rp.topic_named('Gradient Threshold Test v11', '', now=T0 + 9 * H) == ''
 
@@ -173,3 +174,49 @@ def test_new_subjects_after_her_series_still_get_nothing():
     for new in ('Evening field', 'Sunrise over mountains', 'Landscape with a lone tree, golden hour glow',
                 'Whispering pines at dusk, silver fox in the mist'):
         assert rp.topic_score(new, '', now=T0 + 5 * H)['h'] < rp.TOPIC_MIN_H, new
+
+
+# ---- R5shown (22 Oct, 20:35): 'shown' (the 24 h quiet) starts when the fact reaches her prompt
+def test_solo_fact_unseen_for_two_hours_sets_no_quiet_and_the_next_naming_can_show_it(monkeypatch):
+    _series()
+    assert rp.topic_named(V9, WORDS, now=T0 + 6 * H)
+    assert not (rp._load().get('topic_shown') or {})                    # named, not yet shown
+    monkeypatch.setattr(rp.time, 'time', lambda: T0 + 8.1 * H)          # she took no step on it in 2 h
+    assert paint_intent.with_topic_fact('paint', _receipt(V9)) == _receipt(V9)
+    assert not (rp._load().get('topic_shown') or {})
+    assert rp.topic_named('Gradient Threshold Test v10', '', now=T0 + 8.2 * H)   # so the next naming can show it
+
+
+def test_solo_quiet_starts_at_her_next_paint_step(monkeypatch):
+    _series()
+    assert rp.topic_named(V9, WORDS, now=T0 + 6 * H)
+    monkeypatch.setattr(rp.time, 'time', lambda: T0 + 7 * H)
+    assert 'paint_subject' in paint_intent.with_topic_fact('paint', _receipt(V9))['result']
+    shown = rp._load()['topic_shown']
+    assert shown and set(shown.values()) == {T0 + 7 * H}                 # at the step, not at the naming
+    assert rp._load()['topic_last']['reached_prompt_at'] == T0 + 7 * H
+    assert rp.topic_named('Gradient Threshold Test v10', '', now=T0 + 8 * H) == ''   # quiet for that subject
+
+
+def test_easel_path_the_same(monkeypatch):
+    _series()
+    monkeypatch.setattr(rp.time, 'time', lambda: T0 + 6 * H)
+    said = 'Title: Gradient Threshold Test v9\ntighter bands this time'
+    title = paint_intent.title_for(said)
+    assert not (rp._load().get('topic_shown') or {})
+    rp._pending_topic['at'] -= 2.1 * H                                   # the sitting never reached its prompt
+    assert paint_intent.sitting_line(title) == ''
+    assert not (rp._load().get('topic_shown') or {})
+    title = paint_intent.title_for(said.replace('v9', 'v10'))
+    assert 'PAINT SUBJECT' in paint_intent.sitting_line(title)           # shown at the easel prompt
+    assert rp._load()['topic_shown']
+    assert paint_intent.sitting_line(title) == ''
+
+
+def test_reopening_before_it_reaches_her_does_not_record_it_twice():
+    _series()
+    assert rp.topic_named(V9, WORDS, now=T0 + 6 * H)
+    assert rp.topic_named(V9, WORDS, now=T0 + 6.2 * H) == ''            # still waiting for her prompt
+    assert len([r for r in rp._rows() if r.get('fact')]) == 1
+    assert 'PAINT SUBJECT' in rp.topic_pending(V9, now=T0 + 6.3 * H)
+    assert 'PAINT SUBJECT' not in json.dumps(rp._load())                 # the state keeps hashes only

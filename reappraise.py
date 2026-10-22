@@ -675,7 +675,9 @@ def topic_named(title, words='', now=None, rng=None):
     hot = [x for x, v in sorted(sc.get('per_key', {}).items()) if v >= TOPIC_MIN_H] or [sc['key'] or ' '.join(sorted(keys))]
     shown_d = st.get('topic_shown') or {}
     quiet = any(now - float(shown_d.get(_k(x)) or -1e18) < QUIET_H * 3600 for x in hot)
-    if h >= TOPIC_MIN_H and not quiet:
+    waiting = (bool(_pending_topic.get('text')) and now - float(_pending_topic.get('at') or 0) <= 7200
+               and bool(set(_pending_topic.get('shown_keys') or []) & {_k(x) for x in hot}))   # R5shown: one already on its way
+    if h >= TOPIC_MIN_H and not quiet and not waiting:
         names = {'paint': 'paintings named at the easel', 'solo paint': 'solo paintings', 'curiosity': 'her questions',
                  'diary': 'diary pages'}
         srcs = '; '.join(f'{names.get(s_, s_)} {n}' for s_, n in sorted(sc['sources'].items(), key=lambda kv: -kv[1])) or 'none recorded'
@@ -685,17 +687,19 @@ def topic_named(title, words='', now=None, rng=None):
                     f'has come up often lately (score {h:.2f} on a 0-1 scale, halving every 12 hours; counted so far in: '
                     f'{srcs}).{lately} Her title and words stand as she gave them.\n'
                     + options_line(['paint it as named', 'paint it from a new angle', 'paint something else'], rng) + '\n')
-        for x in hot:
-            st.setdefault('topic_shown', {})[_k(x)] = now
-        st['topic_last'] = {'key': key, 'shown_at': now, 'await_answer': True, 'words': sorted(keys)[:12]}
+        # R5shown: the 24 h quiet and the answer watch start when the fact reaches her prompt (topic_pending), not here
+        st['topic_last'] = last
         _pending_topic.clear()
-        _pending_topic.update(title=str(title or ''), text=text_out, at=now)
+        _pending_topic.update(title=str(title or ''), text=text_out, at=now, shown_keys=[_k(x) for x in hot],
+                              last={'key': key, 'shown_at': now, 'await_answer': True, 'words': sorted(keys)[:12]})
         _record({'at': now, 'kind': 'topic', 'key': key, 'subject_key': sc['key'], 'habituation': h,
                  'recent_same': k, 'recent_n': len(recent), 'fact': text_out.strip()})
-        _log(f'kind=topic shown key={key} word={sc["key"]!r} score={h:.2f} recent_same={k}/{len(recent)}')
+        _log(f'kind=topic due key={key} word={sc["key"]!r} score={h:.2f} recent_same={k}/{len(recent)}')
     else:
         st['topic_last'] = last
-        if h >= TOPIC_MIN_H:
+        if h >= TOPIC_MIN_H and waiting:
+            _log(f'kind=topic already waiting for her prompt key={key}')
+        elif h >= TOPIC_MIN_H:
             _log(f'kind=topic faded (shown in the last {QUIET_H:.0f} h) key={key}')
     _save(st)
     return text_out
@@ -707,15 +711,23 @@ def _tnorm(t):
 
 def topic_pending(title, now=None):
     """The fact for this subject, once: returned at her next prompt for the canvas she named (the easel prompt, the
-    result of her next paint step on it, or a quiet turn while it is open), then cleared. Held in memory only."""
+    result of her next paint step on it, or a quiet turn while it is open), then cleared. Held in memory only.
+    R5shown: the subject's 24 h quiet starts here, when it reaches her; one that expires unseen (2 h) sets none."""
     now = time.time() if now is None else now
     if not _pending_topic.get('text') or now - float(_pending_topic.get('at') or 0) > 7200:
         return ''
     if not _tnorm(title) or _tnorm(title) != _tnorm(_pending_topic.get('title')):
         return ''
     t = _pending_topic['text']
+    shown_keys, last = list(_pending_topic.get('shown_keys') or []), dict(_pending_topic.get('last') or {})
     _pending_topic.clear()
-    _log('kind=topic fact handed to her prompt')
+    st = _load()   # R5shown: only now is it 'shown': the 24 h quiet per subject and the answer watch start here
+    for x in shown_keys:
+        st.setdefault('topic_shown', {})[x] = now
+    if last:
+        st['topic_last'] = dict(last, reached_prompt_at=now)   # shown_at stays the fact's own record time (its id)
+    _save(st)
+    _log('kind=topic shown: the fact reached her prompt')
     return t
 
 

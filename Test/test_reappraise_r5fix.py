@@ -87,6 +87,7 @@ def test_bold_words_count_when_the_title_lacks_the_subject():
 def test_once_a_day_for_the_same_subject_then_again_after():
     _questions()
     assert rp.topic_named(CLAUDE_TITLE, CLAUDE_WISH, now=CLAUDE_AT)
+    assert rp.topic_pending(CLAUDE_TITLE, now=CLAUDE_AT + 60)   # R5shown: it reaches her easel prompt
     it.note(CLAUDE_TITLE + ' ' + CLAUDE_WISH[:300], 'paint', now=CLAUDE_AT)
     assert rp.topic_score(METRO_TITLE, METRO_WISH, now=METRO_AT)['h'] >= rp.TOPIC_MIN_H
     assert rp.topic_named(METRO_TITLE, METRO_WISH, now=METRO_AT) == ''          # same subject (Claude) within 24 h

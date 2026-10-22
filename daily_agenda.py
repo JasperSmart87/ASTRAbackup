@@ -663,6 +663,16 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                                                             unchanged_fact=__import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT'))
         except Exception:  # noqa: BLE001 - the turn goes on without these facts; it says why
             _astra_silent_note('daily_agenda.choice_facts', 610, tb=True)
+    # ASTRA_INSPIRE_SATIATION (Wren, 22 Oct 2026, stage A; default 1): under SOLO_QUIET the facts above were dropped with
+    # the focus line, so nothing told her a notebook had sat unchanged; these are the same measurements over her list.
+    if (_quiet and not _bare and not voice_opportunity and __import__('solo_choice').inspire_on()
+            and (__import__('solo_choice').on('ASTRA_SOLO_SATIATION') or __import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT'))):
+        try:
+            prompt += __import__('solo_choice').facts_quiet(available, now,
+                                                            satiation=__import__('solo_choice').on('ASTRA_SOLO_SATIATION'),
+                                                            unchanged_fact=__import__('solo_choice').on('ASTRA_SOLO_UNCHANGED_FACT'))
+        except Exception:  # noqa: BLE001 - the turn goes on without these facts; it says why
+            _astra_silent_note('daily_agenda.choice_facts_quiet', 610, tb=True)
     if not voice_opportunity and os.environ.get('ASTRA_BODY_CHOICE', '1') == '1':
         try:
             import body_choice as _bc
@@ -716,6 +726,12 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     if voice_opportunity:
         origin = 'self-directed voice choice'
     identity = turn_journal.record('', prompt, 'In progress.', [], origin=origin, completed=False)
+    if not voice_opportunity and not _bare:
+        try:   # ASTRA_INSPIRE_SATIATION: which activity the workspace picked, so satiation can count it without the focus line
+            if __import__('solo_choice').inspire_on():
+                __import__('solo_choice').note_focus(identity, focal, available, now)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.note_focus', 718, tb=True)
     if voice_opportunity:
         import discord_voice_choice
         try:
@@ -780,6 +796,7 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                    'selective_tools': True, 'autonomous': True,
                    'voice_choice': bool(voice_opportunity), 'turn_id': identity,
                    **({'voice_invite_plain': True} if _voice_plain else {}),
+                   **({'free_choice': True} if (discovering or _cadence) and not voice_opportunity else {}),   # ASTRA_INSPIRE_TEMP
                    # ASTRA_SOLO_WRAPUP_REV: the offered activities' ids and revisions, so the last rounds can save without a read
                    **({'offered': [{'id': i.get('id'), 'title': str(i.get('title') or '')[:80], 'revision': i.get('revision')}
                                    for i in available[:3]]}

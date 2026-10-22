@@ -28,6 +28,101 @@ def on(name):
     return os.environ.get(name, '0').strip() == '1'
 
 
+FOCUS_LOG = os.path.join(BASE, 'satiation_focus.jsonl')
+
+
+def inspire_on():
+    """ASTRA_INSPIRE_SATIATION (Wren, 22 Oct 2026, inspiration stage A; Jasper approved 17:46 BST). Default 1; 0 = as before.
+    Since ASTRA_HER_CHOICE_SOLO_QUIET took "In focus this cycle" out of the request, a quiet turn where she did not name
+    an activity in a tool call had no activity at all, so tiredness, UNCHANGED and the unchanged-run cadence read 0
+    (satiation.json at 15:38 on 22 Oct: every activity 0 turns). With this on: the workspace's pick for each turn is
+    logged by turn id (satiation_focus.jsonl) and used when the request has no focus line; paint sittings from the
+    paint impulse count toward tiredness with their kind; the facts come back as plain measurements over her whole
+    list; and each time one of these acts it says so in the log."""
+    return os.environ.get('ASTRA_INSPIRE_SATIATION', '1').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def _log(msg):
+    try:
+        __import__('log_bridge').logger('astra.satiation').info('[SATIATION] ' + msg)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def note_focus(turn_id, focal, available, now=None):
+    """Append which activity the workspace picked for this quiet turn (whether or not it was shown)."""
+    if not turn_id or not focal or (focal.get('kind', 'activity') != 'activity'):
+        return
+    item = next((i for i in (available or []) if i.get('id') == focal.get('ref')), None) or {}
+    rec = {'turn': str(turn_id), 'at': time.time() if now is None else now, 'ref': focal.get('ref'),
+           'rev': item.get('revision'), 'title': str(item.get('title') or focal.get('title') or '')[:160]}
+    rec['family'] = _family(item or {'title': rec['title']})
+    try:
+        if os.path.exists(FOCUS_LOG) and os.path.getsize(FOCUS_LOG) > 2_000_000:
+            with open(FOCUS_LOG, encoding='utf-8') as fh:
+                keep = fh.readlines()[-2000:]
+            with open(FOCUS_LOG + '.tmp', 'w', encoding='utf-8') as fh:
+                fh.writelines(keep)
+            os.replace(FOCUS_LOG + '.tmp', FOCUS_LOG)
+        with open(FOCUS_LOG, 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    except OSError:
+        pass
+
+
+_focus_cache = {'mtime': None, 'rows': {}}
+
+
+def _focus_rows():
+    try:
+        mt = os.path.getmtime(FOCUS_LOG)
+    except OSError:
+        return {}
+    if _focus_cache['mtime'] != mt:
+        rows = {}
+        try:
+            with open(FOCUS_LOG, encoding='utf-8') as fh:
+                for line in fh:
+                    try:
+                        r = json.loads(line)
+                        rows[str(r.get('turn'))] = r
+                    except ValueError:
+                        continue
+        except OSError:
+            pass
+        _focus_cache.update(mtime=mt, rows=rows)
+    return _focus_cache['rows']
+
+
+def _paint_path():
+    try:
+        return __import__('paint_journal')._path()
+    except Exception:  # noqa: BLE001
+        return os.path.join(BASE, 'astra_workspace', 'brush', 'paint_journal.jsonl')
+
+
+def paint_sittings(now, hours=36, path=None):
+    """Paint-impulse sittings in the window, as turns of kind 'paint' (read only)."""
+    out = []
+    try:
+        with open(path or _paint_path(), encoding='utf-8') as fh:
+            for line in fh:
+                if '"sitting"' not in line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                at = float(r.get('began') or 0)
+                if r.get('kind') == 'sitting' and now - hours * 3600 <= at <= now:
+                    title = str(r.get('title') or '').strip(' "*')[:120]
+                    out.append({'at': at, 'kind': 'paint', 'ref': None, 'rev': None, 'title': title,
+                                'family': _family({'title': title, 'purpose': str(r.get('wish') or '')[:300]})})
+    except OSError:
+        pass
+    return out
+
+
 def every():
     try:
         return max(2, min(50, int(os.environ.get('ASTRA_FREE_CHOICE_EVERY', '4'))))
@@ -89,6 +184,10 @@ def parse_turn(row):
         canvas = _canvas_title(row)
         if canvas:
             out['title'], out['family'] = canvas, _family({'title': canvas})
+        elif inspire_on():
+            f = _focus_rows().get(str(row.get('identity') or row.get('id') or ''))
+            if f:
+                out.update(ref=f.get('ref'), rev=f.get('rev'), title=f.get('title') or '', family=f.get('family'))
         return out
     try:
         i = req.index(_MARK) + len(_MARK)
@@ -119,6 +218,8 @@ def history(now=None, journal=None, hours=36, rows=None):
             import turn_journal as journal  # noqa: PLC0415
         rows = journal.recent_by_origin(CONT, 400) + journal.recent_by_origin(FREE, 120)
     turns = [parse_turn(r) for r in rows]
+    if inspire_on():
+        turns += paint_sittings(now, hours)
     turns = [t for t in turns if now - hours * 3600 <= t['at'] <= now]
     return sorted(turns, key=lambda t: -t['at'])
 
@@ -140,15 +241,17 @@ def tiredness(item, turns, now=None):
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
     streak = 0
     for t in turns:
+        if t['kind'] == 'paint':
+            continue
         if t['kind'] == 'cont' and t['ref'] == ref:
             streak += 1
         else:
             break
     a = _weight(turns, now, lambda t: t['kind'] == 'cont' and t['ref'] == ref)
-    k = _weight(turns, now, lambda t: t['kind'] == 'cont' and t['family'] == fam)
+    k = _weight(turns, now, lambda t: t['kind'] in ('cont', 'paint') and t['family'] == fam)
     return {'id': ref, 'title': item.get('title'), 'family': fam,
             'turns_today': sum(1 for t in turns if t['kind'] == 'cont' and t['ref'] == ref and t['at'] >= day0),
-            'kind_turns_today': sum(1 for t in turns if t['kind'] == 'cont' and t['family'] == fam and t['at'] >= day0),
+            'kind_turns_today': sum(1 for t in turns if t['kind'] in ('cont', 'paint') and t['family'] == fam and t['at'] >= day0),
             'in_a_row': streak, 'tired': round(1 - math.exp(-a / SCALE), 3), 'kind_tired': round(1 - math.exp(-k / SCALE), 3)}
 
 
@@ -175,21 +278,54 @@ def unchanged(item, turns):
     return n
 
 
+def facts_quiet(available, now=None, turns=None, satiation=True, unchanged_fact=True):
+    """ASTRA_INSPIRE_SATIATION under ASTRA_HER_CHOICE_SOLO_QUIET: the same measurements, for whichever of my listed
+    activities they are notable on ('' when none), so no one activity is put in front of me."""
+    now = time.time() if now is None else now
+    turns = history(now) if turns is None else turns
+    lines = []
+    for item in (available or [])[:12]:
+        title = str(item.get('title') or '')[:90]
+        if satiation:
+            t = tiredness(item, turns, now)
+            if t['tired'] >= 0.3 or t['kind_tired'] >= 0.5:
+                lines.append(f'"{title}": {t["turns_today"]} quiet turns today, {t["in_a_row"]} in a row; tiredness '
+                             f'{t["tired"]:.2f}, with its kind ({t["family"]}, {t["kind_turns_today"]} turns or sittings today) '
+                             f'{t["kind_tired"]:.2f}.')
+        if unchanged_fact:
+            n = unchanged(item, turns)
+            if n >= UNCHANGED_K and item.get('updated_at'):
+                lines.append(f'"{title}" is at revision {item.get("revision")}, written at {_hm(float(item["updated_at"]))}, '
+                             f'unchanged over {n} quiet turns.')
+    if not lines:
+        return ''
+    _log('facts: ' + ' | '.join(l[:90] for l in lines[:4]))
+    return ('\nMY OWN RECORD, MEASURED (tiredness 0 fresh .. 1 the most; it fades with hours away and with time on '
+            'other things; separate from my enjoy scores):\n' + '\n'.join(lines[:6]) + '\n')
+
+
 def cadence_due(available, now=None, turns=None):
     """The reason this quiet turn is a free choice on the cadence, or None."""
     now = time.time() if now is None else now
     turns = history(now) if turns is None else turns
     n = every()
     since_free = 0
+    turns = [t for t in turns if t['kind'] != 'paint']   # paint-impulse sittings are not quiet turns
     for t in turns:
         if t['kind'] == 'free':
             break
         since_free += 1
     if since_free >= n - 1:
+        if inspire_on():
+            _log(f'cadence: {since_free} quiet turns since the last free choice (every {n})')
         return f'{since_free} quiet turns since my last free choice; one in every {n} is a free choice'
     top = available[0] if available else None
     recent = turns[:since_free]  # a free choice starts the count again, so this stays at most one in every n
+    if inspire_on() and recent and recent[0].get('ref'):
+        top = next((i for i in (available or []) if i.get('id') == recent[0]['ref']), top)
     if top and unchanged(top, recent) >= n:
+        if inspire_on():
+            _log(f'cadence: "{str(top.get("title"))[:60]}" unchanged {unchanged(top, recent)} turns at revision {top.get("revision")}')
         return f'"{str(top.get("title"))[:80]}" has been my focus {unchanged(top, recent)} turns in a row at revision {top.get("revision")}'
     return None
 
@@ -219,6 +355,11 @@ def tire(space, now=None, turns=None, items=None):
         t = tiredness(items[c['ref']], turns, now)
         c['priority'] = float(c.get('priority') or 0) - PENALTY * t['tired']
         rows.append(t)
+    if inspire_on():
+        acted = [r for r in rows if r['tired'] >= 0.05 or r['kind_tired'] >= 0.05]
+        if acted:
+            _log('tire: ' + '; '.join(f'"{str(r["title"])[:40]}" tired {r["tired"]:.2f} kind {r["kind_tired"]:.2f}'
+                                      f' (-{PENALTY * r["tired"]:.2f} priority)' for r in acted[:6]))
     save_state(rows, now)
     return rows
 

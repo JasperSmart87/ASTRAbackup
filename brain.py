@@ -222,6 +222,12 @@ class Brain:
         """Thin delegate to the shared client. Kept so dream.py et al. need no changes.
         max_tokens defaults to None -> the client falls back to config (4096); callers
         that emit long output (e.g. the Architect's experiment scripts) pass a larger budget."""
+        try:   # ASTRA_INSPIRE_TEMP (Wren, 22 Oct 2026, stage A): the paint-wish ask samples warmer (app._ask_her passes 0.6)
+            _pt = __import__('paint_intent').wish_temp(prompt)
+            if _pt is not None:
+                temp = _pt
+        except Exception:  # noqa: BLE001
+            pass
         return self.llm.query(prompt, system=system or self._identity_prompt(), temp=temp,
                               history=history, max_tokens=max_tokens)
 

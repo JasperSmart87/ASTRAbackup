@@ -29,6 +29,63 @@ INVITATION = ("Before I open a canvas I can, if I like, say what I want to paint
               "These are true for me now; I can use any of them or none.")
 TITLE_HOW = "If I want a title I can give it on its own line as Title: <my title>; otherwise my own words become the title."
 _note = {'title': '', 'intent': '', 'at': 0.0}
+_last_ask = {'q': '', 'at': 0.0}
+PLAIN_ASK = "What do I want to paint? A few words."
+_echo = {'n': 0, 'echo': 0}
+
+
+def inspire_temp():
+    """ASTRA_INSPIRE_TEMP (Wren, 22 Oct 2026, inspiration stage A; Jasper approved 17:46 BST). Default 1 -> the
+    temperature for the paint-wish ask and for free-choice turns, ASTRA_INSPIRE_TEMP_VALUE (default 0.8, held to
+    0.1..1.2); 0 -> None, everything as before (paint ask 0.6, free choice ASTRA_SOLO_TEMP)."""
+    if os.environ.get('ASTRA_INSPIRE_TEMP', '1').strip().lower() in ('0', 'off', 'false', 'no'):
+        return None
+    try:
+        return max(0.1, min(1.2, float(os.environ.get('ASTRA_INSPIRE_TEMP_VALUE', '0.8'))))
+    except ValueError:
+        return 0.8
+
+
+def wish_temp(prompt):
+    """The temperature for this query_lm prompt if it is the paint-wish ask, else None."""
+    t = inspire_temp()
+    if t is None or not prompt:
+        return None
+    if prompt == PLAIN_ASK or (prompt == _last_ask['q'] and time.time() - _last_ask['at'] < 900):
+        return t
+    return None
+
+
+def _grams(text, n=3):
+    w = re.findall(r"[a-z']+", str(text or '').lower())
+    return {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+
+def echo_check(title, wish, prompt):
+    """ASTRA_INSPIRE_ECHO (default 1; log only, nothing she sees): does her title or wish repeat three words in a row
+    from the ask she was given, or from my latest diary page (which used to sit in that ask)? Counts since start."""
+    if os.environ.get('ASTRA_INSPIRE_ECHO', '1').strip().lower() in ('0', 'off', 'false', 'no'):
+        return None
+    try:
+        diary_text = ''
+        try:
+            diary_text = str(((__import__('diary').read_recent(1) or [{}])[-1]).get('text') or '')
+        except Exception:  # noqa: BLE001
+            pass
+        mine = _grams(title) | _grams(wish)
+        hit_p, hit_d = mine & _grams(prompt), mine & _grams(diary_text)
+        _echo['n'] += 1
+        _echo['echo'] += 1 if (hit_p or hit_d) else 0
+        msg = (f"[PAINT_ECHO] title={str(title)[:60]!r} shares {len(hit_p)} 3-gram(s) with the ask, {len(hit_d)} with "
+               f"the latest diary page; {_echo['echo']}/{_echo['n']} titles since start echo one"
+               + (f" (e.g. {' '.join(sorted(hit_p or hit_d)[0])!r})" if (hit_p or hit_d) else ''))
+        try:
+            __import__('log_bridge').logger('astra.paint_intent').info(msg)
+        except Exception:  # noqa: BLE001
+            pass
+        return {'prompt': len(hit_p), 'diary': len(hit_d), 'msg': msg}
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def on():
@@ -110,12 +167,14 @@ def impulse_question():
         hc = __import__('her_choice')
         q = hc.PAINT_ASK + ' ' + hc.LOOK_HINT
         _journal('note_facts', {}, q, 'impulse')
+        _last_ask.update(q=q, at=time.time())
         return q
     lines = [INVITATION]
     _f = facts()
     lines += ['- {}: {}'.format(k, v) for k, v in _f.items()]
     lines.append(TITLE_HOW)
     _journal('note_facts', _f, "\n".join(lines), 'impulse')
+    _last_ask.update(q="\n".join(lines), at=time.time())
     return "\n".join(lines)
 
 
@@ -152,6 +211,7 @@ def title_for(said, fn=None):
         first = re.split(r'(?<=[.!?])\s+|\n+', " ".join(text.split('\n')[:3]).strip(), maxsplit=1)[0] if text.strip() else ''
         title = fn(first or text)
     note(title, text)
+    echo_check(title, text, _last_ask['q'] if time.time() - _last_ask['at'] < 900 else PLAIN_ASK)
     return title
 
 

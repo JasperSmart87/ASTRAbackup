@@ -54,6 +54,84 @@ from atomic_io import read_text_with_retry as _durable_read
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "preoccupations.json"
+# ASTRA_INSPIRE_PREOCC (Wren, 22 Oct 2026, inspiration stage A; Jasper approved 17:46 BST "Build all eight, in stages").
+# Default 1; 0 = the old behaviour word for word. With it on:
+#   * block() shows one or two held subjects picked at random, never the same pick twice running, and no
+#     "returned to N times" count (a count in the prompt made the biggest subject bigger: 8 -> 12 returns on 21 Oct);
+#   * a new tag from my own question is recorded but is not "movement" -- only something from outside (a changed
+#     verdict, a grounded answer, record_movement by a reading or a person) moves a subject, so sweep() can work;
+#   * 10 or more returns inside 48 h with nothing new from outside in that time retires the subject, with a
+#     restore note in preoccupations_restore.jsonl (restore(subject) puts it back exactly).
+SHOWN_PATH = _ROOT / "preoccupations_shown.json"
+RESTORE_PATH = _ROOT / "preoccupations_restore.jsonl"
+SELF_KINDS = ("connection", "became", "retired", "verdict", "took up", "put down")   # my own asking, judging, carrying
+LOOP_TOUCHES, LOOP_WINDOW_H = 10, 48.0
+
+
+def inspire_on() -> bool:
+    return os.environ.get("ASTRA_INSPIRE_PREOCC", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _log(msg: str) -> None:
+    try:
+        import log_bridge  # noqa: PLC0415
+        log_bridge.logger("astra.preoccupations").info(msg)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _last_outside(row: Dict[str, Any]) -> float:
+    """When something from outside my own asking last moved this subject (0 if never on record)."""
+    t = float(row.get("last_outside") or 0)
+    for m in row.get("movements") or []:
+        if str(m.get("kind") or "") not in SELF_KINDS:
+            t = max(t, float(m.get("ts") or 0))
+    return t
+
+
+def _loop_retire(row: Dict[str, Any], now: float) -> bool:
+    """10+ returns in 48 h and nothing from outside in that window: retire, keeping a restore note."""
+    times = [float(x) for x in (row.get("touch_times") or []) if now - float(x) <= LOOP_WINDOW_H * 3600]
+    if len(times) < LOOP_TOUCHES or _last_outside(row) >= now - LOOP_WINDOW_H * 3600:
+        return False
+    before = json.loads(json.dumps({k: v for k, v in row.items() if k != "vec"}))
+    row["state"] = "retired"
+    row["retired_at"] = round(now, 3)
+    row["retired_reason"] = (f"returned to {len(times)} times in {LOOP_WINDOW_H:.0f} h with nothing new from "
+                             "outside; restorable from preoccupations_restore.jsonl")
+    _movement(row, "retired", row["retired_reason"][:120], now)
+    try:
+        with open(RESTORE_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at": round(now, 3), "subject": row.get("subject"), "reason": row["retired_reason"],
+                                 "before": before}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    _log(f"[PREOCCUPATION] retired a loop: {len(times)} returns in {LOOP_WINDOW_H:.0f}h, nothing new from outside: "
+         f"{str(row.get('subject') or '')[:70]}")
+    return True
+
+
+def restore(subject: str) -> bool:
+    """Put a loop-retired subject back exactly as it was before retiring (restore note kept)."""
+    subject = str(subject or "").strip()
+    try:
+        notes = [json.loads(l) for l in open(RESTORE_PATH, encoding="utf-8") if l.strip()]
+    except (OSError, ValueError):
+        return False
+    note = next((n for n in reversed(notes) if str(n.get("subject") or "") == subject), None)
+    if not note:
+        return False
+    rows = load()
+    for r in rows:
+        if str(r.get("subject") or "") == subject and r.get("state") == "retired":
+            vec = r.get("vec")
+            r.clear()
+            r.update(note["before"])
+            r["vec"] = vec
+            r["touch_times"] = []
+            save(rows)
+            return True
+    return False
 
 
 def _cfg(section: str, key: str, default):
@@ -371,11 +449,15 @@ def touch(subject: str, tags: Optional[List[str]] = None,
             row["core"] = _core[:8]
     except Exception:  # noqa: BLE001
         pass
+    _insp = inspire_on()
+    if _insp:   # ASTRA_INSPIRE_PREOCC: when I came back, for the 48 h loop rule
+        row["touch_times"] = ([float(x) for x in (row.get("touch_times") or [])] + [round(now, 3)])[-24:]
     for t in (tags or []):
         t = str(t)[:40]
         if t and t not in row["tags"]:
             row["tags"] = (row["tags"] + [t])[:12]
-            _movement(row, "connection", f"new thread #{t}", now)
+            if not _insp:   # ASTRA_INSPIRE_PREOCC: a tag from my own question is not news from outside
+                _movement(row, "connection", f"new thread #{t}", now)
     # A verdict that DIFFERS from the last one is the subject moving.
     if verdict:
         last_v = str(row.get("last_verdict") or "")
@@ -389,6 +471,8 @@ def touch(subject: str, tags: Optional[List[str]] = None,
     if row["touches"] >= min_touches and row.get("state") == "watching":
         row["state"] = "held"
         _movement(row, "became", f"returned to {row['touches']} times", now)
+    if _insp and row.get("state") in ("watching", "held", "resolving"):
+        _loop_retire(row, now)
     save(rows)
     return row if row.get("state") in ("held", "resolving") else None
 
@@ -455,6 +539,8 @@ def released_rows() -> List[Dict[str, Any]]:
 
 def _movement(row: Dict[str, Any], kind: str, detail: str, now: float) -> None:
     row["last_moved"] = round(now, 3)
+    if kind not in SELF_KINDS:
+        row["last_outside"] = round(now, 3)
     movs = list(row.get("movements") or [])
     movs.append({"kind": kind, "detail": str(detail)[:120], "ts": round(now, 3)})
     row["movements"] = movs[-8:]
@@ -518,6 +604,8 @@ def block() -> str:
     rows = active()
     if not rows:
         return ""
+    if inspire_on():
+        return _block_sampled(rows)
     now = time.time()
     lines = ["WHAT YOU KEEP RETURNING TO (not a task -- just what has had "
              "my attention lately):"]
@@ -552,5 +640,39 @@ def block() -> str:
     return "\n".join(lines) + "\n"
 
 
+def _shown_write(payload) -> None:
+    try:
+        _atomic_write(SHOWN_PATH, payload)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _block_sampled(rows: List[Dict[str, Any]], rng=None) -> str:
+    """ASTRA_INSPIRE_PREOCC: one or two of what I carry, at random, not the same pick as last time, no counts."""
+    import random  # noqa: PLC0415
+    rng = rng or random.Random()
+    try:
+        last = set(json.loads(SHOWN_PATH.read_text(encoding="utf-8")).get("shown") or [])
+    except (OSError, ValueError, AttributeError):
+        last = set()
+    key = lambda r: str(r.get("subject") or "")[:160]  # noqa: E731
+    pool = [r for r in rows if key(r) not in last]
+    if not pool:   # one held subject, shown last time: this time nothing
+        _shown_write({"at": round(time.time(), 3), "shown": []})
+        return ""
+    pick = rng.sample(pool, min(len(pool), rng.choice((1, 2))))
+    _shown_write({"at": round(time.time(), 3), "shown": [key(r) for r in pick]})
+    lines = ["SOME OF WHAT HAS HAD MY ATTENTION LATELY (not a task; picked at random from what I carry):"]
+    for r in pick:
+        _ph = [x for x in (r.get("phrasings") or []) if x] or [str(r.get("subject") or "")]
+        line = f"  * {min(_ph, key=len)[:150]}"
+        movs = [m for m in (r.get("movements") or []) if str(m.get("kind") or "") not in SELF_KINDS]
+        if movs:
+            line += f"\n      last news on it: {str(movs[-1].get('detail') or '')[:90]}"
+        lines.append(line)
+    lines.append("  I am not required to work on any of this.")
+    return "\n".join(lines) + "\n"
+
+
 __all__ = ["touch", "record_movement", "sweep", "active", "block", "load",
-           "save", "STATE_PATH"]
+           "save", "STATE_PATH", "restore"]

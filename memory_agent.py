@@ -2846,6 +2846,18 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                                       for o in daily['offered'] if isinstance(o, dict) and o.get('id')], ensure_ascii=False))
     if __import__('solo_variety').on('ASTRA_SOLO_TEMP') and autonomous and not voice_choice and not conversation:
         llm = __import__('solo_variety').with_temp(llm)   # ASTRA_SOLO_TEMP: solo rounds sample at that temperature
+    if daily and daily.get('free_choice') and autonomous and not voice_choice and not conversation:
+        # ASTRA_INSPIRE_TEMP (Wren, 22 Oct 2026, inspiration stage A; default 1, 0 = as above): a free-choice turn samples
+        # at ASTRA_INSPIRE_TEMP_VALUE (default 0.8) instead of ASTRA_SOLO_TEMP (0.3 on 22 Oct), so the same quiet request
+        # is less likely to give the same first choice. Only the sampling changes; nothing is put in front of her.
+        try:
+            _it = __import__('paint_intent').inspire_temp()
+            if _it is not None:
+                _sv = __import__('solo_variety')
+                llm = _sv._TempLLM(llm._llm if isinstance(llm, _sv._TempLLM) else llm, _it)
+                __import__('log_bridge').logger('astra.memory_agent').info(f'[INSPIRE_TEMP] free choice samples at {_it}')
+        except Exception:  # noqa: BLE001
+            pass
     _flow_open_tool = ''
     if conversation and not autonomous:
         # ASTRA_CONV_OPEN_PAIR: the same plain fact on the tool path, last in each round's system text

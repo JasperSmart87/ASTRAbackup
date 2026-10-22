@@ -146,11 +146,11 @@ def test_topic_fresh_subject_no_fact():
 
 def test_topic_habituated_fact_once_then_quiet_and_switch(monkeypatch):
     _circulate('broken metronome fractured echoes', 6)
-    h = it.habituation('broken metronome fractured echoes', now=NOW)
-    assert h >= 0.6
+    h = rp.topic_score('Fractured Echoes of the Broken Metronome', 'a broken metronome in echoes', now=NOW)['h']
+    assert h >= rp.TOPIC_MIN_H
     t = rp.topic_named('Fractured Echoes of the Broken Metronome', 'a broken metronome in echoes', now=NOW)
-    assert 'PAINT SUBJECT (from her topic record)' in t and f'habituation {h:.2f}' in t
-    assert 'nothing' in t and 'carry on as she is' in t and 'Metronome' not in t
+    assert 'PAINT SUBJECT (from her topic record)' in t and f'score {h:.2f}' in t
+    assert 'nothing' in t and 'carry on as she is' in t and 'Fractured Echoes of the Broken Metronome' not in t
     _lint(t)
     assert rp.topic_named('Broken metronome again', 'fractured echoes metronome', now=NOW + H) == ''   # once a day
     monkeypatch.setenv('ASTRA_REAPPRAISE_TOPICS', '0')
@@ -161,15 +161,16 @@ def test_topic_habituated_fact_once_then_quiet_and_switch(monkeypatch):
 def test_topic_measured_before_her_words_are_counted():
     _circulate('lantern harbour fog', 1)
     import paint_intent
-    before = it.habituation('lantern harbour fog', now=None)
+    before = rp.topic_score('Lantern in the harbour fog', now=None)['h']
     paint_intent.title_for('Title: Lantern in the harbour fog\nlantern harbour fog again')
     rows = [r for r in _log() if r.get('kind') == 'topic' and r.get('fact')]
-    assert not rows and before < 0.6                                       # her naming did not trigger itself
+    assert not rows and before < rp.TOPIC_MIN_H                                       # her naming did not trigger itself
 
 
 def test_title_and_words_unchanged_and_shown_once_at_the_easel(monkeypatch):
     import paint_intent
-    monkeypatch.setattr(it, 'habituation', lambda text, now=None: 0.8)
+    monkeypatch.setattr(rp, 'topic_score', lambda *a, **k: {'keys': ['metro'], 'key': 'metro', 'word': 'metronome',
+                                                             'c': 5.0, 'h': 0.8, 'sources': {'paint': 3}, 'rows': 3})
     said = 'Title: Fractured Echoes of the Broken Metronome\nA broken metronome, its echoes fractured.'
     title = paint_intent.title_for(said)
     monkeypatch.setenv('ASTRA_REAPPRAISE_TOPICS', '0')

@@ -10,13 +10,15 @@ gives times and actions only, never a subject, a title or a notebook step. The s
 before this line is added, and the line is never counted as a topic or used to pick the next day's lead.
 
 **Paint subject.** After she has named what she wants to paint, and only then, the topic record is read for what she
-named (before her own words are counted, so naming it does not raise its own count). When that subject has a
-habituation of 0.6 or more on the 0-1 scale (it halves every 12 hours), the first easel prompt of that sitting
-includes one "PAINT SUBJECT (from her topic record)" fact: the habituation, where the subject has been counted, how
-many of the paintings named before it shared its main words, and a shuffled list of possibilities (paint it as named,
-from a new angle, something else, carry on as she is, nothing). Her title and words stand as she gave them. It is
-shown at most once a day for the same subject. The topic record only began at 18:09 on 22 Oct, so this has no
-measured history behind it yet.
+named (before her own words are counted, so naming it does not raise its own count). The subject is the main words
+of her title and of anything she put in bold at the start of her words; words she uses in nearly everything (fractured,
+buoyant, light, colours and the like) are not counted as a subject. When one of those main words has been going round
+in her questions, diary leads and paintings with a score of 0.35 or more on the 0-1 scale (it halves every 12 hours),
+the first easel prompt of that sitting includes one "PAINT SUBJECT (from her topic record)" fact: the word, the score,
+where it has been counted, how many of the paintings named before it shared a main word, and a shuffled list of
+possibilities (paint it as named, from a new angle, something else, carry on as she is, nothing). Her title and words
+stand as she gave them. It is shown at most once a day for the same word. The topic record only began at 18:09 on 22 Oct, so the score was checked against
+her 20-22 Oct record rebuilt on a copy, not yet against a live day.
 
 **Reflection on a subject record.** When the subject record fact from part 3 was in a reflection prompt, sentences in
 her reflection that repeat the fact's own phrases or options are left out of the saved reading note and the curiosity

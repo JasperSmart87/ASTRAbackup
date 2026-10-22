@@ -17,8 +17,9 @@ Switches (default 1; 0 = the old behaviour exactly):
   ASTRA_REAPPRAISE_SUBJECTS      (R3) right after her own curiosity question has come back to a held subject 4+ times
                                  in 48 h with nothing from outside moving it, one fact about that record goes into
                                  that cycle's reflection prompt (dream.py); never before she raises it.
-  ASTRA_REAPPRAISE_TOPICS        (R5) after she has named what she wants to paint, when that subject's habituation in
-                                 the topic store is 0.6 or more, one fact about it in the first easel prompt of the
+  ASTRA_REAPPRAISE_TOPICS        (R5) after she has named what she wants to paint, when a main word of the subject she
+                                 named (title / bold words, stock words left out; R5fix) scores 0.35 or more in the
+                                 topic store, one fact about it in the first easel prompt of the
                                  sitting (paint_intent.sitting_line); her title and words go through unchanged.
   ASTRA_REAPPRAISE_DIARY         (R4) on a day when she did something different after one of these facts, one factual
                                  line at the end of the diary digest (diary.gather_day); it names no subject or title
@@ -36,6 +37,7 @@ State: reappraise_state.json; record: reappraise.jsonl (fact shown, and the verb
 """
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -536,77 +538,157 @@ def strip_echo(text):
 
 
 # ---------------------------------------------------------------- R5 paint subject (ASTRA_REAPPRAISE_TOPICS)
-TOPIC_MIN_H = 0.6
+TOPIC_MIN_H = 0.35        # R5fix: tuned against the 20-22 Oct backfill replay (README of the R5fix package)
 TOPIC_HIST = 12
 _pending_topic = {}
+# R5fix (Wren, 22 Oct): the subject she NAMES is compared, not the whole title+wish sentence. Her stock painting and
+# question words are not subjects (they turn up in nearly everything she names or asks), so they are left out.
+_TOPIC_STOCK = set('''fractured fracture fragment fragments buoyant glowing glow swirling swirl swirls vibrant electric
+shimmering shimmer light lights hues hue colour colours color colors neon surreal abstract gentle soft bright dark deep
+broken tangled uneven weight study piece version revised draft final new old untitled
+ever times count counts often moment moments number total compared really actually something anything nothing
+someone anyone much many thing things name named names foreground background midground mood window windows
+blue blues green greens gold golden purple purples silver crimson amber violet indigo teal orange yellow white black grey gray pink'''.split())
 
 
-def _topic_words(text):
+def _norm(w):
+    w = w.lower()
+    if len(w) > 6 and w.endswith('ing'):
+        w = w[:-3]
+    if len(w) > 4 and w.endswith('ies'):
+        w = w[:-3] + 'y'
+    elif len(w) > 4 and w.endswith('es') and w[-3] in 'sxzo':
+        w = w[:-2]
+    elif len(w) > 3 and w.endswith('s') and not w.endswith('ss'):
+        w = w[:-1]
+    return w[:5]
+
+
+_STOCK_N = {_norm(w) for w in _TOPIC_STOCK}
+
+
+def _subject_map(title, words=''):
     try:
-        return set(__import__('inspiration_topics').words(text))
+        stop = set(__import__('inspiration_topics')._STOP)
     except Exception:  # noqa: BLE001
-        return {w[:7] for w in re.findall(r'[a-z]+', str(text or '').lower()) if len(w) > 3}
+        stop = set()
+
+    def keys(t, out):
+        for w in re.findall(r'[A-Za-z]+', str(t or '')):
+            lw = w.lower()
+            if len(lw) < 4 or lw in stop or lw in _TOPIC_STOCK or _norm(lw) in _STOCK_N or re.fullmatch(r'v\d*', lw):
+                continue
+            out.setdefault(_norm(lw), lw)
+        return out
+    k = keys(title, {})
+    # what she marked in bold in the opening of her words is what she says the picture is of (e.g. **Claude's name**)
+    for b in re.findall(r'\*\*([^*\n]{2,60})\*\*', str(words or '')[:400]):
+        keys(b, k)
+    if not k:
+        first = re.split(r'(?<=[.!?])\s+|\n+', str(words or '').strip(), maxsplit=1)[0] if str(words or '').strip() else ''
+        keys(' '.join(first.split()[:14]), k)
+    return k
 
 
-def _jac(a, b):
-    return len(a & b) / float(len(a | b)) if a and b else 0.0
+def subject_keys(title, words=''):
+    """The subject she named: the content words of her title and of what she put in bold at the start of her words
+    (else of the first line of her words), with stopwords, her stock words, numbers and version tags removed, each cut
+    to a 5-letter stem."""
+    return set(_subject_map(title, words))
+
+
+def _row_keys(row):
+    ws = set(row.get('words') or []) | set(re.findall(r'[a-z]+', str(row.get('example') or '').lower()))
+    return {_norm(w) for w in ws if len(w) >= 4}
+
+
+def topic_score(title, words='', now=None):
+    """How much the subject she named has been going round lately, read from the shared topic store (read-only):
+    for each of her subject keys, the decayed count (12 h halving) of every topic row that contains it; the key with the
+    most is the subject's. score = 1 - exp(-count/3), the store's own scale. Nothing is written."""
+    now = time.time() if now is None else now
+    smap = _subject_map(title, words)
+    keys = set(smap)
+    best = {'keys': sorted(keys), 'key': '', 'word': '', 'c': 0.0, 'h': 0.0, 'sources': {}, 'rows': 0, 'per_key': {}}
+    if not keys:
+        return best
+    try:
+        it = __import__('inspiration_topics')
+        if not it.on():
+            return best
+        rows = it._load()
+        dec = it._decayed
+    except Exception:  # noqa: BLE001
+        return best
+    rk = [(r, _row_keys(r)) for r in rows]
+    for k in sorted(keys):
+        hit = [r for r, ks in rk if k in ks]
+        c = sum(dec(r, now) for r in hit)
+        best['per_key'][k] = round(1.0 - math.exp(-c / 3.0), 3)
+        if c > best['c']:
+            src = {}
+            for r in hit:
+                for s_, n in (r.get('sources') or {}).items():
+                    src[s_] = src.get(s_, 0) + int(n)
+            best.update(key=k, word=smap[k], c=c, sources=src, rows=len(hit))
+    best['h'] = round(1.0 - math.exp(-best['c'] / 3.0), 3)
+    return best
 
 
 def topic_named(title, words='', now=None, rng=None):
     """Called the moment she has named what she wants to paint (paint_intent.title_for), BEFORE her words are counted
-    in the topic store, so her naming does not raise its own count. When the habituation of what she named is
+    in the topic store, so her naming does not raise its own count. When the subject she named (topic_score) scores
     TOPIC_MIN_H or more, a fact is kept for the first easel prompt of that sitting (topic_pending). Her title and words
     are not changed. Returns the fact ('' when not due)."""
     if not on('ASTRA_REAPPRAISE_TOPICS'):
         return ''
     now = time.time() if now is None else now
-    text = (str(title or '') + ' ' + str(words or '')[:300]).strip()
-    w = _topic_words(text)
-    if not w:
+    keys = subject_keys(title, words)
+    if not keys:
         return ''
     st = _load()
     hist = list(st.get('paint_named') or [])
-    try:
-        it = __import__('inspiration_topics')
-        h = float(it.habituation(text, now))
-        row = it._find(it._load(), it.words(text))
-    except Exception:  # noqa: BLE001
-        h, row = 0.0, None
-    same = getattr(__import__('inspiration_topics'), 'SAME', 0.34)
-    # her answer to the last paint fact: was the next thing she named on the same subject?
+    sc = topic_score(title, words, now)
+    h = sc['h']
+    # her answer to the last paint fact: did the next thing she named share its subject word?
     last = st.get('topic_last') or {}
     if last.get('await_answer'):
-        on_same = _jac(w, set(last.get('words') or [])) >= same
+        on_same = bool(set(last.get('words') or []) & keys)
         ans = 'named the same subject again next' if on_same else 'named a different subject next'
         _record({'at': now, 'kind': 'topic', 'key': last.get('key'), 'answer': ans, 'next_action': ans,
                  'next_was_same_subject': on_same, 'fact_shown_at': last.get('shown_at')})
         _log(f'kind=topic answer: {ans}')
         last['await_answer'] = False
     recent = hist[-6:]
-    k = sum(1 for r in recent if _jac(w, set(r.get('w') or [])) >= same)
-    hist.append({'at': now, 'w': sorted(w)[:24]})
+    k = sum(1 for r in recent if set(r.get('w') or []) & keys)
+    hist.append({'at': now, 'w': sorted(keys)[:12]})
     st['paint_named'] = hist[-TOPIC_HIST:]
     text_out = ''
-    key = 'topic:' + hashlib.sha256(' '.join(sorted((row or {}).get('words') or w)).encode('utf-8')).hexdigest()[:12]
-    shown = (st.get('topic_shown') or {}).get(key)
-    if h >= TOPIC_MIN_H and not (shown and now - float(shown) < QUIET_H * 3600):
-        src = dict((row or {}).get('sources') or {})
+    def _k(stem):
+        return 'topic:' + hashlib.sha256(stem.encode('utf-8')).hexdigest()[:12]
+    key = _k(sc['key'] or ' '.join(sorted(keys)))
+    # once a day per subject: every main word of hers that scored over the line counts as that subject
+    hot = [x for x, v in sorted(sc.get('per_key', {}).items()) if v >= TOPIC_MIN_H] or [sc['key'] or ' '.join(sorted(keys))]
+    shown_d = st.get('topic_shown') or {}
+    quiet = any(now - float(shown_d.get(_k(x)) or -1e18) < QUIET_H * 3600 for x in hot)
+    if h >= TOPIC_MIN_H and not quiet:
         names = {'paint': 'paintings named at the easel', 'solo paint': 'solo paintings', 'curiosity': 'her questions',
                  'diary': 'diary pages'}
-        srcs = '; '.join(f'{names.get(s_, s_)} {n}' for s_, n in sorted(src.items(), key=lambda kv: -kv[1])) or 'none recorded'
+        srcs = '; '.join(f'{names.get(s_, s_)} {n}' for s_, n in sorted(sc['sources'].items(), key=lambda kv: -kv[1])) or 'none recorded'
         lately = (f' Of the {len(recent)} paintings she named before this one (since {_hm(float(recent[0]["at"]), now)}), '
-                  f'{k} shared its main words.' if recent else '')
-        text_out = (f'\nPAINT SUBJECT (from her topic record): what she has just named shares its main words with a subject '
-                    f'that has come up often lately (habituation {h:.2f} on a 0-1 scale, halving every 12 hours; counted '
-                    f'so far in: {srcs}).{lately} Her title and words stand as she gave them.\n'
+                  f'{k} shared a main word with it.' if recent else '')
+        text_out = (f'\nPAINT SUBJECT (from her topic record): a main word of what she has just named ("{sc["word"]}") '
+                    f'has come up often lately (score {h:.2f} on a 0-1 scale, halving every 12 hours; counted so far in: '
+                    f'{srcs}).{lately} Her title and words stand as she gave them.\n'
                     + options_line(['paint it as named', 'paint it from a new angle', 'paint something else'], rng) + '\n')
-        st.setdefault('topic_shown', {})[key] = now
-        st['topic_last'] = {'key': key, 'shown_at': now, 'await_answer': True, 'words': sorted(w)[:24]}
+        for x in hot:
+            st.setdefault('topic_shown', {})[_k(x)] = now
+        st['topic_last'] = {'key': key, 'shown_at': now, 'await_answer': True, 'words': sorted(keys)[:12]}
         _pending_topic.clear()
         _pending_topic.update(title=str(title or ''), text=text_out, at=now)
-        _record({'at': now, 'kind': 'topic', 'key': key, 'habituation': h, 'recent_same': k, 'recent_n': len(recent),
-                 'fact': text_out.strip()})
-        _log(f'kind=topic shown key={key} habituation={h:.2f} recent_same={k}/{len(recent)}')
+        _record({'at': now, 'kind': 'topic', 'key': key, 'subject_key': sc['key'], 'habituation': h,
+                 'recent_same': k, 'recent_n': len(recent), 'fact': text_out.strip()})
+        _log(f'kind=topic shown key={key} word={sc["key"]!r} score={h:.2f} recent_same={k}/{len(recent)}')
     else:
         st['topic_last'] = last
         if h >= TOPIC_MIN_H:

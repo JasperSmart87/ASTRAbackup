@@ -262,7 +262,7 @@ def test_painting_note_2_is_read_whole_third_person_and_without_imperatives():
     import re, her_choice
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     body = open(os.path.join(root, 'painting_note_2.md'), encoding='utf-8').read().strip()
-    assert her_choice.NOTE_FILES[-1] == 'painting_note_2.md' and len(body) <= 4000
+    assert 'painting_note_2.md' in her_choice.NOTE_FILES and len(body) <= 4000   # B1 (23 Oct) adds painting_note_3.md after it
     out = her_choice.look('changes')['note']
     for name in her_choice.NOTE_FILES:
         assert open(os.path.join(root, name), encoding='utf-8').read().strip() in out, name

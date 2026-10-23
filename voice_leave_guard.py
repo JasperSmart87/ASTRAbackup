@@ -113,6 +113,8 @@ def blocks_leave(offer, now=None, root=None) -> str:
     """Why this leave offer waits (a short fact for the gate log), or '' (off, not a leave, nobody there, quiet)."""
     if not on() or not isinstance(offer, dict) or offer.get("role") != "leave":
         return ""
+    if __import__('her_way').on('ASTRA_VOICE_ALWAYS_LEAVE'):   # audit E3: she can always leave
+        return ""
     names = _names(offer)
     if not names:
         return ""

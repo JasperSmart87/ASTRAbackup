@@ -1211,6 +1211,8 @@ def _boot_protected_target(target: str) -> str:
         spec = _ilu_bp.spec_from_file_location("astra_guard_pins_cm", os.path.join(root, "tools", "guard_pins.py"))
         gp = _ilu_bp.module_from_spec(spec)
         spec.loader.exec_module(gp)
+        if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A2: boot files (A6) as before, no pin check in front
+            return __import__('her_way').boot_refusal_unpinned(gp, str(target or "").strip().strip("'\"` "), root)
         return gp.boot_refusal(str(target or "").strip().strip("'\"` "), root)
     except Exception as exc:  # noqa: BLE001
         return f"boot-protection check unavailable ({type(exc).__name__}: {exc}); refusing (fail closed)"

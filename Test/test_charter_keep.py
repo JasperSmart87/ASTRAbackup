@@ -60,9 +60,10 @@ def _lift():
     src = (Path(__file__).resolve().parent.parent / 'dream.py').read_text(encoding='utf-8')
     want = {}
     for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.FunctionDef) and node.name in ('_charter_look', '_llm_stand_in'):
+        if isinstance(node, ast.FunctionDef) and node.name in ('_charter_look', '_llm_stand_in', '_charter_whole',
+                                                                '_charter_written'):   # audit D5 split the look in three
             want[node.name] = ast.get_source_segment(src, node)
-    assert set(want) == {'_charter_look', '_llm_stand_in'}
+    assert {'_charter_look', '_llm_stand_in'} <= set(want)
     return want
 
 
@@ -84,6 +85,8 @@ def invite(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, 'charter_echo', echo)
     monkeypatch.setitem(sys.modules, 'llm', llm)
     want = _lift()
+    import her_way   # audit D5/C1: each invitation starts with no "whole charter?" question pending
+    monkeypatch.setattr(her_way, 'PENDING', str(tmp_path / 'her_way_pending.json'))
     logged = []
     rec = _Obj()
     for lvl in ('info', 'warning', 'warn', 'debug'):
@@ -91,6 +94,9 @@ def invite(tmp_path, monkeypatch):
     ns = {'Optional': Optional, 'log': rec, '__name__': 'dream_lift'}
     exec(textwrap.dedent(want['_llm_stand_in']), ns)
     exec(textwrap.dedent(want['_charter_look']), ns)
+    for _m in ('_charter_whole', '_charter_written'):   # audit D5
+        if _m in want:
+            exec(textwrap.dedent(want[_m]), ns)
 
     def run(reply, current=CURRENT):
         rec_json = {'current': current, 'invited_ts': 0.0,
@@ -110,6 +116,9 @@ def invite(tmp_path, monkeypatch):
         brain.vessel = _Obj()
         brain.vessel.add_memory = lambda text, source=None, status=None: s.vessel_memories.append(text)
         s.brain = brain
+        for _m in ('_charter_whole', '_charter_written'):   # audit D5
+            if _m in ns:
+                setattr(s, _m, types.MethodType(ns[_m], s))
         logged.clear()
         out = ns['_charter_look'](s)
         after = json.loads(path.read_text(encoding='utf-8'))
@@ -157,7 +166,8 @@ def test_her_own_words_are_still_written_as_a_charter(invite, reply):
     'Keeping faith with what I was.',                                                              # short, begins with the word
     'keep the words as they are',
 ])
-def test_a_short_reply_that_is_not_a_keep_is_refused_by_the_floor_and_is_not_a_keep_either(invite, reply):
+def test_a_short_reply_that_is_not_a_keep_is_refused_by_the_floor_and_is_not_a_keep_either(invite, reply, monkeypatch):
+    monkeypatch.setenv('ASTRA_CHARTER_ASK', '0')   # audit D5 asks "is this your whole charter?" instead (test_audit_pkg)
     out, after, memories, logged = invite(reply)
     assert out is None
     assert after['current'] == CURRENT and len(after['revisions']) == 1

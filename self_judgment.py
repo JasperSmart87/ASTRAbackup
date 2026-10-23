@@ -193,6 +193,8 @@ def guard_refusal(rel: str, content: Optional[str] = None) -> str:
     before): '' = allowed, else why the edit is refused. Fails closed."""
     if not on(SW_GRADER_PINNED):
         return ""
+    if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A2/A3: no pins, no deny list; the kill switch (A1) stays
+        return __import__('her_way').kill_switch_refusal(rel)
     try:
         gp = guard_pins_module()
     except Exception as e:  # noqa: BLE001

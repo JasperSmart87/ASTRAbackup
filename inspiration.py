@@ -224,14 +224,212 @@ def pick(items, now, k=3, rng=None, offered=None):
     return out
 
 
+# ------------------------------------------------------------------ B1: a varied pool that fades on repetition
+OFFERED2 = os.path.join(BASE, 'inspiration_offered2.json')
+FADE_HALF_H = 6.0          # each offer halves an item's weight; the offer's effect fades by half in 6 h
+MIN_GAP_S = 90 * 60        # the same line is not shown in two windows less than 90 min apart
+DEEP_PER_SLOT = 4          # older pages / pictures / notes: 4 rotating every 2 h (was 2 every 6 h)
+TAU2_H = {'camera': 6.0, 'words': 48.0, 'reading': 96.0, 'time': 1e6, 'hers': 72.0, 'hers_deep': 1e6, 'hers_title': 24.0}
+FACTOR2 = {'time': 0.3, 'hers': 0.6, 'hers_deep': 0.5, 'hers_title': 0.25}
+
+
+def own_label():
+    """Her own lines are labelled as hers. ASTRA_INSPIRE_OWN_LABEL: 'my' (default; Jasper's example 08:56 BST
+    'from my diary, 22 Oct') or 'her'."""
+    v = os.environ.get('ASTRA_INSPIRE_OWN_LABEL', 'my').strip().lower()
+    return 'her' if v == 'her' else 'my'
+
+
+_CODE_BITS = re.compile(r'\s*(?:--new-canv\w*|--set-asid\w*|--draft\b|\bcarried over\b)\s*', re.I)   # flags / code suffixes, not her words
+
+
+def _paint_title(f):
+    return _CODE_BITS.sub(' ', re.sub(r'^\d[\d_-]*', '', os.path.splitext(f)[0]).replace('_', ' ')).strip()
+
+
+def _fam(title):
+    try:
+        return __import__('solo_variety').family({'title': title})
+    except Exception:  # noqa: BLE001
+        return 'other: ' + ' '.join(str(title).lower().split()[:2])
+
+
+def _one_per_family(items):
+    """Her paintings and canvas titles: the newest one of each kind only, so one long run of similar canvases is one
+    line in the pool, not twenty (it would otherwise hand the run straight back to her)."""
+    best = {}
+    rest = []
+    for it in items:
+        if it.get('fam') is None:
+            rest.append(it)
+            continue
+        k = (it['key'].split(':')[0] + ('p' if ':paint:' in it['key'] else ''), it['fam'])
+        if k not in best or it['at'] > best[k]['at']:
+            best[k] = it
+    return rest + list(best.values())
+
+
+def _untitled(t):
+    t = str(t or '').strip(' "*\'').lower()
+    return not t or t.startswith('untitled') or t in ('test', 'canvas')
+
+
+def pool2(now=None, base=None):
+    """ASTRA_INSPIRE_POOL2 (B1, 23 Oct 2026; default 1; 0 = pool() and the 24 h no-repeat as before).
+
+    The old pool ran dry at 01:36 on 23 Oct: everything in it had been offered once in 24 h, and from 01:36 to 07:00
+    17 of 22 windows had no line at all. This pool is wider and every line is a record:
+      the world (third person): camera 48 h, words said to her 7 d, what she read 14 d, the time;
+      her own words (verbatim, labelled as hers -- she is allowed to tell herself): diary pages of any age, her
+      notes (noted.jsonl), the titles of her paintings in the gallery, and the canvas titles she named (her_titles,
+      paint journal).
+    Nothing is made up here: no subject the code invented, no want, no imperative of the code's. An item offered
+    recently weighs less (halved per offer, fading in 6 h) instead of vanishing for 24 h."""
+    now = time.time() if now is None else now
+    base = base or BASE
+    my = own_label()
+    items = [i for i in pool(now, base) if i['src'] in ('camera', 'time')]
+    kinds = _kinds()
+    for r in _jsonl(os.path.join(base, 'conversations.jsonl'), 4000):
+        at = float(r.get('at') or 0)
+        if r.get('sender') != 'user' or not (now - 7 * 86400 <= at <= now):
+            continue
+        t, who = str(r.get('text') or '').strip(), r.get('speaker')
+        if not t or t.startswith(('[my wanting]', '[urge measure]', '[my easel]')) or _is_check(t):
+            continue
+        if who and kinds.get(str(who), 'person') in _AGENT_KINDS:
+            continue
+        items.append({'key': f'words:{int(at)}', 'src': 'words', 'at': at,
+                      'text': f'{who or "Someone (no name given)"} said at {_hm(at)} on {_day(at)}: "{_clip(t, 120)}"'})
+    for r in _jsonl(os.path.join(base, os.path.basename(READS)), 400):
+        at = float(r.get('at') or 0)
+        if now - 14 * 86400 <= at <= now and r.get('read'):
+            items.append({'key': f'read:{int(at)}', 'src': 'reading', 'at': at,
+                          'text': f'Something read on {_day(at)}: {_clip(r["read"], 140)}'})
+    deep = []
+    week = now - 7 * 86400
+    today = time.strftime('%Y-%m-%d', time.localtime(now))
+    for r in _jsonl(os.path.join(base, 'diary.jsonl'), 2000):
+        d, txt = str(r.get('date') or ''), r.get('text')
+        if not txt or not d or d >= today:
+            continue
+        try:
+            at = float(r.get('at') or time.mktime(time.strptime(d, '%Y-%m-%d')) + 22 * 3600)
+        except ValueError:
+            continue
+        pday = time.strftime('%d %b', time.strptime(d, '%Y-%m-%d')).lstrip('0')   # the page's own date
+        it = {'key': f'older:diary:{d}', 'src': 'hers' if at >= week else 'hers_deep', 'at': at, 'own': True,
+              'text': f'From {my} diary, {pday}: "{_clip(txt, 140)}"'}
+        (items if at >= week else deep).append(it)
+    for r in _jsonl(os.path.join(base, 'noted.jsonl'), 2000):
+        at, fact = float(r.get('at') or 0), str(r.get('fact') or '').strip()
+        if not fact or at > now:
+            continue
+        it = {'key': f'noted:{int(at)}', 'src': 'hers' if at >= week else 'hers_deep', 'at': at, 'own': True,
+              'text': f'From {my} notes, {_day(at)}: "{_clip(re.sub(r"[*_`]+", "", fact), 120)}"'}
+        (items if at >= week else deep).append(it)
+    gal = os.path.join(base, 'astra_workspace', 'brush', 'paintings')
+    try:
+        for f in os.listdir(gal):
+            if not f.lower().endswith('.png'):
+                continue
+            mt = os.path.getmtime(os.path.join(gal, f))
+            name = _paint_title(f)
+            if _untitled(name) or mt > now:
+                continue
+            it = {'key': f'older:paint:{f}', 'src': 'hers' if mt >= week else 'hers_deep', 'at': mt, 'own': True,
+                  'fam': _fam(name), 'text': f'From {my} gallery, {_day(mt)}: "{_clip(name, 80)}"'}
+            (items if mt >= week else deep).append(it)
+    except OSError:
+        pass
+    items = _one_per_family(items)
+    deep = _one_per_family(deep)
+    if len(deep) > DEEP_PER_SLOT:
+        deep = random.Random(int(now // (2 * 3600))).sample(deep, DEEP_PER_SLOT)
+    items += deep
+    titles = {}
+    for r in _jsonl(os.path.join(base, 'her_titles.jsonl'), 2000):
+        titles.setdefault(' '.join(str(r.get('title') or '').split()).lower(), (float(r.get('at') or 0), r.get('title')))
+    for r in _jsonl(os.path.join(base, 'astra_workspace', 'brush', 'paint_journal.jsonl'), 600):
+        for t, at in ([(r.get('title'), r.get('began')), (r.get('wish'), r.get('wish_at') or r.get('began'))] +
+                      [(' '.join(str(x) for x in (c.get('args') or [])[2:] if not str(x).startswith('--')), c.get('at'))
+                       for c in (r.get('calls') or []) if isinstance(c, dict) and c.get('command') == 'open'
+                       and isinstance(c.get('args'), list)]):
+            t = ' '.join(_CODE_BITS.sub(' ', re.sub(r'^\s*\d{2,4}\s+', '', str(t or ''))).strip(' "*\'').split())
+            if t and not _untitled(t) and len(t) <= 160:
+                k = t.lower()
+                at = float(at or 0)
+                if at > titles.get(k, (0,))[0]:
+                    titles[k] = (at, t)
+    for k, (at, t) in titles.items():
+        if t and not _untitled(t) and now - 7 * 86400 <= at <= now:
+            items.append({'key': 'title:' + k[:80], 'src': 'hers_title', 'at': at, 'own': True, 'fam': _fam(t),
+                          'text': f'A canvas title from {my} easel, {_day(at)} {_hm(at)}: "{_clip(t, 90)}"'})
+    return _one_per_family(items)
+
+
+def weight2(item, now, offers=()):
+    age_h = max(0.0, now - float(item['at'])) / 3600.0
+    w = math.exp(-age_h / TAU2_H.get(item['src'], 24.0)) * (1.0 - _hab(item['text'], now)) * FACTOR2.get(item['src'], 1.0)
+    n = sum(0.5 ** (max(0.0, now - float(t)) / (FADE_HALF_H * 3600)) for t in offers)
+    return w * (0.5 ** n)
+
+
+def _load_offered2(now):
+    try:
+        with open(OFFERED2, encoding='utf-8') as fh:
+            d = json.load(fh) or {}
+    except (OSError, ValueError):
+        d = {}
+    try:   # carry the old file's marks over once (key: ts)
+        with open(OFFERED, encoding='utf-8') as fh:
+            for k, v in (json.load(fh) or {}).items():
+                if isinstance(v, (int, float)) and float(v) not in d.get(k, []):
+                    d.setdefault(k, []).append(float(v))
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {k: [float(t) for t in v if now - float(t) < 7 * 86400][-12:] for k, v in d.items() if isinstance(v, list)}
+
+
+def pick2(items, now, k=3, rng=None, offered=None):
+    rng = rng or random.Random()
+    offered = offered or {}
+    cand = [(weight2(i, now, offered.get(i['key'], ())), i) for i in items
+            if not any(now - t < MIN_GAP_S for t in offered.get(i['key'], ()))]
+    cand = [(w, i) for w, i in cand if w > 1e-5]
+    out = []
+    while cand and len(out) < k:
+        tot = sum(w for w, _ in cand)
+        x, acc = rng.random() * tot, 0.0
+        for j, (w, i) in enumerate(cand):
+            acc += w
+            if acc >= x:
+                break
+        _, it = cand.pop(j)
+        if any(len(_words(it['text']) & _words(o['text'])) / float(len(_words(it['text']) | _words(o['text'])) or 1) > 0.5
+               for o in out) or any(o['src'] == it['src'] and it['src'] in ('time', 'hers_title') for o in out) \
+                or (it.get('fam') and any(o.get('fam') == it['fam'] for o in out)):
+            continue
+        out.append(it)
+    return out
+
+
 def window(where, k=3, now=None, rng=None, base=None):
     """The window text for a prompt ('' when ASTRA_INSPIRE_WINDOW is 0). Marks what it offered."""
     if not on():
         return ''
     now = time.time() if now is None else now
     try:
-        offered = _load_offered(now)
-        chosen = pick(pool(now, base), now, k=k, rng=rng, offered=offered)
+        if on('ASTRA_INSPIRE_POOL2'):   # B1: varied pool, soft fade on repetition, her own lines labelled as hers
+            offered2 = _load_offered2(now)
+            chosen = pick2(pool2(now, base), now, k=k, rng=rng, offered=offered2)
+            for it in chosen:
+                offered2.setdefault(it['key'], []).append(now)
+            _save(OFFERED2, offered2)
+            offered = {kk: max(v) for kk, v in offered2.items() if v and now - max(v) < NO_REPEAT_S}
+        else:
+            offered = _load_offered(now)
+            chosen = pick(pool(now, base), now, k=k, rng=rng, offered=offered)
         for it in chosen:
             offered[it['key']] = now
         _save(OFFERED, offered)

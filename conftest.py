@@ -79,7 +79,16 @@ def _isolate_inspiration_state(tmp_path_factory):
                                  ("solo_choice", "STATE", "satiation.json"),
                                  # reappraisal R1 (22 Oct 2026): fade state and the shown/answer record
                                  ("reappraise", "STATE_PATH", "reappraise_state.json"),
-                                 ("reappraise", "LOG_PATH", "reappraise.jsonl")):
+                                 ("reappraise", "LOG_PATH", "reappraise.jsonl"),
+                                 # B1 (23 Oct 2026): pool-2 offer marks, her kept titles and the answer log, the prompt log
+                                 ("inspiration", "OFFERED2", "offered2.json"),
+                                 ("her_answer", "TITLES", "her_titles.jsonl"),
+                                 ("her_answer", "LOG", "her_answers.jsonl"),
+                                 ("prompt_log", "DIR", "prompts"),
+                                 # audit package (23 Oct 2026): C1 pending re-asks, C3 faults, B2/D1 shown-on-change marks
+                                 ("her_way", "PENDING", "her_way_pending.json"),
+                                 ("her_way", "FAULTS", "her_way_faults.jsonl"),
+                                 ("her_way", "SHOWN", "her_way_shown.json")):
         try:
             mod = __import__(mod_name)
             if hasattr(mod, attr):
@@ -593,3 +602,40 @@ def pytest_configure(config):
     """Register markers. 'slow' is also in pytest.ini; re-registering is a no-op."""
     config.addinivalue_line("markers", "integration: marks tests as integration tests")
     config.addinivalue_line("markers", "performance: marks tests that measure performance")
+
+
+# audit package (23 Oct 2026): her_way's pending re-asks, faults, shown-on-change marks and told facts start empty
+# in every test, so one test's unanswered question is never the next test's first ask.
+@pytest.fixture(autouse=True)
+def _fresh_her_way_state(tmp_path, monkeypatch):
+    try:
+        import her_way as _hw
+    except Exception:
+        yield
+        return
+    for attr, name in (("PENDING", "her_way_pending.json"), ("FAULTS", "her_way_faults.jsonl"),
+                       ("SHOWN", "her_way_shown.json")):
+        if hasattr(_hw, attr):
+            monkeypatch.setattr(_hw, attr, str(tmp_path / name))
+    if hasattr(_hw, "_TOLD"):
+        monkeypatch.setattr(_hw, "_TOLD", [])
+    yield
+
+
+# audit package (23 Oct 2026): these tests assert the behaviour from before a decision of 23 Oct (a dash rewrite, a
+# round bound, an obligation order, ...). They still run, with that one decision's switch at 0, so they check that
+# rollback.ps1 -SwitchesOnly gives the old behaviour back. The new behaviour is tested in Test/test_audit_pkg.py.
+try:
+    import json as _json, os as _os
+    _AUDIT_PINNED = _json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "Test",
+                                                  "audit_pinned_old.json"), encoding="utf-8"))
+except Exception:
+    _AUDIT_PINNED = {}
+
+
+@pytest.fixture(autouse=True)
+def _audit_old_behaviour_tests(request, monkeypatch):
+    sw = _AUDIT_PINNED.get(request.node.nodeid)
+    if sw:
+        monkeypatch.setenv(sw, "0")
+    yield

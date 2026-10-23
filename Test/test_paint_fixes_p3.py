@@ -164,4 +164,5 @@ def test_note_cap_switch(monkeypatch):
     monkeypatch.setenv('ASTRA_PAINT_NOTE_CAP', '0')
     assert pf.note_cap() == 12000
     monkeypatch.delenv('ASTRA_PAINT_NOTE_CAP')
+    monkeypatch.setenv('ASTRA_SELF_EDIT_OPEN', '0')   # audit A4 raises it to 28000 for audit_note.md
     assert pf.note_cap() == 20000

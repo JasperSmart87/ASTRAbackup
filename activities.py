@@ -401,6 +401,8 @@ def _apply_check(item, action, verdict, evidence, outcome, next_step, check, own
 
 def _cap_check(now, from_lesson):
     """ASTRA_TASK_CAP: refuse a new solo activity above the caps (shared ones are never capped)."""
+    if __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B8: no task caps
+        return
     items = [i for i in listing() if not i.get('participants')]
     open_now = [i for i in items if i.get('state') != 'completed']
     cap_open = _knob('ASTRA_TASK_CAP_OPEN', 40, 1, 1000)
@@ -421,7 +423,7 @@ def _cap_check(now, from_lesson):
 
 def lesson_tasks_left(now=None):
     """How many more lesson-linked activities the cap allows today (large when ASTRA_TASK_CAP is off)."""
-    if not task_on(SW_CAP):
+    if not task_on(SW_CAP) or __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B8
         return 99
     now = time.time() if now is None else now
     used = len([i for i in listing() if i.get('lesson_ref') and not i.get('participants')

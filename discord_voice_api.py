@@ -256,6 +256,8 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                         # ASTRA_VOICE_REPAIR (Wren, 19 Oct 2026; default 0 = skipped): his correction as a soft
                         # interrupt, and this call's covered topics (per session id = per call)
                         voice_lean.repair(voice_turn_ctx, session, text)
+                    if __import__('her_way').on('ASTRA_VOICE_HOLD_REST'):   # audit E1: the rest of her last reply, held
+                        voice_turn_ctx['held'] = voice_lean.held(session)
                     with voice_lean.use(voice_turn_ctx):
                         reply, verdict = brain.think(admitted_text, speaker=speaker, how_known=how, speak_early=False,
                                                     cancelled=lambda: not authenticated_context(token,session,context),
@@ -270,6 +272,8 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                     result["reply"] = reply
                     result["spoken_reply"] = cap_chars(cap_reply(reply))   # ASTRA_VOICE_SPOKEN_CAP (120 chars)
                     people.spoke(speaker)
+                    if __import__('her_way').on('ASTRA_VOICE_HOLD_REST'):   # audit E1
+                        voice_lean.hold(session, reply, result["spoken_reply"])
                     if voice_lean.no_repeat_on():
                         voice_lean.remember(session, result["spoken_reply"])
                     if voice_lean.repair_on():

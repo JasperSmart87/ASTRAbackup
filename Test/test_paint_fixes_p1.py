@@ -144,6 +144,7 @@ def _canvas(title, strokes, opened_ts):
 
 @pytest.mark.parametrize('answer,busy', [('', False), ('<anything>', True), ('<no option word>', False)])
 def test_no_choice_leaves_the_easel_and_asks_again(monkeypatch, answer, busy):
+    monkeypatch.setenv('ASTRA_CHOICE_READER', '0')   # B1 (23 Oct): the shared reader re-asks once, then opens her named title; test_b1.py covers it
     monkeypatch.setenv('ASTRA_PAINT_CANVAS_CHOICE', '1')
     monkeypatch.setenv('ASTRA_PAINT_CHOICE_PARSE_DECISION', '1')
     _canvas(LOOP, 30, 1_000_100.0)
@@ -158,6 +159,7 @@ def test_no_choice_leaves_the_easel_and_asks_again(monkeypatch, answer, busy):
 
 
 def test_no_choice_switch_off_keeps_the_cap(monkeypatch):
+    monkeypatch.setenv('ASTRA_CHOICE_READER', '0')   # B1 (23 Oct): the shared reader re-asks once, then opens her named title; test_b1.py covers it
     monkeypatch.setenv('ASTRA_PAINT_NO_CHOICE_LEAVE', '0')
     monkeypatch.setenv('ASTRA_PAINT_CANVAS_CHOICE', '1')
     monkeypatch.setenv('ASTRA_PAINT_CHOICE_PARSE_DECISION', '1')

@@ -327,10 +327,13 @@ def _patch_prompt(core: V4Core) -> None:
                     base = str(base) + "\n" + reason
         except Exception:  # noqa: BLE001
             _astra_silent_note('activate._patch_prompt.v4_format', 327)
+        _b2 = __import__('her_way').on('ASTRA_OBLIGATION_REMINDER')
+        if _b2:   # audit B2: her open item as a reminder in her own words, shown on change; no obligation orders
+            base = __import__('her_way').obligation_reminder(obligation, list(claims or []))
         # Forced next after latch / ImportError inventory
         try:
             force = str(getattr(core, "force_next_move", "") or "").strip()
-            if force:
+            if force and not _b2:
                 base = (str(base) + "\n"
                         f"FORCED NEXT MOVE (repair latch): {force}\n"
                         "Issue this (or READ/GREP inventory) before any new-name "
@@ -624,9 +627,10 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
         )
     # Repair latch / inventory / force-next mirror (subset of enforce).
     # Peek only — do not mutate counters (enforce owns mutation).
+    _b2 = __import__('her_way').on('ASTRA_OBLIGATION_REMINDER')   # audit B2: the obligation is a reminder, never a lock
     try:
         history = _project_history(core)
-        fname = _active_repair_filename(core)
+        fname = "" if _b2 else _active_repair_filename(core)   # audit B2: no repair latch
         # AASI: open SI snapshot PATCH / curriculum targets never predict-refuse
         if verb == "PATCH":
             try:
@@ -670,7 +674,7 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
                 return msg
     except Exception:  # noqa: BLE001
         _astra_silent_note('activate._predict_refusal', 635)
-    d = core.arbiter.current()
+    d = None if _b2 else core.arbiter.current()   # audit B2: no arbiter "illegal this cycle"
     # Mirror enforce exactly (ADVICE run follow-up 2026-07-31):
     # record_experiment allows EXPERIMENT only when the body reads artifacts.
     # The old blanket skip meant non-artifact EXPERIMENTs reached enforce,
@@ -1007,6 +1011,7 @@ def _wrap_executor(core: V4Core) -> None:
             return cmd
 
         command = _set_exec(sanitizer.clean_command(command))
+        _vr = __import__('her_way').on('ASTRA_VERB_RUNS')   # audit B1 (23 Oct 2026): her verb runs; none of the rewrites below
         # ADVICE_FOR_GROK_RUN17 §2.1: novelty grades the *executed* command.
         # Handoff TAKE rewrites EXPERIMENT→RECORD locally; without this, clamp
         # still saw the proposed EXPERIMENT and zeroed a good RECORD.
@@ -1034,7 +1039,7 @@ def _wrap_executor(core: V4Core) -> None:
             _off_n = int(
                 getattr(core.dreamer, "_deferred_handoff_offers", 0) or 0
             )
-            if _def_force and _off_n >= 3:
+            if _def_force and _off_n >= 3 and not _vr:
                 _a = " ".join(str(command or "").split())
                 _b = " ".join(str(_def_force).split())
                 if _a != _b:
@@ -1086,7 +1091,7 @@ def _wrap_executor(core: V4Core) -> None:
             # 3x without applying. Novel EXPERIMENT force must break thrash.
             if _fn and not _fn.upper().startswith("EXPERIMENT:"):
                 log.info(f"[NOVELTY] force file ignored (not EXPERIMENT): {_fn[:80]!r}")
-            if _fn.upper().startswith("EXPERIMENT:"):
+            if _fn.upper().startswith("EXPERIMENT:") and not _vr:
                 # Live 2026-08-02: force file may still hold an already-known n
                 # (n32000). Re-scale until novel before applying.
                 _fn_try = _fn
@@ -1161,7 +1166,7 @@ def _wrap_executor(core: V4Core) -> None:
             except Exception:
                 _ws = ""
             _take = continuity.take_committed_next_step(str(command or ""), workspace=_ws)
-            if _take and _predict_refusal(core, _take) is None:
+            if _take and not _vr and _predict_refusal(core, _take) is None:
                 _preempted = str(command or "").strip()
                 log.info(
                     f"[V4] next-step handoff TAKE: {_verb_of(command)} -> {_take[:100]}"
@@ -1188,7 +1193,7 @@ def _wrap_executor(core: V4Core) -> None:
             # Live 2026-07-28: ledger next_step was SI/frontier EXPERIMENT while
             # arbiter mode was still record_experiment → TAKE returned None and
             # EXPERIMENT was blocked 5+ cycles. Use LIVE unrecorded + claims.
-            if _verb_of(command) == "EXPERIMENT":
+            if _verb_of(command) == "EXPERIMENT" and not _vr:
                 try:
                     _claims2 = list(
                         core.dreamer._open_paper()._data.get("claims") or []
@@ -1306,7 +1311,7 @@ def _wrap_executor(core: V4Core) -> None:
             log.debug(f"[V4] next-step take skipped: {_nse}")
         # Item-2 (2026-07-27): HYPOTHESIZE while a successful experiment sits
         # unrecorded with a claim id -> hard rewrite to RECORD.
-        if _verb_of(command) == "HYPOTHESIZE":
+        if _verb_of(command) == "HYPOTHESIZE" and not _vr:
             try:
                 _claims = list(core.dreamer._open_paper()._data.get("claims") or [])
             except Exception:  # noqa: BLE001
@@ -1330,7 +1335,7 @@ def _wrap_executor(core: V4Core) -> None:
                     command = _set_exec(sanitizer.clean_command(_esc0))
                     refusal = None
         # 2026-07-27: duplicate HYPOTHESIZE hard-escape BEFORE soft fallback.
-        if (refusal is not None
+        if (refusal is not None and not _vr
                 and "[DUPLICATE]" in (refusal or "")
                 and _verb_of(command) == "HYPOTHESIZE"):
             _m = re.search(r"claim\s+(C?\d+)", refusal or "", re.I)
@@ -1342,7 +1347,7 @@ def _wrap_executor(core: V4Core) -> None:
                 )
                 command = _set_exec(sanitizer.clean_command(_esc))
                 refusal = None
-        if refusal is not None:
+        if refusal is not None and not _vr:
             log.info(f"[V4] refusal predicted pre-execution: {refusal[:90]}")
             # Live 2026-06-16: _predict_refusal is deterministic (wrong mode,
             # retired experiment, placeholder text, obligation text). The inner
@@ -1584,7 +1589,7 @@ def _wrap_executor(core: V4Core) -> None:
                 _d = core.arbiter.current()
                 if (_d is not None and getattr(_d, "mode", "") == "self_improve"
                         and getattr(_d, "required", "")
-                        and _verb_of(command) not in ("SELF_IMPROVE", "PATCH")):
+                        and _verb_of(command) not in ("SELF_IMPROVE", "PATCH") and not _vr):
                     log.info(f"[V4] drill auto-advance: model chose "
                              f"{_verb_of(command) or '?'}; forcing self-improve step "
                              f"-> {_d.required[:80]}")
@@ -1614,7 +1619,7 @@ def _wrap_executor(core: V4Core) -> None:
                 log.info(f"[V4] duplicate hypothesis deduped to {cid}.")
                 # Hard rewrite: soft NOTE left my looping (live 2026-07-27).
                 _esc2 = _escape_duplicate_hypothesize(core, cid)
-                if (_esc2 and _verb_of(_esc2) != "HYPOTHESIZE"
+                if (_esc2 and _verb_of(_esc2) != "HYPOTHESIZE" and not _vr
                         and _predict_refusal(core, _esc2) is None):
                     log.info(
                         f"[V4] duplicate hypothesis executes escape -> {_esc2[:100]}"

@@ -112,14 +112,21 @@ def vram_gate(bridge: Any) -> Optional[str]:
         want = int(os.environ.get("ASTRA_COMFY_MIN_FREE_MB", "2048"))
     except ValueError:
         want = 2048
+    _state["vram_fact"] = ""
     if free_mb >= want:
         return None
     msg = (f"GPU has {free_mb} MiB free, under the {want} MiB wanted for an image "
            f"(llama-server shares this card).")
+    _state["vram_fact"] = msg + " The image went ahead; ComfyUI offloads to RAM and runs slower."   # audit F4
     if policy == "refuse":
         return "VISUAL CORTEX BUSY: " + msg + " Try again when the GPU is freer."
     log.warning(msg + " Going ahead; ComfyUI will offload to RAM and run slower.")
     return None
+
+
+def mem_fact() -> str:
+    """audit F4 (ASTRA_SWAP_MEM_TOLD): the 2 GB check's result for the last image, as a fact ('' when it passed)."""
+    return str(_state.get("vram_fact") or "")
 
 
 def free_after(bridge: Any, force: bool = False) -> bool:

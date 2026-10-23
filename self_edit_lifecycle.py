@@ -920,8 +920,48 @@ def breaker_state() -> Dict[str, Any]:
     return _read_json(_breaker_path(), {"consecutive": 0, "tripped": False, "history": []})
 
 
+def _hw():
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import her_way
+    return her_way
+
+
+def breaker_rest_s() -> float:
+    """audit A5: the pause clears itself after this rest (the existing soak period, ASTRA_LIFECYCLE_SOAK_H)."""
+    return setting("ASTRA_LIFECYCLE_SOAK_H", 6) * 3600
+
+
 def breaker_tripped() -> bool:
+    if sw(SW_BREAKER) and _hw().on('ASTRA_BREAKER_PAUSE') and breaker_state().get("tripped"):
+        st = breaker_state()   # audit A5: a pause she is told about, which clears itself after the rest
+        if time.time() - float(st.get("tripped_at") or 0) >= breaker_rest_s():
+            reset_breaker("rest", "the pause cleared itself after {:g} h".format(breaker_rest_s() / 3600))
+            _hw().tell("Self-edit pause cleared after its {:g} h rest; self-edits are open again.".format(
+                breaker_rest_s() / 3600))
     return sw(SW_BREAKER) and bool(breaker_state().get("tripped"))
+
+
+_FIX = {"compile": "the new text has to compile (the syntax error above)",
+        "probe": "the new text has to load in the test process (the error above)",
+        "import": "the new text has to import cleanly (the names above)",
+        "tests": "the listed tests have to pass with the new text",
+        "known_answer": "the known answers above have to come out right with the new text"}
+
+
+def _fix_line(sm: Dict[str, Any]) -> str:
+    """audit A7: what is missing and how the same write goes through."""
+    if not _hw().on('ASTRA_GUARD_TELLS_FIX'):
+        return ""
+    return (" Missing: {}. The same write goes through once that holds; the file on disk is unchanged "
+            "and open to her.".format(_FIX.get(str(sm.get("stage")), "the {} stage has to pass".format(sm.get("stage")))))
+
+
+def breaker_pause_fact() -> str:
+    """audit A5: the pause as a fact: why, and when it clears."""
+    st = breaker_state()
+    return "self-edits are paused ({}); the pause clears by itself at {} after a {:g} h rest".format(
+        st.get("reason"), _hw().clock(float(st.get("tripped_at") or 0) + breaker_rest_s()), breaker_rest_s() / 3600)
 
 
 def breaker_note(kind: str, rec: Optional[Dict[str, Any]], detail: str = "") -> Dict[str, Any]:
@@ -949,6 +989,9 @@ def breaker_note(kind: str, rec: Optional[Dict[str, Any]], detail: str = "") -> 
     if tripped_now:
         msg = (f"Self-edit autonomy PAUSED itself: {st['reason']}. Nothing more is edited until Jasper "
                f"resets it (python self_edit_lifecycle.py --reset-breaker \"why\").")
+        if _hw().on('ASTRA_BREAKER_PAUSE'):   # audit A5: told to her, clears itself
+            msg = "Self-edit " + breaker_pause_fact() + "."
+            _hw().tell(msg)
         _log("ERROR", msg)
         notify_jasper(msg)
         if rec is not None:
@@ -970,6 +1013,10 @@ def trip_breaker(reason: str) -> None:
         st.update(tripped=True, tripped_at=time.time(), reason=reason[:400])
         _atomic_json(_breaker_path(), st)
     _log("ERROR", f"self-edit breaker tripped: {reason}")
+    if _hw().on('ASTRA_BREAKER_PAUSE'):   # audit A5: told to her, clears itself
+        _hw().tell("Self-edit " + breaker_pause_fact() + ".")
+        notify_jasper("Self-edit " + breaker_pause_fact() + ".")
+        return
     notify_jasper(f"Self-edit autonomy PAUSED itself: {reason}. Reset: python self_edit_lifecycle.py --reset-breaker \"why\"")
 
 
@@ -1071,9 +1118,12 @@ def gate_patch(root: str, target: str, new_text: str, snap: Dict[str, Any],
     (ok, message). Not ok => the write is refused and the reason recorded."""
     rel = target.replace("\\", "/")
     if rel in PROTECTED:
-        return False, f"{rel} is part of the self-edit lifecycle itself; never self-editable"
+        return False, (f"{rel} is part of the self-edit lifecycle itself (checked-boot, kept as it is); "   # audit A7
+                       f"a change to it goes through Jasper" if _hw().on('ASTRA_GUARD_TELLS_FIX')
+                       else f"{rel} is part of the self-edit lifecycle itself; never self-editable")
     if breaker_tripped():
-        return False, f"self-edit autonomy is paused (breaker): {breaker_state().get('reason')}"
+        return False, (breaker_pause_fact() if _hw().on('ASTRA_BREAKER_PAUSE')   # audit A5
+                       else f"self-edit autonomy is paused (breaker): {breaker_state().get('reason')}")
     rid = record_id(snap)
     rec = load_record(rid) or open_record(snap)
     old_text = old_bytes.decode("utf-8", errors="replace")
@@ -1118,7 +1168,7 @@ def gate_patch(root: str, target: str, new_text: str, snap: Dict[str, Any],
             breaker_note("smoke_failed", rec, sm["detail"])
             flush_and_save(load_record(rid) or rec)
             _feed_self_model(rec, False, f"smoke gate failed at {sm['stage']}: {sm['detail']}", tag="smoke_failed")
-            return False, f"smoke gate failed ({sm['stage']}): {sm['detail']}. Not written."
+            return False, f"smoke gate failed ({sm['stage']}): {sm['detail']}. Not written." + _fix_line(sm)   # audit A7
         event(rec, "smoke_passed", sm["detail"], outcome="passed")
     rec["candidate_sha"] = sha_bytes(new_text.encode("utf-8"))
     with _lock():
@@ -1191,7 +1241,8 @@ def on_post_outcome(accepted: bool, status: str, snap: Dict[str, Any],
 def preflight_pre() -> Tuple[bool, str]:
     """--pre gate: refuse a new session while paused, or while an accepted edit is not yet loaded + watched."""
     if breaker_tripped():
-        return False, f"SELF_EDIT_PAUSED: {breaker_state().get('reason')} (only Jasper resets it)"
+        return False, ("SELF_EDIT_PAUSED: " + breaker_pause_fact() if _hw().on('ASTRA_BREAKER_PAUSE')   # audit A5
+                       else f"SELF_EDIT_PAUSED: {breaker_state().get('reason')} (only Jasper resets it)")
     if sw(SW_RESTART):
         busy = [r for r in all_records() if r.get("stage") in ("accepted", "restarting")]
         if busy:
@@ -1738,16 +1789,19 @@ def checked_write(root: str, rel: str, new_text: str, *, via: str) -> Optional[s
     checked. None = written and checked; else the refusal (nothing written)."""
     rel = rel.replace("\\", "/")
     if rel in PROTECTED:
-        return f"BLOCKED: {rel} is part of the self-edit lifecycle itself; never self-editable"
+        return (f"BLOCKED: {rel} is part of the self-edit lifecycle itself (checked-boot, kept as it is); "   # audit A7
+                f"a change to it goes through Jasper" if _hw().on('ASTRA_GUARD_TELLS_FIX')
+                else f"BLOCKED: {rel} is part of the self-edit lifecycle itself; never self-editable")
     if breaker_tripped():
-        return f"BLOCKED: self-edit autonomy is paused (breaker): {breaker_state().get('reason')}"
+        return ("BLOCKED: " + breaker_pause_fact() if _hw().on('ASTRA_BREAKER_PAUSE')   # audit A5
+                else f"BLOCKED: self-edit autonomy is paused (breaker): {breaker_state().get('reason')}")
     path = os.path.join(root, *rel.split("/"))
     with open(path, "rb") as fh:
         current = fh.read()
     sm = smoke_gate(root, rel, new_text, old_text=current.decode("utf-8", errors="replace"))
     if not sm["ok"]:
         breaker_note("smoke_failed", None, f"{via} {rel}: {sm['detail']}")
-        return f"ERROR: smoke gate failed ({sm['stage']}) for {rel}: {sm['detail']}. Not written."
+        return f"ERROR: smoke gate failed ({sm['stage']}) for {rel}: {sm['detail']}. Not written." + _fix_line(sm)   # audit A7
     data = new_text.encode("utf-8")
     try:
         before_write(root, rel, current, sha_bytes(data))

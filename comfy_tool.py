@@ -159,10 +159,12 @@ class ComfyTool:
             if kind == "fallback":
                 log.info(f"[COMFY_SWAP] not swapping ({why}); VRAM policy applies")
                 swap = False
+        _mem_fact = ""
         if hook and not swap:
             busy = _wch.vram_gate(self.bridge)
             if busy:
                 return busy
+            _mem_fact = _wch.mem_fact() if __import__('her_way').on('ASTRA_SWAP_MEM_TOLD') else ""   # audit F4: told
 
         # ── 2. Workflow selection ──────────────────────────────────────────────
         workflow_key = workflow_hint if workflow_hint != "auto" else self._route_workflow(intent)
@@ -238,7 +240,7 @@ class ComfyTool:
                     result_str += f" ({why})"
             if self.oracle and prediction is not None:
                 self._reconcile(prediction, success=False, detail=result_str)
-            return result_str
+            return result_str + ("\n  Memory check: " + _mem_fact if _mem_fact else "")
 
         # ── 7. Save images to workspace ────────────────────────────────────────
         saved_paths = self._save_images(image_bytes_list, workflow_key, actual_seed, intent)
@@ -282,6 +284,8 @@ class ComfyTool:
             lines.append(f"  Memory   : {memory_id}")
         if description:
             lines.append(f"\n  ASTRA sees: {description}")
+        if _mem_fact:
+            lines.append("  Memory check: " + _mem_fact)   # audit F4
         return "\n".join(lines)
 
     def list_workflows(self) -> str:

@@ -225,8 +225,22 @@ def note_hold(value: Tuple[str, str], now: Optional[float] = None) -> None:
         _HOLD_LOG["kind"] = ""
 
 
+def _mem_fact(kind: str) -> str:
+    """audit E2 (ASTRA_VOICE_MEM_FACT): the real numbers, free and needed, and her option."""
+    if kind == "memory":
+        free, need = free_ram_bytes(), min_free_bytes()
+        return (f"Voice can't start right now: {free / _GB:.2f} GB of RAM free, {need / _GB:.2f} GB needed. "
+                "Asking Jasper to free memory is open.")
+    import gpu_slot  # noqa: PLC0415
+    got = f"{float(gpu_slot.free_vram_gb()):.2f} GB of GPU memory free"
+    return (f"Voice can't start right now: {got}, {GPU_MIN_FREE_GB:g} GB needed while the text model is not loaded. "
+            "Asking Jasper to free GPU memory is open.")
+
+
 def hold_fact(value: Optional[Tuple[str, str]] = None) -> str:
     value = hold_reason() if value is None else value
+    if value[0] in ("memory", "gpu") and __import__('her_way').on('ASTRA_VOICE_MEM_FACT'):
+        return _mem_fact(value[0])
     if value[0] == "memory":
         return "Voice can't start right now: not enough free memory."
     if value[0] == "gpu":
@@ -262,7 +276,12 @@ def _wants_line() -> str:
         book = impulse._load()            # read only (load() may write a missing kind)
         ranked = sorted(((k, _num((book.get(k) or {}).get("urge")) or 0.0) for k in impulse.KINDS),
                         key=lambda kv: -kv[1])[:3]
-        if ranked:
+        if ranked and __import__('last_did').on():   # ASTRA_LAST_DID_READER (B1 P2): measures with when she last did each
+            _ld = __import__('last_did')
+            bits.append("urge measures " + ", ".join(
+                f"{k} {u:.2f}" + (f" (last: {_ld.words(k, book.get(k) or {})})" if _ld.words(k, book.get(k) or {}) else "")
+                for k, u in ranked) + f"; the measure acts at {impulse.threshold():.2f}")
+        elif ranked:
             bits.append("wants " + ", ".join(f"{k} {u:.2f}" for k, u in ranked)
                         + f" (acts at {impulse.threshold():.2f})")
     except Exception:  # noqa: BLE001

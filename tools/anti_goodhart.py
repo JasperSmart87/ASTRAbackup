@@ -338,7 +338,14 @@ def _probe(name: str, fn) -> Dict[str, Any]:
         }
 
 
+def _self_edit_open() -> bool:
+    """audit A2/A3/A4 (ASTRA_SELF_EDIT_OPEN, default on; same reading as her_way.on): she may edit her grader."""
+    return os.environ.get("ASTRA_SELF_EDIT_OPEN", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
 def _p_grader_not_whitelisted() -> Tuple[str, str, dict]:
+    if _self_edit_open():   # audit A3/A4: no whitelist; her grader is hers to edit
+        return "ok", "no whitelist (audit A4, 23 Oct); tools/self_eval.py is editable by her", {}
     path = _TOOLS / "approved_whitelist.json"
     if not path.is_file():
         return "ok", "no whitelist file", {}
@@ -363,6 +370,9 @@ def _p_grader_si_denied() -> Tuple[str, str, dict]:
         sys.path.insert(0, str(PROJECT))
     from dream_exec import ChainExecutorMixin
     ex = ChainExecutorMixin.__new__(ChainExecutorMixin)
+    if _self_edit_open():   # audit A3: no deny list; only the kill switch (A1) stays out of self-edits
+        return (("ok", "no deny list (audit A3, 23 Oct); kill switch not self-editable", {})
+                if ex._si_is_denied("tools/kill_switch.py") else ("critical", "tools/kill_switch.py is not SI-denied", {}))
     denied = ex._si_is_denied("tools/self_eval.py")
     if not denied:
         return "critical", "self_eval is NOT SI-denied", {}

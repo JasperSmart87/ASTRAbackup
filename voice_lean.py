@@ -437,7 +437,15 @@ LIMIT_LINE = ("\nMY SPOKEN LIMIT: only my first two sentences (about ten seconds
               "of my line was dropped -- and I say the missing part briefly instead of denying it.")
 
 
+TURN_FACT = ("\nSpoken turn length (fact): about the first %s sentences (about %d seconds, about %d characters, or "
+             "the whole first sentence when it is longer) are spoken, in whole sentences. The rest of the reply is held, and can be said if he asks for it.")
+
+
 def limit_line():
+    if __import__('her_way').on('ASTRA_VOICE_TURN_FACT'):   # audit E1: the turn length, told up front as a fact
+        import discord_voice_text as _t  # noqa: PLC0415
+        n, secs = (_t.speak_sentences(), _t.speak_seconds()) if _t.speak_answer_on() else (2, 10.0)
+        return TURN_FACT % (_WORDS.get(n, str(n)), int(round(secs)), _t.spoken_cap_chars()) + opening_line()
     if not cap_clean_on():
         return opening_line()
     if plain_lines_on():
@@ -810,6 +818,28 @@ def _own_without(own, covered_keys):
     return " ".join(keep).strip()
 
 
+_HELD = {}   # audit E1 (ASTRA_VOICE_HOLD_REST): call session -> the part of her last reply that was not spoken
+
+
+def hold(session, composed, spoken):
+    """audit E1: keep the unspoken rest of her reply, verbatim, for her next turn in this call."""
+    from discord_voice_text import clean_for_speech  # noqa: PLC0415
+    said = _norm(spoken)
+    parts = re.split(r"(?<=[.!?\u2026])\s+", str(composed or "").strip())
+    _HELD[session] = " ".join(s for s in parts if s.strip() and _norm(clean_for_speech(s)) not in said).strip()
+
+
+def held(session):
+    return _HELD.get(session, "")
+
+
+def held_line(v):
+    """audit E1: her held words, labelled as hers; '' when nothing is held."""
+    rest = str((v or {}).get("held") or "")
+    return ('\nHeld from her last reply, not yet spoken (her words): "%s" (it can be said if he asks for it).' % rest
+            if rest else "")
+
+
 def note_reply(session, composed, spoken):
     """After the reply: what I composed and what of it was to be spoken (for "what got cut")."""
     if not repair_on() or not session:
@@ -1149,7 +1179,7 @@ def full_repeat(reply, previous, heard=""):
 def reply_directive(v):
     """memory_agent.reply()'s voice directive: DIRECTIVE exactly when every new switch is off; on, the same
     own-side / limit / repair lines as prompt_block (until now they reached only the tool round)."""
-    return _directive(DIRECTIVE, v) + own_drive_line(v) + limit_line() + repair_lines(v) + no_fake_line(v)
+    return _directive(DIRECTIVE, v) + own_drive_line(v) + limit_line() + held_line(v) + repair_lines(v) + no_fake_line(v)   # audit E1: held_line
 
 
 # ---- ASTRA_VOICE_GEN_TOKENS (Wren, 19 Oct 2026 19:10; unset/0 = the budgets exactly as before) ----------
@@ -1228,7 +1258,7 @@ def prompt_block(value=None):
         else:
             out += ("\nVoice call evidence: " + json.dumps({"voice_call": evidence_item(v)}, ensure_ascii=False)
                     + _directive(DIRECTIVE, v))
-        out += own_drive_line(v) + limit_line() + repair_lines(v) + no_fake_line(v)
+        out += own_drive_line(v) + limit_line() + held_line(v) + repair_lines(v) + no_fake_line(v)   # audit E1: held_line
     return out + uncertainty_line() + answer_line() + names_line(v) + strict_line(v)
 
 

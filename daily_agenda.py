@@ -297,7 +297,9 @@ def _task_loop_lines(now, parked_rows):
         if __import__('solo_tool_fixes').on('ASTRA_FINISH_FIELDS'):   # finishing also names outcome (12:29 turn)
             text += ' Finishing also takes an outcome: your own account of the result, 1 to 2000 characters.'
     _q = __import__('her_choice').on('ASTRA_HER_CHOICE_SOLO_QUIET')
-    if on('ASTRA_ACTIVITY_PARK') and parked_rows and _q:
+    if on('ASTRA_ACTIVITY_PARK') and parked_rows and _q and __import__('her_way').on('ASTRA_HER_OWN_RECORDS'):
+        pass   # audit D2: parked titles are in her own records (labelled), not a count
+    elif on('ASTRA_ACTIVITY_PARK') and parked_rows and _q:
         # ASTRA_HER_CHOICE_SOLO_QUIET (22 Oct 2026): parked work is a count, not titles and old paint steps
         text += (f'\n{len(parked_rows)} parked activit{"y is" if len(parked_rows) == 1 else "ies are"} out of quiet time '
                  'until changed; the activities tool lists them.')
@@ -373,7 +375,8 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         discovery_context = _discovery_context(now)
         if discovery_context is None:
             return None
-    if __import__('solo_choice').on('ASTRA_FREE_CHOICE_CADENCE'):
+    _cadence = None   # audit: defined on every path (FREE_CHOICE_CADENCE=0 raised NameError at the _bare line)
+    if __import__('solo_choice').on('ASTRA_FREE_CHOICE_CADENCE') and not __import__('her_way').on('ASTRA_NO_FORCED_FREE'):
         # ASTRA_FREE_CHOICE_CADENCE (Wren, 20 Oct 2026): every Nth quiet turn, or an activity stuck in focus at one revision,
         # is a free choice with that activity as one option; nothing is removed, parked or decided
         _cadence = None
@@ -568,6 +571,7 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             prompt += __import__('inspiration').window('free')
         except Exception:  # noqa: BLE001
             _astra_silent_note('daily_agenda.inspiration_window', 560, tb=True)
+        prompt += __import__('her_way').own_records()   # audit D1 D2: her own words, labelled as hers
         focal, focus_line = None, ''
     # ASTRA_HER_CHOICE_SOLO_QUIET (same date; default 1): a continuation turn keeps her own chosen activities but not the
     # kind counts, the recent-activity titles, "what's new", quoted lessons or interest lists added after them.
@@ -709,8 +713,10 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         prompt += __import__('paint_autosave').next_fact()   # ASTRA_PAINT_AUTOSAVE: my unsaved canvas from last turn (fact)
     if not voice_opportunity and not _bare and __import__('open_threads').on():
         prompt += __import__('open_threads').facts_line()    # ASTRA_OPEN_THREADS: my failed runs not yet run clean (facts)
+    if _quiet and not _bare and not voice_opportunity:
+        prompt += __import__('her_way').own_records(activities_too=False)   # audit D2: her titles, lessons, parked work
     if _quiet and not _bare and _hc.on('ASTRA_HER_CHOICE_LOOK'):
-        prompt += '\n' + _hc.LOOK_HINT   # ASTRA_HER_CHOICE_LOOK: where her records are, if she wants them (names no subject)
+        prompt += '\n' + (_hc.LOOK_HINT_PLAIN if __import__('her_way').on('ASTRA_NO_CODE_FIRST_PERSON') else _hc.LOOK_HINT)   # ASTRA_HER_CHOICE_LOOK: where her records are, if she wants them (names no subject)
     if __import__('solo_trim').on():  # ASTRA_SOLO_PROMPT_TRIM (Wren, 20 Oct 2026): the same records without the repetition
         prompt = __import__('solo_trim').rewrite(prompt)
     previous = next((r for r in turn_journal.recent(20)

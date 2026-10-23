@@ -168,6 +168,39 @@ def _canvas_title(row):
     return ''
 
 
+def paint_turns_on():
+    """ASTRA_TIRED_PAINT_TURNS (B1 P4-lite, 23 Oct 2026; default 1; 0 = as before). Before: a free quiet turn was parsed
+    as kind 'free' with no family, so the turns she spent painting overnight (00:04 .. 08:08 on 22-23 Oct, 11 of 14 free
+    turns opened, stroked or saved a canvas) counted as 'something else' and made the paint tiredness fade (0.38 at
+    22:43 -> 0.05 at 23:40, then nothing was measured at all). Now a turn whose own receipts include a paint open,
+    stroke or save is a painting turn, with the kind of the canvas (the one opened, else the one the status named, else
+    the canvas still open from her previous painting turn); only turns that did something else count as other."""
+    return os.environ.get('ASTRA_TIRED_PAINT_TURNS', '1').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+_PAINTED = ('open', 'stroke', 'save')
+_STATUS = re.compile(r"Canvas '(.+?)' is open")
+
+
+def _paint_receipts(row):
+    """(painted?, canvas title or '') from one turn's own paint receipts."""
+    painted, title = False, ''
+    for r in (row.get('receipts') or []):
+        a = (r or {}).get('arguments') or {}
+        if not isinstance(a, dict) or a.get('action') != 'paint':
+            continue
+        if a.get('command') in _PAINTED:
+            painted = True
+        args = a.get('args')
+        if a.get('command') == 'open' and isinstance(args, list) and len(args) >= 3 and not title:
+            title = ' '.join(str(x) for x in args[2:] if not str(x).startswith('--')).strip(' "\'')[:120]
+        if not title:
+            m = _STATUS.search(str((r or {}).get('result') or (r or {}).get('output') or ''))
+            if m:
+                title = m.group(1)[:120]
+    return painted, title
+
+
 def parse_turn(row):
     """{at, kind, ref, rev, title, family} for one journal row of a quiet turn.
 
@@ -177,6 +210,10 @@ def parse_turn(row):
     kind = 'free' if str(row.get('origin') or '').startswith(FREE) else 'cont'
     out = {'at': float(row.get('at') or 0), 'kind': kind, 'ref': None, 'rev': None, 'title': '', 'family': None}
     if kind != 'cont':
+        if paint_turns_on():   # ASTRA_TIRED_PAINT_TURNS: a free turn spent painting is a painting turn
+            painted, canvas = _paint_receipts(row)
+            if painted:
+                out.update(kind='paint', title=canvas, family=_family({'title': canvas}) if canvas else None, solo=True)
         return out
     m = _FOCUS.search(req)
     touched = None if m else _touched(row)
@@ -218,6 +255,20 @@ def history(now=None, journal=None, hours=36, rows=None):
             import turn_journal as journal  # noqa: PLC0415
         rows = journal.recent_by_origin(CONT, 400) + journal.recent_by_origin(FREE, 120)
     turns = [parse_turn(r) for r in rows]
+    if paint_turns_on():   # ASTRA_TIRED_PAINT_TURNS: a cont turn spent painting with no activity named is painting too;
+        last_fam = None    # a painting turn with no canvas title keeps the kind of the canvas still open from before
+        for t in sorted(turns, key=lambda t: t['at']):
+            if t['kind'] == 'cont' and not t.get('ref') and t.get('family') is None:
+                p = next((r for r in rows if float(r.get('at') or 0) == t['at']), None)
+                painted, canvas = _paint_receipts(p or {})
+                if painted:
+                    t.update(kind='paint', title=canvas, family=_family({'title': canvas}) if canvas else None, solo=True)
+            if t['kind'] == 'paint' and t.get('solo'):
+                if t.get('family') is None:
+                    t['family'] = last_fam
+                last_fam = t['family'] or last_fam
+            elif t['kind'] == 'cont' and t.get('family'):
+                last_fam = t['family']
     if inspire_on():
         turns += paint_sittings(now, hours)
     turns = [t for t in turns if now - hours * 3600 <= t['at'] <= now]
@@ -229,7 +280,7 @@ def _weight(turns, now, same):
     for t in turns:                       # newest first
         if same(t):
             w += math.exp(-max(0.0, now - t['at']) / (TAU_H * 3600)) * (OTHER ** others)
-        else:
+        elif not (t['kind'] == 'paint' and t.get('family') is None and paint_turns_on()):   # an unknown canvas is not 'other'
             others += 1
     return w
 
@@ -361,12 +412,40 @@ def cadence_due(available, now=None, turns=None):
     return None
 
 
-def save_state(rows, now):
+def kind_state_on():
+    """ASTRA_TIRED_KIND_STATE (B1 P4-lite; default 1; 0 = as before). satiation.json only had rows for workspace
+    activities, and at 08:08 / 08:38 on 23 Oct none was eligible (10 parked, 16 paused, 17 with no next step), so it
+    was written empty although she had painted all night. Now it also keeps the tiredness per kind of what her quiet
+    turns did (painting included). It is a stored measure she can look at (look_urges); it is not put in any prompt."""
+    return os.environ.get('ASTRA_TIRED_KIND_STATE', '1').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def kinds_tired(turns, now):
+    """[{family, turns_36h, turns_today, kind_tired}] for each kind her quiet turns and sittings did."""
+    day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
+    fams = []
+    for t in turns:
+        if t['kind'] in ('cont', 'paint') and t.get('family') and t['family'] not in fams:
+            fams.append(t['family'])
+    out = []
+    for f in fams[:8]:
+        same = (lambda t, f=f: t['kind'] in ('cont', 'paint') and t.get('family') == f)
+        out.append({'family': f, 'turns_36h': sum(1 for t in turns if same(t)),
+                    'turns_today': sum(1 for t in turns if same(t) and t['at'] >= day0),
+                    'last': max(t['at'] for t in turns if same(t)),
+                    'kind_tired': round(1 - math.exp(-_weight(turns, now, same) / SCALE), 3)})
+    return out
+
+
+def save_state(rows, now, kinds=None):
     try:
         tmp = STATE + '.tmp'
+        rec = {'at': now, 'note': 'tiredness per activity and kind, from my quiet-turn record; '
+               'separate from enjoy in impulse.json, which is not changed', 'activities': rows}
+        if kinds is not None:
+            rec['kinds'] = kinds
         with open(tmp, 'w', encoding='utf-8') as fh:
-            json.dump({'at': now, 'note': 'tiredness per activity and kind, from my quiet-turn record; '
-                       'separate from enjoy in impulse.json, which is not changed', 'activities': rows}, fh, ensure_ascii=False, indent=1)
+            json.dump(rec, fh, ensure_ascii=False, indent=1)
         os.replace(tmp, STATE)
     except OSError:
         pass
@@ -384,14 +463,18 @@ def tire(space, now=None, turns=None, items=None):
         if c.get('kind') != 'activity' or c.get('ref') not in items:
             continue
         t = tiredness(items[c['ref']], turns, now)
-        c['priority'] = float(c.get('priority') or 0) - PENALTY * t['tired']
+        if not __import__('her_way').on('ASTRA_NO_SATIATION_REORDER'):   # audit B6: tiredness is a fact, not a reorder
+            c['priority'] = float(c.get('priority') or 0) - PENALTY * t['tired']
         rows.append(t)
     if inspire_on():
         acted = [r for r in rows if r['tired'] >= 0.05 or r['kind_tired'] >= 0.05]
         if acted:
             _log('tire: ' + '; '.join(f'"{str(r["title"])[:40]}" tired {r["tired"]:.2f} kind {r["kind_tired"]:.2f}'
                                       f' (-{PENALTY * r["tired"]:.2f} priority)' for r in acted[:6]))
-    save_state(rows, now)
+    kinds = kinds_tired(turns, now) if kind_state_on() else None
+    if kinds and inspire_on():
+        _log('tire kinds: ' + '; '.join(f'{k["family"][:40]} {k["kind_tired"]:.2f} ({k["turns_36h"]} turns)' for k in kinds[:4]))
+    save_state(rows, now, kinds)
     return rows
 
 

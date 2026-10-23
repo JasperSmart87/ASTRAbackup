@@ -109,9 +109,17 @@ LOOK_HINT = ("My records (mood reading, urge measures, diary, last conversation,
              "what changed on 22 Oct) are there if I want them: look_at_myself shows one.")
 
 
+LOOK_HINT_PLAIN = ("Her records (mood reading, urge measures, diary, last conversation, charter, activities, interests, "
+                   "and a note on what changed on 22 Oct): look_at_myself shows one.")
+
+
 def free_prompt(reason=None):
     """A free-choice quiet turn: nothing listed to pick from, nothing assigned."""
     why = (' ({})'.format(reason) if isinstance(reason, str) and reason.strip() else '')
+    if __import__('her_way').on('ASTRA_NO_CODE_FIRST_PERSON'):   # audit B1 gap: the free-time opener, third person
+        return ('Free time; nobody has assigned anything and nothing here is suggested{}. Making or doing something, '
+                'carrying on with something of hers, resting, or finish_task with no action are all open. '.format(why)
+                + LOOK_HINT_PLAIN + ' select_tools loads tools; a solo notebook keeps anything new.')
     return ('This is free time of my own{}; nobody has assigned anything and nothing here is suggested. '
             'I can make or do something of my own choosing, carry on with something of mine, or rest; '
             'calling finish_task with no action is also fine. '.format(why)
@@ -290,6 +298,11 @@ def look_urges(now=None):
                 rows.append({'kind': k, 'urge_measure': round(float(e.get('urge') or 0), 2),
                              'tried': int(e.get('samples') or 0),
                              'last': (_ago(time.time() - float(e['last_done'])) if e.get('last_done') else None)})
+                _ld = __import__('last_did')
+                if _ld.on():   # ASTRA_LAST_DID_READER (B1 P2): her own solo strokes, saves and finished pictures count
+                    r = _ld.last(k, e)
+                    rows[-1]['last'] = _ago(time.time() - r['at']) if r else None
+                    rows[-1]['last_how'] = r['how'] if r else None
         out = {'what': 'urges', 'measures': rows,
                'meaning': 'computed from boredom and past enjoyment; numbers, not wants'}
         try:
@@ -297,6 +310,17 @@ def look_urges(now=None):
             b = (boredom.block(now=now) or '').strip()
             if b:
                 out['boredom'] = b[:400]
+        except Exception:  # noqa: BLE001
+            pass
+        try:   # ASTRA_TIRED_KIND_STATE (B1 P4-lite): the stored tiredness per kind, when she looks
+            import solo_choice  # noqa: PLC0415
+            if solo_choice.kind_state_on() and os.path.exists(solo_choice.STATE):
+                with open(solo_choice.STATE, encoding='utf-8') as fh:
+                    kk = (json.load(fh) or {}).get('kinds') or []
+                if kk:
+                    out['tiredness_by_kind'] = [{'kind': k.get('family'), 'tiredness': k.get('kind_tired'),
+                                                 'turns_36h': k.get('turns_36h')} for k in kk[:6]]
+                    out['tiredness_meaning'] = '0 fresh .. 1 the most; from her quiet turns and sittings; fades with hours away and time on other things'
         except Exception:  # noqa: BLE001
             pass
         if not rows:
@@ -307,7 +331,7 @@ def look_urges(now=None):
 
 
 NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md',
-              'reappraisal_note_2.md', 'painting_note.md', 'painting_note_2.md')   # Wren's notes to her, oldest first (painting_note.md: 22 Oct 2026; painting_note_2.md: 23 Oct)
+              'reappraisal_note_2.md', 'painting_note.md', 'painting_note_2.md', 'painting_note_3.md', 'audit_note.md')   # Wren's notes to her, oldest first (painting_note.md: 22 Oct 2026; painting_note_2.md, painting_note_3.md: 23 Oct; audit_note.md: audit A4 note, 23 Oct)
 
 
 def _notes_cap():

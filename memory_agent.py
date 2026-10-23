@@ -1606,15 +1606,22 @@ def _receipt_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), default=str)
 
 
+def _cut_mark(n, what):
+    """audit F3 (ASTRA_CUT_MARKED): where a tool result was cut, and where the rest is."""
+    if __import__('her_way').on('ASTRA_CUT_MARKED'):
+        return f'[cut here, {n} more {what}; the rest is in the turn journal (read_exchange)]'
+    return f'[trimmed, {n} more {what}]'
+
+
 def _shrink_value(value, cap, items):
     if isinstance(value, str):
-        return value if len(value) <= cap else value[:cap] + f' [trimmed, {len(value) - cap} more chars]'
+        return value if len(value) <= cap else value[:cap] + ' ' + _cut_mark(len(value) - cap, 'chars')   # audit F3
     if isinstance(value, dict):
         return {key: _shrink_value(item, cap, items) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         kept = [_shrink_value(item, cap, items) for item in list(value)[:items]]
         if len(value) > items:
-            kept.append(f'[trimmed, {len(value) - items} more items]')
+            kept.append(_cut_mark(len(value) - items, 'items'))   # audit F3
         return kept
     return value
 
@@ -1630,7 +1637,7 @@ def _cap_receipt(receipt, limit=REPLY_RECEIPT_CHARS):
             return view
     keep = max(40, limit - 160)
     return {'tool': _tool_name(receipt), 'success': bool(receipt.get('success')),
-            'excerpt': text[:keep] + f' [trimmed, {len(text) - keep} more chars]',
+            'excerpt': text[:keep] + ' ' + _cut_mark(len(text) - keep, 'chars'),   # audit F3
             'note': 'Full result kept in the turn journal.'}
 
 

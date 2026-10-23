@@ -1521,7 +1521,8 @@ def note_cmd(payload: str, *, project: Optional[Dict[str, Any]] = None, affect: 
         if m.get("outcome") == state and _similar(text, (m.get("refs") or {}).get("text", "")):
             return f"NOTED already: n:{m['id'][:8]} ({state.replace('_', ' ')}) -- {_clip(m['refs'].get('text'), 120)}"
     day_ago = time.time() - 86400
-    if sum(1 for m in allm if m.get("kind") == "note" and (m.get("at") or 0) > day_ago) >= _int_env("ASTRA_NOTE_DAILY_CAP", 24):
+    if sum(1 for m in allm if m.get("kind") == "note" and (m.get("at") or 0) > day_ago) >= _int_env("ASTRA_NOTE_DAILY_CAP", 24) \
+            and not __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B9
         return "NOTE held back: my notebook already took its daily cap of entries; clear or reuse one."
     what = f"NOTE {state.replace('_', ' ')}: {text}" + (f" -- because {why}" if why else "")
     mid = write("note", what, outcome=state, refs={"text": text, "why": why},
@@ -1605,18 +1606,19 @@ def ask_cmd(payload: str, *, project: Optional[Dict[str, Any]] = None, affect: A
     question, blocked = _clip(question, 300), _clip(blocked, 200)
     if len(question) < 12:
         return "ERROR: ASK needs one clear question, e.g. ASK_JASPER: could you install gudhi in my venv? | Betti numbers need it"
-    for m in pend:
+    _open_q = __import__('her_way').on('ASTRA_NO_COUNT_CAPS')   # audit B7: a visible queue; nothing is blocked
+    for m in ([] if _open_q else pend):
         if _similar(question, (m.get("refs") or {}).get("question", ""), 0.5):
             return (f"ASK already waiting: q:{m['id'][:8]} asked {_when(m.get('at'))} -- "
                     f"{_clip(m['refs'].get('question'), 140)}. Jasper has it; not asking twice.")
-    if len(pend) >= _int_env("ASTRA_ASK_MAX_PENDING", 3):
+    if len(pend) >= _int_env("ASTRA_ASK_MAX_PENDING", 3) and not _open_q:
         return (f"ASK held back: {len(pend)} of my questions are still waiting for Jasper "
                 f"({', '.join('q:' + m['id'][:8] for m in pend)}). Resolve one first (ASK_JASPER: --resolved q:<id> | ...).")
     now = time.time()
     mine = [m for m in allm if m.get("kind") == "ask" and m.get("outcome") == "pending"]
-    if mine and now - float(mine[-1].get("at") or 0) < _int_env("ASTRA_ASK_MIN_HOURS", 2) * 3600:
+    if mine and now - float(mine[-1].get("at") or 0) < _int_env("ASTRA_ASK_MIN_HOURS", 2) * 3600 and not _open_q:
         return f"ASK held back: I asked Jasper something at {_when(mine[-1].get('at'))}; one question per {_int_env('ASTRA_ASK_MIN_HOURS', 2)} h."
-    if sum(1 for m in mine if now - float(m.get("at") or 0) < 86400) >= _int_env("ASTRA_ASK_DAILY_CAP", 3):
+    if sum(1 for m in mine if now - float(m.get("at") or 0) < 86400) >= _int_env("ASTRA_ASK_DAILY_CAP", 3) and not _open_q:
         return "ASK held back: daily cap of questions for Jasper reached."
     if not notes_path:
         return "ERROR: ASK has no channel to Jasper (whisper notes path not wired)."
@@ -1648,7 +1650,10 @@ def ask_cmd(payload: str, *, project: Optional[Dict[str, Any]] = None, affect: A
     if on(SW_ASK_WREN):
         ask_wren(mid, question, blocked, project=project, at=now)
     return (f"SUCCESS: asked Jasper q:{mid[:8]} -- it is in his notes panel; pending until I resolve it "
-            f"(ASK_JASPER: --resolved q:{mid[:8]} | ...)." + also)
+            f"(ASK_JASPER: --resolved q:{mid[:8]} | ...)." + also
+            + (("\nQuestions waiting for Jasper ({}): ".format(len(pend) + 1) + " ; ".join(   # audit B7: the queue, shown
+                "q:{} {}".format(m['id'][:8], __import__('her_way').hers('questions to Jasper', m.get('at'), (m.get('refs') or {}).get('question')))
+                for m in pend)) if _open_q and pend else ""))
 
 
 # ---------------------------------------------------------------- ASK delivery (Discord DM, Wren)

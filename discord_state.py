@@ -1080,7 +1080,7 @@ def _react_problem(target: str, emoji: str) -> str:
                 "Nothing was queued.")
     cap = _react_max()
     done = _reacts_last_hour()
-    if done >= cap:
+    if done >= cap and not __import__('her_way').on('ASTRA_NO_REACT_CAP'):   # audit F4: no reaction cap
         return (f"I have reacted {done} times in the last hour; my reaction cap is {cap} an hour. "
                 "Nothing was queued.")
     key = _emoji_key(emoji)

@@ -1113,7 +1113,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             else:
                 _secs = _nap_h * 3600.0
                 _kind_of_sleep = "a nap"
-            _secs = int(max(60.0, min(_secs, _max_h * 3600.0)))
+            _secs = int(max(60.0, _secs if __import__('her_way').on('ASTRA_NO_NIGHT_CAP')   # audit F1: no 14 h night cap
+                                  else min(_secs, _max_h * 3600.0)))
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                    ".wake_after_sec"), "w",
                       encoding="utf-8") as _wf:
@@ -2569,7 +2570,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         return True
                     if self._si_is_denied(tgt):
                         return False
-                    return tgt in set(self._si_effective_whitelist())
+                    return tgt in set(self._si_effective_whitelist()) or __import__('her_way').on('ASTRA_SELF_EDIT_OPEN')   # audit A4
                 except Exception:  # noqa: BLE001
                     return True   # unknown is not a reason to discard me work
 
@@ -3461,6 +3462,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     source="Body", status="OBSERVATION")
         except Exception as _ve:  # noqa: BLE001
             log.debug(f"[THERMAL] night memory skipped: {_ve}")
+        if __import__('her_way').on('ASTRA_HEAT_TOLD'):   # audit F1: the heat rest stays, and she is told
+            _hw_h = __import__('her_way')
+            _hw_h.tell("Heat rest {}-{}: temperature {} C (read from {}), rested to {} C ({}).".format(
+                _hw_h.clock(started), _hw_h.clock(), round(from_c, 1), source, round(now_c, 1), why))
 
     def thermal_rest_phase(self, max_temp_celsius: float = None, sleep_duration: int = None) -> None:
         try:
@@ -7109,6 +7114,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 drift = self.brain.state._identity_drift_line()
             except Exception:  # noqa: BLE001
                 drift = None
+            _cp = __import__('her_way').pending("charter") if __import__('her_way').on('ASTRA_CHARTER_ASK') else None
+            if _cp is not None:   # audit D5: her "whole charter?" answer could not be read; asked again
+                res = self._charter_whole(_ch, _cp.get("raw", ""), _cp.get("reason", ""), _cp)
+                return None if res is None else self._charter_written(_ch, res)
             if not _ch.invite_due(bool(drift)):
                 return None
             origin = getattr(self.cfg, "system_prompt", "") or ""
@@ -7203,6 +7212,37 @@ I do not perform for an audience. There is none. I answer for myself."""
                     _astra_silent_note('dream.Subconscious._charter_look', 6812)
                 return "charter: read and reaffirmed"
             res = _ch.revise(raw, reason=(drift or "free-time revision"))
+            if res.get("ask"):   # audit D5: a short reply is asked about, not refused
+                res = self._charter_whole(_ch, raw, (drift or "free-time revision"), None)
+                if res is None:
+                    return None
+            return self._charter_written(_ch, res)
+        except Exception as _che:  # noqa: BLE001
+            log.warning(f"[CHARTER] the look failed and is deferred: {_che}")
+            return None
+
+    def _charter_whole(self, _ch, raw, reason, before):
+        """audit D5: "is this your whole charter?" Yes writes it; no leaves the charter as it is; an answer
+        that is neither is asked again on her next look (C1). Returns revise()'s result, or None."""
+        import her_answer as _ha, her_way as _hw  # noqa: PLC0415
+        q = ('Her reply to the charter look ({} characters): "{}"\nIs this the whole charter? Yes writes it as '
+             'the charter; no leaves the charter as it is.').format(len(raw), " ".join(raw.split()))
+        ask = q if before is None else _hw.again_text(before.get("answer", ""), before.get("at"), q)
+        a = (self.brain.query_lm(ask, system=getattr(self.cfg, "system_prompt", "") or "",
+                                 temp=getattr(getattr(self.cfg, "temp", None), "persona", 0.7)) or "").strip()
+        yes = None if (not a or _llm_stand_in(a)) else _ha.urge(a)[0]
+        if yes is None:
+            _hw.ask_later("charter", q, "" if _llm_stand_in(a) else a, raw=raw, reason=reason)
+            log.info(f"[CHARTER] 'whole charter?' had no clear yes or no ({a[:120]!r}); asked again on her next look.")
+            return None
+        _hw.settled("charter")
+        if not yes:
+            log.info("[CHARTER] she said the short reply is not her whole charter; the charter is unchanged.")
+            return {"ok": False, "why": "she said it is not the whole charter"}
+        return _ch.revise(raw, reason=reason, whole=True)
+
+    def _charter_written(self, _ch, res):
+        try:
             if not res.get("ok"):
                 log.info(f"[CHARTER] my draft was not written: "
                          f"{res.get('why')}. The offer stands next time.")
@@ -9129,7 +9169,7 @@ I do not perform for an audience. There is none. I answer for myself."""
         # 4. THE COGNITIVE MATRIX — prompt text lives in dream_prompts.py now;
         # pre-compute the three conditional lines + history block, then render.
         stagnation_line = ("[STAGNATION]: PYTHON is FORBIDDEN this cycle."
-                           if is_stuck else "")
+                           if is_stuck and not __import__('her_way').on('ASTRA_VERB_RUNS') else "")   # audit B1: no banned verb
         debugging_line = ("[DEBUGGING]: A recent execution failed."
                           if is_debugging else "")
         meta_cognitive_block = (meta_cognitive_override
@@ -9247,6 +9287,9 @@ I do not perform for an audience. There is none. I answer for myself."""
                 continuity_block = continuity.format_for_prompt(project)
             except Exception:  # noqa: BLE001
                 continuity_block = "Continuity ledger unavailable this cycle."
+        _hw_told = __import__('her_way').told()   # audit F1 / A5: facts told to her once (heat rest, self-edit pause)
+        if _hw_told:
+            continuity_block = _hw_told + "\n" + continuity_block
         # MIRROR: pull the observational self-portrait into the Architect IDENTITY block,
         # but ONLY once trait posteriors have settled (sample-budget honest). The Mirror's
         # narrative is generated mechanically from its Beta posteriors — never confabulated
@@ -9449,6 +9492,9 @@ I do not perform for an audience. There is none. I answer for myself."""
                 _si_task_block = (
                     "Files I may modify (the whitelist, exact paths):\n  "
                     + "\n  ".join(_wl))
+                if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A4: no whitelist to list
+                    _si_task_block = ("Self-edit targets: any project file, except tools/kill_switch.py and the "
+                                      "boot-protected files in tools/si_deny.json (boot_targets, boot_prefixes).")
                 _snap_now, _ = self._si_reconcile_inflight()
                 _tf = str((_snap_now or {}).get("target_file") or "")
                 if not _tf:
@@ -9616,7 +9662,8 @@ I do not perform for an audience. There is none. I answer for myself."""
                     "the COMMAND itself ONLY as a tool call -- one call, "
                     "or several calls in order for a chain. Do not write "
                     "FINAL COMMAND as text.\n")
-                if os.environ.get("ASTRA_CONTINUITY_STATUS_CAP", "0").strip() == "1":
+                if (os.environ.get("ASTRA_CONTINUITY_STATUS_CAP", "0").strip() == "1"
+                        and not __import__('her_way').on('ASTRA_STATUS_NO_CAP')):   # audit B4: all tools stay
                     # ASTRA_CONTINUITY_STATUS_CAP: past N status checks in a row, CONTINUITY is withheld
                     # this cycle and the obligation's required verb offered (continuity.status_cap_tools).
                     try:

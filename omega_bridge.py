@@ -376,14 +376,15 @@ class OmegaBridge:
 
     # When a verb is intercepted, substitute with one of these (in order). The
     # first whose verb makes sense for the situation wins; we just pick the head.
+    # ASTRA_VERB_RUNS (audit B1, 23 Oct 2026; default 1): this table is used only when the switch is 0.
     _AUTO_SUBSTITUTE = {
-        "READ":      "LINT",   # LINT gives structure without raw content
-        "SEARCH":    "DOCS",   # DOCS is usually what I actually wanted
-        "LINT":      "RUN",    # if I's looped on LINT, I need to actually execute
-        "DOCS":      "WRITE",  # I's looked up enough, time to apply
-        "VIEW":      "RUN",    # rerun the script instead of staring at output
-        "WORKSPACE": "RUN",    # I already knows the files exist
-        "TIME":      "RUN",    # the clock is never the issue
+        "READ":      "LINT",
+        "SEARCH":    "DOCS",
+        "LINT":      "RUN",
+        "DOCS":      "WRITE",
+        "VIEW":      "RUN",
+        "WORKSPACE": "RUN",
+        "TIME":      "RUN",
     }
 
     def _enforce_then_execute(self, original_exec, command, *args, **kwargs) -> str:
@@ -409,9 +410,10 @@ class OmegaBridge:
         confabulates about a READ I didn't actually run.
         """
         command = self._normalise_command(command)
+        import her_way as _hw  # audit package 23 Oct 2026
 
         try:
-            continuity_result = self._enforce_continuity_obligation(
+            continuity_result = None if _hw.on('ASTRA_OBLIGATION_REMINDER') else self._enforce_continuity_obligation(  # B2: never a lock
                 original_exec,
                 command,
                 *args,
@@ -421,6 +423,8 @@ class OmegaBridge:
                 return continuity_result
         except Exception as e:  # noqa: BLE001
             log.debug(f"continuity enforcement skipped: {type(e).__name__}: {e}")
+        if _hw.on('ASTRA_VERB_RUNS'):
+            return original_exec(command, *args, **kwargs)   # B1: her verb runs as written; no swap, no [REJECTED], no ban
 
         # TIER 2 (hard): if a soft DEBUG nudge was already issued for a file and
         # I IGNORED it (emitting another WRITE/FORGE on that same repeat-failing
@@ -870,6 +874,8 @@ class OmegaBridge:
         history backward; ESCALATED overrides apply for 3 cycles, single-verb
         bans apply only until the architect acts on a non-banned verb.
         """
+        if __import__('her_way').on('ASTRA_VERB_RUNS'):
+            return set()   # audit B1: no verb is banned
         try:
             project = self.sub.brain.state.load_project()
         except Exception:  # noqa: BLE001
@@ -973,7 +979,8 @@ class OmegaBridge:
                 # times in a row, write a CRITICAL OVERRIDE that explicitly forbids it.
                 # The architect prompt in dream.py reads these history entries directly
                 # and obeys them more reliably than the soft META DIRECTIVE.
-                self._inject_variety_override(state)
+                if not __import__('her_way').on('ASTRA_VERB_RUNS'):   # audit B1: no ban written into her history
+                    self._inject_variety_override(state)
                 # TIER 1: steer my to DEBUG a repeatedly-RUN-failing file instead of
                 # rewriting it from scratch.
                 self._inject_debug_nudge(state)

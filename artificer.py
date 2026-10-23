@@ -82,7 +82,8 @@ def _boot_protect_refusal(file_path: str) -> Optional[str]:
         _spec = _ilu_bp.spec_from_file_location("astra_guard_pins_art", _gp_path)
         _gp = _ilu_bp.module_from_spec(_spec)
         _spec.loader.exec_module(_gp)
-        why = _gp.boot_refusal(os.path.abspath(file_path), _sel_bp.ROOT)
+        why = (__import__('her_way').boot_refusal_unpinned(_gp, os.path.abspath(file_path), _sel_bp.ROOT)   # audit A2: no pin check
+               if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN') else _gp.boot_refusal(os.path.abspath(file_path), _sel_bp.ROOT))
     except Exception as _bpe:  # noqa: BLE001
         why = f"boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); refusing (fail closed)"
     if why:

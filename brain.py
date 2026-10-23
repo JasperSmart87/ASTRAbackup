@@ -2812,8 +2812,10 @@ class Brain:
                  lambda id="", emoji="": _wrr.react_hers(id, emoji),
                  {"id": "the message id (m followed by 10 letters/digits), or leave empty for their latest message",
                   "emoji": "one emoji"},
-                 "react with one emoji to a message in my browser chat (at most "
-                 + os.environ.get("ASTRA_WEB_REACT_MAX_PER_HOUR", "12") + " an hour, never the same one twice)",
+                 ("react with one emoji to a message in my browser chat (never the same one twice)"
+                  if __import__('her_way').on('ASTRA_NO_REACT_CAP') else   # audit F4: no cap to describe
+                  "react with one emoji to a message in my browser chat (at most "
+                  + os.environ.get("ASTRA_WEB_REACT_MAX_PER_HOUR", "12") + " an hour, never the same one twice)"),
                  doing=True,
                  example='CALL: {"fn": "web_react", "args": {"id": "<message_id>", "emoji": "<one emoji>"}}',
                  schema={"id": {"max_chars": 24}, "emoji": {"required": True, "max_chars": 64}})

@@ -80,7 +80,7 @@ def cap_reply(text: str, max_sentences: int = 2, max_seconds: float = 10.0) -> s
     inside the budget, or at a word, and closed with a full stop.
     """
     sents = split_sentences(text)
-    if sents and drop_name_opener_on():
+    if sents and drop_name_opener_on() and not __import__('her_way').on('ASTRA_VOICE_KEEP_OPENER'):   # audit E1: "Jasper," stays
         # ASTRA_VOICE_DROP_NAME_OPENER: "Jasper, I do, when ..." -> "I do, when ..." (00:31 call: 13 of 15 lines)
         first = drop_name_opener(sents[0])
         sents = ([first] if first else []) + sents[1:]
@@ -93,7 +93,7 @@ def cap_reply(text: str, max_sentences: int = 2, max_seconds: float = 10.0) -> s
     while len(sents) > 1 and estimate_seconds(" ".join(sents)) > max_seconds:
         sents.pop()
     out = " ".join(sents)
-    if estimate_seconds(out) <= max_seconds:
+    if estimate_seconds(out) <= max_seconds or __import__('her_way').on('ASTRA_VOICE_WHOLE_SENTENCES'):   # audit E1: never mid-sentence
         return out
     # One sentence, still too long: cut inside it.
     words = out.split()
@@ -269,6 +269,11 @@ def cap_chars(text: str, limit: int = 0) -> str:
         return text
     head = text[:limit + 1]
     ends = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", head)]
+    if __import__('her_way').on('ASTRA_VOICE_WHOLE_SENTENCES'):   # audit E1: whole sentences only; never mid-sentence or mid-word
+        if ends:
+            return head[:ends[-1]].strip()
+        first = re.search(r"[.!?](?=\s|$)", text)
+        return text[:first.end()].strip() if first else text
     if speak_answer_on():
         # ASTRA_VOICE_SPEAK_ANSWER: a cut never ends on a lead-in question ("...not me. But honestly?")
         while len(ends) > 1 and _fragment_question(head[ends[-2]:ends[-1]]):

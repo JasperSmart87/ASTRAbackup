@@ -59,7 +59,8 @@ def test_pool_is_real_people_not_agents_checks_or_her_asks(tmp):
     assert any("2026-10-10" in t for t in texts)
 
 
-def test_window_shape_and_no_repeat_24h(tmp):
+def test_window_shape_and_no_repeat_24h(tmp, monkeypatch):
+    monkeypatch.setenv('ASTRA_INSPIRE_POOL2', '0')   # B1 (23 Oct): pool 2 fades on repetition instead; test_b1.py covers it
     w = insp.window("paint", now=NOW, rng=random.Random(1), base=str(tmp))
     lines = [l for l in w.strip().splitlines()]
     assert lines[-1] == insp.NOTHING

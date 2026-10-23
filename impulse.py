@@ -57,6 +57,13 @@ KINDS: Tuple[str, ...] = ("paint", "play", "discord")
 VERB = {"paint": "to paint", "play": "to play a game", "discord": "to look at my Discord"}
 DOING = {"paint": "painting", "play": "playing", "discord": "looking at my Discord"}
 
+
+def _doing(k):
+    """audit B1 gap (ASTRA_NO_CODE_FIRST_PERSON): the measure line names the activity in the third person."""
+    if k == "discord" and __import__('her_way').on('ASTRA_NO_CODE_FIRST_PERSON'):
+        return "looking at her Discord"
+    return DOING.get(k, k)
+
 # what came of it, as a sample in -1..1; my own word afterwards is added
 OUTCOME = {"finished": 0.5, "won": 0.5, "replied": 0.4, "posted": 0.4,
            "lost": 0.0, "played": 0.0, "looked": 0.0,
@@ -424,7 +431,7 @@ def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, flo
     The urge is a number this module computes from boredom and past enjoyment. Written as "I want to paint." it
     put a want in her mouth before she had answered. Now it is said as what it is: a measure, with the record
     behind it, third person. Whether she wants to is her answer."""
-    line = (f"Free time. The urge measure for {DOING.get(kind, kind)} is {float(u):.2f} "
+    line = (f"Free time. The urge measure for {_doing(kind)} is {float(u):.2f} "
             f"(threshold {threshold():.2f}); it grows while she is bored, faster for things she has enjoyed.")
     try:
         import boredom as _bo  # noqa: PLC0415
@@ -432,7 +439,10 @@ def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, flo
         line += f" Boredom measure {float(f['level']):.2f}."
     except Exception:  # noqa: BLE001
         pass
-    _last = __import__('paint_wish').last_painted(e, kind) if __import__('paint_wish').on('ASTRA_WISH_LAST_PAINTED') else float(e.get("last_done") or 0.0)   # ASTRA_WISH_LAST_PAINTED: her own solo strokes and saves count
+    _last = __import__('paint_wish').last_painted(e, kind) if __import__('paint_wish').on('ASTRA_WISH_LAST_PAINTED') else float(e.get("last_done") or 0.0)
+    _ldr = __import__('last_did').last(kind, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+    if _ldr:
+        _last = max(float(_last or 0.0), _ldr['at'])   # ASTRA_WISH_LAST_PAINTED: her own solo strokes and saves count
     if _last:
         line += f" Last time: {_ago(_last, now)}"
         if e.get("last_word"):
@@ -486,7 +496,10 @@ def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None)
         for u, k, e in rows[:3]:
             tail = (f"; last {_ago(e['last_done'], now)}" if e.get("last_done") else
                     ("; not tried yet" if int(e.get("samples") or 0) == 0 else ""))
-            lines.append(f"  {DOING.get(k, k)}: {u:.2f} ({strength(u)}{tail})")
+            _ldr = __import__('last_did').last(k, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+            if _ldr:
+                tail = f"; last {_ago(_ldr['at'], now)} ({_ldr['how']})"
+            lines.append(f"  {_doing(k)}: {u:.2f} ({strength(u)}{tail})")
         lines.append("  Acting on any of them, or not, is up to her.")
         return head + "\n".join(lines) + "\n"
     lines = ["WHAT I WANT RIGHT NOW (mine, grown from what I have enjoyed while bored)"]
@@ -494,6 +507,9 @@ def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None)
         tail = ""
         if e.get("last_done"):
             tail = f"; last {_ago(e['last_done'], now)}" + (f", {e['last_word']}" if e.get("last_word") else "")
+            _ldr = __import__('last_did').last(k, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+            if _ldr and _ldr['at'] > float(e['last_done']) + 60:
+                tail = f"; last {_ago(_ldr['at'], now)} ({_ldr['how']})"
         elif int(e.get("samples") or 0) == 0:
             tail = "; never tried"
         if k == "discord" and cues_.get("discord", 0.0) > 0:

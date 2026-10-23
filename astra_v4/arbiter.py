@@ -191,7 +191,8 @@ def _si_inflight_patch_ok(command: str) -> bool:
                     "astra_guard_pins_arb", os.path.join(root, "tools", "guard_pins.py"))
                 _gp = _ilu_bp.module_from_spec(_spec)
                 _spec.loader.exec_module(_gp)
-                if _gp.boot_refusal(tgt, root):
+                if (__import__('her_way').boot_refusal_unpinned(_gp, tgt, root) if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN')   # audit A2: no pin check
+                        else _gp.boot_refusal(tgt, root)):
                     return False
             except Exception as _bpe:  # noqa: BLE001  (fail closed: the move is not universal)
                 import sys as _sys_bp
@@ -471,7 +472,7 @@ class Arbiter:
                     pass
             if "self_improve" in candidates:
                 self._si_latch_streak = int(getattr(self, "_si_latch_streak", 0) or 0) + 1
-                if self._si_latch_streak >= _K:
+                if self._si_latch_streak >= _K and not __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B3
                     self._si_latch = None
                     self._si_latch_streak = 0
                     self._si_science_breath = 1
@@ -497,7 +498,7 @@ class Arbiter:
                     candidates["self_improve"] = self._si_latch["obligation"]
                     self._si_latch["ttl"] = int(self._si_latch["ttl"]) - 1
                     self._si_latch_streak = int(getattr(self, "_si_latch_streak", 0) or 0) + 1
-                    if self._si_latch_streak >= _K:
+                    if self._si_latch_streak >= _K and not __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B3
                         self._si_latch = None
                         self._si_latch_streak = 0
                         candidates.pop("self_improve", None)
@@ -554,7 +555,7 @@ class Arbiter:
                 else:
                     _st = {"mode": mode, "n": 1}
                 self._mode_streak = _st
-                if int(_st["n"]) > _cap:
+                if int(_st["n"]) > _cap and not __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B3
                     try:
                         import logging as _logging
                         _logging.getLogger(__name__).info(

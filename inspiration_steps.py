@@ -136,8 +136,8 @@ def facts_block(available, now=None, rows=None):
 
 def park_unmoved(available, now=None, rows=None):
     """Park (never edit) activities acted on park_after() times at one revision. Returns the ids parked now."""
-    if not on() or os.environ.get('ASTRA_ACTIVITY_PARK', '0').strip() != '1':
-        return []
+    if not on() or os.environ.get('ASTRA_ACTIVITY_PARK', '0').strip() != '1' or __import__('her_way').on('ASTRA_NO_STEP_PARK'):
+        return []   # audit B6: no parking after 5 steps
     now = time.time() if now is None else now
     activities = __import__('activities')
     book = activities.park_book()

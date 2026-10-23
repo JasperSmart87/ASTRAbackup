@@ -207,7 +207,7 @@ def _shed(t: str):
     return "\n".join(lines).strip(), kept
 
 
-def revise(text: str, reason: str = "") -> Dict[str, Any]:
+def revise(text: str, reason: str = "", whole: bool = False) -> Dict[str, Any]:
     """Append a new revision, in my words. Never truncates silently past a
     sentence: gross overruns are refused, mild ones trimmed at a boundary, and a
     reply under min_chars() is refused with the record untouched."""
@@ -216,7 +216,7 @@ def revise(text: str, reason: str = "") -> Dict[str, Any]:
     # Measured on the cleaned text with runs of whitespace collapsed: a one-liner padded
     # with blank lines or spaces is still a one-liner, and a reply the cleaner sheds
     # (KEEP and a reason) has nothing left.
-    if len(" ".join(t.split())) < floor:
+    if len(" ".join(t.split())) < floor and not (whole and t.strip()):   # audit D5: whole=True is her yes to "is this your whole charter?"
         # Her words are kept in the log, not in the charter: a reply this short is
         # either a KEEP said in other words or not yet a self, and code does not
         # decide which. The record is untouched and the offer stands next time.
@@ -224,6 +224,8 @@ def revise(text: str, reason: str = "") -> Dict[str, Any]:
         log.info(f"[CHARTER] a reply of {len(raw)} characters ({len(t)} after cleaning) "
                  f"was not taken as a charter (the floor is {floor}); the charter is "
                  f"unchanged. Her words: {raw[:300]!r}")
+        if __import__('her_way').on('ASTRA_CHARTER_ASK') and t.strip():   # audit D5: asked, not refused
+            return {"ok": False, "ask": True, "why": f"{len(t)} characters, under {floor}: asked whether it is the whole charter"}
         return {"ok": False, "why": f"too short to be a self (min {floor} chars)"}
     lim = max_chars()
     if len(t) > int(lim * 1.15):

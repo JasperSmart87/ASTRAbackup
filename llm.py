@@ -553,6 +553,10 @@ class LLMClient:
             messages = _psight.attach_to_query(messages, _pest, max_tokens or 0, ptype=_ptype)
         except Exception as _pse:  # noqa: BLE001
             log.debug(f"[PAINT_SIGHT] canvas image skipped: {_pse}")
+        try:   # ASTRA_PROMPT_LOG (B1 P0): the exact prompt, redacted, size-capped
+            __import__('prompt_log').record('query', messages, ptype=_ptype, model=_mdl, temp=temp, max_tokens=max_tokens)
+        except Exception:  # noqa: BLE001
+            pass
         _local_only = local_only()
         try:
             import local_architect as _la
@@ -1004,6 +1008,11 @@ class LLMClient:
             if raise_errors:
                 raise
             return '', []
+        try:   # ASTRA_PROMPT_LOG (B1 P0): the exact prompt and tool names, redacted, size-capped
+            __import__('prompt_log').record('query_tools', messages, ptype=locals().get('_ptype'), tools=tools or [],
+                                            temp=temp, max_tokens=want)
+        except Exception:  # noqa: BLE001
+            pass
         import persona_context_capture as _persona_capture
         _persona_capture.note_attempt()
         if local_only():

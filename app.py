@@ -4883,6 +4883,15 @@ def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
     if not cognitive_lock.acquire(timeout=wait_s):
         return None, True
     try:
+        with __import__('prompt_log').asking(speaker):   # ASTRA_PROMPT_LOG (B1 P0): tag the prompts of this ask
+            return _ask_her_locked(question, speaker)
+    finally:
+        cognitive_lock.release()
+
+
+def _ask_her_locked(question, speaker):
+    """_ask_her's body, under the cognitive lock (split out for ASTRA_PROMPT_LOG; unchanged)."""
+    if True:
         if __import__('paint_wish').private_speaker(speaker):   # ASTRA_EASEL_PRIVATE_ASK: the easel too ("my wanting" always)
             # An internal choice is not a human conversation or a person to remember.
             import discord_state
@@ -4902,8 +4911,6 @@ def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
             return answer, False
         answer, _ = brain.think(question, speaker=speaker)
         return answer, False
-    finally:
-        cognitive_lock.release()
 
 
 def _brush(*args, timeout=180):
@@ -5506,11 +5513,15 @@ def _discord_free_time_step(*, explicit: bool = False) -> str:
         return "nothing new"
     _discord_register(rows)
     gap_s = float(_discord_cfg("visit_min_interval_min", 30.0)) * 60.0
-    if time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:
+    _hw = __import__('her_way')
+    _dp = _hw.pending("discord") if _hw.on('ASTRA_CHOICE_ASK_UNTIL_CLEAR') else None   # audit C1: asked again
+    if not _dp and time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:          # on her next turn
         return "asked recently"
     _discord_last_ask_ts[0] = time.time()
     q = (_ds.block() + " Do you want to look at your Discord now? "
          "Answer with just yes or no.")
+    if _dp:
+        q = _hw.again_text(_dp.get("answer"), _dp.get("at"), q)
     push_event("message", {"sender": "user", "text": "[my Discord] " + q})
     a, busy = _ask_her(q, speaker="my Discord")
     if busy:
@@ -5519,6 +5530,10 @@ def _discord_free_time_step(*, explicit: bool = False) -> str:
         return "no answer of hers"
     wants = _read_yes_no(a or "")
     log.info(f"[DISCORD] asked; she said {a!r} -> {wants}")
+    if wants is None and _hw.on('ASTRA_CHOICE_ASK_UNTIL_CLEAR'):
+        _hw.ask_later("discord", "", a)
+        return "could not read her answer: " + repr(str(a or "")[:80]) + "; asked again on her next turn"
+    _hw.settled("discord")
     if wants is None:
         # Not a no. Live 18:27 she answered in verse and this line said no.
         return "could not read her answer: " + repr(str(a or "")[:80])
@@ -5666,6 +5681,19 @@ def _impulse_step() -> str:
     # Boredom first, then the urges it grows: once a minute, from here.
     level = _bo.tick(engaged=_impulse_engaged())
     urges = _im.tick(level, cues)
+    import her_way as _hw  # noqa: PLC0415  # audit C1: an ask whose answer could not be read is put again on her next turn
+    _pend = next(((pt, _hw.pending(pt)) for pt in ("urge", "play_which", "easel") if _hw.pending(pt)), None) \
+        if _hw.on('ASTRA_CHOICE_ASK_UNTIL_CLEAR') else None
+    if _pend:
+        if _pend[0] == "easel":   # audit B1 gap: her queued painting opens once she is free
+            return _impulse_free() or _impulse_again(*_pend)
+        _why = _impulse_free()
+        if _why:
+            return _why
+        if time.time() - float(_impulse_last_ask_ts[0] or 0.0) < __import__('paint_wish').gap_s(float(_impulse_cfg("ask_min_interval_min", 45.0))):
+            return "asked recently"   # audit C1: her next turn is the next ask slot (the existing ask interval), not every minute
+        _impulse_last_ask_ts[0] = time.time()
+        return _impulse_again(*_pend)
     kind, u = urges[0] if urges else ("", 0.0)
     if not kind or u < _im.threshold():
         return "nothing strong enough"
@@ -5699,12 +5727,16 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
     else:
         push_event("message", {"sender": "astra", "text": a})
         wants = _read_yes_no(a or "")
+        if wants is None and __import__('her_answer').on('ASTRA_CHOICE_READER_URGE'):   # B1 P1: the full answer, then one plain re-ask
+            wants, out = _urge_reread(kind, a, out)
         if wants is None:
-            out["what"] = "could not read her answer: " + repr(str(a or "")[:80])
+            out["what"] = out.get("what") or ("could not read her answer: " + repr(str(a or "")[:80]))
         elif wants is False:
             _im.answered(kind, False)
             out["what"] = "no"
             __import__('paint_wish').reset_backoff()
+        elif __import__('her_way').on('ASTRA_WISH_NO_BACKOFF'):
+            out["what"] = _impulse_yes(kind, str(a or ""), out["answer"])   # audit C3 + B1 gap
         else:
             _im.answered(kind, True)
             out["what"] = _impulse_act(kind, str(a or ""))
@@ -5717,6 +5749,117 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
     log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}; she said: {out['answer'][:120]!r}")
     push_event("impulse", dict(out))
     return out["what"]
+
+
+def _urge_reread(kind, a, out):
+    """ASTRA_CHOICE_READER_URGE (B1 P1): read the whole answer; if still nothing, one plain re-ask saying what was read.
+    No answer after that: nothing changes, and that is stated -- never a default."""
+    import her_answer as _ha  # noqa: PLC0415
+    wants, r = _ha.urge(a or "")
+    if wants is not None:
+        _ha.note(r, "read from the whole answer")
+        return wants, out
+    q2 = _ha.reask_text(r, ("yes", "no"))
+    _hw = __import__('her_way')
+    _until = _hw.on('ASTRA_CHOICE_ASK_UNTIL_CLEAR')   # audit C1: her answer shown word for word; asked until a clear yes or no
+    _q2_shown = _hw.again_text(a, time.time(), q2) if _until else q2
+    _ha.note(r, "re-asked once")
+    push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + _q2_shown})
+    a2, busy2 = _ask_her(_q2_shown, speaker="my wanting")
+    if busy2 or not _reply_is_hers(a2 or ""):
+        out["what"] = "could not read her answer; asked again once; no answer of hers"
+        if _until:
+            _hw.ask_later("urge", q2, a, kind=kind)
+            out["what"] = "could not read her answer; it is asked again on her next turn"
+        _ha.note(r, out["what"], 1)
+        return None, out
+    push_event("message", {"sender": "astra", "text": a2})
+    w2 = _read_yes_no(a2 or "")
+    r2 = None
+    if w2 is None:
+        w2, r2 = _ha.urge(a2 or "")
+    out["answer_reask"] = " ".join(str(a2 or "").split())[:200]
+    if w2 is None:
+        out["what"] = "could not read her answer after one re-ask: " + repr(str(a2 or "")[:80]) + "; nothing changes"
+        if _until:
+            _hw.ask_later("urge", q2, a2, kind=kind)
+            out["what"] = "could not read her answer: " + repr(str(a2 or "")[:80]) + "; it is asked again on her next turn"
+    _ha.note(r2 or {"point": "urge", "choice": "yes" if w2 else "no", "how": "leading word", "excerpt": out["answer_reask"][:160]},
+             out.get("what") or ("yes" if w2 else "no"), 1)
+    return w2, out
+
+
+def _impulse_yes(kind, answer, said):
+    """Audit C3 + B1 gap (23 Oct 2026, ASTRA_WISH_NO_BACKOFF): her yes opens the thing. Enjoyment is counted only when
+    something opened; a yes that opened nothing is a fault (her_way_faults.jsonl), with no backoff and no settling.
+    'pending:' (asked again on her next turn) and 'no:' (her clear no to the follow-up) are neither."""
+    import impulse as _im  # noqa: PLC0415
+    what = _impulse_act(kind, answer)
+    if what.startswith(("pending:", "no:")):
+        return what
+    if __import__('paint_wish').is_unmet(what):
+        __import__('her_way').fault("yes_opened_nothing", kind=kind, what=what, answer=said)
+    else:
+        _im.answered(kind, True)
+    return what
+
+
+def _impulse_again(point, p):
+    """Audit C1 (ASTRA_CHOICE_ASK_UNTIL_CLEAR): the ask whose answer could not be read, put again on her next turn,
+    with her previous answer word for word, until a clear yes or no. No answer of hers: the ask stands."""
+    import her_way as _hw  # noqa: PLC0415
+    import her_answer as _ha  # noqa: PLC0415
+    import impulse as _im  # noqa: PLC0415
+    if point == "easel":
+        _hw.settled("easel")
+        res = _open_and_paint(str(p.get("title") or ""))
+        what = ("painting " + repr(str(res.get("subject") or "")[:60])) if res.get("painting") else \
+            ("easel: " + " ".join(str(res.get("tool") or res).split())[:80])
+        log.info(f"[WANT] easel asked again on her next turn: {what}")
+        return what
+    q = _hw.again_text(p.get("answer"), p.get("at"), p.get("question"))
+    push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + q})
+    a, busy = _ask_her(q, speaker="my wanting")
+    if busy or not _reply_is_hers(a or ""):
+        log.info(f"[WANT] {point} asked again; no answer of hers; the ask stands")
+        return "asked again; no answer of hers; the ask stands"
+    push_event("message", {"sender": "astra", "text": a})
+    said = " ".join(str(a or "").split())[:200]
+    kind = str(p.get("kind") or "play")
+    if point == "play_which":
+        low = str(a or "").lower()
+        pick = next((g for g in _game_names() if g in low), "")
+        if pick:
+            _hw.settled(point)
+            res = _open_and_play(pick)
+            what = ("playing " + pick) if res.get("playing") else ("yes, but the table: " + str(res)[:80])
+            if res.get("playing"):
+                _im.answered("play", True)
+            else:
+                _hw.fault("yes_opened_nothing", kind="play", what=what, answer=said)
+        elif _ha.urge(a or "")[0] is False:
+            _hw.settled(point)
+            what = "no: no game"
+        else:
+            _hw.ask_later(point, p.get("question"), a, kind="play")
+            what = "pending: which game; asked again on her next turn"
+    else:
+        wants = _read_yes_no(a or "")
+        if wants is None:
+            wants = _ha.urge(a or "")[0]
+        if wants is None:
+            _hw.ask_later("urge", p.get("question"), a, kind=kind)
+            what = "pending: could not read her answer; asked again on her next turn"
+        elif wants is False:
+            _hw.settled("urge")
+            _im.answered(kind, False)
+            what = "no"
+        else:
+            _hw.settled("urge")
+            what = _impulse_yes(kind, str(a or ""), said)
+    log.info(f"[WANT] {kind} asked again ({point}): {what}; she said: {said[:120]!r}")
+    push_event("impulse", {"at": time.time(), "kind": kind, "answer": said, "what": what, "again": point})
+    return what
 
 
 def _title_from_her_words(said) -> str:
@@ -5750,6 +5893,8 @@ def _impulse_act(kind: str, answer: str) -> str:
             push_event("message", {"sender": "astra", "text": a2})
             res = _open_and_paint(__import__('paint_intent').title_for(a2, _title_from_her_words)   # ASTRA_PAINT_INTENT_FIRST
                                   if __import__('paint_intent').on() else _title_from_her_words(a2))
+            if res.get("queued"):   # audit C1 / B1 gap: her wish is queued, said truthfully
+                return "pending: " + " ".join(str(res.get("tool") or "").split())[:160]
             if res.get("painting"):
                 return "painting " + repr(str(res.get("subject") or "")[:60])
             return "yes, but the easel: " + " ".join(str(res.get("tool") or res).split())[:80]
@@ -5761,11 +5906,20 @@ def _impulse_act(kind: str, answer: str) -> str:
                 q2 = "Which one: " + ", ".join(names) + "? Just the name."
                 push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + q2})
                 a2, busy2 = _ask_her(q2, speaker="my wanting")
+                _until = __import__('her_way').on('ASTRA_CHOICE_ASK_UNTIL_CLEAR')   # audit C1 / B1 gap: the new reader
                 if busy2 or not _reply_is_hers(a2 or ""):
+                    if _until:
+                        __import__('her_way').ask_later("play_which", q2, "", kind="play")
+                        return "pending: which game; asked again on her next turn"
                     return "yes, then no answer for which"
                 push_event("message", {"sender": "astra", "text": a2})
                 low = str(a2 or "").lower()
                 pick = next((g for g in names if g in low), "")
+                if not pick and _until:
+                    if __import__('her_answer').urge(a2 or "")[0] is False:
+                        return "no: no game"
+                    __import__('her_way').ask_later("play_which", q2, a2, kind="play")
+                    return "pending: which game; asked again on her next turn"
                 if not pick:
                     return "yes, but named no game: " + repr(str(a2 or "")[:60])
             res = _open_and_play(pick)
@@ -6620,6 +6774,10 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
         __import__('paint_journal').sitting_ended('interrupted')  # ASTRA_PAINT_JOURNAL
         _sitting_who[0] = ""
         _sitting.release()
+        _queued = __import__('her_way').pending("easel_after_sitting")
+        if _queued and __import__('her_way').on('ASTRA_BUSY_EASEL_QUEUE'):   # audit B1 gap: her queued wish opens now
+            __import__('her_way').settled("easel_after_sitting")
+            threading.Thread(target=_open_and_paint, args=(str(_queued.get("title") or ""),), daemon=True).start()
 
 
 def _paint_sitting(title, max_rounds=12, max_strokes=60):
@@ -6637,8 +6795,10 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
     _ended = "the round bound"     # why the loop ended, set where it happens (the label 'finished' is given for every ending)
     import paint_fixes as _pf      # ASTRA_PAINT_BUDGET_FACT / _LIMIT_CHOICE / _TITLE_PARSE (22 Oct 2026)
     unlaid = []                    # strokes she wrote that the stroke bound kept off the canvas
+    if __import__('her_way').on('ASTRA_PAINT_NO_HARD_STOP'):   # audit C2: no round or stroke bound; the sitting runs
+        max_rounds = max_strokes = None                         # until she finishes, abandons, closes it or autonomy pauses
     try:
-        for _round in range(1, max_rounds + 1):
+        for _round in (__import__('itertools').count(1) if max_rounds is None else range(1, max_rounds + 1)):
             if _shutting_down or not _bounded_autonomy_allowed():
                 log.info("[BRUSH] autonomous work paused; canvas retained for later.")
                 return
@@ -6672,7 +6832,8 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 "picture is finished I say FINISHED instead and put down no "
                 "more."
             ).format(title, seen, _back) + __import__('paint_intent').sitting_line(title)   # ASTRA_PAINT_INTENT_FIRST
-            ask += _pf.budget_line(_round, max_rounds, laid, max_strokes) + _pf.untitled_line(title)   # ASTRA_PAINT_BUDGET_FACT / ASTRA_PAINT_TITLE_PARSE
+            ask += ((("\n\nThis sitting (fact): round {}, {} strokes laid.".format(_round, laid)) if _round % 5 == 1 else "")
+                    if max_rounds is None else _pf.budget_line(_round, max_rounds, laid, max_strokes)) + _pf.untitled_line(title)   # audit C2: counts as plain facts, round 1 and every 5th   # ASTRA_PAINT_BUDGET_FACT / ASTRA_PAINT_TITLE_PARSE
             # Her chat identity suppresses tool syntax by design -- "Talk like
             # someone in the room. No stage directions" -- and brain.py strips
             # calls out of chat replies elsewhere. Measured: through that
@@ -6756,7 +6917,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                         _abandoned = True
                         break
                     continue
-                if laid >= max_strokes:
+                if max_strokes is not None and laid >= max_strokes:
                     log.info("[BRUSH] stroke bound reached ({}).".format(max_strokes))
                     unlaid = [" ".join(_c2) for _k2, _c2 in cmds[_ci:] if _k2 == "stroke"]
                     if unlaid:
@@ -6789,7 +6950,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                 except Exception as _bja:  # noqa: BLE001
                     log.debug(f"[BRUSH] abandon not journaled: {_bja}")
                 return
-            if laid >= max_strokes:
+            if max_strokes is not None and laid >= max_strokes:
                 _ended = "she said FINISHED" if _says_finished(_pf.without_draft_saves(reply)) else "the stroke bound"
                 break
             if _says_finished(_pf.without_draft_saves(reply)):
@@ -6945,11 +7106,23 @@ def _open_and_paint(title):
         _on = str((_bs.canvas() or {}).get("title") or "")
         log.info("[BRUSH] she named {!r} while a sitting is in progress on "
                  "{!r}; one canvas at a time.".format(title, _on))
+        if __import__('her_way').on('ASTRA_BUSY_EASEL_QUEUE') and title != _on:   # audit B1 gap: queued, said truthfully
+            __import__('her_way').ask_later("easel_after_sitting", "", "", title=title)
+            return {"subject": _on, "requested": title, "adopted": False, "open": bool(_on), "painting": False,
+                    "queued": True, "tool": "A sitting on {!r} is in progress; her wish {!r} is queued and opens "
+                                            "when that sitting ends.".format(_on, title)}
         return {"subject": _on, "requested": title, "adopted": False,
                 "open": bool(_on), "painting": True, "already": True,
                 "tool": "I am already painting {!r}. One canvas at a time: "
                         "I finish it or abandon it first.".format(_on)}
     _cc_said = __import__('canvas_choice').offer_for_wish(title, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)   # ASTRA_PAINT_CANVAS_CHOICE
+    if _cc_said == 'new' and __import__('canvas_choice').chosen_title():   # ASTRA_CHOICE_READER: the title she gave with new
+        title = __import__('canvas_choice').chosen_title()
+    if _cc_said == 'queued':   # audit C1: she was mid-turn; the easel question is put again on her next turn
+        return {"subject": str((_bs.canvas() or {}).get("title") or ""), "requested": title, "adopted": False,
+                "open": True, "painting": False, "queued": True,
+                "tool": "She was mid-turn, so the easel question is put again on her next turn, with her title "
+                        "{!r}.".format(title)}
     if _cc_said == 'leave':   # ASTRA_PAINT_NO_CHOICE_LEAVE: no choice read; the easel is left alone this time
         _on = str((_bs.canvas() or {}).get("title") or "")
         return {"subject": _on, "requested": title, "adopted": False, "open": True,
@@ -7010,6 +7183,7 @@ def api_brush_paint():
         _cc_api = (__import__('canvas_choice').offer_for_wish(subject, lambda _q: _ask_her(_q, speaker="my easel"), _reply_is_hers)
                    if (_already and _already.get("open") and (_already.get("strokes") or []) and not _sitting_in_progress()) else None)
         if _cc_api == 'new':
+            subject = __import__('canvas_choice').chosen_title() or subject   # ASTRA_CHOICE_READER: her title with new
             _already = None   # ASTRA_PAINT_CANVAS_CHOICE: set aside as a draft by her choice; the new canvas opens below
         if _cc_api == 'leave':   # ASTRA_PAINT_NO_CHOICE_LEAVE: no choice read; the easel is left alone this time
             _t0 = str(_already.get("title") or "")

@@ -81,7 +81,8 @@ def test_replay_2001_offers_the_choice_and_new_opens_the_sunset(easel, monkeypat
 
 
 @pytest.mark.parametrize('answer,busy', [('keep', False), ('', False), ('<anything>', True), ('<no option word>', False)])
-def test_keep_or_no_choice_keeps_todays_behaviour(answer, busy):
+def test_keep_or_no_choice_keeps_todays_behaviour(answer, busy, monkeypatch):
+    monkeypatch.setenv('ASTRA_CHOICE_READER', '0')   # B1 (23 Oct): an unread answer is re-asked once, then her title opens; test_b1.py covers it
     _canvas(V5, 58, 1_000_100.0)
     ask, _ = _asker(answer, busy)
     assert cc.offer_for_wish(SUNSET, ask, lambda a: True) in ('keep', None)

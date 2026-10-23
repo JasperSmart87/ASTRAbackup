@@ -344,7 +344,7 @@ def react_hers(mid: str = "", emoji: str = "", by: str = "Astra") -> str:
             return "That is my own message. Nothing was added."
         cap = _int_env("ASTRA_WEB_REACT_MAX_PER_HOUR", HERS_MAX_DEFAULT)
         done = _last_hour(by)
-        if done >= cap:
+        if done >= cap and not __import__('her_way').on('ASTRA_NO_REACT_CAP'):   # audit F4: no reaction cap
             return f"I have reacted {done} times in the last hour in my browser chat; my cap is {cap} an hour. Nothing was added."
         if any(e.get("mid") == mid and e.get("by") == by and e.get("ev") == "add" and _key(e.get("emoji")) == _key(emoji)
                for e in _S["events"]):

@@ -106,7 +106,7 @@ def third_person_window(text):
 
 # ------------------------------------------------------------------ (c) back off
 def gap_s(default_min=45.0):
-    if not on('ASTRA_WISH_BACKOFF'):
+    if not on('ASTRA_WISH_BACKOFF') or on('ASTRA_WISH_NO_BACKOFF'):   # audit C3: no backoff
         return float(default_min) * 60.0
     steps = (float(default_min),) + GAPS_MIN[1:]
     return steps[min(_unmet['n'], len(steps) - 1)] * 60.0

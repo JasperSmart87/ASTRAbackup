@@ -323,6 +323,8 @@ def _qid(text: str) -> str:
 def _rest_held(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """ASTRA_INSPIRE_QUESTIONS (stage C, 22 Oct 2026; default 1, 0 = as before): an open question older than 72 h, or
     one whose verdict is unfalsifiable, is set aside as 'rested' with a restore note. Nothing is deleted."""
+    if __import__('her_way').on('ASTRA_NO_QUESTION_AUTOREST'):
+        return questions   # audit D3/B6: no 72 h auto-rest
     try:
         import questions_rest  # noqa: PLC0415
         if questions_rest.rest_old(questions, STATE_PATH):
@@ -746,7 +748,7 @@ def max_per_hour() -> int:
 
 def curio_hour_held(now: Optional[float] = None) -> str:
     """'' when I may ask; otherwise why not (questions born in the last hour at or over the cap)."""
-    if not loop_guard_on():
+    if not loop_guard_on() or __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B9: no hourly cap
         return ""
     now = time.time() if now is None else now
     born = [float(q.get("born") or 0) for q in load()]

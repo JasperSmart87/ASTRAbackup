@@ -48,6 +48,8 @@ def offers_enabled():
 
 
 def plain_enabled():
+    if __import__('her_way').on('ASTRA_KEEP_HER_DASHES'):   # audit D4: her dashes stay as she wrote them
+        return False
     return enabled() and os.environ.get('ASTRA_REPLY_PLAIN', '1') != '0'
 
 

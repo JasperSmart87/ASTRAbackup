@@ -2482,7 +2482,7 @@ class ChainExecutorMixin:
                     except Exception:
                         _wl_advisory = False
                     if (_target not in self._si_effective_whitelist()
-                            and not _wl_advisory):
+                            and not _wl_advisory and not __import__('her_way').on('ASTRA_SELF_EDIT_OPEN')):   # audit A4
                         _reason = (f"target {_target!r} is not in the current "
                                    f"self-modification whitelist")
                     elif not os.path.exists(os.path.join(self._root, *_target.split("/"))):
@@ -3670,7 +3670,7 @@ class ChainExecutorMixin:
                     t["status"] = "done"
                     changed = True
                     continue
-                if _tf and _tf not in set(self._si_effective_whitelist()):
+                if _tf and _tf not in set(self._si_effective_whitelist()) and not __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A4
                     # ASTRA_ALLOWLIST_ADVISORY: whitelist miss is not unexecutable —
                     # she may override with a logged reason. Keep the task open.
                     try:
@@ -3824,6 +3824,8 @@ class ChainExecutorMixin:
         return p
 
     def _si_is_denied(self, path: str) -> bool:
+        if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A2/A3: no pins, no deny list; the kill switch (A1) stays
+            return bool(__import__('her_way').kill_switch_refusal(path))
         if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0":
             # Pinned list; fails closed (denies everything) if a pin is broken.
             try:
@@ -3939,7 +3941,7 @@ class ChainExecutorMixin:
         if not decision.get("ok"):
             return False, decision.get("why") or "judgment refused", False
         wl = set(self._si_effective_whitelist())
-        overruled = rel not in wl
+        overruled = rel not in wl and not __import__('her_way').on('ASTRA_SELF_EDIT_OPEN')   # audit A4: no whitelist
         if overruled and not _sj.allowlist_advisory():
             return False, (
                 f"{rel!r} is not in my self-modification whitelist "
@@ -3970,6 +3972,8 @@ class ChainExecutorMixin:
             _gp_bp = _sj_bp.guard_pins_module()
             if _gp_bp is None:
                 return "tools/guard_pins.py missing; boot-protected files refused (fail closed)"
+            if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A2: boot files (A6) refused as before, no pin check in front
+                return __import__('her_way').boot_refusal_unpinned(_gp_bp, path, _Path(self._root))
             return _gp_bp.boot_refusal(path, _Path(self._root))
         except Exception as _bpe:  # noqa: BLE001
             log.warning(f"[GUARD] boot-protection check unavailable, refusing: {type(_bpe).__name__}: {_bpe}")
@@ -4762,7 +4766,14 @@ class ChainExecutorMixin:
                 except Exception:  # noqa: BLE001
                     claims = []
                 ledger = ContinuityLedger(workspace)
-                block = ledger.format_for_prompt(project or None, claims=claims)
+                import her_way as _hw_c  # audit B2: CONTINUITY is her own look; "set down" puts the reminder away
+                if _hw_c.on('ASTRA_OBLIGATION_REMINDER') and payload.lower().startswith('set down'):
+                    return _hw_c.set_down(ledger.active_obligation())
+                _hw_c.LOOKING['on'] = True
+                try:
+                    block = ledger.format_for_prompt(project or None, claims=claims)
+                finally:
+                    _hw_c.LOOKING['on'] = False
                 data = ledger.load()
                 events = list(data.get("events") or [])
                 recent = events[-3:]
@@ -6076,7 +6087,8 @@ class ChainExecutorMixin:
                 # (E-P3-17) -- shared with the snapshot-time target gate so
                 # the two layers can never disagree about scope.
                 _SI_WHITELIST = self._si_effective_whitelist()
-                _si_patch_ok = _norm_pt in _SI_WHITELIST
+                _si_patch_ok = _norm_pt in _SI_WHITELIST or (
+                    __import__('her_way').on('ASTRA_SELF_EDIT_OPEN') and not self._si_is_denied(_norm_pt))   # audit A4: no whitelist
                 if (not _si_patch_ok) and _si_inflight is not None:
                     try:
                         import self_judgment as _sj_pt
@@ -7228,7 +7240,7 @@ class ChainExecutorMixin:
                             f"own the grader. Choose a whitelisted non-denied target."
                         )
                     _si_wl = self._si_effective_whitelist()
-                    if _si_target not in _si_wl:
+                    if _si_target not in _si_wl and not __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A4
                         return (
                             f"BLOCKED: {_si_target!r} is not in my self-modification "
                             f"whitelist -- no snapshot taken. Files I may "
@@ -7539,7 +7551,8 @@ class ChainExecutorMixin:
                 except ValueError:
                     _sl_gap = 600.0
                 _sl_last = _sl.last_sleep_ts(self._root)
-                if _sl_last is not None and (_sl_time.time() - _sl_last) < _sl_gap:
+                if (_sl_last is not None and (_sl_time.time() - _sl_last) < _sl_gap
+                        and not __import__('her_way').on('ASTRA_NO_SLEEP_SPACING')):   # audit F1: no 600 s sleep spacing
                     _sl_wait = int(_sl_gap - (_sl_time.time() - _sl_last))
                     return (
                         f"BLOCKED: I last chose sleep "

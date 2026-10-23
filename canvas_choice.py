@@ -132,16 +132,30 @@ def facts(st, wish='', carried=False):
     out = {'open_canvas': str(st.get('title') or 'untitled'), 'strokes': _strokes(st)}
     if carried:
         out['carried_over'] = 'opened before the current app start (it was left open over a restart or shutdown)'
-    if wish:
+    if wish and __import__('her_way').on('ASTRA_HER_OWN_RECORDS'):   # audit D1: her wish, verbatim, labelled as hers
+        out['her wish'] = _wish_label(wish)
+    elif wish:
         out['what I said I want'] = " ".join(str(wish).split())[:240]
     return out
+
+
+def _wish_label(wish):
+    try:
+        with open(WISH, encoding='utf-8') as fh:
+            w = json.load(fh)
+        at = w.get('at') if ' '.join(str(w.get('wish') or '').split()) == ' '.join(str(wish).split()) else None
+    except (OSError, ValueError):
+        at = None
+    return __import__('her_way').hers('wish', at, wish)
 
 
 def _line(st, wish, carried):
     s = "A canvas is open: {!r}, {} stroke{}".format(str(st.get('title') or 'untitled'), _strokes(st),
                                                     '' if _strokes(st) == 1 else 's')
     s += ", carried over from before this app start." if carried else "."
-    if wish:
+    if wish and __import__('her_way').on('ASTRA_HER_OWN_RECORDS'):   # audit D1
+        s += " Her wish, " + _wish_label(wish) + "."
+    elif wish:
         s += " What I said I want: {!r}.".format(" ".join(str(wish).split())[:240])
     return s
 
@@ -262,6 +276,14 @@ def offer_for_wish(title, ask, is_hers=None):
         q = question(st, title)
         _log('[CANVAS_CHOICE] offered: {!r} open with {} strokes; she named {!r}'.format(st.get('title'), _strokes(st), title))
         answer, busy = ask(q)
+        global _chosen
+        _chosen = ''
+        if _reader_on() and not busy:   # ASTRA_CHOICE_READER (B1 P1): one reader, one plain re-ask, never a silent default
+            return _offer_read(st, title, q, answer, ask, is_hers, _key, _leave)
+        if _reader_on() and busy and __import__('her_way').on('ASTRA_CHOICE_ASK_UNTIL_CLEAR'):   # audit C1: not asked
+            __import__('her_way').ask_later('easel', q, '', title=title)                  # yet; put on her next turn
+            _log('[CANVAS_CHOICE] she was mid-turn; the easel question is put on her next turn')
+            return 'queued'
         if busy or not answer or (is_hers is not None and not is_hers(answer)):
             _log('[CANVAS_CHOICE] no choice made; the open canvas carries on')
             _journal_choice(q, answer, None, 'not asked or not hers' if busy or not answer else 'not hers')
@@ -284,6 +306,93 @@ def offer_for_wish(title, ask, is_hers=None):
     except Exception as e:  # noqa: BLE001 -- the choice never costs the canvas
         _log('[CANVAS_CHOICE] skipped: {}: {}'.format(type(e).__name__, e))
         return None
+
+
+_chosen = ''
+
+
+def chosen_title():
+    """The title the new canvas opens with after offer_for_wish returned 'new' (her title as she gave it; '' = none)."""
+    return _chosen
+
+
+def honour_on():
+    """ASTRA_HONOUR_NAMED_TITLE (B1, default 1; 0 = an unread easel answer leaves the easel as it is)."""
+    return os.environ.get('ASTRA_HONOUR_NAMED_TITLE', '1').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def _reader_on():
+    try:
+        return __import__('her_answer').on()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _meaning(st, title):
+    return {'keep': 'keep painting {!r}, {} strokes'.format(st.get('title'), _strokes(st)),
+            'new': 'the open canvas is saved as a draft; a new canvas titled with her words opens',
+            'nothing': 'the easel stays as it is this time'}
+
+
+def _offer_read(st, title, q, answer, ask, is_hers, key, leave):
+    """B1 P1. Read her answer any way she gives it; one plain re-ask when nothing or a mix is read; then act or leave."""
+    global _chosen
+    import her_answer  # noqa: PLC0415
+    opts = ('keep', 'new', 'nothing')
+    hers = (lambda a: True) if is_hers is None else is_hers
+    her_answer.keep_title(title, 'easel wish', 'named before the easel question')
+    r = her_answer.easel(answer if (answer and hers(answer)) else '', st.get('title'), title, opts)
+    reask = 0
+    if r['choice'] is None:
+        reask = 1
+        q2 = her_answer.reask_text(r, opts)
+        if __import__('her_way').on('ASTRA_CHOICE_ASK_UNTIL_CLEAR'):   # audit C1: her answer shown word for word
+            q2 = __import__('her_way').again_text(answer, None, q2)
+        her_answer.note(r, 're-asked once')
+        _log('[CANVAS_CHOICE] read {} ({}); asked again once, plainly'.format('a mix' if r['mixed'] else 'no choice', r['how']))
+        try:
+            a2, busy2 = ask(q2)
+        except Exception:  # noqa: BLE001
+            a2, busy2 = '', True
+        r2 = her_answer.easel(a2 if (a2 and not busy2 and hers(a2)) else '', st.get('title'), title, opts)
+        _journal_choice(q, answer, None, 'reader: ' + r['how'] + '; re-asked')
+        q, answer, r = q2, a2, r2
+    choice = r['choice'] if not r['mixed'] else None
+    _journal_choice(q, answer, choice, 'reader: ' + (r['how'] or '') + (' (after one re-ask)' if reask else ''))
+    if choice == 'new':
+        t = ' '.join(str(r.get('title') or title).split())[:160]
+        if t and t != title:
+            her_answer.keep_title(t, 'easel', 'named with new')
+        if not set_aside(st, 'set aside by her choice for a new canvas: {}'.format(t[:70])):
+            her_answer.note(r, 'new read, but the open canvas could not be saved as a draft; nothing changed', reask)
+            return None
+        _chosen = t
+        her_answer.note(r, 'new: canvas {!r} opens'.format(t), reask)
+        _log('[CANVAS_CHOICE] she chose new ({}); the new canvas is titled {!r}'.format(r['how'], t))
+        return 'new'
+    if choice == 'keep':
+        her_answer.note(r, 'keep: the open canvas carries on', reask)
+        _log('[CANVAS_CHOICE] she chose keep ({})'.format(r['how']))
+        return 'keep'
+    if choice is None and honour_on():
+        # ASTRA_HONOUR_NAMED_TITLE (Jasper 09:09: her expressed choice is honoured). She asked to paint and named this
+        # title; the easel answer did not say keep or nothing, so the title she named becomes the canvas. The open
+        # canvas is saved as a draft first (nothing deleted). Logged; nothing extra is said to her.
+        if not set_aside(st, 'saved as a draft; the canvas she named opens: {}'.format(title[:70])):
+            her_answer.note(r, 'no keep/nothing read; the open canvas could not be saved as a draft; nothing changed', reask)
+            return None
+        _chosen = title
+        her_answer.note(r, 'no keep/nothing read after one re-ask ({}); her named title {!r} opens'.format(r['how'], title), reask)
+        _log('[CANVAS_CHOICE] no keep or nothing read ({}); her named title {!r} opens; {!r} saved as a draft'.format(
+            r['how'], title, st.get('title')))
+        return 'new'
+    out = 'nothing: the easel stays as it is' if choice == 'nothing' else \
+        'no choice read after one re-ask ({}): the easel stays as it is; her title {!r} is kept'.format(r['how'], title)
+    her_answer.note(r, out, reask)
+    _log('[CANVAS_CHOICE] ' + out)
+    if choice is None:
+        _no_choice[key] = _no_choice.get(key, 0) + 1
+    return 'leave' if (leave or choice == 'nothing') else None
 
 
 def _journal_choice(q, answer, choice, how):
@@ -353,8 +462,15 @@ def carried_note(st=None, started=None):
     # stated before a restart is not put back in front of her as "What I said I want". On 21 Oct 01:04 it came back
     # as the easel's message, then as her "last conversation" in the 10:04 and 12:05 paint asks. The canvas itself
     # (title, strokes, carried over) is a fact about the easel and stays.
-    wish = '' if __import__('her_choice').on('ASTRA_HER_CHOICE_NO_CARRY') else latest_wish()
+    _own = __import__('her_way').on('ASTRA_HER_OWN_RECORDS')   # audit D1: her wish comes back, labelled as hers
+    wish = '' if (__import__('her_choice').on('ASTRA_HER_CHOICE_NO_CARRY') and not _own) else latest_wish()
     _log('[CANVAS_CHOICE] carried-over canvas offered: {!r} ({} strokes)'.format(st.get('title'), _strokes(st)))
+    if __import__('her_way').on('ASTRA_NO_CODE_FIRST_PERSON'):   # audit B1 gap: the options in third person
+        return {'facts': facts(st, wish, carried=True),
+                'text': _line(st, wish, True) + (
+                    ' Options: keep going with it; save it as a draft and start something new (paint open <width> '
+                    '<height> <title> ' + NEW_FLAG + '); or put it aside, saved as a draft with the easel left empty '
+                    '(paint open ' + ASIDE_FLAG + '). With none of these it stays open as it is.')}
     return {'facts': facts(st, wish, carried=True),
             'text': _line(st, wish, True) + (
                 ' I can keep going with it, save it as a draft and start something new '

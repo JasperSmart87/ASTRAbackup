@@ -369,6 +369,18 @@ def record_si_abandon(
         _astra_silent_note('continuity.record_si_abandon', 334)
 
 
+_FAILS = {}   # audit F3 (ASTRA_FAIL_FACT): (kind, name) -> recent abandons, read by fail_fact()
+
+
+def fail_fact(kind, *names):
+    """audit F3: the recent abandons of this target as a plain fact for the obligation note ('' when none)."""
+    n = max([_FAILS.get((kind, str(x or "").lower()), 0) for x in names] or [0])
+    if not n:
+        return ""
+    return (" Fact: {} abandoned tr{} on this recently (tools/{}); taking it up again or leaving it is open.".format(
+        n, "y" if n == 1 else "ies", _SI_ABANDON_COOLDOWN_FILE if kind == "si" else _REPAIR_ABANDON_FILE))
+
+
 def si_abandon_cooled(
     *,
     workspace: str = "",
@@ -395,6 +407,8 @@ def si_abandon_cooled(
         tgt = _norm_si_target(target_file)
         tgt_base = os.path.basename(tgt).lower()
         et = str(error_type or "").strip().lower()
+        _fact = __import__('her_way').on('ASTRA_FAIL_FACT')   # audit F3: counted and shown, not a cooldown
+        _FAILS[("si", str(target_file or "").lower())] = 0
         for e in reversed(entries):
             if not isinstance(e, dict):
                 continue
@@ -430,6 +444,9 @@ def si_abandon_cooled(
             eet = str(e.get("error_type") or "").strip().lower()
             # If either side lacks error_type, target match alone cools
             if et and eet and et != eet and et not in eet and eet not in et:
+                continue
+            if _fact:
+                _FAILS[("si", str(target_file or "").lower())] += 1
                 continue
             return True
         return False
@@ -619,6 +636,8 @@ def repair_abandon_cooled(
         stem = os.path.splitext(base)[0]
         now = time.time()
         ttl = float(os.environ.get("ASTRA_REPAIR_ABANDON_COOLDOWN_SEC", "1800"))
+        _fact = __import__('her_way').on('ASTRA_FAIL_FACT')   # audit F3: counted and shown, not a cooldown
+        _FAILS[("repair", str(filename or "").lower())] = 0
         for e in reversed(entries):
             if not isinstance(e, dict):
                 continue
@@ -638,6 +657,9 @@ def repair_abandon_cooled(
                 if now - float(e.get("ts") or 0) > ttl:
                     continue
             except (TypeError, ValueError):
+                continue
+            if _fact:
+                _FAILS[("repair", str(filename or "").lower())] += 1
                 continue
             return True
         return False
@@ -961,7 +983,7 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
             f"pattern_aggregator: {top[:220]} "
             "Science EXPERIMENT is deprioritised until this self-mod is addressed "
             "or the signal drops."
-        ),
+        ) + fail_fact("si", target, "dream_exec.py"),   # audit F3
     }
 
 
@@ -2583,7 +2605,7 @@ def _active_self_improve(
                     "This is a code-level bug, not a science gap. "
                     f"Patch {target} via the three-step SELF_IMPROVE protocol. "
                     "Do not open a new EXPERIMENT until --post succeeds or rolls back."
-                ),
+                ) + fail_fact("si", target, fname),   # audit F3
             }
 
     if len(entries) < 4:
@@ -2638,7 +2660,7 @@ def _active_self_improve(
                     "Step 1: SELF_IMPROVE: <target> | <desc>  "
                     "Step 2: PATCH: <target> | <old> | <new>  "
                     "Step 3: SELF_IMPROVE: --post"
-                ),
+                ) + fail_fact("si", target, fname),   # audit F3
             }
 
     # ── Signal B: arbiter-block recurrence ───────────────────────────────────
@@ -2855,6 +2877,7 @@ def _active_repair(
             "exception": exc,
             "source": _extract_source(text),
             "required_next_move": required,
+            **({"note": fail_fact("repair", filename or "")} if fail_fact("repair", filename or "") else {}),   # audit F3
         }
     return None
 

@@ -79,6 +79,43 @@ _LIFECYCLE_PROTECTED = frozenset({
 })
 
 
+def _self_edit_open() -> bool:
+    """audit A2/A3/A4 (ASTRA_SELF_EDIT_OPEN, default on; same reading as her_way.on): no pins, deny list or
+    whitelist stop her self-edits. The kill switch (A1), boot protection (A6) and rollback stay."""
+    return os.environ.get("ASTRA_SELF_EDIT_OPEN", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _repin_after(target: str) -> None:
+    """audit A2: her accepted edit of a pinned file becomes its pin, so the pins never stop her (and a switch-0
+    rollback finds pins that hold). Nothing happens for a file that is not pinned."""
+    import hashlib as _hl
+    root = Path(".").resolve()
+    mp = root / "tools" / "immutable_manifest.json"
+    man = json.loads(mp.read_text(encoding="utf-8"))
+    rel = str(target or "").replace("\\", "/")
+    hit = []
+    for key in ("pins", "guard_pins"):
+        for p in man.get(key) or []:
+            if isinstance(p, dict) and str(p.get("file") or "").replace("\\", "/") == rel:
+                p["sha256"] = _hl.sha256((root / rel).read_bytes()).hexdigest()
+                hit.append(key)
+    for sp in man.get("section_pins") or []:
+        if isinstance(sp, dict) and str(sp.get("file") or "").replace("\\", "/") == rel:
+            import importlib.util as _ilu_rp
+            _spec = _ilu_rp.spec_from_file_location("astra_guard_pins_repin", str(root / "tools" / "guard_pins.py"))
+            _gp = _ilu_rp.module_from_spec(_spec)
+            _spec.loader.exec_module(_gp)
+            sha = _gp.section_sha((root / rel).read_text(encoding="utf-8"))
+            if sha:
+                sp["sha256"] = sha
+                hit.append("section_pins")
+    if hit:
+        man["repinned"] = {"when": time.strftime("%Y-%m-%d %H:%M"), "by": "her accepted self-edit (audit A2)",
+                           "why": "pin follows her accepted edit of " + rel}
+        _atomic_write(mp, json.dumps(man, indent=2) + "\n")
+        print(f"[checkpoint] pin follows her accepted edit of {rel} ({', '.join(hit)})")
+
+
 def _boot_protect_env() -> bool:
     """Gap fix 1: ASTRA_LIFECYCLE_PROTECT_BOOT=1, or ASTRA_LIFECYCLE_CHECKED_BOOT=1 with the
     lifecycle master. Both default 0 = this file behaves exactly as before."""
@@ -98,6 +135,11 @@ def _boot_refusal(root: Path, target: str) -> str:
         _spec = _ilu_bp.spec_from_file_location("astra_guard_pins_boot", str(_gp_path))
         _gp = _ilu_bp.module_from_spec(_spec)
         _spec.loader.exec_module(_gp)
+        if _self_edit_open():   # audit A2: boot files (A6) refused as before, no pin check in front
+            if str(root) not in sys.path:
+                sys.path.insert(0, str(root))
+            import her_way as _hw_bp
+            return _hw_bp.boot_refusal_unpinned(_gp, target, Path(root))
         return _gp.boot_refusal(target, Path(root))
     except Exception as _bpe:  # noqa: BLE001
         return f"boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); refusing (fail closed)"
@@ -869,11 +911,14 @@ def cmd_pre(description: str, target_file: str = "") -> int:
             return 6
         from immutable_check import refuse_pre_if_immutable_broken as _refuse_imm
         _ok_im, _why_im = _refuse_imm(Path(".").resolve())
+        if _self_edit_open():   # audit A2: the pins no longer halt --pre; the kill switch (A1) still does
+            from kill_switch import is_tripped as _ks_tripped
+            _ok_im, _why_im = (False, "KILL_SWITCH tripped — refuse all --pre") if _ks_tripped() else (True, "")
         if not _ok_im:
             print(f"[checkpoint] {_why_im}")
             return 7
         # Grain batch: the guard section + pinned deny list must hold too.
-        if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0":
+        if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0" and not _self_edit_open():   # audit A2
             from guard_pins import verify as _gp_verify
             _ok_gp, _gp_probs = _gp_verify(Path(".").resolve())
             if not _ok_gp:
@@ -1425,6 +1470,8 @@ def cmd_post() -> int:
     except Exception as _tre:
         print(f"[checkpoint] transfer_check skipped: {_tre}")
     _check_trust_expansion()
+    if _self_edit_open():
+        _repin_after(str(snap.get("target_file") or ""))   # audit A2
     SNAP_FILE.unlink(missing_ok=True)
     print("[checkpoint] SUCCESS. Change committed.")
     return 0

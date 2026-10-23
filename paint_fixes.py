@@ -139,6 +139,9 @@ def limit_question(title, ended, rounds, max_rounds, laid, max_strokes, total, u
     parts = ["The sitting on {!r} has reached {} (round {} of {}; {} of {} strokes laid in this sitting; "
              "{} strokes on the canvas). It has not been saved.".format(
                  title, why, rounds, max_rounds, laid, max_strokes, total)]
+    if max_rounds is None:   # audit C2: no bounds, so no "of N"
+        parts = ["The sitting on {!r} has reached {} (round {}; {} strokes laid in this sitting; {} strokes on the "
+                 "canvas). It has not been saved.".format(title, why, rounds, laid, total)]
     if unlaid:
         parts.append("Not laid, because the {}-stroke limit was reached ({}):\n  {}".format(
             max_strokes, len(unlaid), "\n  ".join(u[:80] for u in unlaid[:8])
@@ -247,7 +250,7 @@ def carry_drafts_on():
 
 def note_cap():
     """Total characters look_changes returns: 20000 with ASTRA_PAINT_NOTE_CAP on, else the old 12000."""
-    return 20000 if on('ASTRA_PAINT_NOTE_CAP') else 12000
+    return (28000 if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN') else 20000) if on('ASTRA_PAINT_NOTE_CAP') else 12000   # audit A4: room for audit_note.md, every note still read whole
 
 
 def carried_draft_line(title, strokes, when, path):

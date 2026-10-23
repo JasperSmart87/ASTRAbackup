@@ -679,7 +679,11 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     if not (body or {}).get("unexplained") and _recently_covered(text, questions):
         return None
     _open = [q for q in questions if q.get("status") == "open"]
-    if len(_open) >= MAX_OPEN:
+    # ASTRA_OWN_QUESTION_IN (Jasper, 23 Oct 2026; default 1, 0 = the MAX_OPEN
+    # pool limit below as before): her own question is recorded whatever the
+    # number of open questions; nothing is refused or shelved for room.
+    import her_way as _hw_q
+    if len(_open) >= MAX_OPEN and not _hw_q.on("ASTRA_OWN_QUESTION_IN"):
         # The pool is full -- but a question born from me live body
         # outranks a stale abstraction. Measured over 886 questions: roots
         # ground 1.0%, depth-2+ ground 0.0% (204 attempts, zero). The old

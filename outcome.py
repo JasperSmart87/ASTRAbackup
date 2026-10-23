@@ -331,6 +331,9 @@ def format_outcome_for_prompt(outcome: Optional[Outcome]) -> str:
     if outcome is None:
         return "(no classified outcome yet)"
     status = "success" if outcome.success else "not-success"
+    # ASTRA_STATUS_PLAIN_FACT neutral grade (Jasper, 23 Oct 2026 18:29 BST): only set below when the switch is on.
+    if (outcome.flags or {}).get("grade") == "neutral":
+        status = "neutral"
     step = "step advanced" if outcome.step_advanced else "step unchanged"
     return f"{outcome.label} ({status}; {step}): {outcome.summary}"
 
@@ -364,7 +367,13 @@ def classify_outcome_with_context(
     # v1 read getattr(prior, "label") but the priors are goal_stack dicts, so
     # it never fired live (14:24-14:52: 11 checks, all CONTINUITY_REPORTED).
     # ASTRA_OBLIGATION_UNSTICK_V2=1 reads dicts and objects alike.
+    # ASTRA_STATUS_PLAIN_FACT (Jasper, 23 Oct 2026; default 1, 0 = the
+    # CONTINUITY_RECHECKED relabel above): a status check stays what it
+    # reported -- "unchanged since the previous status check" -- with no
+    # "This is not progress" verdict and no failed status beside it.
+    import her_way as _hw_b
     if (base.label == "CONTINUITY_REPORTED" and unstick_on()
+            and not _hw_b.on("ASTRA_STATUS_PLAIN_FACT")
             and prior_outcomes
             and (prior_label(prior_outcomes[-1]) if unstick_v2_on()
                  else getattr(prior_outcomes[-1], "label", "")) in
@@ -378,6 +387,20 @@ def classify_outcome_with_context(
                            "not progress. " + str(base.summary or "")),
             step_advanced=False,
             flags=base.flags,
+        )
+    # ASTRA_STATUS_PLAIN_FACT neutral grade (Jasper, 23 Oct 2026 18:29 BST, his 22 Oct rule
+    # "unchanged status checks are graded neutral"): a status check whose reply says it reads the same as
+    # the previous status check is neither success nor not-success. The receipt reads "neutral"; the critic
+    # leaves it ungraded through the existing reappraise.ungraded_status (ASTRA_REAPPRAISE_STATUS_GRADE).
+    if (base.label == "CONTINUITY_REPORTED" and _hw_b.on("ASTRA_STATUS_PLAIN_FACT")
+            and "UNCHANGED SINCE THE PREVIOUS STATUS CHECK" in str(result or "")):
+        base = Outcome(
+            label=base.label,
+            success=False,
+            command_verb=base.command_verb,
+            summary=base.summary,
+            step_advanced=base.step_advanced,
+            flags={**(base.flags or {}), "grade": "neutral"},
         )
     window = list(prior_outcomes or []) + [base]
     bug_class = detect_code_bug_pattern(window)

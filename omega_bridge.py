@@ -1291,6 +1291,12 @@ class OmegaBridge:
         """True iff the project 'Step N' counter has barely moved across the
         recent window — genuine spinning. Needs a full window of parseable steps
         so a young project (few entries) never trips it."""
+        # ASTRA_NO_PROGRESS_CLOCK (Jasper, 23 Oct 2026; default 1, 0 = old):
+        # the project is not closed for a count of her actions without a
+        # real result (unified clock or step spread); this close rule is off.
+        import her_way as _hw_pc
+        if _hw_pc.on("ASTRA_NO_PROGRESS_CLOCK"):
+            return False
         # ASTRA_PROGRESS_UNIFIED: stuck = _STAGNATION_WINDOW of my own actions
         # since my last real result (research_loop.real_result), scaffolding
         # (complete tag list) never counted. step spread is not consulted.

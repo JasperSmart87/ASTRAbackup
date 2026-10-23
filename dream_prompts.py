@@ -310,14 +310,16 @@ def format_last_action_ground_truth(
         up = result.upper()
         # The final executor receipt outranks echoed tool prose and earlier
         # chain successes. Absence of a valid receipt is not a successful one.
+        # "neutral": ASTRA_STATUS_PLAIN_FACT's receipt for an unchanged status check (none exist with it at 0).
         receipts = re.findall(
-            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);",
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success|neutral);",
             result,
         )
         chain_statuses = re.findall(
             r"(?m)^\s*→\s*(SUCCESS|ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", up)
         if "[OUTCOME]:" in result:
-            st = ("ok" if receipts[-1] == "success" else "failed") if receipts else "observed"
+            # ASTRA_STATUS_PLAIN_FACT: a "neutral" receipt (written only with that switch on) reads STATUS: neutral.
+            st = ({"success": "ok", "neutral": "neutral"}.get(receipts[-1], "failed")) if receipts else "observed"
         elif "[CHAIN HALTED" in up or re.search(r"\[CHAIN[^\]]*FAILURE\]", up):
             st = "failed"
         elif chain_statuses:

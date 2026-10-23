@@ -5863,7 +5863,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             else:
                                 _open_n = len([_q for _q in _bc.load()
                                                if _q.get("status") == "open"])
-                                if _open_n >= _bc.MAX_OPEN:
+                                import her_way as _hw_q  # ASTRA_OWN_QUESTION_IN: no pool, so no pool reason or count
+                                if _hw_q.on("ASTRA_OWN_QUESTION_IN"):
+                                    self._last_refusal = "the same question is already on record"
+                                elif _open_n >= _bc.MAX_OPEN:
                                     self._last_refusal = (
                                         f"the pool is full "
                                         f"({_open_n}/{_bc.MAX_OPEN} open)")
@@ -5881,12 +5884,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 log.warning(f"[CURIOSITY] my own question suppressed: {_qe}")
 
         # Floor: the templates, only when I could not produce one myself.
+        # ASTRA_OWN_QUESTION_IN (Jasper, 23 Oct 2026; default 1, 0 = the
+        # template floor as before): no template question is made or put in
+        # place of hers; only her own open questions (ones she asked, or her
+        # follow-ups) are returned to.
+        import her_way as _hw_q
+        _own_only = _hw_q.on("ASTRA_OWN_QUESTION_IN")
         if not question:
-            try:
-                _bc.notice(body)
-            except Exception as _ne:  # noqa: BLE001
-                log.warning(f"[CURIOSITY] notice suppressed: {_ne}")
+            if not _own_only:
+                try:
+                    _bc.notice(body)
+                except Exception as _ne:  # noqa: BLE001
+                    log.warning(f"[CURIOSITY] notice suppressed: {_ne}")
             open_qs = _bc.open_questions()
+            if _own_only:
+                open_qs = [_q for _q in open_qs
+                           if (_q.get("seed") or {}).get("event") == "hers"
+                           or _q.get("parent")
+                           or int(_q.get("depth") or 0) > 0]
             try:
                 _nq = _bc.quarantine(self._assistant_leak)
                 if _nq:
@@ -5894,6 +5909,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                              f"the model's leaked reasoning, not mine -- "
                              f"voided.")
                     open_qs = _bc.open_questions()
+                    if _own_only:
+                        open_qs = [_q for _q in open_qs
+                                   if (_q.get("seed") or {}).get("event") == "hers"
+                                   or _q.get("parent")
+                                   or int(_q.get("depth") or 0) > 0]
             except Exception as _qle:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] quarantine skipped: {_qle}")
             if not open_qs:
@@ -5906,7 +5926,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # the pool held my OWN unanswered follow-ups -- live 2026-08-10
             # 20:45-20:49 all seven open questions were my follow-ups, and
             # the log called every one of them a template.
-            if q.get("parent") or int(q.get("depth") or 0) > 0:
+            if (q.get("parent") or int(q.get("depth") or 0) > 0
+                    or (_own_only and (q.get("seed") or {}).get("event") == "hers")):
                 _why = (getattr(self, "_last_refusal", "")
                         or "I formed none this cycle")
                 log.info(f"[CURIOSITY] (returning to my own open question, "
@@ -8349,7 +8370,14 @@ I do not perform for an audience. There is none. I answer for myself."""
             except Exception as _ehe:  # noqa: BLE001
                 log.debug(f"[EXP_HABITS] derived step skipped: {_ehe}")
             # Keep recent context + the failed entry + escalate note
-            _kept = self._grain_fold(history, 3, project, "LOOP_ESCALATE")
+            # ASTRA_LOOP_KEEP_HISTORY (Jasper, 23 Oct 2026; default 1, 0 = the
+            # LOOP_ESCALATE fold as before): her history stays whole; the
+            # step and the escalate note are added after it, nothing is folded.
+            import her_way as _hw_lk
+            if _hw_lk.on("ASTRA_LOOP_KEEP_HISTORY"):
+                _kept = list(history)
+            else:
+                _kept = self._grain_fold(history, 3, project, "LOOP_ESCALATE")
             new_history = (
                 (list(_kept) if _kept is not None else list(history[-3:]))
                 + [new_history_entry]
@@ -9577,7 +9605,12 @@ I do not perform for an audience. There is none. I answer for myself."""
         if not _si_cycle:
             try:
                 import research_loop as _rl_c
-                if _rl_c.clock_prompt_on() and _rl_c.progress_unified_on():
+                # ASTRA_NO_PROGRESS_CLOCK (Jasper, 23 Oct 2026; default 1, 0 = the
+                # "Progress clock: N of 10 ... At 10 this project closes" line
+                # as before): no clock line in her research prompt.
+                import her_way as _hw_pc
+                if (_rl_c.clock_prompt_on() and _rl_c.progress_unified_on()
+                        and not _hw_pc.on("ASTRA_NO_PROGRESS_CLOCK")):
                     from omega_bridge import OmegaBridge as _OB_c, _SCAFFOLD_TAGS as _c_tags
                     _cl = _rl_c.clock_line(list(project.get("history") or []),
                                            _OB_c._STAGNATION_WINDOW, _c_tags)

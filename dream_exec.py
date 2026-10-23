@@ -4788,7 +4788,12 @@ class ChainExecutorMixin:
                 # one concrete move instead (continuity.status_nudge). Off = "".
                 _nudge = ""
                 import continuity as _ct  # noqa: PLC0415
-                if _ct.unstick_on():
+                # ASTRA_NO_STATUS_COUNT (Jasper, 23 Oct 2026; default 1, 0 = the
+                # "check N in a row" nudge and pattern block as before): the
+                # status reply carries the reading and the plain "unchanged since
+                # the previous status check" fact, no count of her checks.
+                _no_count = _hw_c.on('ASTRA_NO_STATUS_COUNT')
+                if _ct.unstick_on() and not _no_count:
                     _nob = None
                     if _ct.unstick_v2_on():
                         # v2: the next move for the claim my status block
@@ -4818,7 +4823,7 @@ class ChainExecutorMixin:
                         _same, _pattern = _rp.status_check(workspace, _rob, claims, events)
                 except Exception as _rpe:  # noqa: BLE001
                     log.debug(f"[REAPPRAISE] status check skipped: {_rpe}")
-                if _pattern:
+                if _pattern and not _no_count:
                     _nudge = _pattern
                 return (
                     "SUCCESS: CONTINUITY STATUS\n"

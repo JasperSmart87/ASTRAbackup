@@ -324,7 +324,11 @@ def preflight_command(
             else:
                 replacements.append(segment)
         repeated = _recent_exact_repetitions(str(raw).strip(), history)
-        if repeated >= 2:
+        # ASTRA_NO_PREFLIGHT_REPEAT_WARN (Jasper, 23 Oct 2026; default 1, 0 = the
+        # "appears N times in recent history" warning as before): no count of
+        # her repeats is added to the preflight warnings.
+        import her_way as _hw_pf
+        if repeated >= 2 and not _hw_pf.on("ASTRA_NO_PREFLIGHT_REPEAT_WARN"):
             warnings.append(f"This exact command chain appears {repeated} times in recent history.")
         return PreflightResult(
             True,
@@ -786,7 +790,9 @@ def _preflight_single_command(
             f"OR EXPERIMENT: <new_name> | <code that prints a new number "
             f"(e.g. compute_betti on sierpinski points)>.",
         )
-    if repeated >= 2:
+    # ASTRA_NO_PREFLIGHT_REPEAT_WARN (Jasper, 23 Oct 2026; default 1, 0 = old): see above.
+    import her_way as _hw_pf
+    if repeated >= 2 and not _hw_pf.on("ASTRA_NO_PREFLIGHT_REPEAT_WARN"):
         warnings.append(f"This exact command appears {repeated} times in recent history.")
 
     return PreflightResult(True, warnings=warnings or None)

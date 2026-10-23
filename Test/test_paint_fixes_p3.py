@@ -149,7 +149,7 @@ def test_painting_note_is_read_whole_and_factual():
     import her_choice
     body = open(os.path.join(_ROOT, 'painting_note.md'), encoding='utf-8').read().strip()
     assert len(body) <= 4000
-    assert her_choice.NOTE_FILES[-1] == 'painting_note.md'
+    assert 'painting_note.md' in her_choice.NOTE_FILES   # 23 Oct: painting_note_2.md comes after it
     out = her_choice.look('changes')['note']
     for name in her_choice.NOTE_FILES:
         b = open(os.path.join(_ROOT, name), encoding='utf-8').read().strip()

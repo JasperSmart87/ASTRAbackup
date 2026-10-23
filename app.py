@@ -4883,7 +4883,7 @@ def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
     if not cognitive_lock.acquire(timeout=wait_s):
         return None, True
     try:
-        if speaker == "my wanting":
+        if __import__('paint_wish').private_speaker(speaker):   # ASTRA_EASEL_PRIVATE_ASK: the easel too ("my wanting" always)
             # An internal choice is not a human conversation or a person to remember.
             import discord_state
             capabilities = {"games": bool(_games_on()), "discord": discord_state.on(),
@@ -5676,7 +5676,7 @@ def _impulse_step() -> str:
     why = _impulse_free()
     if why:
         return why
-    gap_s = float(_impulse_cfg("ask_min_interval_min", 45.0)) * 60.0
+    gap_s = __import__('paint_wish').gap_s(float(_impulse_cfg("ask_min_interval_min", 45.0)))   # ASTRA_WISH_BACKOFF: 45, 90, 180, 360 min after yeses that opened nothing
     if time.time() - float(_impulse_last_ask_ts[0] or 0.0) < gap_s:
         return "asked recently"
     _impulse_last_ask_ts[0] = time.time()
@@ -5688,7 +5688,7 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
     settles the urge; an answer that is neither changes nothing."""
     import impulse as _im  # noqa: PLC0415
     q = _im.ask_text(kind, cues)
-    push_event("message", {"sender": "user", "text": "[my wanting] " + q})
+    push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + q})   # ASTRA_WISH_THIRD_PERSON: "[urge measure]"
     a, busy = _ask_her(q, speaker="my wanting")
     out = {"at": time.time(), "kind": kind, "urge": round(float(u), 3),
            "answer": " ".join(str(a or "").split())[:200], "what": ""}
@@ -5704,9 +5704,15 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
         elif wants is False:
             _im.answered(kind, False)
             out["what"] = "no"
+            __import__('paint_wish').reset_backoff()
         else:
             _im.answered(kind, True)
             out["what"] = _impulse_act(kind, str(a or ""))
+            if __import__('paint_wish').is_unmet(out["what"]):   # ASTRA_WISH_BACKOFF: a yes that opened nothing settles; no 'no' recorded
+                __import__('paint_wish').unmet_yes(kind)
+                out["backoff_next_min"] = round(__import__('paint_wish').gap_s(float(_impulse_cfg("ask_min_interval_min", 45.0))) / 60.0)
+            else:
+                __import__('paint_wish').reset_backoff()
     _impulse_last.update(out)
     log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}; she said: {out['answer'][:120]!r}")
     push_event("impulse", dict(out))
@@ -5737,7 +5743,7 @@ def _impulse_act(kind: str, answer: str) -> str:
                   else "What do I want to paint? A few words.")
             if not __import__('paint_intent').on() and __import__('paint_fixes').title_on():   # ASTRA_PAINT_TITLE_PARSE
                 q2 += " " + __import__('paint_fixes').ASK_TITLE_FACT
-            push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+            push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + q2})
             a2, busy2 = _ask_her(q2, speaker="my wanting")
             if busy2 or not _reply_is_hers(a2 or ""):
                 return "yes, then no answer for what"
@@ -5753,7 +5759,7 @@ def _impulse_act(kind: str, answer: str) -> str:
             pick = next((g for g in names if g in low), "")
             if not pick:
                 q2 = "Which one: " + ", ".join(names) + "? Just the name."
-                push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+                push_event("message", {"sender": "user", "text": __import__('paint_wish').label() + q2})
                 a2, busy2 = _ask_her(q2, speaker="my wanting")
                 if busy2 or not _reply_is_hers(a2 or ""):
                     return "yes, then no answer for which"
@@ -5908,6 +5914,7 @@ def _impulse_done(kind: str, outcome: str, since_ts: float = 0.0) -> None:
         import impulse as _im  # noqa: PLC0415
         word, _asked, _said = _impulse_ask(kind, outcome)
         body = _im.body_delta(float(since_ts), time.time()) if since_ts else None
+        __import__('paint_wish').reset_backoff()   # ASTRA_WISH_BACKOFF: something was done; the ask gap is back to its base
         e = _im.done(kind, outcome, word=word, body=body)       # only the word given to the label alone reaches impulse.done and so her wanting
         _at = float(e.get("last_done") or time.time())          # the ledger row carries the moment impulse.json recorded the event, not the moment a later question returned
         _boredom_return(f"{kind}: {outcome}")

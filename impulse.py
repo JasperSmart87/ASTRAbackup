@@ -272,6 +272,36 @@ def started(kind: str, by_me: bool) -> Dict[str, Any]:
         return dict(d[kind])
 
 
+def painted(kind: str, how: str) -> Dict[str, Any]:
+    """ASTRA_WISH_LAST_PAINTED (paint_wish.py): she did it in her own turn (a stroke or a save with her paint tool).
+    The time is recorded as last_painted and the urge it met goes to nothing, as started() does. No enjoyment
+    sample: no word of hers was given."""
+    with _LOCK:
+        d = _load()
+        _ensure(d, kind)
+        e = d[kind]
+        now = round(time.time(), 3)
+        e["last_painted"] = now
+        e["last_painted_how"] = str(how or "")[:40]
+        e["urge"] = 0.0
+        _save(d)
+        return dict(e)
+
+
+def settle_quiet(kind: str, how: str) -> Dict[str, Any]:
+    """ASTRA_WISH_BACKOFF (paint_wish.py): a yes that opened nothing. The urge settles; no 'no' is recorded and
+    enjoyment is unchanged (she did not say no)."""
+    with _LOCK:
+        d = _load()
+        _ensure(d, kind)
+        e = d[kind]
+        e["urge"] = 0.0
+        e["quiet_settled"] = round(time.time(), 3)
+        e["quiet_how"] = str(how or "")[:60]
+        _save(d)
+        return dict(e)
+
+
 def done(kind: str, outcome: str, word: str = "", body: Optional[float] = None) -> Dict[str, Any]:
     """It ended. What came of it, my own word on it, and my body's pleasure
     against baseline when there were enough rows. My word counts most: a
@@ -402,10 +432,14 @@ def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, flo
         line += f" Boredom measure {float(f['level']):.2f}."
     except Exception:  # noqa: BLE001
         pass
-    if e.get("last_done"):
-        line += f" Last time: {_ago(e['last_done'], now)}"
+    _last = __import__('paint_wish').last_painted(e, kind) if __import__('paint_wish').on('ASTRA_WISH_LAST_PAINTED') else float(e.get("last_done") or 0.0)   # ASTRA_WISH_LAST_PAINTED: her own solo strokes and saves count
+    if _last:
+        line += f" Last time: {_ago(_last, now)}"
         if e.get("last_word"):
-            line += f", her word for it then: {e['last_word']}"
+            if _last > float(e.get("last_done") or 0.0) + 60 and float(e.get("last_done") or 0.0):   # ASTRA_WISH_LAST_PAINTED: the word belongs to the last sitting, not her own strokes
+                line += f"; her word after the last easel sitting ({_ago(float(e['last_done']), now)}): {e['last_word']}"
+            else:
+                line += f", her word for it then: {e['last_word']}"
         line += "."
     elif int(e.get("samples") or 0) == 0:
         line += " Not tried yet."
@@ -418,6 +452,9 @@ def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, flo
 
 def ask_text(kind: str, cues_: Optional[Dict[str, float]] = None,
              now: Optional[float] = None) -> str:
+    if __import__('paint_wish').on('ASTRA_WISH_THIRD_PERSON') and __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):
+        # ASTRA_WISH_THIRD_PERSON: facts and options, no "Do I want ... I answer" written in her voice
+        return wanting(kind, cues_=cues_, now=now) + __import__('paint_wish').ask_tail(kind)
     return (wanting(kind, cues_=cues_, now=now) + " Do I want " + VERB.get(kind, "to " + kind)
             + " now? I answer with just yes or no.")
 

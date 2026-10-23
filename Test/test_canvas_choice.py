@@ -63,7 +63,8 @@ def test_off_changes_nothing(monkeypatch):
     assert brush._load()['title'] == V5 and brush._load()['open']
 
 
-def test_replay_2001_offers_the_choice_and_new_opens_the_sunset(easel):
+def test_replay_2001_offers_the_choice_and_new_opens_the_sunset(easel, monkeypatch):
+    monkeypatch.setenv('ASTRA_WISH_THIRD_PERSON', '0')   # paint_wish (23 Oct): this test keeps the earlier wording; test_paint_wish.py covers the new
     _canvas(V5, 58, 1_000_100.0)                       # opened in this run, 58 strokes, like 20:01
     ask, asked = _asker('new -- I want the sunset')
     assert cc.offer_for_wish(SUNSET, ask, lambda a: True) == 'new'

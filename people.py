@@ -266,6 +266,12 @@ def _ensure(d: Dict[str, Any], name: str) -> Dict[str, Any]:
         e = {"name": name, "first_met": round(time.time(), 3),
              "last_seen": 0.0, "sightings": 0, "last_spoke": 0.0,
              "facts": [], "last_conversation": None}
+        try:   # ASTRA_INTERNAL_NOT_PEOPLE (paint_wish.py): a part of her that asks her things is filed "system", not a person
+            _ik = __import__('paint_wish').internal_kind(name)
+        except Exception:  # noqa: BLE001
+            _ik = ''
+        if _ik:
+            e["kind"] = _ik
         d[name] = e
     return e
 

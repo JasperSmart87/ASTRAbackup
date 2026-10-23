@@ -41,6 +41,21 @@ _EXAMPLES = {
                     '"activity_id": "<solo notebook id>"}'}
 
 
+def _came(action, missing, evidence_steps, activity_id):
+    """Wren, 23 Oct 2026 (no switch; her tool): what came, so a failed call says what to add and that nothing
+    changed. Overnight 22-23 Oct 8 review/set_state calls carried activity_id and an empty evidence_steps list but
+    no reflection."""
+    out = ' Nothing was changed.'
+    if 'evidence_steps' in missing and isinstance(evidence_steps, (list, tuple)):
+        out += ' evidence_steps came as an empty list.'
+    if 'reflection' in missing:
+        out += ' reflection is her own words on what the evidence showed (1 to 1500 characters).'
+    if action in ('review', 'set_state') and str(activity_id or '').strip() and str(activity_id).strip().lower() != 'none':
+        out += (f' activity_id ({str(activity_id)[:40]!r}) is read only by link_project, which needs identity, '
+                f'revision and activity_id; {action} does not use it.')
+    return out
+
+
 def _hints_on():
     return os.environ.get('ASTRA_INTERESTS_SPLIT', '1') != '0'
 
@@ -165,7 +180,7 @@ def tool(action='list', identity='', title='', question='', reflection='', evalu
             extra = (" evidence_steps are the step numbers of this turn's earlier game, paint, world, read_body or other "
                      'observation calls; if there were none, do the activity first.') if 'evidence_steps' in missing else ''
             raise ValueError(f"{action} is missing {', '.join(missing)}. {action} needs {', '.join(_NEEDS[action])}."
-                             f'{extra} Example: {_EXAMPLES[action]}')
+                             f'{extra}{_came(action, missing, evidence_steps, activity_id)} Example: {_EXAMPLES[action]}')
     if state is not None and state not in STATES:
         raise ValueError('Invalid interest state.')
     question = activities._text(question, 'Question', 1000, required=False)

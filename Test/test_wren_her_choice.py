@@ -56,6 +56,7 @@ FACTS_22_OCT = {'mood': 'My mood right now: buoyant and energised, and itching t
 
 
 def test_paint_ask_carries_no_facts_and_no_wants(monkeypatch):
+    monkeypatch.setenv('ASTRA_WISH_THIRD_PERSON', '0')   # paint_wish (23 Oct): this test keeps the earlier wording; test_paint_wish.py covers the new
     import paint_intent
     # ASTRA_INSPIRE_WINDOW=0: the bare her-choice ask. With it on (stage B) the window adds outside records; see the test below.
     monkeypatch.setenv('ASTRA_INSPIRE_WINDOW', '0')
@@ -116,6 +117,7 @@ def _book():
 
 
 def test_the_urge_is_a_measure_not_a_want(monkeypatch):
+    monkeypatch.setenv('ASTRA_WISH_THIRD_PERSON', '0')   # paint_wish (23 Oct): this test keeps the earlier wording; test_paint_wish.py covers the new
     import impulse
     monkeypatch.setattr(impulse, 'load', _book)
     line = impulse.wanting('paint', u=0.74)

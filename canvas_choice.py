@@ -122,7 +122,8 @@ def carried_over(st, started=None):
     try:
         import paint_autosave  # noqa: PLC0415
         rec = paint_autosave._load()
-        return bool(rec) and rec.get('opened_ts') == st.get('opened_ts') and rec.get('path')
+        return (bool(rec) and rec.get('opened_ts') == st.get('opened_ts') and bool(rec.get('path'))
+                and __import__('paint_wish').autosave_before_start(rec, started))   # ASTRA_CARRIED_OVER_RUN: an autosave made in this run is not a carry-over
     except Exception:  # noqa: BLE001
         return False
 
@@ -147,6 +148,9 @@ def _line(st, wish, carried):
 
 def question(st, wish):
     """Impulse / API: the facts and two options, nothing ordered."""
+    if __import__('paint_wish').on('ASTRA_WISH_THIRD_PERSON'):   # ASTRA_WISH_THIRD_PERSON: third-person facts, three options, one word back
+        return __import__('paint_wish').easel_question(str(st.get('title') or 'untitled'), _strokes(st), wish,
+                                                       st.get('opened_ts'), carried_over(st))
     return (_line(st, wish, carried_over(st)) + "\nI can keep working on it (keep), or save it as a draft and "
             "open a new canvas titled from my words (new). Nothing is deleted either way; if I leave it, "
             "the open canvas carries on.")

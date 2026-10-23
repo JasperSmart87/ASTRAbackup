@@ -131,6 +131,7 @@ def test_look_changes_reads_every_note(tmp, monkeypatch):
 
 
 def test_paint_ask_carries_window_and_stays_hers(tmp, monkeypatch):
+    monkeypatch.setenv('ASTRA_WISH_THIRD_PERSON', '0')   # paint_wish (23 Oct): this test keeps the earlier wording; test_paint_wish.py covers the new
     import paint_intent, her_choice
     monkeypatch.setattr(insp, "BASE", str(tmp))
     q = paint_intent.impulse_question()

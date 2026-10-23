@@ -123,7 +123,7 @@ def pool(now=None, base=None):
         if r.get('sender') != 'user' or not (now - 72 * 3600 <= at <= now):
             continue
         t, who = str(r.get('text') or '').strip(), r.get('speaker')
-        if not t or t.startswith('[my wanting]') or _is_check(t):
+        if not t or t.startswith(('[my wanting]', '[urge measure]')) or _is_check(t):
             continue
         if who and kinds.get(str(who), 'person') in _AGENT_KINDS:
             continue

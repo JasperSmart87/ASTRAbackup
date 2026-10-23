@@ -839,6 +839,7 @@ def _creative(name, args, speaker, brain):
         after = brush._load()
         if command in ('open', 'stroke', 'undo', 'save') and before == after:
             raise ValueError(text[:1500])
+        __import__('paint_wish').note_solo_paint(command)   # ASTRA_WISH_LAST_PAINTED: her own stroke or save is painting, for "Last time"
         if command != 'status':
             text = text.split('WHAT I CAN DO NEXT:', 1)[0].rstrip()
         if carried:

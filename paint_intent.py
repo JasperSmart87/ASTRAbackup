@@ -167,11 +167,14 @@ def facts():
 def impulse_question():
     if __import__('her_choice').on('ASTRA_HER_CHOICE_PAINT'):   # ASTRA_HER_CHOICE_PAINT: no facts, no wants written for her
         hc = __import__('her_choice')
-        q = hc.PAINT_ASK + ' ' + hc.LOOK_HINT
+        _pw = __import__('paint_wish')
+        _tp = _pw.on('ASTRA_WISH_THIRD_PERSON')   # ASTRA_WISH_THIRD_PERSON: the ask in the third person, no "What do I want"
+        _ask, _hint = (_pw.PAINT_ASK, _pw.LOOK_HINT) if _tp else (hc.PAINT_ASK, ' ' + hc.LOOK_HINT)
+        q = _ask + _hint
         try:   # ASTRA_INSPIRE_WINDOW (stage B): a few dated third-person lines from real new input, or none
             _w = __import__('inspiration').window('paint')
             if _w:
-                q = hc.PAINT_ASK + _w + hc.LOOK_HINT
+                q = _ask + (_pw.third_person_window(_w) if _tp else _w) + _hint.lstrip()
         except Exception:  # noqa: BLE001
             pass
         _journal('note_facts', {}, q, 'impulse')

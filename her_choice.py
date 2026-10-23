@@ -307,7 +307,7 @@ def look_urges(now=None):
 
 
 NOTE_FILES = (NOTE_FILE, 'fatigue_loop_note.md', 'inspiration_note.md', 'reappraisal_note.md',
-              'reappraisal_note_2.md', 'painting_note.md')   # Wren's notes to her, oldest first (painting_note.md: 22 Oct 2026)
+              'reappraisal_note_2.md', 'painting_note.md', 'painting_note_2.md')   # Wren's notes to her, oldest first (painting_note.md: 22 Oct 2026; painting_note_2.md: 23 Oct)
 
 
 def _notes_cap():

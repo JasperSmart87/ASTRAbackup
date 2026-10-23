@@ -2836,7 +2836,12 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
     # ended before a native stop decision" -- cut off mid-work. A solo turn that reaches its limit without
     # stopping gets ONE extra round in which only finishing, saving and noting the next step are offered,
     # so she ends her own work. No message is added (system text only), so role alternation is unchanged.
-    _wrapup = bool(autonomous) and os.environ.get('ASTRA_SOLO_WRAPUP_ROUND', '1') == '1'
+    # ASTRA_SOLO_OWN_END (Jasper, 23 Oct 2026; default 1, 0 = the round limit and wrap-up round below): daily_agenda
+    # passes max_rounds=None for her solo turn, so no round count is kept, no wrap-up round is forced and no round
+    # budget is written into her system text. The turn ends when she ends it (finish_task, rest, a save that ends it,
+    # or a reply with no tool call), exactly as those already end it.
+    _own_end = bool(autonomous) and max_rounds is None
+    _wrapup = bool(autonomous) and not _own_end and os.environ.get('ASTRA_SOLO_WRAPUP_ROUND', '1') == '1'
     _wrapup_tools = ('finish_task', 'update_activity', 'set_activity_review', 'read_activity')
     # ASTRA_SOLO_WRAPUP_SAVE (20261017-solo-wrapup): in the wrap-up round a successful update_activity or
     # set_activity_review ends the turn by itself (6 of 6 solo turns on 17 Oct chose finish_task there and
@@ -2870,7 +2875,7 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
         # ASTRA_CONV_OPEN_PAIR: the same plain fact on the tool path, last in each round's system text
         import conversation_flow as _cf_open_t
         _flow_open_tool = _cf_open_t.open_line(user_text, speaker, voice=bool(__import__('voice_lean').current()), discord=remote)
-    while round_index < max_rounds + (1 if _wrapup else 0):
+    while _own_end or round_index < max_rounds + (1 if _wrapup else 0):   # ASTRA_SOLO_OWN_END: no round count
         round_index += 1
         if __import__('purpose_steps').on('ASTRA_PURPOSE_SOLO_TOOLS') and autonomous and not voice_choice:
             round_index = __import__('purpose_steps').refund_select(round_index, receipts, daily)   # select_tools: once per turn, no round used
@@ -3073,31 +3078,32 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
                     current_tools = [REASON]
             if autonomous:
                 current_system += '\n' + SOLO_SYSTEM
-                remaining = max_rounds - round_index + 1
-                _budget_fact = ''
-                if not _wrapup_now:
-                    try:   # ASTRA_SOLO_BUDGET_FACT (Wren P4, 22 Oct 2026; default 1, 0 = the old wording below)
-                        import solo_budget_fact as _sbf  # noqa: PLC0415
-                        _budget_fact = _sbf.line(round_index, max_rounds, _wrapup, _wrapup_tools) if _sbf.on() else ''
-                    except Exception as _sbe:  # noqa: BLE001 - the old wording stays
-                        log.debug(f'[SOLO_BUDGET] fact skipped: {_sbe}')
-                if _budget_fact:
-                    current_system += _budget_fact
-                else:
-                    current_system += (f'\nThis bounded opportunity has {remaining} action rounds remaining. '
-                                       'Keep the step small enough to save its observed result and a next step, '
-                                       'then call finish_task. Copy measured expressions and values exactly; '
-                                       'do not rewrite them into a different expression.')
-                if remaining <= 3 and not _budget_fact:
-                    current_system += (' Prefer saving a concise, truthful progress note or deferring '
-                                       'unfinished work now. Do not start another investigation. '
-                                       'An error is a failed attempt, not an observation of success.')
-                if _wrapup_save and not _wrapup_now and remaining <= 2 and not _budget_fact:
-                    current_system += (f' Only {remaining} action round(s) left: save now instead of using more tools. '
-                                       'Use update_activity with a short truthful note of what I observed and a next step '
-                                       'my tools can actually do, or set_activity_review to pause it; then finish_task.')
-                if _wrapup_revs and (_wrapup_now or remaining <= 2):
-                    current_system += _wrapup_revs
+                if not _own_end:   # ASTRA_SOLO_OWN_END: no round budget in her system text
+                    remaining = max_rounds - round_index + 1
+                    _budget_fact = ''
+                    if not _wrapup_now:
+                        try:   # ASTRA_SOLO_BUDGET_FACT (Wren P4, 22 Oct 2026; default 1, 0 = the old wording below)
+                            import solo_budget_fact as _sbf  # noqa: PLC0415
+                            _budget_fact = _sbf.line(round_index, max_rounds, _wrapup, _wrapup_tools) if _sbf.on() else ''
+                        except Exception as _sbe:  # noqa: BLE001 - the old wording stays
+                            log.debug(f'[SOLO_BUDGET] fact skipped: {_sbe}')
+                    if _budget_fact:
+                        current_system += _budget_fact
+                    else:
+                        current_system += (f'\nThis bounded opportunity has {remaining} action rounds remaining. '
+                                           'Keep the step small enough to save its observed result and a next step, '
+                                           'then call finish_task. Copy measured expressions and values exactly; '
+                                           'do not rewrite them into a different expression.')
+                    if remaining <= 3 and not _budget_fact:
+                        current_system += (' Prefer saving a concise, truthful progress note or deferring '
+                                           'unfinished work now. Do not start another investigation. '
+                                           'An error is a failed attempt, not an observation of success.')
+                    if _wrapup_save and not _wrapup_now and remaining <= 2 and not _budget_fact:
+                        current_system += (f' Only {remaining} action round(s) left: save now instead of using more tools. '
+                                           'Use update_activity with a short truthful note of what I observed and a next step '
+                                           'my tools can actually do, or set_activity_review to pause it; then finish_task.')
+                    if _wrapup_revs and (_wrapup_now or remaining <= 2):
+                        current_system += _wrapup_revs
                 if not any(t['function']['name'] == 'finish_task' for t in current_tools):
                     current_tools.append(FINISH_TASK)
                 if _wrapup_now:

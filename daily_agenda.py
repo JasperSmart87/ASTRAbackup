@@ -806,9 +806,12 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     if voice_opportunity and voice_opportunity.get('invited_by_owner') is True and voice_opportunity.get('role') == 'join':
         import voice_invite
         _voice_plain = (voice_invite.plain_on() and os.environ.get('ASTRA_VOICE_OWNER_INVITE', '1') == '1')
+    # ASTRA_SOLO_OWN_END (Jasper, 23 Oct 2026; default 1, 0 = 8 rounds and a wrap-up round): no round limit on her
+    # solo turn; she ends it herself. A voice-choice turn keeps its 4 rounds (not part of this decision).
+    _solo_rounds = None if __import__('her_way').on('ASTRA_SOLO_OWN_END') else 8
     import chat_priority as _cp  # noqa: PLC0415 -- ASTRA_SOLO_YIELD
     with _cp.solo_turn('solo') as _solo_state:
-        answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=4 if voice_opportunity else 8,
+        answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=4 if voice_opportunity else _solo_rounds,
             on_receipt=checkpoint,
             daily={'schema': allowed, 'execute': lambda name, args: daily_tools.execute(
                        name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts)),
@@ -862,7 +865,10 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             _astra_silent_note('daily_agenda.blocked_after', 642)
     _busy_later(voice_opportunity, receipts, end_reason, now, identity)
     # Cool down after completion, not from the start of a potentially long generation.
-    delay = 1800 if end_reason == 'incomplete' and any(r.get('success') is False for r in receipts) else 300
+    # ASTRA_NO_FAIL_DELAY (Jasper, 23 Oct 2026; default 1, 0 = 1800 s after an incomplete turn with a failure):
+    # a failed step does not push her next solo turn back; the normal gap applies.
+    delay = 1800 if (end_reason == 'incomplete' and any(r.get('success') is False for r in receipts)
+                     and not __import__('her_way').on('ASTRA_NO_FAIL_DELAY')) else 300
     if solo_gave_way:
         # ASTRA_SOLO_YIELD: requeued, not dropped -- the activity is unchanged (receipts checkpointed) and is
         # reviewed again soon; app.available() keeps it from starting while anyone still waits.

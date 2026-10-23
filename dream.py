@@ -9487,9 +9487,11 @@ I do not perform for an audience. There is none. I answer for myself."""
         # appended at the BOTTOM of the action log ([OUTCOME]: tag) -- a 7B
         # reads top-down and routinely narrates failed steps as successes.
         # Surface the ground truth as the FIRST line I read.
+        _pe_verdict = None  # ASTRA_POST_ERROR_VERDICT (Jasper, 23 Oct 2026 19:36 BST): the verdict below, kept for the post-error gate.
         if last_action_result and "[OUTCOME]:" in str(last_action_result):
             try:
                 _gt = str(last_action_result).rsplit("[OUTCOME]:", 1)[1].strip()
+                _pe_verdict = _gt  # ASTRA_POST_ERROR_VERDICT: the same text the GROUND-TRUTH VERDICT line shows.
                 last_action_result = (
                     f"GROUND-TRUTH VERDICT OF YOUR LAST STEP: {_gt}\n"
                     f"(This verdict is computed, not remembered -- trust it "
@@ -9931,7 +9933,12 @@ I do not perform for an audience. There is none. I answer for myself."""
 
             _prev_err = False
             _lar_u = str(last_action_result or "").upper()
-            if any(
+            # ASTRA_POST_ERROR_VERDICT (Jasper, 23 Oct 2026 19:36 BST; default 1, 0 = the word scan below exactly as before):
+            # the computed verdict grade of her last step decides; words in her notes, scripts and progress logs do not.
+            if __import__('her_way').on('ASTRA_POST_ERROR_VERDICT'):
+                import dream_loop_fixes as _dlf_pv  # noqa: PLC0415
+                _prev_err = _dlf_pv.verdict_is_error(_pe_verdict, last_action_result)
+            elif any(
                 k in _lar_u
                 for k in (
                     "ERROR", "ABORT", "FAILED", "GUARANTEED TO CRASH",

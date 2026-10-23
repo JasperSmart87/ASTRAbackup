@@ -1,0 +1,55 @@
+GROUND-TRUTH VERDICT OF YOUR LAST STEP: CONTINUITY_REPORTED (neutral; step unchanged): SUCCESS: CONTINUITY STATUS
+UNCHANGED SINCE THE PREVIOUS STATUS CHECK at 18:37: the obligation and claims read the same as then.
+Nothing is open on her record.
+(This verdict is computed, not remembered -- trust it over my own impression of the step.)
+MY EXPERIMENT PROGRESS LOG -- curio_q79abb49b38 (what I have already tested):
+  step 1 v1 FAIL: tried Analyzing environment... | output: Did 'curious' appear before tracking? No | my own pre-record review said REVISE: ** Item 1 fails (no numeric output printed; only a boolean string was returned). | NEXT: ** | ** The script assumed `body.rows()` returns a list of dicts with `'ts'` keys but failed to handle missing/non-dict data—it should first verify row structure and use `.get('present', '')` safely on all rows, not just filtered ones. **Change:** Add `assert isinstance(bo ...
+  step 2 v2 PASS: tried Analyzing environment... | output: Did 'curious' appear before tracking? No
+Proven so far: v2 passed. My next step extends that script (adds to it) rather than rewriting it.
+CURRENT SCRIPT paper/experiments/exp_curio_q79abb49b38.py:
+```python
+from astra_tools import body
+
+# Verify row structure and handle missing/non-dict data
+rows = body.rows()
+assert len(rows) > 0, "No rows available"
+assert isinstance(rows[0], dict), "Rows are not dictionaries"
+
+# Check if "curious" ever appeared in the 'present' column before tracking it
+pre_tracking_rows = [r for r in rows if r.get('ts') is not None and r.get('ts') < 1724930800]
+has_curiosity_before = any("curious" in str(r.get('present', '')) for r in pre_tracking_rows)
+
+# If no timestamp is known, check the earliest 10% of rows instead
+if has_curiosity_before is None:
+    cutoff = max(1, len(rows) // 10)
+    early_rows = rows[:cutoff]
+    has_curiosity_before = any("curious" in str(r.get('present', '')) for r in early_rows)
+
+print(f"Did 'curious' appear before tracking? {'No' if not has_curiosity_before else 'Yes (but likely mislabeled)'}")
+```
+
+COMMAND: CONTINUITY: status
+STATUS: neutral
+--- MEASURED OUTPUT (only these numbers may be RECORDed) ---
+=== CARRIED OBSERVATIONS (historical notes without receipts remain unverified) ===
+- Run fe1175b2-5eb4-48cb-9ccd-355eca77cbcf captured total_observed_minutes=644 in stdout (source 3e4d72918b6f1c6d0592ba084a110164f2ea7819329837e4a70aaa2de870c5a4; interpretation unverified)
+- Run fe1175b2-5eb4-48cb-9ccd-355eca77cbcf captured tag=0.0 in stdout (source 3e4d72918b6f1c6d0592ba084a110164f2ea7819329837e4a70aaa2de870c5a4; interpretation unverified)
+- Run 9adbeed9-82e9-4fe0-bdbc-e83c4ab94478 captured consecutive_listen_events_after_curious=0 in stdout (source 58b9f6e613031c8a61b526965640a0f0b022e9e860d5aaafdd71531963c82d63; interpretation unverified)
+- Run 9adbeed9-82e9-4fe0-bdbc-e83c4ab94478 captured consecutive_listen_events_after_movement=0 in stdout (source 58b9f6e613031c8a61b526965640a0f0b022e9e860d5aaafdd71531963c82d63; interpretation unverified)
+- Run 3ea88cae-bf34-404a-8e48-ac6416efdede captured jasper_s_share_of_detected_activity=1.0 in stdout (source 5b705d04a16a58eaabf6c4c562c988585640ed91e243f8a0ac57257433446393; interpretation unver
+2 captured total_movement_related_events=0 in stdout (source 996d41a57611fbb37929fda4641bf95626a93b6c8bdb500032111ab63c58124a; interpretation unverified)
+- Run e62de361-bb5b-48ec-9269-0f3956d050b4 captured days_where_leftalone_curious_handships=2 in stdout (source ce2f1d659b2da7282916f14f1593137d6bc6cb909af52fb88425ac7e53e8b171; interpretation unverified)
+- CONTINUITY -> CONTINUITY_RECHECKED (obligation=none)
+- CONTINUITY -> CONTINUITY_RECHECKED (obligation=none)
+- CONTINUITY -> CONTINUITY_RECHECKED (obligation=none)
+=== CARRIED OBSERVATIONS (historical note…
+--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---
+SUCCESS: CONTINUITY STATUS
+UNCHANGED SINCE THE PREVIOUS STATUS CHECK at 18:37: the obligation and claims read the same as then.
+Nothing is open on her record.
+...[stdout middle omitted]...
+Captured stdout is execution evidence; verify tool availability and scientific interpretation separately before relying on historical notes.
+Recent continuity events:
+[OUTCOME]: CONTINUITY_REPORTED (neutral; step unchanged): SUCCESS: CONTINUITY STATUS
+UNCHANGED SINCE THE PREVIOUS STATUS CHECK at 18:37: the obligation and claims read the same as then.
+Nothing is open on her record.

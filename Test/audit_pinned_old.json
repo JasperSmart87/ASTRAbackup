@@ -103,5 +103,6 @@
  "Test/test_voice_turn_priority.py::test_priority_on_names_why_a_failed_line_went_unanswered": "ASTRA_VOICE_HOLD_REST",
  "Test/test_web_reactions.py::test_her_reaction_rules": "ASTRA_NO_REACT_CAP",
  "Test/test_wren_her_choice.py::test_a_wish_from_before_a_restart_is_not_carried": "ASTRA_HER_OWN_RECORDS",
- "Test/test_wren_her_choice.py::test_parked_work_is_a_count_not_old_paint_steps": "ASTRA_HER_OWN_RECORDS"
+ "Test/test_wren_her_choice.py::test_parked_work_is_a_count_not_old_paint_steps": "ASTRA_HER_OWN_RECORDS",
+ "Test/test_run8_adaptation.py::test_bare_final_command_after_error_refused": "ASTRA_POST_ERROR_VERDICT"
 }

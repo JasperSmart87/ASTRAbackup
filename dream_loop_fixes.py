@@ -53,6 +53,20 @@ def posterr_bypass(owner, command) -> Optional[str]:
     return None
 
 
+def verdict_is_error(verdict, action_text) -> bool:
+    """ASTRA_POST_ERROR_VERDICT (Jasper, 23 Oct 2026 19:36 BST): was her last step an error, read from its computed
+    verdict "LABEL (grade; step): summary" -- the text the GROUND-TRUTH VERDICT line shows.
+    Only the failed grade (not-success) counts. success and neutral do not; neutral is held as success=False inside
+    Outcome, but its receipt carries the word neutral, which is what is read here. A not-success status check that
+    reappraise.ungraded_status leaves ungraded (CONTINUITY_RECHECKED) is read as neutral too.
+    No verdict, or a verdict without a grade: not an error (Jasper's decision: no word scan in its place)."""
+    m = re.match(r"\s*[A-Z_]+\s*\((success|not-success|neutral);", str(verdict or ""))
+    if not m or m.group(1) != "not-success":
+        return False
+    import reappraise  # noqa: PLC0415
+    return not reappraise.ungraded_status(action_text)
+
+
 def note_refused(owner, command) -> None:
     n = norm(command)
     if n and n == (getattr(owner, "_posterr_last_refused", "") or ""):

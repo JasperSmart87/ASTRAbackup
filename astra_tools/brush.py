@@ -428,6 +428,7 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
         "  EXECUTE_TOOL: brush.py | save --draft  (a draft copy in drafts; the canvas stays open)\n"
+        "  EXECUTE_TOOL: brush.py | save --draft --title <name>  (the same, with the draft named as I give it)\n"
         "  EXECUTE_TOOL: brush.py | colours     (the 148 CSS colour names)\n"
         "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
         + ("  EXECUTE_TOOL: brush.py | title <title>  (names this canvas, which is\n"
@@ -1562,9 +1563,11 @@ def cmd_save(_args):
         return "The canvas is still blank. Put a stroke down, or `abandon`."
     _opts = [str(a).strip() for a in (_args or []) if str(a).strip()]
     _draft = any(a.lower().lstrip("-") == "draft" for a in _opts)
-    _unused = [a for a in _opts if a.lower().lstrip("-") != "draft"]
     if _draft:
-        return _save_draft(st, _unused)
+        # P4 (22 Oct 2026): `save --draft --title <name>` names the draft as she gives it.
+        _name, _rest = _draft_name(_opts)
+        return _save_draft(st, [a for a in _rest if a.lower().lstrip("-") != "draft"], name=_name)
+    _unused = [a for a in _opts if a.lower().lstrip("-") != "draft"]
     _unused_note = (" save takes one option, --draft; not used: {}.".format(", ".join(_unused))) if _unused else ""
     os.makedirs(_SAVED, exist_ok=True)
     safe = "".join(c for c in str(st.get("title") or "untitled")
@@ -1611,27 +1614,81 @@ def cmd_save(_args):
             .format(out, len(st["strokes"]), st["width"], st["height"], _unused_note, seen))
 
 
-def _save_draft(st, unused=()):
-    """save --draft (22 Oct 2026): a draft copy (PNG + state JSON) under brush/drafts/saved; the canvas stays open."""
+_TITLE_OPTS = ("--title", "--name", "-t")
+
+
+def _draft_name(opts):
+    """P4: the name she gives a draft, from `--title <words>` (or --name, or --title=<words>).
+
+    The words after the option, up to the next --option, are the name, read whole; surrounding
+    quotes and markdown are stripped. Returns (name or '', the other options). No name = ''.
+    """
+    name, rest, i = [], [], 0
+    found = False
+    while i < len(opts):
+        a = opts[i]
+        low = a.lower()
+        hit = next((o for o in _TITLE_OPTS if low == o or low.startswith(o + "=")), None)
+        if hit and not found:
+            found = True
+            if "=" in a:
+                name.append(a.split("=", 1)[1])
+            i += 1
+            while i < len(opts) and not opts[i].startswith("--"):
+                name.append(opts[i])
+                i += 1
+            continue
+        rest.append(a)
+        i += 1
+    text = " ".join(" ".join(name).split()).strip().strip("*_`").strip().strip("\"'\u201c\u201d\u2018\u2019").strip()
+    if found and not text:
+        rest.append("--title")   # the option with no name after it: reported as not used, with the form
+    return text, rest
+
+
+def strokes_sig(st):
+    """A short signature of the strokes on a canvas (P4): a turn-end copy can tell a draft she already kept."""
+    import hashlib
+    try:
+        return hashlib.sha1(json.dumps(st.get("strokes") or [], sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+    except Exception:
+        return ""
+
+
+def _save_draft(st, unused=(), name=""):
+    """save --draft (22 Oct 2026): a draft copy (PNG + state JSON) under brush/drafts/saved; the canvas stays open.
+
+    P4: `--title <name>` names the draft file and its record; the canvas keeps its own title."""
     d = os.path.join(_DIR, "drafts", "saved")
     os.makedirs(d, exist_ok=True)
-    safe = "".join(c for c in str(st.get("title") or "untitled")
+    label = name or st.get("title") or "untitled"
+    safe = "".join(c for c in str(label)
                    if c.isalnum() or c in " -_").strip().replace(" ", "_")[:60].rstrip("_-") or "untitled"
     stem = os.path.join(d, "{}_{}".format(time.strftime("%Y%m%d_%H%M%S"), safe))
     try:
         _render(st, stem + ".png")
         with open(stem + ".json", "w", encoding="utf-8") as f:
-            json.dump(st, f)
+            json.dump(dict(st, draft_title=name) if name else st, f)
     except Exception as e:
         return "Could not save the draft: {}: {}".format(type(e).__name__, e)
     st["last_draft"] = stem + ".png"
     st["last_draft_ts"] = time.time()
+    st["last_draft_sig"] = strokes_sig(st)
+    if name:
+        st["last_draft_title"] = name
     _save_state(st)
-    return ("Saved as a draft, not as a finished painting: {}\n{} stroke(s), {}x{}, titled {!r}.{}\n"
+    if name:
+        named = (" The draft is named {!r}, as I gave it; the canvas itself is still titled {!r} "
+                 "(`title <title>` renames the canvas).".format(name, st.get("title") or "untitled"))
+    elif any(str(a).lower().lstrip("-") in ("title", "name") for a in unused):
+        named = " A name for the draft goes after --title: save --draft --title <name>."
+    else:
+        named = ""
+    return ("Saved as a draft, not as a finished painting: {}\n{} stroke(s), {}x{}, titled {!r}.{}{}\n"
             "The canvas stays open: more strokes continue it, `save` finishes it, `abandon` closes it "
             "without saving.".format(stem + ".png", len(st["strokes"]), st["width"], st["height"],
                                      st.get("title") or "untitled",
-                                     (" Not used: {}.".format(", ".join(unused))) if unused else ""))
+                                     (" Not used: {}.".format(", ".join(unused))) if unused else "", named))
 
 
 def cmd_abandon(_args):

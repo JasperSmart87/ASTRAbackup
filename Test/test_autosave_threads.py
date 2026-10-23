@@ -73,6 +73,7 @@ def _fake_brush(tmp_path, st):
 
 
 def test_autosave_draft_keeps_canvas_and_fact_once(tmp_path, monkeypatch):
+    monkeypatch.setenv('ASTRA_PAINT_AUTOSAVE_FACTS', '0')   # P4 (22 Oct 2026): this test pins the wording before P4
     st = {'open': True, 'title': 'Fibonacci Spiral', 'strokes': [{}, {}, {}], 'opened_ts': 1.0}
     b = _fake_brush(tmp_path, st)
     monkeypatch.setattr(pa, '_brush', lambda: b)

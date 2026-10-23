@@ -198,7 +198,8 @@ def save_sitting_draft(now=None):
         brush._render(st, base + '.png')
         with open(base + '.json', 'w', encoding='utf-8') as fh:
             json.dump(st, fh, ensure_ascii=False, indent=1)
-        brush._save_state(dict(st, last_draft=base + '.png', last_draft_ts=now))
+        _sig = brush.strokes_sig(st) if hasattr(brush, 'strokes_sig') else ''   # P4: lets the turn-end copy see this draft is hers
+        brush._save_state(dict(st, last_draft=base + '.png', last_draft_ts=now, last_draft_sig=_sig))
     return base + '.png'
 
 

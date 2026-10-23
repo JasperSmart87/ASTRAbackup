@@ -3067,15 +3067,25 @@ def _run(llm,user_text,speaker,max_rounds,how_known,recent,daily,on_receipt,conv
             if autonomous:
                 current_system += '\n' + SOLO_SYSTEM
                 remaining = max_rounds - round_index + 1
-                current_system += (f'\nThis bounded opportunity has {remaining} action rounds remaining. '
-                                   'Keep the step small enough to save its observed result and a next step, '
-                                   'then call finish_task. Copy measured expressions and values exactly; '
-                                   'do not rewrite them into a different expression.')
-                if remaining <= 3:
+                _budget_fact = ''
+                if not _wrapup_now:
+                    try:   # ASTRA_SOLO_BUDGET_FACT (Wren P4, 22 Oct 2026; default 1, 0 = the old wording below)
+                        import solo_budget_fact as _sbf  # noqa: PLC0415
+                        _budget_fact = _sbf.line(round_index, max_rounds, _wrapup, _wrapup_tools) if _sbf.on() else ''
+                    except Exception as _sbe:  # noqa: BLE001 - the old wording stays
+                        log.debug(f'[SOLO_BUDGET] fact skipped: {_sbe}')
+                if _budget_fact:
+                    current_system += _budget_fact
+                else:
+                    current_system += (f'\nThis bounded opportunity has {remaining} action rounds remaining. '
+                                       'Keep the step small enough to save its observed result and a next step, '
+                                       'then call finish_task. Copy measured expressions and values exactly; '
+                                       'do not rewrite them into a different expression.')
+                if remaining <= 3 and not _budget_fact:
                     current_system += (' Prefer saving a concise, truthful progress note or deferring '
                                        'unfinished work now. Do not start another investigation. '
                                        'An error is a failed attempt, not an observation of success.')
-                if _wrapup_save and not _wrapup_now and remaining <= 2:
+                if _wrapup_save and not _wrapup_now and remaining <= 2 and not _budget_fact:
                     current_system += (f' Only {remaining} action round(s) left: save now instead of using more tools. '
                                        'Use update_activity with a short truthful note of what I observed and a next step '
                                        'my tools can actually do, or set_activity_review to pause it; then finish_task.')

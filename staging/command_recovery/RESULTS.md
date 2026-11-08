@@ -9,15 +9,28 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests
 
 This machine: Python 3.12.3, pytest 9.2.0 with pytest-subtests.
 
-Clean shell:
+Clean shell, before the `--line` test:
 
 ```text
 32 passed, 51 subtests passed
 ```
 
-`unittest discover` reports `Ran 32 tests` and `OK`. Pytest's 51 subtests are
-the `subTest` blocks inside those 32 functions. The earlier package had 26
-functions; six switch-snapshot tests were added.
+After the `--line` fix, from `staging/command_recovery`:
+
+```text
+python3 -m pytest tests --override-ini addopts=
+python3 -m unittest discover -s tests
+```
+
+```text
+33 passed
+Ran 33 tests
+OK
+```
+
+`RecordLineTests` reads row 2 of a two-row JSONL file. The selected row is
+parsed, so `data` is assigned. The 51 subtests inside the earlier 32 functions
+were not recounted.
 
 ## What "7 failed, 21 passed" was
 

@@ -116,6 +116,10 @@ directory is not created. The tool does not import `log.py`. It hashes the
 workspace files and directories before and after and exits non-zero if either
 changed. It does not start a server and does not execute the recovered command.
 
+`--line N` reads the Nth non-empty JSONL row. That row is parsed before the
+single-record check, so a multi-record file does not fall through with `data`
+unassigned.
+
 Replay binds the original `_actor_select_command` to an instance with no critic
 and an empty project history. `actor_critic` in the result is `absent`. A critic
 substitution is not replayed unless a later caller injects one. Record the live

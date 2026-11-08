@@ -1,0 +1,14 @@
+{
+  "command_model.py": "647ae867e9e7b6595974103857bc388be67649f3b9e55c66072094efb3669b8c",
+  "corpus.py": "8931a80473b1026cd5b855c83229fa7ecb2cd7eabcee9db0246cbc9c9d04a72a",
+  "dream_exec.py": "25f5543c7b0328197972888bb263c0671166aa8e208ed18d95bb9a22c3dd7023",
+  "exp_habits.py": "bc631bd394e54d311bf7af61dfdbdba88993929d897cc93353c2ecaff9c8469c",
+  "experiment_receipts.py": "4b2a98bd55ad4ce5fb51993b145dfb60df3c88adc9a7e6b738b70fe90093324a",
+  "omega_bridge.py": "645125e5918bddf70c4854700622482a234293fa3158ab462ad02636ae13dcf6",
+  "paper.py": "482e83f3f776aa978f10c37c5bb37c543e909c8428ef2fcb1255d4da8a620ed7",
+  "research_loop.py": "16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874",
+  "tools/adapter_eval.py": "98d9a76680a1550046ee39d36f6fee782cc83c128d2de9d734c2a04bcac032c0",
+  "tools/adapter_train.py": "e0d718351b109222e5b393a1fdbe381e295faaee043488d3257496bb0a14247b",
+  "tools/sleep_exp_pairs.py": "21a89434fcf7ebbc797ab256ff48885a732b0aa427941d79879ebc78cc990bf2",
+  "tools/sleep_train_8b.py": "adf26708f64505099145dbc8517ba97119855f40c9f336bfc9fa2da18826d1d8"
+}

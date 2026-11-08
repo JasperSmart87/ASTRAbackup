@@ -1,0 +1,7 @@
+{
+  "prompt_sha256": [],
+  "run_id": [],
+  "heldout_prompt_sha256": [],
+  "heldout_run_id": [],
+  "note": "Supply sha256 hashes later. Do not put prompt text in this file. The 22 already-replayed prompts are diagnostic only. Fresh held-out hashes belong in the heldout lists and stay out of training."
+}

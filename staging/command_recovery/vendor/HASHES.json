@@ -1,0 +1,111 @@
+[
+ {
+  "path": "vendor/exact_src/choice_runs.py",
+  "sha256": "51cc72decf8c244d7fc125e52799ec1eff9e8af2459c0c07f8bc7ad0b534a420",
+  "bytes": 2846,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 56,
+  "lines": 56
+ },
+ {
+  "path": "vendor/exact_src/command_model.py",
+  "sha256": "647ae867e9e7b6595974103857bc388be67649f3b9e55c66072094efb3669b8c",
+  "bytes": 71374,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 1516,
+  "lines": 1516
+ },
+ {
+  "path": "vendor/exact_src/command_tools.py",
+  "sha256": "84cf6fea74baf842834b57f742bf12389ab5b149b2a564e50ef0a2ed388ccf01",
+  "bytes": 11457,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 258,
+  "lines": 258
+ },
+ {
+  "path": "vendor/exact_src/continuity.py",
+  "sha256": "1f2a6957222bdddf3734ea8ffccf90f018c2cd0841d81c7441bdec578880d00b",
+  "bytes": 192774,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 4349,
+  "lines": 4349
+ },
+ {
+  "path": "vendor/exact_src/dream.py",
+  "sha256": "117664a5752cf33b0aeecfd9eae917b5df259f88a3d74c16ee944d32eaf5a471",
+  "bytes": 589762,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 10986,
+  "lines": 10986
+ },
+ {
+  "path": "vendor/exact_src/exp_name_only.py",
+  "sha256": "8e38db45a40a5061468c911c31e4f93dc4db719ecdbba3772a0a6a619355c965",
+  "bytes": 11738,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 279,
+  "lines": 279
+ },
+ {
+  "path": "vendor/exact_src/exp_true_facts.py",
+  "sha256": "4a13f828eaba8ccdac2683919f015d18d6fe5f792644953f6b9331cd9f096b13",
+  "bytes": 15420,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 360,
+  "lines": 360
+ },
+ {
+  "path": "vendor/exact_src/experiment_receipts.py",
+  "sha256": "4b2a98bd55ad4ce5fb51993b145dfb60df3c88adc9a7e6b738b70fe90093324a",
+  "bytes": 29189,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 652,
+  "lines": 652
+ },
+ {
+  "path": "vendor/exact_src/forge_facts.py",
+  "sha256": "140d210e80f31c212417ea995e3c1ae4b4ee9a6ea033d5a07bc4f30df5339507",
+  "bytes": 29633,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 667,
+  "lines": 667
+ },
+ {
+  "path": "vendor/exact_src/her_way.py",
+  "sha256": "d8afea7a823aee154a91e2fbec2c0b8c265a59cdad471ae669a5c2f1db4bff17",
+  "bytes": 22096,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 520,
+  "lines": 520
+ },
+ {
+  "path": "vendor/exact_src/thought_frame.py",
+  "sha256": "06ac920462e3f35aa30a5eeb33caf561d6654f7e5312049c8ded854d31acb765",
+  "bytes": 11774,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 329,
+  "lines": 329
+ },
+ {
+  "path": "authoritative-not-vendored/log.py",
+  "sha256": "e1ec1d3ebed4ae5bf8443e6613057f34f3ab44b8e7f900838995f488ca88b623",
+  "bytes": 14366,
+  "bom": false,
+  "crlf": 0,
+  "lf_only": 431,
+  "lines": 431,
+  "note": "not copied; importing it opens a log file"
+ }
+]

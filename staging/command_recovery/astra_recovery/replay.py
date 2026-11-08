@@ -20,6 +20,7 @@ import json
 import os
 import sys
 import types
+from contextlib import nullcontext
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,8 +28,15 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from astra_recovery.exact import load_exact, loaded_import_flags
+from astra_recovery.switches import (
+    SwitchSnapshot,
+    applied,
+    load_snapshot,
+    mismatches,
+    overlay,
+)
 
-from astra_recovery.flags import IMPORT_TIME_FLAGS, clear_call_time_flags, restore_flags
+from astra_recovery.flags import IMPORT_TIME_FLAGS
 from astra_recovery.resolve import resolve_final_command
 
 _LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
@@ -272,17 +280,19 @@ def _flags_from_record(record: dict[str, Any], flag_file: Path | None, pairs: li
     return flags
 
 
-def _prepare_import_flags(flags: dict[str, str]) -> None:
-    for key in IMPORT_TIME_FLAGS:
-        if key in flags:
-            os.environ[key] = flags[key]
-        else:
-            os.environ.pop(key, None)
-
-
-def _intended_import_flags(flags: dict[str, str] | None) -> dict[str, str | None]:
+def _prepare_import_flags(flags: dict[str, str | None] | None) -> None:
     flags = flags or {}
-    return {key: flags[key] if key in flags else None for key in IMPORT_TIME_FLAGS}
+    for key in IMPORT_TIME_FLAGS:
+        value = flags[key] if key in flags else None
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+
+def _intended_import_flags(flags: dict[str, str | None] | None) -> dict[str, str | None]:
+    flags = flags or {}
+    return {key: flags[key] if key in flags and flags[key] is not None else None for key in IMPORT_TIME_FLAGS}
 
 
 def ensure_vendored(flags: dict[str, str] | None = None) -> dict[str, Any]:
@@ -314,13 +324,29 @@ def ensure_vendored(flags: dict[str, str] | None = None) -> dict[str, Any]:
                 os.environ[key] = old
 
 
+def _require_switches(switches: SwitchSnapshot | Path | str | None) -> SwitchSnapshot:
+    if switches is None:
+        raise ReplayError(
+            "replay requires an explicit switch snapshot. "
+            "The process environment is not a historical record."
+        )
+    if isinstance(switches, SwitchSnapshot):
+        return switches
+    try:
+        return load_snapshot(switches)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise ReplayError(f"switch snapshot: {exc}") from exc
+
+
 def replay_record(
     record: dict[str, Any],
     *,
     server: str,
     workspace: Path,
+    switches: SwitchSnapshot | Path | str | None = None,
     system_file: Path | None = None,
     flags: dict[str, str] | None = None,
+    replace_inherited: bool = False,
     api: str = "chat",
     timeout: float = 30.0,
     deps: dict[str, Any] | None = None,
@@ -335,6 +361,17 @@ def replay_record(
     # server/url/endpoint/llama_server/base_url inside the record are never read.
     if flags and "ASTRA_LOG_FILE" in flags:
         raise ReplayError("refusing to retarget ASTRA_LOG_FILE from replay flags")
+    base_snapshot = _require_switches(switches)
+    try:
+        effective = overlay(base_snapshot, flags)
+    except ValueError as exc:
+        raise ReplayError(str(exc)) from exc
+    inherited_diff = mismatches(base_snapshot)
+    if inherited_diff and not replace_inherited:
+        raise ReplayError(
+            "inherited recovery switches do not match the snapshot. "
+            "The shell is not applied as history. Differences:\n" + "\n".join(inherited_diff)
+        )
     prompt = prompt_text(record)
     system = load_system(record, system_file)
     temperature = float(_number(record, ("temperature", "temp"), "temperature"))
@@ -344,9 +381,60 @@ def replay_record(
     tools = record.get("tools")
     if tools is not None and not isinstance(tools, list):
         raise ReplayError("record tools must be a list of schema objects")
-    loaded = ensure_vendored(flags)
-    if deps is None:
-        deps = loaded
+    if inherited_diff:
+        # Explicit opt-in. Import-time caches still refuse inside ensure_vendored.
+        _apply = applied(effective)
+    else:
+        _apply = nullcontext()
+    with _apply:
+        loaded = ensure_vendored(base_snapshot.import_time())
+        if deps is None:
+            deps = loaded
+        return _resolve_replay(
+            record,
+            server=server,
+            workspace=workspace,
+            system=system,
+            prompt=prompt,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            api=api,
+            timeout=timeout,
+            tools=tools,
+            history=history,
+            before=before,
+            response=response,
+            deps=deps,
+            effective=effective,
+            file_sha256=base_snapshot.sha256(),
+            inherited_diff=inherited_diff,
+            replaced_inherited=bool(inherited_diff and replace_inherited),
+            overlay_flags=dict(flags or {}),
+        )
+
+
+def _resolve_replay(
+    record: dict[str, Any],
+    *,
+    server: str,
+    workspace: Path,
+    system: str,
+    prompt: str,
+    temperature: float,
+    max_tokens: int,
+    api: str,
+    timeout: float,
+    tools: Any,
+    history: Any,
+    before: dict[str, str],
+    response: dict[str, Any] | None,
+    deps: dict[str, Any],
+    effective: SwitchSnapshot,
+    file_sha256: str,
+    inherited_diff: list[str],
+    replaced_inherited: bool,
+    overlay_flags: dict[str, str],
+) -> dict[str, Any]:
     if response is None:
         response = post_completion(
             server,
@@ -363,7 +451,6 @@ def replay_record(
         assert_loopback(server)
     raw, tool_calls = completion_text(response, api)
     actor_log = _ListLog()
-    saved_flags = clear_call_time_flags()
     resolved = None
     resolve_error = None
     try:
@@ -372,7 +459,7 @@ def replay_record(
             workspace=str(workspace),
             history=history,
             tool_calls=tool_calls,
-            flags=flags or {},
+            flags=overlay_flags or None,
             log=None,
             actor_select=_replay_actor(deps, str(workspace), actor_log),
             project_step=record.get("step"),
@@ -390,8 +477,6 @@ def replay_record(
         )
     except Exception as exc:  # noqa: BLE001 — reported, never dispatched
         resolve_error = f"{type(exc).__name__}: {exc}"
-    finally:
-        restore_flags(saved_flags)
     after = _hash_tree(workspace)
     mutated = before != after
     preflight = None if resolved is None else resolved.preflight
@@ -432,7 +517,19 @@ def replay_record(
         "critic_substitution": False,
         "gates_between_recover_and_preflight": "not run",
         "workspace_mutated": mutated,
-        "flags": flags or {},
+        "switches": {
+            "version": effective.version,
+            "name": effective.name,
+            "file_sha256": file_sha256,
+            "effective_sha256": effective.sha256(),
+            "switches": effective.switches,
+            "enabled": {
+                name: row["enabled"] for name, row in effective.effective().items()
+            },
+            "overlay": overlay_flags,
+            "inherited_mismatches": inherited_diff,
+            "replaced_inherited": replaced_inherited,
+        },
     }
 
 
@@ -493,8 +590,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--scratch", required=True, type=Path, help="Directory for ASTRA_LOG_FILE. Not the live log.")
+    parser.add_argument("--switches", required=True, type=Path, help="Versioned recovery-switch snapshot. The shell is not used as history.")
     parser.add_argument("--flags", type=Path, default=None)
-    parser.add_argument("--flag", action="append", default=[])
+    parser.add_argument("--flag", action="append", default=[], help="Call-time overlay recorded in the result. Import-time keys are refused.")
+    parser.add_argument("--replace-inherited-switches", action="store_true", help="Apply the snapshot over differing allowlisted process values. Recorded. Import-time caches still refuse.")
     parser.add_argument("--api", choices=("chat", "completion"), default="chat")
     parser.add_argument("--timeout", type=float, default=30.0)
     args = parser.parse_args(argv)
@@ -513,13 +612,14 @@ def main(argv: list[str] | None = None) -> int:
         assert_loopback(args.server)
         record = _record_from_path(args.prompt_record, args.line)
         flags = _flags_from_record(record, args.flags, args.flag)
-        _prepare_import_flags(flags)
         result = replay_record(
             record,
             server=args.server,
             workspace=workspace,
+            switches=args.switches,
             system_file=args.system_prompts,
             flags=flags,
+            replace_inherited=args.replace_inherited_switches,
             api=args.api,
             timeout=args.timeout,
         )

@@ -64,7 +64,10 @@ restored. The live patch passes `flags=None`, so the process environment stays
 the source of truth, as it is today. Keys read at `command_model` import
 (`ASTRA_TIMELINE_NOTEBOOK`, `ASTRA_TIMELINE_ASK`, `ASTRA_OPEN_TOOLS`,
 `ASTRA_SELF_JUDGMENT`, `ASTRA_SELF_MODEL`) do not change `KNOWN_VERBS` until a
-fresh interpreter imports the module. See `astra_recovery/flags.py`.
+fresh interpreter imports the module. `ensure_vendored` sets those keys before
+that import. If this process already imported `command_model` under different
+values, replay raises instead of treating the new flag as if it had taken
+effect. See `astra_recovery/flags.py`.
 
 ## Switches
 
@@ -98,10 +101,11 @@ sends llama.cpp's `n_predict` body instead of the chat body. The chat body is
 what this checkout's `llm.py` client sends; that file was not in the uploaded
 bundle, so the wire shape is selectable and was not confirmed on the live host.
 
-`ASTRA_LOG_FILE` is set to `scratch/replay-astra.log` before the run. The tool
-does not import `log.py`. It hashes the workspace before and after and exits
-non-zero if a file changed. It does not start a server and does not execute the
-recovered command.
+`ASTRA_LOG_FILE` is set to `scratch/replay-astra.log` before the run. `--scratch`
+and `--out` are refused when they sit inside the workspace snapshot, and that
+directory is not created. The tool does not import `log.py`. It hashes the
+workspace files and directories before and after and exits non-zero if either
+changed. It does not start a server and does not execute the recovered command.
 
 Replay binds the original `_actor_select_command` to an instance with no critic
 and an empty project history. `actor_critic` in the result is `absent`. A critic
@@ -134,8 +138,10 @@ flag values on the host before any real replay; they were not in `run_astra.bat`
    enabling anything.
 7. `ASTRA_RESOLVE_FINAL_COMMAND=1` uses the shared resolver on the next cycle.
    `ASTRA_CAPTURE_RAW_ANSWERS=1` together with an explicit
-   `ASTRA_RAW_ANSWER_PATH` stores the full prompt, system text, and raw answer.
-   The hash fields in that record are labels. The text is what replay needs.
+   `ASTRA_RAW_ANSWER_PATH` stores the fitted user text that was sent, the tool
+   schemas when the call was a native tool call, the pre-fit step prompt, the
+   system text, and the raw answer. Replay resends the fitted prompt and those
+   schemas. The hash fields are labels. The text is what replay needs.
 
 ## Rollback
 

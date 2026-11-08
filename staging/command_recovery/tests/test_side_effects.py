@@ -86,10 +86,13 @@ class SideEffectTests(unittest.TestCase):
             os.environ["ASTRA_RAW_ANSWER_PATH"] = str(target)
             written = capture_raw_answer(
                 raw_response="the raw answer",
-                prompt="the full prompt",
+                prompt="the fitted prompt",
+                unfitted_prompt="the step prompt",
                 system="the system",
                 temperature=0.4,
                 max_tokens=8192,
+                tools=[{"type": "function", "function": {"name": "READ"}}],
+                request_kind="tools",
             )
         finally:
             os.environ.pop("ASTRA_CAPTURE_RAW_ANSWERS", None)
@@ -97,9 +100,11 @@ class SideEffectTests(unittest.TestCase):
         self.assertEqual(written, str(target))
         text = target.read_text(encoding="utf-8")
         self.assertIn("the raw answer", text)
-        self.assertIn("the full prompt", text)
+        self.assertIn("the fitted prompt", text)
+        self.assertIn("the step prompt", text)
         self.assertIn("the system", text)
-        self.assertIn("hashes alone are not replayable", text)
+        self.assertIn('"name": "READ"', text)
+        self.assertIn("Hashes alone are not replayable", text)
 
     def test_no_code_execution_of_a_recovered_experiment(self) -> None:
         scratch = scratch_dir("noexec")

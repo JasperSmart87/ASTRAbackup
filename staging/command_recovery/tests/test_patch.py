@@ -40,8 +40,12 @@ class PatchTests(unittest.TestCase):
         self.assertIn(b'os.environ.get("ASTRA_EXP_NAME_ONLY_OWN_CODE")', patched)
         old_lines = original.decode("utf-8").splitlines()
         new_lines = patched.decode("utf-8").splitlines()
-        self.assertEqual(new_lines[:10193], old_lines[:10193])
+        self.assertEqual(new_lines[:10123], old_lines[:10123])
         self.assertEqual(new_lines[-20:], old_lines[-20:])
+        self.assertIn("_astra_sent_prompt = _fit_architect_prompt(step_prompt, None)", patched.decode())
+        self.assertIn("_astra_sent_tools = _schemas", patched.decode())
+        self.assertIn("tools=_astra_sent_tools", patched.decode())
+        self.assertIn("unfitted_prompt=step_prompt", patched.decode())
         for start, end in ((10198, 10333), (10622, 10649)):
             indented = [line if line.strip() == "" else "    " + line for line in old_lines[start - 1:end]]
             first = next(line for line in indented if line.strip())

@@ -29,17 +29,37 @@ _CAPTURE_AFTER = 10193
 _BLOCK1 = (10198, 10333)
 _BLOCK2 = (10622, 10649)
 
+_PROSE_FALLBACK = """\
+                _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
+                _astra_sent_tools = None
+                _astra_sent_kind = "prose"
+                raw_response = self.brain.query_lm(
+                    _astra_sent_prompt,
+                    system=_arch_system, temp=_arch_temp,
+                    max_tokens=8192)"""
+
+_PROSE_ELSE = """\
+            _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
+            _astra_sent_tools = None
+            _astra_sent_kind = "prose"
+            raw_response = self.brain.query_lm(
+                _astra_sent_prompt,
+                system=_arch_system, temp=_arch_temp, max_tokens=8192)"""
+
 _NEW_BLOCK_1 = """\
         if os.environ.get("ASTRA_CAPTURE_RAW_ANSWERS", "").strip() == "1":
             try:
                 from astra_recovery.capture import capture_raw_answer as _astra_cap
                 _astra_cap(
                     raw_response=raw_response,
-                    prompt=step_prompt,
+                    prompt=_astra_sent_prompt if _astra_sent_prompt is not None else "",
+                    unfitted_prompt=step_prompt,
                     system=_arch_system,
                     temperature=_arch_temp,
                     max_tokens=8192,
                     tool_calls=_native_calls,
+                    tools=_astra_sent_tools,
+                    request_kind=_astra_sent_kind,
                 )
             except Exception as _astra_cap_e:  # noqa: BLE001
                 log.warning(
@@ -129,6 +149,71 @@ def _indent(lines: list[str]) -> list[str]:
     return out
 
 
+def _instrument_queries(lines: list[str]) -> list[str]:
+    """Name the fitted prompt and tool schemas that each architect call sends.
+
+    ``_fit_architect_prompt`` still runs once per call, with the same arguments.
+    The locals exist so capture, when enabled, records that request rather than
+    the pre-fit ``step_prompt``.
+    """
+    block = "\n".join(lines[10123:10192])
+    prose_first_old = """\
+                _pf_raw = self.brain.query_lm(
+                    _fit_architect_prompt(step_prompt, None),
+                    system=_arch_system, temp=_arch_temp, max_tokens=8192) or \"\""""
+    prose_first_new = """\
+                _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
+                _astra_sent_tools = None
+                _astra_sent_kind = "prose"
+                _pf_raw = self.brain.query_lm(
+                    _astra_sent_prompt,
+                    system=_arch_system, temp=_arch_temp, max_tokens=8192) or \"\""""
+    tools_old = """\
+                _content, _calls = self.brain.query_lm_tools(
+                    _fit_architect_prompt(step_prompt + _tool_note, _schemas),
+                    system=_arch_system,
+                    tools=_schemas,
+                    temp=_arch_temp, max_tokens=8192)"""
+    tools_new = """\
+                _astra_sent_prompt = _fit_architect_prompt(step_prompt + _tool_note, _schemas)
+                _astra_sent_tools = _schemas
+                _astra_sent_kind = "tools"
+                _content, _calls = self.brain.query_lm_tools(
+                    _astra_sent_prompt,
+                    system=_arch_system,
+                    tools=_astra_sent_tools,
+                    temp=_arch_temp, max_tokens=8192)"""
+    prose_fallback_old = """\
+                raw_response = self.brain.query_lm(
+                    _fit_architect_prompt(step_prompt, None),
+                    system=_arch_system, temp=_arch_temp,
+                    max_tokens=8192)"""
+    prose_else_old = """\
+            raw_response = self.brain.query_lm(
+                _fit_architect_prompt(step_prompt, None),
+                system=_arch_system, temp=_arch_temp, max_tokens=8192)"""
+    if (
+        prose_first_old not in block
+        or tools_old not in block
+        or prose_fallback_old not in block
+        or prose_else_old not in block
+    ):
+        raise SystemExit("architect query anchors moved; refusing to rewrite them")
+    block = block.replace(prose_first_old, prose_first_new, 1)
+    block = block.replace(tools_old, tools_new, 1)
+    block = block.replace(prose_fallback_old, _PROSE_FALLBACK, 1)
+    block = block.replace(prose_else_old, _PROSE_ELSE, 1)
+    block = block.replace(
+        "        _prose_first = False\n",
+        "        _astra_sent_prompt = None\n"
+        "        _astra_sent_tools = None\n"
+        "        _astra_sent_kind = \"\"\n"
+        "        _prose_first = False\n",
+        1,
+    )
+    return lines[:10123] + block.splitlines() + lines[10192:]
+
+
 def patched_lines(original: bytes) -> list[str]:
     digest = _sha256(original)
     if digest != PREIMAGE_SHA256:
@@ -151,8 +236,15 @@ def patched_lines(original: bytes) -> list[str]:
             raise SystemExit(f"anchor lost at line {number}: {lines[number - 1]!r}")
     block1 = lines[_BLOCK1[0] - 1:_BLOCK1[1]]
     block2 = lines[_BLOCK2[0] - 1:_BLOCK2[1]]
+    instrumented = _instrument_queries(lines)
+    log_hits = [
+        index for index, line in enumerate(instrumented)
+        if anchors[10193] in line
+    ]
+    if len(log_hits) != 1:
+        raise SystemExit("architect monologue log line was not found once after query rewrite")
     rebuilt = (
-        lines[:_CAPTURE_AFTER]
+        instrumented[:log_hits[0] + 1]
         + _NEW_BLOCK_1
         + _indent(block1)
         + lines[_BLOCK1[1]:_BLOCK2[0] - 1]

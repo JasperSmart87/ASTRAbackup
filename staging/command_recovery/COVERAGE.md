@@ -78,6 +78,6 @@ These were not given a failing or passing claim.
 * The full `continuity.py` import. It imports `outcome`, `state`, and `silent_log` and can copy an unreadable ledger. The actor's self-improve checks use only the extracted functions `_project_root`, `_si_queue_yields_to_her_time`, `_si_from_queue`, `_si_desc_is_vague`, and `si_obligation_is_grounded`.
 * A real critic checkpoint, real `random` interaction with live weights, and `_si_is_denied` / `_si_effective_whitelist` as implemented on the live `Dream` instance. Tests use a deterministic critic double and small stubs. The method body that calls them is the original source.
 * Most preflight branches that are not on the recovery matrix: web-query novelty, whole-file `PATCH`, research-to-`READ` translation, chain commands, draft stub injection, boot protection. They run if a command hits them, because preflight is the original function, but the fixtures do not walk them.
-* Import-time verb flags other than `ASTRA_SELF_MODEL` and `ASTRA_TIMELINE_NOTEBOOK`.
+* Import-time verb flags other than `ASTRA_SELF_MODEL` and `ASTRA_TIMELINE_NOTEBOOK`. A fresh interpreter applying `ASTRA_SELF_MODEL=1` before import is tested. Asking for a different import-time flag after `command_model` is already loaded is refused.
 * Live `log.py`, live flag values on the host, the 22 saved architect prompts, and any GPU or Windows process.
 * Historical raw answers. They were not saved. Final-command logs cannot prove this resolver.

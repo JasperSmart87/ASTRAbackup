@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -248,6 +249,21 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(sent["tools"], schemas)
         self.assertNotIn("step prompt before fit", sent["messages"][1]["content"])
         self.assertFalse(result["dispatched"])
+
+
+class RecordLineTests(unittest.TestCase):
+    def test_line_selects_that_json_object(self) -> None:
+        directory = Path(tempfile.mkdtemp(prefix="replay-line-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(directory, ignore_errors=True))
+        path = directory / "prompts.jsonl"
+        path.write_text(
+            json.dumps({"prompt": "one"}) + "\n" + json.dumps({"prompt": "two"}) + "\n",
+            encoding="utf-8",
+        )
+        from astra_recovery.replay import _record_from_path
+
+        self.assertEqual(_record_from_path(path, 2)["prompt"], "two")
+        self.assertEqual(_record_from_path(path, 1)["prompt"], "one")
 
 
 if __name__ == "__main__":

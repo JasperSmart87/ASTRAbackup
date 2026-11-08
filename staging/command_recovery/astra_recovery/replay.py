@@ -77,6 +77,7 @@ def _record_from_path(path: Path, line: int | None) -> dict[str, Any]:
         if line < 1 or line > len(rows):
             raise ReplayError(f"{path} has no JSONL record at line {line}")
         raw = rows[line - 1]
+        data = json.loads(raw)
     elif raw.lstrip().startswith("["):
         data = json.loads(raw)
         if not isinstance(data, list) or len(data) != 1:

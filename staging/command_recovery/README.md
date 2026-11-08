@@ -67,7 +67,7 @@ the source of truth, as it is today. Keys read at `command_model` import
 fresh interpreter imports the module. `ensure_vendored` sets those keys before
 that import. If this process already imported `command_model` under different
 values, replay raises instead of treating the new flag as if it had taken
-effect. See `astra_recovery/flags.py`.
+effect. See `astra_recovery/switches.py`.
 
 ## Switches
 
@@ -85,12 +85,21 @@ keeps the inline path. Other exceptions are not swallowed into that fallback.
 python tools/replay_architect.py \
   --prompt-record one.json \
   --system-prompts system_prompts.jsonl \
+  --switches snapshots/jaspie-observed-2026-11-08.json \
   --server http://127.0.0.1:PORT/v1/chat/completions \
   --workspace /path/to/readonly-snapshot \
   --out /path/to/result.json \
-  --scratch /path/to/scratch \
-  --flag ASTRA_FINAL_COMMAND_RUNS=1
+  --scratch /path/to/scratch
 ```
+
+`--switches` is required. It is a versioned allowlist: every recovery switch is
+either an explicit string or `null` (unset). The shell is not treated as the
+historical process. If an allowlisted variable in this process differs from
+the snapshot, replay stops and names the keys. `--replace-inherited-switches`
+applies the snapshot anyway and records that it did; an import-time mismatch
+with an already-imported `command_model` still stops, because `KNOWN_VERBS`
+cannot be rebuilt. The result stores the snapshot name, the raw values, the
+enabled/default reading, and `effective_sha256`.
 
 The record must contain the full prompt and the system text (inline, or a hash
 that selects text from the local jsonl file). A hash alone is refused. `server`,
@@ -152,17 +161,43 @@ bytes whose sha256 is the preimage above. This package does not do that restore.
 
 ## Tests
 
-From `staging/command_recovery`:
+From `staging/command_recovery`, including when the shell already contains `ASTRA_*` variables:
 
 ```text
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+PYTHONDONTWRITEBYTECODE=1 python -m pytest tests
+PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests
 ```
+
+On this machine both report 32 tests. Pytest also reports 51 subtests. With
+`ASTRA_SELF_MODEL`, `ASTRA_EXP_NAME_ONLY_OWN_CODE`, `ASTRA_EXP_TRUE_FACTS`, and
+`ASTRA_RECORD_PARSE_SOFT` inherited, pytest-subtests used to print
+`7 failed, 21 passed, 49 subtests passed`. That is 5 failed test functions
+plus 2 failed subtests counted again, and 49 of the 51 subtests. It is not 28
+tests. The isolated suite now passes under that same pollution. See `RESULTS.md`.
 
 The differential tests exec the verbatim dream slices (10198–10333 and
 10622–10649) and `_actor_select_command` (2614–2950) from the uploaded file,
 with the vendored modules and stubs for imports that are not in the bundle or
-that write logs. They are not a second copy of the new orchestration. See
-`COVERAGE.md` and `RESULTS.md`.
+that write logs. They are not a second copy of the new orchestration. A second
+fresh interpreter runs the same comparison under
+`snapshots/jaspie-observed-2026-11-08.json`. See `COVERAGE.md`.
+
+## Windows recheck
+
+Do not set `ASTRA_RESOLVE_FINAL_COMMAND` or `ASTRA_CAPTURE_RAW_ANSWERS`. Leave
+the rest of the user environment as it is.
+
+```text
+cd staging\command_recovery
+set PYTHONDONTWRITEBYTECODE=1
+python -m pytest tests
+python -m unittest discover -s tests
+```
+
+Expect 32 tests passed. Pytest with pytest-subtests also reports 51 subtests
+passed. That must hold with the inherited `ASTRA_*` variables still set.
+Confirm the archive sha256 printed with this package. Do not apply the dream
+patch and do not start a model.
 
 ## Layout
 
@@ -171,6 +206,7 @@ astra_recovery/          resolver, replay, capture, exact-source loader
 vendor/exact_src/        authoritative bytes used by the tests
 vendor/HASHES.json       those hashes, plus log.py which is not copied
 integrate/               hash-guarded patch builder and unified diff
+snapshots/               code-defaults and jaspie-observed-2026-11-08
 tools/replay_architect.py
 tests/
 ```

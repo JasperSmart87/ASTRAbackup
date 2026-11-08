@@ -23,8 +23,10 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from astra_recovery.exact import load_exact  # noqa: E402
-from astra_recovery.flags import flag_scope  # noqa: E402
 from astra_recovery.resolve import resolve_final_command  # noqa: E402
+from astra_recovery.switches import CALL_TIME_NAMES, applied_names, install_test_isolation  # noqa: E402
+
+install_test_isolation()
 
 
 class MemoryLog:
@@ -171,11 +173,33 @@ def _recovery_view(recovery: Any) -> dict[str, Any]:
     }
 
 
+def _case_snapshot(case: dict[str, Any]) -> dict[str, str | None]:
+    switches: dict[str, str | None] = {name: None for name in CALL_TIME_NAMES}
+    baseline = case.get("baseline") or {}
+    for key, value in baseline.items():
+        if key in switches:
+            switches[key] = value
+    for key, value in (case.get("flags") or {}).items():
+        if key not in switches:
+            raise AssertionError(f"{key} is not a call-time recovery switch")
+        switches[key] = value
+    # Import-time names are not part of a per-case overlay. Fill them so the
+    # snapshot validator accepts the mapping, then the applied() call only
+    # needs the call-time keys. Use a partial apply instead of a full snapshot.
+    return switches
+
+
 def run_both(case: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list, list]:
-    """Run the verbatim slice and the resolver under the same flags and seed."""
+    """Run the verbatim slice and the resolver under an explicit call-time baseline.
+
+    The baseline defaults to every call-time recovery switch unset, then the
+    case flags overlay it. Inherited process values for those switches are
+    not visible inside the call.
+    """
     mods = load_exact()
     workspace = case["workspace"]
     flags = case.get("flags") or {}
+    call_switches = _case_snapshot(case)
     seed = case.get("seed", 0)
     project_history = list(case.get("project_history") or [])
     cycle_history = list(case.get("history") or [])
@@ -198,7 +222,7 @@ def run_both(case: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list
         actor = types.MethodType(mods["actor_ns"]["_actor_select_command"], self_obj)
         self_obj._actor_select_command = actor  # type: ignore[method-assign]
         random.seed(seed)
-        with flag_scope(flags):
+        with applied_names(call_switches):
             if which == "original":
                 try:
                     value = mods["run_original"](

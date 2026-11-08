@@ -15,6 +15,9 @@ from pathlib import Path
 from support import load_exact, scratch_dir
 
 from astra_recovery.replay import ReplayError, assert_loopback, ensure_vendored, main, replay_record
+from astra_recovery.switches import code_defaults
+
+_SWITCHES = code_defaults()
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -96,6 +99,7 @@ class ReplayTests(unittest.TestCase):
         result = replay_record(
             record,
             server=url,
+            switches=_SWITCHES,
             workspace=workspace,
             system_file=systems,
             flags={"ASTRA_FINAL_COMMAND_RUNS": "1"},
@@ -124,6 +128,7 @@ class ReplayTests(unittest.TestCase):
             replay_record(
                 {"prompt": "full prompt", "system": "sys", "temperature": 0.2, "max_tokens": 16},
                 server=f"http://127.0.0.1:{self.port}/redirect",
+                switches=_SWITCHES,
                 workspace=workspace,
                 deps=self.deps,
             )
@@ -131,6 +136,7 @@ class ReplayTests(unittest.TestCase):
             replay_record(
                 {"prompt_sha256": "abc", "system": "sys", "temperature": 0.2, "max_tokens": 8},
                 server=f"http://127.0.0.1:{self.port}/v1/chat/completions",
+                switches=_SWITCHES,
                 workspace=workspace,
                 deps=self.deps,
                 response={"choices": [{"message": {"content": "READ: x"}}]},
@@ -153,6 +159,7 @@ class ReplayTests(unittest.TestCase):
         code = main([
             "--prompt-record", str(record_path),
             "--server", f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            "--switches", str(Path(__file__).resolve().parents[1] / "snapshots" / "code-defaults.json"),
             "--workspace", str(workspace),
             "--out", str(out),
             "--scratch", str(scratch),
@@ -179,6 +186,7 @@ class ReplayTests(unittest.TestCase):
             main([
                 "--prompt-record", str(record_path),
                 "--server", f"http://127.0.0.1:{self.port}/v1/chat/completions",
+                "--switches", str(Path(__file__).resolve().parents[1] / "snapshots" / "code-defaults.json"),
                 "--workspace", str(workspace),
                 "--out", str(out),
                 "--scratch", str(nested),
@@ -231,6 +239,7 @@ class ReplayTests(unittest.TestCase):
                 "server": "http://example.com/ignored",
             },
             server=f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            switches=_SWITCHES,
             workspace=workspace,
             deps=self.deps,
         )

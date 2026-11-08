@@ -12,6 +12,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -284,6 +285,8 @@ class EvidenceTests(unittest.TestCase):
         example = json.loads((ROOT / "denylist.example.json").read_text(encoding="utf-8"))
         self.assertEqual(example["prompt_sha256"], [])
         self.assertEqual(example["heldout_prompt_sha256"], [])
+        self.assertEqual(example["claim_run"], [])
+        self.assertEqual(example["heldout_claim_run"], [])
         self.assertNotIn(CONTEXT, json.dumps(example))
         arc = _arc(_receipt("dimension=0\n"))
         directory = self._dir()
@@ -311,6 +314,178 @@ class EvidenceTests(unittest.TestCase):
         held = evidence_link.load_training_pairs(str(corpus), links_path=str(links), denylist_path=str(deny))
         self.assertEqual(held["pairs"], [])
         self.assertIn("heldout", {row["reason"] for row in held["quarantine"]})
+
+    def test_identity_exclusion_binds_context_shapes_and_not_another_run(self) -> None:
+        short = "synthetic short context"
+        wrapped = "SYNTHETIC HEADER\n\n" + short + "\n\nfooter"
+        full_prompt = "synthetic full architect prompt\n" + ("line of prompt\n" * 40) + short
+        other_claim = "the dimension equals 7"
+        receipt_a = _receipt("dimension=0\n")
+        receipt_b = _receipt("dimension=7\n", run_id=OTHER, claim_text=other_claim)
+        arc_short = _arc(receipt_a, context=short)
+        arc_wrapped = _arc(receipt_a, context=wrapped)
+        arc_other = _arc(receipt_b, context=short)
+        directory = self._dir() / "identity"
+        directory.mkdir()
+        links = directory / "links.jsonl"
+        os.environ["ASTRA_EVIDENCE_LINKS"] = str(links)
+        evidence_link.note_from_record(
+            arc_short["provenance"], "C1", CLAIM, "dimension=0", "supported", artifact_ref=REF,
+        )
+        evidence_link.note_from_record(
+            arc_other["provenance"], "C1", other_claim, "dimension=7", "supported",
+            artifact_ref=f"paper/artifacts/runs/{OTHER}.json",
+        )
+        hash_only = directory / "full-prompt.json"
+        hash_only.write_text(json.dumps({
+            "heldout_prompt_sha256": [_sha(full_prompt)],
+            "prompt_sha256": [],
+            "run_id": [],
+            "heldout_run_id": [],
+            "claim_run": [],
+            "heldout_claim_run": [],
+        }), encoding="utf-8")
+        short_path = directory / "short.jsonl"
+        wrapped_path = directory / "wrapped.jsonl"
+        mixed_path = directory / "mixed.jsonl"
+        _write_jsonl(short_path, [arc_short])
+        _write_jsonl(wrapped_path, [arc_wrapped])
+        _write_jsonl(mixed_path, [arc_short, arc_other])
+        untouched = evidence_link.load_training_pairs(
+            str(short_path), links_path=str(links), denylist_path=str(hash_only),
+        )
+        self.assertEqual(len(untouched["pairs"]), 1)
+        self.assertEqual(untouched["pairs"][0]["run_id"], RUN)
+        identity = directory / "claim-run.json"
+        identity.write_text(json.dumps({
+            "heldout_prompt_sha256": [_sha(full_prompt)],
+            "prompt_sha256": [],
+            "run_id": [],
+            "heldout_run_id": [],
+            "claim_run": [],
+            "heldout_claim_run": [{"claim_id": "C1", "run_id": RUN}],
+        }), encoding="utf-8")
+        for path in (short_path, wrapped_path):
+            excluded = evidence_link.load_training_pairs(
+                str(path), links_path=str(links), denylist_path=str(identity),
+            )
+            self.assertEqual(excluded["pairs"], [])
+            self.assertIn("heldout", {row["reason"] for row in excluded["quarantine"]})
+        kept = evidence_link.load_training_pairs(
+            str(mixed_path), links_path=str(links), denylist_path=str(identity),
+        )
+        self.assertEqual([pair["run_id"] for pair in kept["pairs"]], [OTHER])
+        text = kept["pairs"][0]["completion"]
+        self.assertIn(f"RUN: {OTHER}", text)
+        self.assertIn("MEASUREMENT: dimension=7", text)
+        self.assertNotIn(f"RUN: {RUN}", text)
+        self.assertNotIn("dimension=0", text)
+        self.assertIn("ground_truth=false", text)
+        open_pairs = evidence_link.load_training_pairs(str(mixed_path), links_path=str(links))
+        self.assertEqual(sorted(pair["run_id"] for pair in open_pairs["pairs"]), sorted([RUN, OTHER]))
+        os.environ["ASTRA_EVIDENCE_DENYLIST"] = str(identity)
+        try:
+            sleep_kept = evidence_link.receive_sleep_pairs(open_pairs["pairs"])
+        finally:
+            os.environ.pop("ASTRA_EVIDENCE_DENYLIST", None)
+        self.assertEqual([pair["run_id"] for pair in sleep_kept], [OTHER])
+        out = Path(tempfile.mkdtemp(prefix="evidence-identity-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(out, ignore_errors=True))
+        apply_staged(out)
+        namespace = _functions(
+            out / "patched" / "tools" / "adapter_train.py",
+            {"_receipt_pairs_on", "_set_field", "_receipt_pair", "load_corpus"},
+        )
+        os.environ["ASTRA_EVIDENCE_TRAIN"] = "1"
+        os.environ["ASTRA_EVIDENCE_DENYLIST"] = str(identity)
+        os.environ["ASTRA_EVIDENCE_LINKS"] = str(links)
+        try:
+            trained = namespace["load_corpus"](str(mixed_path))
+        finally:
+            os.environ.pop("ASTRA_EVIDENCE_TRAIN", None)
+            os.environ.pop("ASTRA_EVIDENCE_DENYLIST", None)
+        self.assertEqual([pair["run_id"] for pair in trained], [OTHER])
+        sleep_source = (out / "patched" / "tools" / "sleep_train_8b.py").read_text(encoding="utf-8")
+        self.assertIn("receive_sleep_pairs", sleep_source)
+
+    def test_pending_and_unknown_are_not_targets(self) -> None:
+        arc = _arc(_receipt("dimension=0\n"))
+        for verdict in ("pending", "unknown"):
+            with self.subTest(verdict=verdict):
+                got = self._join(arc, "dimension=0", verdict=verdict)
+                self.assertEqual(got["pairs"], [])
+                self.assertIn("pending_verdict", {row["reason"] for row in got["quarantine"]})
+
+    def test_dry_run_counts_without_writing_or_training(self) -> None:
+        short = "synthetic short context"
+        other_claim = "the dimension equals 7"
+        arc_short = _arc(_receipt("dimension=0\n"), context=short)
+        arc_other = _arc(_receipt("dimension=7\n", run_id=OTHER, claim_text=other_claim), context=short)
+        pending = _arc(_receipt("dimension=0\n", run_id="33333333-3333-4333-8333-333333333333"), context="synthetic pending")
+        directory = self._dir() / "dry"
+        directory.mkdir()
+        corpus = directory / "corpus.jsonl"
+        links = directory / "links.jsonl"
+        denylist = directory / "denylist.json"
+        quarantine = directory / "quarantine.jsonl"
+        _write_jsonl(corpus, [arc_short, arc_other, pending])
+        os.environ["ASTRA_EVIDENCE_LINKS"] = str(links)
+        evidence_link.note_from_record(
+            arc_short["provenance"], "C1", CLAIM, "dimension=0", "supported", artifact_ref=REF,
+        )
+        evidence_link.note_from_record(
+            arc_other["provenance"], "C1", other_claim, "dimension=7", "supported",
+            artifact_ref=f"paper/artifacts/runs/{OTHER}.json",
+        )
+        denylist.write_text(json.dumps({
+            "heldout_run_id": [RUN],
+            "heldout_claim_run": [],
+            "heldout_prompt_sha256": [],
+            "prompt_sha256": [],
+            "run_id": [],
+            "claim_run": [],
+        }), encoding="utf-8")
+        before = {
+            "corpus": corpus.read_bytes(),
+            "links": links.read_bytes(),
+            "denylist": denylist.read_bytes(),
+        }
+        env_before = os.environ.copy()
+        os.environ["ASTRA_EVIDENCE_QUARANTINE"] = str(quarantine)
+        summary = evidence_link.dry_run_summary(
+            str(corpus), links_path=str(links), denylist_path=str(denylist),
+        )
+        self.assertFalse(quarantine.exists())
+        self.assertEqual(corpus.read_bytes(), before["corpus"])
+        self.assertEqual(links.read_bytes(), before["links"])
+        self.assertEqual(denylist.read_bytes(), before["denylist"])
+        self.assertEqual(os.environ["ASTRA_EVIDENCE_QUARANTINE"], str(quarantine))
+        self.assertFalse(summary["training"])
+        self.assertEqual(summary["accepted"], 1)
+        self.assertEqual(summary["accepted_runs"], [OTHER])
+        self.assertGreaterEqual(summary["reasons"].get("heldout", 0), 1)
+        self.assertGreaterEqual(summary["reasons"].get("pending_verdict", 0), 1)
+        os.environ.clear()
+        os.environ.update(env_before)
+        env = os.environ.copy()
+        env["ASTRA_EVIDENCE_QUARANTINE"] = str(quarantine)
+        proc = subprocess.run(
+            [
+                sys.executable, str(ROOT / "evidence_link.py"), "dry-run",
+                "--corpus", str(corpus), "--links", str(links), "--denylist", str(denylist),
+            ],
+            check=False, capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stderr, "")
+        self.assertNotIn("torch", proc.stdout)
+        got = json.loads(proc.stdout)
+        self.assertEqual(got["accepted"], 1)
+        self.assertEqual(got["accepted_runs"], [OTHER])
+        self.assertFalse(got["training"])
+        self.assertFalse(quarantine.exists())
+        self.assertEqual(corpus.read_bytes(), before["corpus"])
+        self.assertEqual(links.read_bytes(), before["links"])
 
     def test_stale_context_hash_and_missing_ids(self) -> None:
         arc = _arc(_receipt("dimension=0\n"))

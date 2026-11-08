@@ -1,7 +1,9 @@
 {
   "prompt_sha256": [],
   "run_id": [],
+  "claim_run": [],
   "heldout_prompt_sha256": [],
   "heldout_run_id": [],
-  "note": "Supply sha256 hashes later. Do not put prompt text in this file. The 22 already-replayed prompts are diagnostic only. Fresh held-out hashes belong in the heldout lists and stay out of training."
+  "heldout_claim_run": [],
+  "note": "prompt_sha256 matches only the exact training prompt string. A hash of the full architect prompt does not match a short corpus context. Exclude a replayed experiment by run_id, or by claim_run {claim_id, run_id}. A different run is not excluded. Do not put prompt text in this file. The 22 already-replayed prompts are diagnostic only."
 }

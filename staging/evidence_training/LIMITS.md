@@ -5,8 +5,16 @@ pointed at the live tree. This machine is not the Windows host, so nothing
 here was checked against the live process.
 
 The 22 replayed prompts are diagnostic context only. Their text is not in this
-package. `denylist.example.json` is an empty hash list. A held-out set stays
-out of training only when its hashes are supplied in that file.
+package. `prompt_sha256` excludes a row only when it is the hash of that exact
+training prompt. It does not bind a short corpus context to a full-prompt hash.
+A held-out experiment stays out of training when its `run_id`, or its
+`claim_id` together with `run_id`, is listed. A different run is not excluded
+by that entry.
+
+`sleep_train_8b` still does not run the per-skill `adapter_eval` gate. This
+package does not make that path ready for promotion. Tokenizer and batch
+checks belong on the Windows host. This dry-run does not import torch and does
+not stand in for that check.
 
 Units are not a field on the execution receipt. The target includes a unit
 only when the arc provenance and the link carry the same `measurement_units`

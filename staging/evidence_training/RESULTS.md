@@ -7,18 +7,27 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 13 tests in 0.235s
+Ran 16 tests in 0.423s
 OK
 ```
 
-`test_rejection_matrix` covers wrong run, wrong claim, wrong value, wrong name,
-wrong unit, empty output, a non-zero return code, a REVISE hold, and a
-placeholder situation. The other tests cover a validated zero with its unit,
-an unbound harvest receipt joined to a later claim, a labelled refutation,
-an explicit nonnumeric observation, pending and late verdicts, duplicate and
-conflicting links, idempotence, denylist and held-out hashes, a stale context
-hash, missing ids, answer-only labels, truncation, a sidecar the sleep reader
-drops, the legacy switch-off pair, the hash-guarded applier, and the patched
-`harvest_arc` writer.
+The previous package, 13 tests, was checked on Windows together with the 33
+recovery tests. Five scratch patched files parsed, and the twelve preimage
+hashes matched. Nothing was applied or trained. This tree adds the identity
+exclusion and the dry-run, so the Windows count to recheck is 16.
 
-No real corpus row was read. Every fixture is marked synthetic.
+`test_identity_exclusion_binds_context_shapes_and_not_another_run` uses a
+synthetic full-prompt hash and shows it does not exclude the short corpus
+context. The same claim and run is excluded from a short context and from a
+wrapped context. A different run that reuses the short context and the same
+claim id is kept, with its own measurement. `load_corpus` and
+`receive_sleep_pairs` both apply that exclusion.
+
+`test_dry_run_counts_without_writing_or_training` counts accepted and
+quarantined rows, including a pending arc, and checks that the corpus, the
+links, the denylist, and a quarantine path are unchanged. The command prints
+`training: false` and does not import torch.
+
+`test_pending_and_unknown_are_not_targets` quarantines those caller verdicts.
+The rejection matrix and the labelled-refutation test are unchanged. Fixtures
+are synthetic.

@@ -19,9 +19,10 @@ import json
 import math
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 SWITCH = "ASTRA_EVIDENCE_TRAIN"
 LINKS_ENV = "ASTRA_EVIDENCE_LINKS"
@@ -303,23 +304,69 @@ def note_from_record(
     return {"status": "linked", "link_id": link["link_id"]}
 
 
-def _load_denylist(path: str | None) -> dict[str, set[str]]:
-    empty = {"prompt_sha256": set(), "run_id": set(), "heldout_prompt_sha256": set(), "heldout_run_id": set()}
+class Denylist(TypedDict):
+    prompt_sha256: set[str]
+    run_id: set[str]
+    claim_run: set[tuple[str, str]]
+    heldout_prompt_sha256: set[str]
+    heldout_run_id: set[str]
+    heldout_claim_run: set[tuple[str, str]]
+
+
+def _empty_denylist() -> Denylist:
+    return {
+        "prompt_sha256": set(),
+        "run_id": set(),
+        "claim_run": set(),
+        "heldout_prompt_sha256": set(),
+        "heldout_run_id": set(),
+        "heldout_claim_run": set(),
+    }
+
+
+def _string_set(values: Any, key: str) -> set[str]:
+    if not isinstance(values, list) or any(not isinstance(item, str) or not item for item in values):
+        raise EvidenceError(f"denylist.{key} must be a list of strings")
+    return set(values)
+
+
+def _claim_run_set(values: Any, key: str) -> set[tuple[str, str]]:
+    if not isinstance(values, list):
+        raise EvidenceError(f"denylist.{key} must be a list of claim_id and run_id objects")
+    found: set[tuple[str, str]] = set()
+    for item in values:
+        if not isinstance(item, dict):
+            raise EvidenceError(f"denylist.{key} entries must be objects")
+        claim_id = item.get("claim_id")
+        run_id = item.get("run_id")
+        if not isinstance(claim_id, str) or not claim_id or not isinstance(run_id, str) or not run_id:
+            raise EvidenceError(f"denylist.{key} entries need claim_id and run_id")
+        found.add((claim_id, run_id))
+    return found
+
+
+def _load_denylist(path: str | None) -> Denylist:
+    """Load identity exclusions. Prompt hashes match only that exact string.
+
+    A hash of the full architect prompt does not match the short corpus context.
+    Exclude a replayed experiment by ``run_id`` or by ``claim_id`` plus ``run_id``.
+    """
     if not path:
-        return empty
+        return _empty_denylist()
     file = Path(path)
     if not file.is_file():
         raise EvidenceError(f"denylist is missing: {path}")
     data = json.loads(file.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise EvidenceError("denylist must be a JSON object")
-    out = empty
-    for key in out:
-        values = data.get(key) or []
-        if not isinstance(values, list) or any(not isinstance(item, str) or not item for item in values):
-            raise EvidenceError(f"denylist.{key} must be a list of strings")
-        out[key] = set(values)
-    return out
+    return {
+        "prompt_sha256": _string_set(data.get("prompt_sha256") or [], "prompt_sha256"),
+        "run_id": _string_set(data.get("run_id") or [], "run_id"),
+        "claim_run": _claim_run_set(data.get("claim_run") or [], "claim_run"),
+        "heldout_prompt_sha256": _string_set(data.get("heldout_prompt_sha256") or [], "heldout_prompt_sha256"),
+        "heldout_run_id": _string_set(data.get("heldout_run_id") or [], "heldout_run_id"),
+        "heldout_claim_run": _claim_run_set(data.get("heldout_claim_run") or [], "heldout_claim_run"),
+    }
 
 
 def _index_arcs(rows: list[Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
@@ -457,6 +504,9 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
     if (not artifact or context_is_placeholder(artifact)
             or (len(result_text) > 60 and artifact == result_text[:60])):
         return None, _quarantine("missing_evidence", run_id=run_id, claim_id=claim_id, detail="result reference is not the full artifact")
+    caller = link.get("caller_verdict")
+    if isinstance(caller, str) and caller.strip().lower() in {"pending", "unknown"}:
+        return None, _quarantine("pending_verdict", run_id=run_id, claim_id=claim_id)
     prompt = context
     lines = [f"CLAIM: {claim_id}", f"RUN: {run_id}", f"RESULT_REF: {artifact}"]
     if kind == "nonnumeric":
@@ -496,14 +546,25 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
     return pair, None
 
 
-def _deny_reason(pair: dict[str, Any], denylist: dict[str, set[str]]) -> str | None:
+def exclusion_reason(pair: dict[str, Any], denylist: Denylist) -> str | None:
+    """Held-out and denylist identity. The prompt hash is of this prompt only."""
     digest = _sha256(str(pair.get("prompt") or ""))
     run_id = str(pair.get("run_id") or "")
-    if digest in denylist["heldout_prompt_sha256"] or run_id in denylist["heldout_run_id"]:
+    claim_id = str(pair.get("claim_id") or "")
+    identity = (claim_id, run_id)
+    if (digest in denylist["heldout_prompt_sha256"]
+            or (run_id and run_id in denylist["heldout_run_id"])
+            or (claim_id and run_id and identity in denylist["heldout_claim_run"])):
         return "heldout"
-    if digest in denylist["prompt_sha256"] or run_id in denylist["run_id"]:
+    if (digest in denylist["prompt_sha256"]
+            or (run_id and run_id in denylist["run_id"])
+            or (claim_id and run_id and identity in denylist["claim_run"])):
         return "denylist"
     return None
+
+
+def _deny_reason(pair: dict[str, Any], denylist: Denylist) -> str | None:
+    return exclusion_reason(pair, denylist)
 
 
 def load_training_pairs(
@@ -624,9 +685,114 @@ def markers_in_completion(pair: dict[str, Any]) -> bool:
     return all(isinstance(marker, str) and marker and marker in completion for marker in markers)
 
 
-def receive_sleep_pairs(pairs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep only pairs whose supervised completion contains the evidence markers."""
-    return [pair for pair in pairs if markers_in_completion(pair)]
+def receive_sleep_pairs(
+    pairs: list[dict[str, Any]],
+    denylist_path: str | None = None,
+) -> list[dict[str, Any]]:
+    """Sleep reader: markers in the completion, and the same identity exclusion.
+
+    ``curated_pairs`` calls this before ``encode_pair``. A denied run is dropped
+    here even when the adapter reader forgot to drop it. ``encode_pair`` itself
+    does not read the denylist.
+    """
+    denylist = _load_denylist(
+        denylist_path if denylist_path is not None else os.environ.get(DENYLIST_ENV, ""),
+    )
+    kept: list[dict[str, Any]] = []
+    for pair in pairs:
+        if not markers_in_completion(pair):
+            continue
+        if exclusion_reason(pair, denylist) is not None:
+            continue
+        kept.append(pair)
+    return kept
+
+
+def dry_run_summary(
+    corpus_path: str,
+    *,
+    links_path: str | None,
+    denylist_path: str | None = None,
+) -> dict[str, Any]:
+    """Count pairs both readers would keep. Does not write or train.
+
+    The corpus, the links, the denylist, and the process environment are left
+    as they were. ``ASTRA_EVIDENCE_QUARANTINE`` is not written.
+    """
+    watched = [Path(corpus_path)]
+    if links_path:
+        watched.append(Path(links_path))
+    if denylist_path:
+        watched.append(Path(denylist_path))
+    before = {str(path): path.read_bytes() if path.is_file() else None for path in watched}
+    env_before = tuple(os.environ.items())
+    result = load_training_pairs(
+        corpus_path,
+        links_path=links_path,
+        denylist_path=denylist_path,
+        quarantine_path="",
+    )
+    sleep_pairs = receive_sleep_pairs(result["pairs"], denylist_path=denylist_path)
+    if tuple(os.environ.items()) != env_before:
+        raise EvidenceError("dry-run changed the process environment")
+    after = {str(path): path.read_bytes() if path.is_file() else None for path in watched}
+    if after != before:
+        raise EvidenceError("dry-run changed a source file")
+    reasons: dict[str, int] = {}
+    for row in result["quarantine"]:
+        reason = str(row.get("reason") or "missing_evidence")
+        reasons[reason] = reasons.get(reason, 0) + 1
+    denylist = _load_denylist(denylist_path if denylist_path is not None else os.environ.get(DENYLIST_ENV, ""))
+    sleep_dropped = 0
+    for pair in result["pairs"]:
+        if pair in sleep_pairs:
+            continue
+        sleep_dropped += 1
+        reason = exclusion_reason(pair, denylist) or "missing_evidence"
+        reasons[reason] = reasons.get(reason, 0) + 1
+    return {
+        "training": False,
+        "accepted": len(sleep_pairs),
+        "adapter_accepted": len(result["pairs"]),
+        "sleep_accepted": len(sleep_pairs),
+        "sleep_dropped": sleep_dropped,
+        "quarantined": len(result["quarantine"]) + sleep_dropped,
+        "reasons": reasons,
+        "accepted_runs": sorted({str(pair.get("run_id") or "") for pair in sleep_pairs}),
+    }
+
+
+def _dry_run_main(argv: list[str]) -> int:
+    corpus = ""
+    links = ""
+    denylist = None
+    args = argv
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item == "--corpus" and index + 1 < len(args):
+            corpus = args[index + 1]
+            index += 2
+            continue
+        if item == "--links" and index + 1 < len(args):
+            links = args[index + 1]
+            index += 2
+            continue
+        if item == "--denylist" and index + 1 < len(args):
+            denylist = args[index + 1]
+            index += 2
+            continue
+        raise EvidenceError("usage: evidence_link.py dry-run --corpus PATH --links PATH [--denylist PATH]")
+    if not corpus or not links:
+        raise EvidenceError("dry-run needs --corpus and --links")
+    json.dump(
+        dry_run_summary(corpus, links_path=links, denylist_path=denylist),
+        sys.stdout,
+        indent=2,
+        sort_keys=True,
+    )
+    sys.stdout.write("\n")
+    return 0
 
 
 def labelled_ids_keep_target(pair: dict[str, Any], full_ids: list[int], labels: list[int], tokenizer: Any) -> bool:
@@ -661,3 +827,17 @@ def answer_only_labels(prefix_ids: list[int], full_ids: list[int]) -> list[int]:
     for index in range(common):
         labels[index] = -100
     return labels
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] != "dry-run":
+        raise SystemExit("usage: evidence_link.py dry-run --corpus PATH --links PATH [--denylist PATH]")
+    return _dry_run_main(argv[1:])
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except EvidenceError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        raise SystemExit(2) from exc

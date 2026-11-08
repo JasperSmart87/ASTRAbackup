@@ -38,3 +38,9 @@ Not run, and not claimed:
 The patch was syntax-checked against dream.py sha256
 `117664a5752cf33b0aeecfd9eae917b5df259f88a3d74c16ee944d32eaf5a471`.
 It was not written onto the repository root or the live tree.
+
+Follow-up after review: import-time flags are applied before the vendored
+import and refused if `command_model` was already imported under different
+values; scratch and result paths inside the workspace snapshot are rejected
+before any directory is created; capture records the fitted prompt and the
+tool schemas that were sent, and replay posts those.

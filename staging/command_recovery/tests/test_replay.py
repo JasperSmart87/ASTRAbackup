@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,7 +14,7 @@ from pathlib import Path
 
 from support import load_exact, scratch_dir
 
-from astra_recovery.replay import ReplayError, assert_loopback, main, replay_record
+from astra_recovery.replay import ReplayError, assert_loopback, ensure_vendored, main, replay_record
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -158,6 +161,84 @@ class ReplayTests(unittest.TestCase):
         body = json.loads(out.read_text(encoding="utf-8"))
         self.assertEqual(body["command"], "READ: notes.txt")
         self.assertFalse(body["workspace_mutated"])
+
+    def test_scratch_inside_workspace_is_rejected_before_it_is_created(self) -> None:
+        scratch = scratch_dir("replay-nest")
+        workspace = scratch / "ws"
+        workspace.mkdir()
+        nested = workspace / "replay-scratch"
+        out = scratch / "result.json"
+        record_path = scratch / "one.json"
+        record_path.write_text(json.dumps({
+            "prompt": "please answer",
+            "system": "system text",
+            "temp": 0.4,
+            "max_tokens": 32,
+        }), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            main([
+                "--prompt-record", str(record_path),
+                "--server", f"http://127.0.0.1:{self.port}/v1/chat/completions",
+                "--workspace", str(workspace),
+                "--out", str(out),
+                "--scratch", str(nested),
+            ])
+        self.assertFalse(nested.exists())
+
+    def test_import_time_flag_after_load_is_refused(self) -> None:
+        with self.assertRaises(ReplayError):
+            ensure_vendored({"ASTRA_SELF_MODEL": "1"})
+
+    def test_fresh_interpreter_applies_import_time_flags_before_import(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        script = (
+            "import sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from astra_recovery.replay import ensure_vendored\n"
+            "mods = ensure_vendored({'ASTRA_SELF_MODEL': '1'})\n"
+            "print('SELF_MODEL' in mods['command_model'].KNOWN_VERBS)\n"
+            "print(mods['import_time_flags']['ASTRA_SELF_MODEL'])\n"
+        )
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.pop("ASTRA_SELF_MODEL", None)
+        ran = subprocess.run(
+            [sys.executable, "-c", script, str(root)],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(ran.stdout.splitlines(), ["True", "1"])
+
+    def test_replay_resends_saved_tool_schemas(self) -> None:
+        scratch = scratch_dir("replay-tools")
+        workspace = scratch / "ws"
+        workspace.mkdir()
+        (workspace / "notes.txt").write_text("lab\n", encoding="utf-8")
+        schemas = [{"type": "function", "function": {"name": "READ", "parameters": {"type": "object"}}}]
+        result = replay_record(
+            {
+                "prompt": "fitted prompt actually sent\n",
+                "unfitted_prompt": "step prompt before fit\n" * 30,
+                "system": "system text",
+                "temperature": 0.4,
+                "max_tokens": 64,
+                "tools": schemas,
+                "request_kind": "tools",
+                "server": "http://example.com/ignored",
+            },
+            server=f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            workspace=workspace,
+            deps=self.deps,
+        )
+        sent = json.loads(_Handler.body.decode("utf-8"))
+        self.assertEqual(sent["messages"][1]["content"], "fitted prompt actually sent\n")
+        self.assertEqual(sent["tools"], schemas)
+        self.assertNotIn("step prompt before fit", sent["messages"][1]["content"])
+        self.assertFalse(result["dispatched"])
 
 
 if __name__ == "__main__":

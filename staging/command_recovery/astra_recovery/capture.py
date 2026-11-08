@@ -56,11 +56,17 @@ def capture_raw_answer(
     temperature: Any,
     max_tokens: Any,
     tool_calls: Any = None,
+    tools: Any = None,
+    request_kind: str = "",
+    unfitted_prompt: str | None = None,
     path: str | None = None,
 ) -> str | None:
     """Append one replayable record, or return None when the switch is off.
 
-    Returns the path written. Raises if the switch is on and no path is set.
+    ``prompt`` is the user text actually handed to the model after fitting.
+    ``unfitted_prompt`` is the step prompt before that fit, kept so a trim
+    is visible. ``tools`` is the schema list sent with a native tool call.
+    Replay resends ``prompt``, ``system``, and ``tools``. A hash is not enough.
     """
     if not capture_enabled():
         return None
@@ -70,19 +76,27 @@ def capture_raw_answer(
             "ASTRA_CAPTURE_RAW_ANSWERS is 1 but ASTRA_RAW_ANSWER_PATH is empty; "
             "refusing to choose a default file"
         )
+    kind = request_kind or ("tools" if tools else "prose")
     record = {
         "raw_response": raw_response,
         "prompt": prompt,
+        "unfitted_prompt": unfitted_prompt,
         "system": system,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "tools": tools,
+        "request_kind": kind,
         "tool_calls": _tools(tool_calls),
         "flags": _flag_snapshot(),
         "prompt_sha256": _sha256(prompt),
         "system_sha256": _sha256(system),
         "raw_sha256": _sha256(raw_response),
-        "replayable": True,
-        "note": "hashes alone are not replayable; prompt, system and raw_response are the full text",
+        "replayable": isinstance(prompt, str) and bool(prompt),
+        "note": (
+            "prompt is the fitted user text that was sent; unfitted_prompt is the "
+            "step prompt before fitting; tools is the schema list sent with a "
+            "native tool call. Hashes alone are not replayable."
+        ),
     }
     parent = os.path.dirname(os.path.abspath(target))
     if parent:

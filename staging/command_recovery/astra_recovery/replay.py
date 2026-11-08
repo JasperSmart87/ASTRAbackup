@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from astra_recovery.exact import load_exact
+from astra_recovery.exact import load_exact, loaded_import_flags
 
 from astra_recovery.flags import IMPORT_TIME_FLAGS, clear_call_time_flags, restore_flags
 from astra_recovery.resolve import resolve_final_command
@@ -162,10 +162,13 @@ def post_completion(
     max_tokens: int,
     api: str,
     timeout: float,
+    tools: Any = None,
 ) -> dict[str, Any]:
     assert_loopback(url)
+    if tools and api != "chat":
+        raise ReplayError("a native tool request can only be resent with --api chat")
     if api == "chat":
-        body = {
+        body: dict[str, Any] = {
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
@@ -173,6 +176,8 @@ def post_completion(
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if tools:
+            body["tools"] = tools
     elif api == "completion":
         body = {
             "prompt": f"{system}\n\n{prompt}",
@@ -233,6 +238,9 @@ def _hash_tree(root: Path) -> dict[str, str]:
         return digest
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames.sort()
+        rel_dir = Path(dirpath).relative_to(root).as_posix()
+        if rel_dir != ".":
+            digest["dir:" + rel_dir] = "dir"
         for name in sorted(filenames):
             path = Path(dirpath) / name
             if path.is_symlink():
@@ -272,6 +280,40 @@ def _prepare_import_flags(flags: dict[str, str]) -> None:
             os.environ.pop(key, None)
 
 
+def _intended_import_flags(flags: dict[str, str] | None) -> dict[str, str | None]:
+    flags = flags or {}
+    return {key: flags[key] if key in flags else None for key in IMPORT_TIME_FLAGS}
+
+
+def ensure_vendored(flags: dict[str, str] | None = None) -> dict[str, Any]:
+    """Load the vendored modules under ``flags``' import-time keys.
+
+    ``KNOWN_VERBS`` is fixed at import. If this process already imported
+    ``command_model`` under different values, this raises instead of resolving
+    with the wrong verb set.
+    """
+    intended = _intended_import_flags(flags)
+    current = loaded_import_flags()
+    if current is not None:
+        if current != intended:
+            raise ReplayError(
+                "command_model is already imported under import-time flags "
+                f"{current}; {intended} would not change KNOWN_VERBS. "
+                "Run replay in a fresh interpreter."
+            )
+        return load_exact()
+    saved = {key: os.environ.get(key) for key in IMPORT_TIME_FLAGS}
+    try:
+        _prepare_import_flags(flags or {})
+        return load_exact()
+    finally:
+        for key, old in saved.items():
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
+
+
 def replay_record(
     record: dict[str, Any],
     *,
@@ -299,6 +341,12 @@ def replay_record(
     max_tokens = int(_number(record, ("max_tokens", "n_predict", "max_tokens_to_sample"), "max_tokens"))
     before = _hash_tree(workspace)
     history = record.get("history") if isinstance(record.get("history"), list) else ()
+    tools = record.get("tools")
+    if tools is not None and not isinstance(tools, list):
+        raise ReplayError("record tools must be a list of schema objects")
+    loaded = ensure_vendored(flags)
+    if deps is None:
+        deps = loaded
     if response is None:
         response = post_completion(
             server,
@@ -308,13 +356,12 @@ def replay_record(
             max_tokens=max_tokens,
             api=api,
             timeout=timeout,
+            tools=tools,
         )
     else:
         # A canned response is still not allowed to name some other host.
         assert_loopback(server)
     raw, tool_calls = completion_text(response, api)
-    if deps is None:
-        deps = load_exact()
     actor_log = _ListLog()
     saved_flags = clear_call_time_flags()
     resolved = None
@@ -452,14 +499,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=30.0)
     args = parser.parse_args(argv)
 
+    out = args.out.resolve()
+    workspace = args.workspace.resolve()
     scratch = args.scratch.resolve()
+    if out == workspace or workspace in out.parents:
+        raise SystemExit("refusing to write the replay result inside the workspace snapshot")
+    if scratch == workspace or workspace in scratch.parents:
+        raise SystemExit("refusing to create scratch inside the workspace snapshot")
     scratch.mkdir(parents=True, exist_ok=True)
     # If anything below imports log.py, it must not append to logs/astra.log.
     os.environ["ASTRA_LOG_FILE"] = str(scratch / "replay-astra.log")
-    out = args.out.resolve()
-    workspace = args.workspace.resolve()
-    if out == workspace or workspace in out.parents:
-        raise SystemExit("refusing to write the replay result inside the workspace snapshot")
     try:
         assert_loopback(args.server)
         record = _record_from_path(args.prompt_record, args.line)

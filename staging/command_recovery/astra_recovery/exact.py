@@ -24,6 +24,8 @@ import types
 from pathlib import Path
 from typing import Any
 
+from astra_recovery.flags import IMPORT_TIME_FLAGS
+
 _ROOT = Path(__file__).resolve().parents[1]
 VENDOR = _ROOT / "vendor" / "exact_src"
 
@@ -168,6 +170,7 @@ def load_exact() -> dict[str, Any]:
         return _LOADED
     sys.dont_write_bytecode = True
     os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    import_time_flags = {key: os.environ.get(key) for key in IMPORT_TIME_FLAGS}
     _install_blocker()
 
     receipts = _load_file("experiment_receipts", "experiment_receipts.py")
@@ -258,5 +261,14 @@ def load_exact() -> dict[str, Any]:
         "silent_notes": notes,
         "block1": block1,
         "block2": block2,
+        "import_time_flags": import_time_flags,
     }
     return _LOADED
+
+
+def loaded_import_flags() -> dict[str, str | None] | None:
+    """Flags visible when command_model was imported, or None if it has not been."""
+    if _LOADED is None:
+        return None
+    flags = _LOADED.get("import_time_flags")
+    return dict(flags) if isinstance(flags, dict) else None

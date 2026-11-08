@@ -1,7 +1,60 @@
 --- a/dream.py
 +++ b/dream.py
-@@ -10191,146 +10191,204 @@
-                 _fit_architect_prompt(step_prompt, None),
+@@ -10121,12 +10121,18 @@
+         # Live 23 Oct 16:04 - 24 Oct 11:15 BST: with tools offered first she wrote no frame and called
+         # CONTINUITY every cycle; the same 11:19 prompt in prose gave her own EXPERIMENT on Step 1, 3 of 3.
+         # Nothing is added to or removed from what she reads.
++        _astra_sent_prompt = None
++        _astra_sent_tools = None
++        _astra_sent_kind = ""
+         _prose_first = False
+         if (os.environ.get("ASTRA_DREAM_NATIVE_TOOLS", "1") == "1"
+                 and __import__("her_way").on("ASTRA_ARCH_PROSE_FIRST")):
+             try:
++                _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
++                _astra_sent_tools = None
++                _astra_sent_kind = "prose"
+                 _pf_raw = self.brain.query_lm(
+-                    _fit_architect_prompt(step_prompt, None),
++                    _astra_sent_prompt,
+                     system=_arch_system, temp=_arch_temp, max_tokens=8192) or ""
+                 if str(parse_thought_frame(_pf_raw).command or "").strip():
+                     raw_response = _pf_raw
+@@ -10169,10 +10175,13 @@
+                     except Exception as _cap_e:  # noqa: BLE001
+                         log.warning(f"[UNSTICK] status cap skipped: {type(_cap_e).__name__}: {_cap_e}")
+                 _schemas = _ct.schemas(_tool_allowed)
++                _astra_sent_prompt = _fit_architect_prompt(step_prompt + _tool_note, _schemas)
++                _astra_sent_tools = _schemas
++                _astra_sent_kind = "tools"
+                 _content, _calls = self.brain.query_lm_tools(
+-                    _fit_architect_prompt(step_prompt + _tool_note, _schemas),
++                    _astra_sent_prompt,
+                     system=_arch_system,
+-                    tools=_schemas,
++                    tools=_astra_sent_tools,
+                     temp=_arch_temp, max_tokens=8192)
+                 raw_response = _content or ""
+                 _native_calls = _calls
+@@ -10182,155 +10191,222 @@
+                 log.warning(f"[TOOLS] native path failed, prose "
+                             f"fallback: {_nte}")
+                 _native_calls = None
++                _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
++                _astra_sent_tools = None
++                _astra_sent_kind = "prose"
+                 raw_response = self.brain.query_lm(
+-                    _fit_architect_prompt(step_prompt, None),
++                    _astra_sent_prompt,
+                     system=_arch_system, temp=_arch_temp,
+                     max_tokens=8192)
+         else:
++            _astra_sent_prompt = _fit_architect_prompt(step_prompt, None)
++            _astra_sent_tools = None
++            _astra_sent_kind = "prose"
+             raw_response = self.brain.query_lm(
+-                _fit_architect_prompt(step_prompt, None),
++                _astra_sent_prompt,
                  system=_arch_system, temp=_arch_temp, max_tokens=8192)
          log.info("[ARCHITECT'S INNER MONOLOGUE]\n" + raw_response.strip())
 -        
@@ -39,11 +92,14 @@
 +                from astra_recovery.capture import capture_raw_answer as _astra_cap
 +                _astra_cap(
 +                    raw_response=raw_response,
-+                    prompt=step_prompt,
++                    prompt=_astra_sent_prompt if _astra_sent_prompt is not None else "",
++                    unfitted_prompt=step_prompt,
 +                    system=_arch_system,
 +                    temperature=_arch_temp,
 +                    max_tokens=8192,
 +                    tool_calls=_native_calls,
++                    tools=_astra_sent_tools,
++                    request_kind=_astra_sent_kind,
 +                )
 +            except Exception as _astra_cap_e:  # noqa: BLE001
 +                log.warning(
@@ -341,7 +397,7 @@
  
  
          try:  # exp_habits: my own noted problem -> next action (ASTRA_EXP_NOTED_NEXT)
-@@ -10619,34 +10677,43 @@
+@@ -10619,34 +10695,43 @@
          # ASTRA_EXP_NAME_ONLY_OWN_CODE (exp_preflight_fix_pkg; only "1"): her FINAL COMMAND named an
          # EXPERIMENT with no code while her own frame this turn holds the candidate of that exact name
          # with code -- that code of hers runs. Live 29 Oct 14:17, 15:44, 15:47, 16:28: each was aborted.

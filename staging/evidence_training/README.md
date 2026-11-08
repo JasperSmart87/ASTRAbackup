@@ -55,12 +55,34 @@ context, a context hash that does not match, and a truncated target are
 quarantined. The corpus file is not rewritten. Writing the same link again is
 a no-op. A second different link for the same run and claim quarantines both.
 
-## Held-out prompts
+## Held-out experiments
 
-`denylist.example.json` is empty. Put sha256 values in `prompt_sha256` or
-`run_id` for the 22 already-replayed prompts, and in the `heldout_*` lists for
-a fresh held-out set. Do not put prompt text in the file. Point
-`ASTRA_EVIDENCE_DENYLIST` at that file. Both lists are excluded from training.
+`denylist.example.json` is empty. `prompt_sha256` matches only the exact
+training prompt string. A hash of the full architect prompt does not match the
+short corpus context, so it does not exclude that experiment. Exclude a
+replayed or held-out experiment by `run_id`, or by `claim_run` (`claim_id` and
+`run_id` together). The same run is excluded however the context is formatted.
+A different run is kept, including when it carries the same claim id or a
+similar short context. Do not put prompt text in the file. Point
+`ASTRA_EVIDENCE_DENYLIST` at that file. Both `load_corpus` and
+`curated_pairs` apply it. `encode_pair` does not.
+
+A link whose caller verdict is `pending` or `unknown` is quarantined after the
+receipt checks. The judge label stays `ground_truth=false`.
+
+## Dry run (no training)
+
+```text
+python3 staging/evidence_training/evidence_link.py dry-run \
+  --corpus scratch/corpus.jsonl \
+  --links scratch/links.jsonl \
+  --denylist scratch/denylist.json
+```
+
+This prints accepted and quarantined counts and the reason totals. It does not
+write the corpus, the links, the denylist, a quarantine file, the environment,
+or a model. It does not import torch. The 8B path still has no per-skill
+evaluation gate and is not ready for promotion.
 
 ## Phased installation (not done)
 

@@ -1,0 +1,201 @@
+{
+  "target": {
+    "claim_id": "C29",
+    "sig": "f9792f1420713035",
+    "cycles": 1,
+    "mode": "verify_claim",
+    "ts": 1794095433.221273
+  },
+  "parked": {
+    "C1": {
+      "sig": "9c46dc50b8c0866b",
+      "cycles": 12,
+      "ts": 1792167673.0621228,
+      "mode": "gather_evidence",
+      "text": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these families."
+    },
+    "C2": {
+      "sig": "4b2b7abddc8c2db5",
+      "cycles": 12,
+      "ts": 1792194752.656299,
+      "mode": "gather_evidence",
+      "text": "The fractal dimension of the Koch curve at an extreme iteration count (n=500) deviates significantly from its theoretical scale-invariance value (~1.26), whereas the Sierpinski carpet\u2019s dimension remains closer to 1.59 under identical sampl"
+    },
+    "C3": {
+      "sig": "844ca8f4d32c57f0",
+      "cycles": 12,
+      "ts": 1792196245.9443119,
+      "mode": "gather_evidence",
+      "text": "The fractal dimension of the Koch curve at extreme iteration count (n=500) will deviate significantly from its theoretical scale-invariance value (~1.26), exceeding 1.30 due to sampling noise or convergence artifacts, whereas the Sierpinski"
+    },
+    "C4": {
+      "sig": "441f6a169673ab38",
+      "cycles": 12,
+      "ts": 1792197866.301957,
+      "mode": "gather_evidence",
+      "text": "The fractal dimension of the Koch curve at extreme iteration depth (n=500) will exhibit greater sampling noise-induced deviation from its theoretical value (~1.26) compared to the Sierpinski carpet\u2019s stable dimension (~1.59), falsifying uni"
+    },
+    "C6": {
+      "sig": "1aa2ec73100e6bcc",
+      "cycles": 12,
+      "ts": 1792203796.349547,
+      "mode": "gather_evidence",
+      "text": "The Betti-0 genus of a 3D point cloud with uniform scaling (10%) will equal 1 if the original coordinates are connected."
+    },
+    "C7": {
+      "sig": "bfd8a58aef99f69f",
+      "cycles": 12,
+      "ts": 1792207023.9619923,
+      "mode": "gather_evidence",
+      "text": "The Betti-0 genus of a 3D point cloud with uniform scaling (10%) will equal 1 if the coordinates are connected and the data is sampled from a continuous proprioceptive strain episode."
+    },
+    "C8": {
+      "sig": "520acdfd4d419b6b",
+      "cycles": 12,
+      "ts": 1792208571.9653587,
+      "mode": "gather_evidence",
+      "text": "The Betti-0 genus of a 10%-scaled synthetic point cloud with connected coordinates will equal 1 if the sampling is uniform."
+    },
+    "C9": {
+      "sig": "4c739d9512aaa4ad",
+      "cycles": 12,
+      "ts": 1792210200.8679645,
+      "mode": "gather_evidence",
+      "text": "\"The Betti-0 genus of a 10%-scaled synthetic point cloud with connected coordinates will equal 1 if the sampling is uniform\"** \u2014 *Falsifiable but indirect*: Propose a synthetic test case to validate C8, assuming uniform scaling preserves co"
+    },
+    "C10": {
+      "sig": "c0a07a389b67112e",
+      "cycles": 12,
+      "ts": 1792212150.8781686,
+      "mode": "gather_evidence",
+      "text": "The Betti-0 genus of a 10%-scaled synthetic connected 3D helix will equal 1 if the sampling is uniform and coordinates are linearly scaled, but introducing random noise (\u00b15%) to coordinates may increase the genus count due to topological fr"
+    },
+    "C11": {
+      "sig": "5467fc8aad4753b5",
+      "cycles": 12,
+      "ts": 1792213418.5659611,
+      "mode": "gather_evidence",
+      "text": "The Koch curve implementation in my workspace will fail to generate valid segments (i.e., contain degenerate segments of length zero) at some finite iteration order o, due to numerical precision limitations or algorithmic constraints. I hyp"
+    },
+    "C12": {
+      "sig": "51baf30df0474f48",
+      "cycles": 12,
+      "ts": 1792214644.6344476,
+      "mode": "gather_evidence",
+      "text": "refine_C11"
+    },
+    "C13": {
+      "sig": "6998e70584811b52",
+      "cycles": 12,
+      "ts": 1792216336.9709709,
+      "mode": "gather_evidence",
+      "text": "Refine C1** to focus on *box-counting dimension* under noise [0.3] only, given the current blocker."
+    },
+    "C15": {
+      "sig": "158edec1a5c1b945",
+      "cycles": 12,
+      "ts": 1792222852.374633,
+      "mode": "gather_evidence",
+      "text": "The Menger sponge fractal's connected components will exhibit topological fragmentation (Betti-0 genus > 1) when coordinates are scaled uniformly within [-0.8, +1.2], falsifying the assumption that uniform scaling preserves connectivity und"
+    },
+    "C17": {
+      "sig": "5df11d202919763e",
+      "cycles": 12,
+      "ts": 1792285768.295064,
+      "mode": "gather_evidence",
+      "text": "The box-counting dimension of a Menger sponge (order=3) with noise_scale=0.01 will deviate by less than 0.2 from its theoretical value (~2.727), preserving topological self-similarity despite the reduced noise level."
+    },
+    "C18": {
+      "sig": "ee0ced0b07a5f5c4",
+      "cycles": 12,
+      "ts": 1792543203.5502183,
+      "mode": "verify_claim",
+      "text": "The box-counting dimension of the Sierpinski carpet at extreme iteration count (n=500) will deviate by more than 0.05 from its theoretical value (~1.59), falsifying the assumption of uniform scale-invariance under identical sampling conditi"
+    },
+    "C20": {
+      "sig": "5a6edc74b5356ecd",
+      "cycles": 12,
+      "ts": 1792562394.4792337,
+      "mode": "gather_evidence",
+      "text": "The maximum order of the Menger Sponge with noise_scale=0.8 will be less than or equal to 4, as the Betti number b\u2080 (connected components) of its point cloud thresholded at r=0.6 will drop below the clean theoretical value of 2 due to topol"
+    },
+    "C21": {
+      "sig": "a6d1b075ccce66de",
+      "cycles": 12,
+      "ts": 1792565655.8183873,
+      "mode": "gather_evidence",
+      "text": "The Betti number b\u2080 (connected components) of the Menger Sponge point cloud with noise_scale=0.8, when thresholded at r=0.6, will drop below the theoretical value of 2 due to topological fragmentation induced by high noise, thereby falsifyi"
+    },
+    "C22": {
+      "sig": "d5b8ff5253635287",
+      "cycles": 12,
+      "ts": 1792569866.5088747,
+      "mode": "gather_evidence",
+      "text": "The maximum value of *noise_scale* in `astra_tools.fractals.menger_sponge()` that preserves at least 2 distinct connected components (Betti number b\u2080 \u2265 2) for order=3 point clouds lies between 0.1 and 0.2, given prior observations that nois"
+    },
+    "C23": {
+      "sig": "e65ef080443481f4",
+      "cycles": 12,
+      "ts": 1792573438.5330386,
+      "mode": "gather_evidence",
+      "text": "The box-counting dimension of the Koch curve at an extreme iteration count (n=500) will deviate by more than 0.1 from its theoretical value (~1.26), falsifying uniform scale-invariance across fractal families under these conditions."
+    },
+    "C24": {
+      "sig": "328d99c1c7bfdcba",
+      "cycles": 12,
+      "ts": 1792580416.7478063,
+      "mode": "verify_claim",
+      "text": "The box-counting dimension of a self-similar Sierpinski carpet with order=4 and noise_scale=0.75 will deviate by less than 0.1 from its theoretical value (~log(8)/log(3) \u2248 1.8928), falsifying claims that high noise scale significantly alter"
+    },
+    "C25": {
+      "sig": "8364f34faefe00dc",
+      "cycles": 12,
+      "ts": 1792583252.5237892,
+      "mode": "gather_evidence",
+      "text": "The Betti number *b\u2080* (number of connected components) for a Menger sponge of order 3 will decrease from \u22652 to 1 when noise_scale increases from 0.1 to 0.5, due to the noise collapsing smaller substructures into larger clusters."
+    },
+    "C26": {
+      "sig": "dcb005c9913f8e2c",
+      "cycles": 12,
+      "ts": 1792585905.8514168,
+      "mode": "gather_evidence",
+      "text": "The Betti number *b\u2080* for a Menger sponge of order 3 with noise_scale=0.5 will decrease to 1 (connected component) due to the noise collapsing smaller substructures, while with noise_scale=0.1 it will remain \u22652, falsifying the hypothesis th"
+    },
+    "C5": {
+      "sig": "0aa6737da696f097",
+      "cycles": 12,
+      "ts": 1792592968.771097,
+      "mode": "verify_claim",
+      "text": "The fractal dimension of synthetic point clouds generated via brushstroke algorithms under rightHipFlex proprioceptive strain episodes will exhibit statistically significant deviation from the baseline (no-strain) fractal dimension, falsify"
+    },
+    "C19": {
+      "sig": "06c9dea665be3e9e",
+      "cycles": 12,
+      "ts": 1792603492.94385,
+      "mode": "gather_evidence",
+      "text": "The box-counting dimension of the Sierpinski carpet with noise [0.3] will deviate by >0.05 from its clean value (~1.59) due to topological fragmentation, as evidenced by prior runs showing deviations of ~0.29 and ~0.18 at lower iterations ("
+    },
+    "C27": {
+      "sig": "fa9916ad539ac229",
+      "cycles": 12,
+      "ts": 1792610593.144498,
+      "mode": "gather_evidence",
+      "text": "The fractal dimension of the Koch curve with order=4 and 60% noise perturbation on endpoints will deviate significantly from its theoretical value (~1.26) by exceeding 1.30 due to sampling artifacts, while the order=1 Koch curve under ident"
+    },
+    "C28": {
+      "sig": "c30b11eda942806f",
+      "cycles": 12,
+      "ts": 1792670085.1050706,
+      "mode": "verify_claim",
+      "text": "The fractal dimension of random geometric graphs generated by projecting 500 points onto the unit circle using standard methods will differ significantly from that generated via my custom *project_to_unit_circle* function when Gaussian nois"
+    },
+    "C14": {
+      "sig": "346e329f7ccde9e2",
+      "cycles": 12,
+      "ts": 1792676402.6180806,
+      "mode": "gather_evidence",
+      "text": "The box-counting dimension of the Sierpinski carpet with noise [0.3] will deviate by >0.05 from its clean value (~1.59) due to topological fragmentation."
+    }
+  },
+  "updated_ts": 1794095433.221273
+}

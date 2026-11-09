@@ -177,7 +177,8 @@ def _edits(text: str, name: str) -> str:
             "    pairs = at.load_corpus(corpus_path)\n"
             "    if os.environ.get(\"ASTRA_EVIDENCE_TRAIN\", \"0\").strip() == \"1\":\n"
             "        import evidence_link as _et\n"
-            "        return _et.receive_sleep_pairs(pairs)\n"
+            "        import run3_data as _r3\n"
+            "        return _r3.rebuild_training_rows(_et.receive_sleep_pairs(pairs))\n"
             "    return pairs\n",
             name + " curated",
         )
@@ -200,12 +201,25 @@ def _edits(text: str, name: str) -> str:
             "    lab = [-100] * len(p) + full[len(p):]\n"
             "    return full[:seq], lab[:seq]\n",
             "    lab = [-100] * len(p) + full[len(p):]\n"
-            "    full, lab = full[:seq], lab[:seq]\n"
             "    if os.environ.get(\"ASTRA_EVIDENCE_TRAIN\", \"0\").strip() == \"1\":\n"
             "        import evidence_link as _et\n"
-            "        if not _et.labelled_ids_keep_target(pair, full, lab, tok):\n"
+            "        import run3_data as _r3\n"
+            "        user, assistant = _r3.supervised_texts(pair)\n"
+            "        if not assistant:\n"
             "            return [], []\n"
-            "    return full, lab\n",
+            "        msgs = [{\"role\": \"system\", \"content\": SYSTEM_MSG}, {\"role\": \"user\", \"content\": user}]\n"
+            "        p = _ids(tok.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True))\n"
+            "        full = _ids(tok.apply_chat_template(\n"
+            "            msgs + [{\"role\": \"assistant\", \"content\": assistant}], tokenize=True))\n"
+            "        if full[:len(p)] != p:\n"
+            "            full = p + _ids(tok(assistant, add_special_tokens=False)) + [tok.eos_token_id]\n"
+            "        lab = [-100] * len(p) + full[len(p):]\n"
+            "        full, lab = full[:seq], lab[:seq]\n"
+            "        if pair.get(\"kind\") != \"replay\" and not _et.labelled_ids_keep_target(\n"
+            "            dict(pair, prompt=user), full, lab, tok):\n"
+            "            return [], []\n"
+            "        return full, lab\n"
+            "    return full[:seq], lab[:seq]\n",
             name + " encode",
         )
         text = _replace_once(
@@ -232,6 +246,7 @@ def _edits(text: str, name: str) -> str:
             "                _decision = _sg.evaluate_served_from_env(\n"
             "                    gguf_path, embed_fn=getattr(deps, \"embed_fn\", None),\n"
             "                    adapter_train_path=str(Path(__file__).with_name(\"adapter_train.py\")),\n"
+            "                    probe_path=str(run_dir / \"skill_gate_probes.json\"),\n"
             "                )\n"
             "                run[\"skill_gate\"] = _decision\n"
             "                _disp = _sg.after_scale0(\n"

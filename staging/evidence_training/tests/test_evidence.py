@@ -636,7 +636,15 @@ class EvidenceTests(unittest.TestCase):
         finally:
             sys.modules.pop("tools", None)
             sys.modules.pop("tools.adapter_train", None)
-        self.assertEqual(kept, [trained[0]])
+        self.assertEqual(len(kept), 2)
+        experiment = next(row for row in kept if str(row["completion"]).startswith("EXPERIMENT:"))
+        record = next(row for row in kept if row.get("kind") == "record")
+        self.assertEqual(experiment["completion"], COMMAND)
+        self.assertIn("CLAIM: C1", experiment["evidence_header"])
+        self.assertTrue(record["completion"].startswith(
+            f"RECORD: C1 | dimension=0 | experiment | RESULT_REF: {REF}"
+        ))
+        self.assertNotIn("unit=", record["completion"])
         full, labels = sleep_ns["encode_pair"](CharTok(), trained[0], 100000)
         self.assertTrue(full)
         self.assertIn(-100, labels)

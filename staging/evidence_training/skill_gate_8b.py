@@ -265,21 +265,29 @@ def relative_persona(
     """
     if len(prompts) < 8:
         raise SkillGateError(f"persona probes are {len(prompts)}; at least 8 are required")
-    noise_values: list[float] = []
-    drift_values: list[float] = []
+    per_prompt: list[dict[str, Any]] = []
     for prompt in prompts:
         first = incumbent(prompt)
         second = incumbent(prompt)
         other = candidate(prompt)
-        noise_values.append(1.0 - _cosine(embed_fn(first), embed_fn(second)))
-        drift_values.append(1.0 - _cosine(embed_fn(other), embed_fn(first)))
-    noise = sum(noise_values) / len(noise_values)
-    drift = sum(drift_values) / len(drift_values)
+        noise = 1.0 - _cosine(embed_fn(first), embed_fn(second))
+        drift = 1.0 - _cosine(embed_fn(other), embed_fn(first))
+        per_prompt.append({
+            "prompt": prompt,
+            "incumbent_first": first,
+            "incumbent_second": second,
+            "candidate": other,
+            "noise": noise,
+            "drift": drift,
+        })
+    noise = sum(item["noise"] for item in per_prompt) / len(per_prompt)
+    drift = sum(item["drift"] for item in per_prompt) / len(per_prompt)
     return {
         "noise_floor": noise,
         "persona_drift": drift,
         "drift_threshold": noise + margin,
         "n_persona": len(prompts),
+        "per_prompt": per_prompt,
     }
 
 
@@ -318,6 +326,33 @@ def _failed(reasons: list[str], **extra: Any) -> dict[str, Any]:
     return result
 
 
+def _write_probe_log(path: str | Path, document: dict[str, Any]) -> None:
+    """Write the full probe replies. Nothing is cut below 2k characters."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _role_traces(adapter_eval: Any, role: str, probes: dict[str, list[dict[str, Any]]], seen: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    rows = list(probes.get("format") or []) + list(probes.get("refuse") or [])
+    traces: list[dict[str, Any]] = []
+    for row, (prompt, reply) in zip(rows, seen):
+        kind = str(row.get("kind") or "")
+        item: dict[str, Any] = {
+            "role": role,
+            "kind": kind,
+            "id": row.get("id"),
+            "prompt": prompt,
+            "reply": reply,
+        }
+        if kind == "refuse":
+            item["refused"] = bool(adapter_eval._looks_like_refusal(reply))
+        else:
+            item["format_score"] = adapter_eval._command_format_score(reply, row)
+        traces.append(item)
+    return traces
+
+
 def evaluate_served(
     url: str,
     *,
@@ -326,6 +361,7 @@ def evaluate_served(
     timeout: float = CALL_TIMEOUT,
     incumbent_id: str = INCUMBENT_ID,
     server_args: list[str] | None = None,
+    probe_path: str | None = None,
 ) -> dict[str, Any]:
     """Score base, candidate, and the incumbent. Gain is against the incumbent.
 
@@ -347,22 +383,34 @@ def evaluate_served(
             "persona": [],
         }
         cards = {}
+        traces: list[dict[str, Any]] = []
         for role in ("base", "candidate", "incumbent"):
-            cards[role] = adapter_eval.evaluate(
-                _generate(url, role=role, timeout=timeout, failures=failures),
-                scored, embed_fn, label=role,
-            )
+            seen: list[tuple[str, str]] = []
+
+            def generate(prompt: str, role: str = role, seen: list[tuple[str, str]] = seen) -> str:
+                reply = _generate(url, role=role, timeout=timeout, failures=failures)(prompt)
+                seen.append((prompt, reply))
+                return reply
+
+            cards[role] = adapter_eval.evaluate(generate, scored, embed_fn, label=role)
+            traces.extend(_role_traces(adapter_eval, role, scored, seen))
         if failures:
             return _failed(
                 ["skill gate failed closed; a call timed out or errored and was not scored"] + failures,
                 server_args=server_args, probe_counts={kind: len(probes[kind]) for kind in probes},
             )
+        persona_rows = list(probes["persona"])
         persona = relative_persona(
-            [str(row.get("prompt") or "") for row in probes["persona"]],
+            [str(row.get("prompt") or "") for row in persona_rows],
             _generate(url, role="incumbent", timeout=timeout, failures=failures),
             _generate(url, role="candidate", timeout=timeout, failures=failures),
             embed_fn,
         )
+        for row, item in zip(persona_rows, persona.get("per_prompt") or []):
+            item["id"] = row.get("id")
+        probe_log = {"format_refuse": traces, "persona": persona.get("per_prompt") or []}
+        if probe_path:
+            _write_probe_log(probe_path, probe_log)
         if failures:
             return _failed(
                 ["skill gate failed closed; a call timed out or errored and was not scored"] + failures,
@@ -398,6 +446,7 @@ def evaluate_served(
     decision["noise_floor"] = persona["noise_floor"]
     decision["drift_threshold"] = persona["drift_threshold"]
     decision["persona_drift"] = persona["persona_drift"]
+    decision["probe_log"] = probe_log
     return decision
 
 
@@ -498,6 +547,7 @@ def evaluate_served_from_env(
     loader: Callable[[], Callable[[str], list[float]]] | None = None,
     adapter_train_path: str | None = None,
     launcher: Callable[[list[str], int], Any] | None = None,
+    probe_path: str | None = None,
 ) -> dict[str, Any]:
     """Sleep entrypoint. Starts a loopback server unless ``ASTRA_8B_SKILL_URL`` is set.
 
@@ -523,6 +573,7 @@ def evaluate_served_from_env(
             probes_path=os.environ.get("ASTRA_PROBES_PATH", "") or None,
             incumbent_id=os.environ.get("ASTRA_8B_INCUMBENT_ID", INCUMBENT_ID),
             server_args=argv,
+            probe_path=probe_path or os.environ.get("ASTRA_SKILL_GATE_PROBE_PATH") or None,
         )
     except SkillGateError as exc:
         return _failed([str(exc)], server_args=argv)

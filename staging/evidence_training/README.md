@@ -157,6 +157,78 @@ Rollback restores `patched/` from `preimage/` only when both still match
 `APPLIED.json`. It refuses a destination inside the workspace. Neither command
 was run against a live tree.
 
+## Run-3 data rebuild (staged, not installed)
+
+`ASTRA_EVIDENCE_TRAIN=1` now rebuilds the frozen rows before training. Off, the
+previous encode and the previous two-field freeze stay as they were.
+`tools/adapter_train.py` is not edited. The watermark and `sleep_ledger` are
+not edited. Nothing here was installed or trained.
+
+With the switch on:
+
+- The evidence header is appended to the user prompt and labelled `-100`.
+- The supervised text is one line, `FINAL COMMAND: <VERB>: ...`. A multi-line
+  command keeps the first line only.
+- One RECORD row is added per kept link, in the four-field form
+  `RECORD: C<n> | <measurements> | experiment | RESULT_REF: paper/artifacts/runs/<run-id>.json`.
+  The no-pipe form is not trained.
+- A later command is dropped when its normalised body matches an earlier kept
+  body, or its 5-shingle Jaccard is at least 0.8. UUIDs, `(curio|debug|verify|exp)_*`
+  names, and numbers are placeholders. Sharing claim C29 is not a reason to drop.
+- C29 is then capped at the smaller of 40% of the skill rows and three times
+  the next-largest claim. Other claims stay.
+- `ASTRA_EVIDENCE_REPLAY` may point at a pre-collected jsonl
+  (`prompt`, `completion`, `incumbent_id`, `sha`). Those rows are 20–30% of the
+  final count. Their prompts must be disjoint from the locked persona probes
+  and from `probes/format_heldout_v2.jsonl`. The package does not call the GPU.
+- The gate writes `runs/<id>/skill_gate_probes.json` (role, id, prompt, full
+  reply, format score or refusal, and per persona prompt the two incumbent
+  replies, the candidate reply, noise, and drift). Replies are not cut below
+  2k characters. `ASTRA_PROBES_PATH` merges the 99-row format file. Do not copy
+  that file onto jaspie until an install is approved.
+
+The live frozen pairs are not in this checkout. The staged fixture has the
+spec's shape (185 rows, 174 C29, 59 later near-duplicates). On that fixture,
+dedupe keeps 126, the cap keeps 18 skill commands, and the RECORD rows make
+36. Histogram before: C29 174, C1 3, C2 2, C10 2, C14 2, C18 2. After the cap
+and the RECORD rows: C29 14, C1 6, C2 4, C10 4, C14 4, C18 4. A replay file
+that can fill the band adds 12 rows (48 final, 25%). Point the report at her
+real file when it is available. It only prints counts:
+
+```text
+python3 staging/evidence_training/run3_data.py report --pairs PATH [--replay PATH]
+```
+
+Recipe for a later run, not applied here: rank 8, lr 5e-5, 1 epoch, serve and
+gate at LoRA scale 0.5, steps = packed labelled tokens / 1024.
+`ASTRA_8B_SKILL_GATE=1` and `ASTRA_8B_SKILL_URL` unset only when she approves
+the run. `ASTRA_PROBES_PATH` points at the v2 file only after that install.
+
+### Install (not done)
+
+Stop if the live bytes are not these preimages:
+
+- `tools/sleep_train_8b.py` `76864c3b4e363c0bfb5d87b6c4b10e32f226236f6dc8c61f79d7117a17600ddf`
+- `skill_gate_8b.py` `8d441f2d3552f2ae9d2ef77f59d754abdf0cd1f1b1854851b0c11ac87d0d819b`
+- `tools/adapter_train.py` `85dcad91f2a670c5f977874107d653715e74fef9fff26367d591f43759ecd79b` (do not replace it)
+- the installed `evidence_link.py` `a38681e3a262610abf9c2d020a600e6f23101f5327e6a6fbd85b8cad62a3b06d`
+
+The applier builds the new sleep file from the handoff, not by patching the
+live file in place. Copy these targets only after the check:
+
+- `patched/tools/sleep_train_8b.py` `7ff979837437802074b55354dcafbd44d2ae44e792403586d6343f397be1f16a`
+- `skill_gate_8b.py` `ce4c59e2c03b869b9148b3c943387b404b409ed22da693565fcb94cc4e6b5c4b`
+- `evidence_link.py` `8d0ffaf73d6835dccaff46c8478525f819a45a862d37db4887921b058003931f`
+- `run3_data.py` `1d31043dc3487ac2372ff8a19c675f8b6dd351e82e64cce046f317db5cb677eb` (new; same directory as `evidence_link.py`)
+
+Leave both switches off. Do not change the 454 watermark. A rebuilt count
+below that watermark will not start a run until she changes it herself.
+
+### Rollback
+
+Set `ASTRA_EVIDENCE_TRAIN` and `ASTRA_8B_SKILL_GATE` to `0` or unset them.
+Restore the three preimage files above and remove `run3_data.py`.
+
 ## Tests
 
 From the repository root:

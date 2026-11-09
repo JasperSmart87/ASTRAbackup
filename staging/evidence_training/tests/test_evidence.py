@@ -545,6 +545,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNone(evidence_link.situation_text(object()))
         self.assertTrue(evidence_link.context_is_placeholder("<Handle object at 0x1>"))
 
+        class Situation:
+            stuck = False
+            momentum = "steady"
+            error_freq = "low"
+            regime = "nominal"
+
+        serialised = evidence_link.serialise_situation(Situation())
+        self.assertEqual(serialised, "stuck=0|momentum=steady|error_freq=low|regime=nominal")
+        self.assertNotIn("object at", serialised or "")
+        truncated = "<efficacy.Situation object at 0x00000123456789"
+        self.assertTrue(evidence_link.context_is_placeholder(truncated))
+
+    def test_object_repr_situation_is_absent_when_context_is_valid(self) -> None:
+        arc = _arc(_receipt("dimension=0\n"))
+        arc["state"] = {"situation": "<efficacy.Situation object at 0xdeadbeef>"}
+        got = self._join(arc, "dimension=0")
+        self.assertEqual(len(got["pairs"]), 1)
+        self.assertEqual(got["pairs"][0]["prompt"], CONTEXT)
+        self.assertNotIn("object at", got["pairs"][0]["prompt"])
+        self.assertNotIn("object at", got["pairs"][0]["completion"])
+
     def test_patched_readers_and_legacy_switch(self) -> None:
         out = Path(tempfile.mkdtemp(prefix="evidence-apply-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(out, ignore_errors=True))
@@ -557,7 +578,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("labelled_ids_keep_target", patched_train)
         self.assertIn("receive_sleep_pairs", patched_sleep)
         self.assertIn("labelled_ids_keep_target", patched_sleep)
-        self.assertIn("situation_text", patched_bridge)
+        self.assertIn("serialise_situation", patched_bridge)
         self.assertIn("str(sit)[:120]", patched_bridge)
         self.assertIn("note_from_record", patched_exec)
         self.assertIn("result[:60]", patched_exec)

@@ -83,7 +83,7 @@ def _edits(text: str, name: str) -> str:
             "                if sit is not None:\n"
             "                    if os.environ.get(\"ASTRA_EVIDENCE_TRAIN\", \"0\").strip() == \"1\":\n"
             "                        import evidence_link as _et\n"
-            "                        _sit = _et.situation_text(sit)\n"
+            "                        _sit = _et.serialise_situation(sit)\n"
             "                        if _sit:\n"
             "                            state_ctx = {\"situation\": _sit}\n"
             "                    else:\n"
@@ -194,7 +194,7 @@ def _edits(text: str, name: str) -> str:
             "    return full, lab\n",
             name + " encode",
         )
-        return _replace_once(
+        text = _replace_once(
             text,
             "    freezes exactly the curated pairs, as before. The watermark still counts curated pairs only.\"\"\"\n"
             "    if user_env(EXP_PAIRS_SWITCH, **kw) != \"1\":\n",
@@ -203,6 +203,35 @@ def _edits(text: str, name: str) -> str:
             "        return None\n"
             "    if user_env(EXP_PAIRS_SWITCH, **kw) != \"1\":\n",
             name + " exp",
+        )
+        return _replace_once(
+            text,
+            "                out[\"reason\"] = \"scale-0 load did not match the base; adapter set aside, never attached\"\n"
+            "                night[\"result\"] = out[\"reason\"]\n"
+            "                return out\n"
+            "            run[\"phase\"] = \"done\"\n",
+            "                out[\"reason\"] = \"scale-0 load did not match the base; adapter set aside, never attached\"\n"
+            "                night[\"result\"] = out[\"reason\"]\n"
+            "                return out\n"
+            "            if os.environ.get(\"ASTRA_8B_SKILL_GATE\", \"0\").strip() == \"1\":\n"
+            "                import skill_gate_8b as _sg\n"
+            "                _decision = _sg.evaluate_served_from_env(\n"
+            "                    gguf_path, embed_fn=getattr(deps, \"embed_fn\", None),\n"
+            "                )\n"
+            "                run[\"skill_gate\"] = _decision\n"
+            "                _disp = _sg.after_scale0(\n"
+            "                    scale0_passed=True, gate_enabled=True, decision=_decision,\n"
+            "                )\n"
+            "                if not _disp[\"pending\"]:\n"
+            "                    run[\"phase\"] = \"abandoned\"\n"
+            "                    run[\"why\"] = \"skill gate failed closed\"\n"
+            "                    out[\"pending\"] = False\n"
+            "                    out[\"kept\"] = False\n"
+            "                    out[\"reason\"] = _disp[\"reason\"]\n"
+            "                    night[\"result\"] = out[\"reason\"]\n"
+            "                    return out\n"
+            "            run[\"phase\"] = \"done\"\n",
+            name + " skill-gate",
         )
     raise SystemExit(f"no edit for {name}")
 

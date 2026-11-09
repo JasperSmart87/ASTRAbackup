@@ -21,8 +21,10 @@ never reaches the loss.
 With `ASTRA_EVIDENCE_TRAIN` exactly `1`:
 
 - Harvest refuses a placeholder context and does not store a placeholder situation.
-- The bridge stores `situation_text` instead of the 120-character object repr.
-  The old line remains the `else` branch.
+- The bridge calls `serialise_situation`. A `Situation` becomes its four
+  fields. An object repr is omitted. The old `str(sit)[:120]` line remains the
+  `else` branch. An existing row whose `state.situation` is still that repr is
+  not treated as a stale context when `context` itself is usable.
 - RECORD appends a link to `ASTRA_EVIDENCE_LINKS`. It does not rewrite the corpus row.
 - The paper ref prefers the full artifact path. The 60-character cut remains the fallback.
 - `load_corpus` returns pairs whose completion contains the claim, run, result
@@ -81,8 +83,39 @@ python3 staging/evidence_training/evidence_link.py dry-run \
 
 This prints accepted and quarantined counts and the reason totals. It does not
 write the corpus, the links, the denylist, a quarantine file, the environment,
-or a model. It does not import torch. The 8B path still has no per-skill
-evaluation gate and is not ready for promotion.
+or a model. It does not import torch.
+
+## Backfill
+
+```text
+python3 staging/evidence_training/backfill_links.py \
+  --corpus scratch/corpus.jsonl \
+  --claims scratch/paper/claims.json \
+  --runs scratch/paper/artifacts/runs \
+  --zeroed-runs scratch/zeroed.json \
+  --denylist scratch/denylist.json \
+  --dry-run
+```
+
+`--out` writes a new links file and refuses an existing path or any input
+path. Joins require one claim id whose text hash matches, or one evidence row
+whose stored claim hash matches, and equal measurement values. A row with no
+judge verdict is `train_as=measurement` and is not trained as supported or
+refuted. `timeline.ZEROED_RUNS` was not in the handoff; without
+`--zeroed-runs` the tool refuses.
+
+## 8B skill gate
+
+`ASTRA_8B_SKILL_GATE` defaults off. On, after the scale-0 load and before
+pending, the sleep path asks a loopback llama.cpp server. Candidate and
+incumbent `approved20261031-102324` are requested at LoRA scale 0.5. The
+vendored `adapter_eval.gate` uses min_gain 0.02, regress_eps 0.02, drift_max
+0.15, and max_type_drop 0.10. A failure does not mark the adapter pending. A
+pass still does not attach or promote it. No persona embedder is bundled, so
+the env entrypoint fails closed until one is supplied. The locked held-out
+cases are `probes/skill_heldout.jsonl`. `ASTRA_PROBES_PATH` adds
+`probes/behavioral_probes.jsonl` from the live tree when that path is set and
+the file is present.
 
 ## Phased installation (not done)
 

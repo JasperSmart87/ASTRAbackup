@@ -11,10 +11,23 @@ A held-out experiment stays out of training when its `run_id`, or its
 `claim_id` together with `run_id`, is listed. A different run is not excluded
 by that entry.
 
-`sleep_train_8b` still does not run the per-skill `adapter_eval` gate. This
-package does not make that path ready for promotion. Tokenizer and batch
-checks belong on the Windows host. This dry-run does not import torch and does
-not stand in for that check.
+`ASTRA_8B_SKILL_GATE` defaults off. When it is on, the staged sleep path asks a
+loopback llama.cpp server at LoRA scale 0.5 and compares base, candidate, and
+incumbent `approved20261031-102324` with the vendored `adapter_eval` thresholds.
+It can leave the adapter pending. It never sets kept, attached, or promoted.
+No persona embedder is bundled, so the env entrypoint fails closed until the
+caller supplies one. This does not load the GGUF and does not replace the
+Windows tokenizer or batch check.
+
+`timeline.py` was not in the handoff, so `ZEROED_RUNS` is not copied from this
+checkout. Backfill refuses, including its dry-run, until `--zeroed-runs` or a
+live `timeline.ZEROED_RUNS` is available.
+
+Nothing here was applied. No labelled restart is required to keep the current
+process as it is. If the patched `omega_bridge.py` were later copied into a
+running Astra, that process would need a labelled restart before the situation
+fix is live. The 8B gate is read by the sleep-training process the next time
+that process starts. The backfill tool is offline.
 
 Units are not a field on the execution receipt. The target includes a unit
 only when the arc provenance and the link carry the same `measurement_units`

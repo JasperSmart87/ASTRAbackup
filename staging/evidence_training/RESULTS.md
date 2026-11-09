@@ -7,27 +7,30 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 16 tests in 0.423s
+Ran 23 tests in 2.025s
 OK
 ```
 
-The previous package, 13 tests, was checked on Windows together with the 33
-recovery tests. Five scratch patched files parsed, and the twelve preimage
-hashes matched. Nothing was applied or trained. This tree adds the identity
-exclusion and the dry-run, so the Windows count to recheck is 16.
+The new tests cover:
 
-`test_identity_exclusion_binds_context_shapes_and_not_another_run` uses a
-synthetic full-prompt hash and shows it does not exclude the short corpus
-context. The same claim and run is excluded from a short context and from a
-wrapped context. A different run that reuses the short context and the same
-claim id is kept, with its own measurement. `load_corpus` and
-`receive_sleep_pairs` both apply that exclusion.
+- an object-repr `state.situation` ignored when `context` is usable, and a
+  `Situation` serialised as `stuck|momentum|error_freq|regime` rather than
+  `str(sit)`
+- exact backfill joins, a unique evidence join labelled `measurement`, a judged
+  join labelled `ground_truth=false`, zeroed-run exclusion, denylist exclusion,
+  ambiguous runs, unequal artifact measurements, refusal to overwrite inputs,
+  and a dry-run that writes nothing
+- a fake loopback server: base scale 0, candidate and incumbent
+  `approved20261031-102324` at scale 0.5, a RECORD-skill drop that fails closed,
+  a non-loopback URL that fails closed, and the sleep patch ordering the gate
+  after scale-0 and before `pending=True`
 
-`test_dry_run_counts_without_writing_or_training` counts accepted and
-quarantined rows, including a pending arc, and checks that the corpus, the
-links, the denylist, and a quarantine path are unchanged. The command prints
-`training: false` and does not import torch.
+Format scores in that fake-server run were 0.5 where the vendored preflight did
+not give full credit. The gate decision still used min_gain 0.02, regress_eps
+0.02, drift_max 0.15, and max_type_drop 0.10. No GGUF was loaded and no adapter
+was promoted.
 
-`test_pending_and_unknown_are_not_targets` quarantines those caller verdicts.
-The rejection matrix and the labelled-refutation test are unchanged. Fixtures
-are synthetic.
+The previous Windows check (13 evidence tests, 33 recovery tests, 5 patched
+files parsed, 12 preimages exact) was the earlier package. This tree is 23
+evidence tests and needs that recheck. No live apply, training, or restart was
+done here.

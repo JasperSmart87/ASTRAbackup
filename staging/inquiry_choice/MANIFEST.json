@@ -1,0 +1,55 @@
+{
+  "package": "inquiry-choice",
+  "applied": false,
+  "switches_default": "off",
+  "files": {
+    "dream_exec.py": {
+      "preimage_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0",
+      "target_sha256": "4d75183037a24b158327499d14f0f402c26c7f987c81dd626230c81d7fc35356",
+      "spec_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0",
+      "spec_match": true,
+      "patched": true,
+      "note": ""
+    },
+    "omega_bridge.py": {
+      "preimage_sha256": "abce12b8f762dded77e1ada0f43c3eda70d1779bcc6c383c13140df3bfe8e8c1",
+      "target_sha256": "6eed21cab63378a5d164f83838cd4beaa3b8f0cb0f3229e3f8564817740e09a6",
+      "spec_sha256": "abce12b8f762dded77e1ada0f43c3eda70d1779bcc6c383c13140df3bfe8e8c1",
+      "spec_match": true,
+      "patched": true,
+      "note": ""
+    },
+    "research_loop.py": {
+      "preimage_sha256": "16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874",
+      "target_sha256": "58014417a830bbb05370f294f6d33052bd6a567150d579ea80ad41dbc8aaf87d",
+      "spec_sha256": "16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874",
+      "spec_match": true,
+      "patched": true,
+      "note": ""
+    },
+    "continuity.py": {
+      "preimage_sha256": "1f2a6957222bdddf3734ea8ffccf90f018c2cd0841d81c7441bdec578880d00b",
+      "target_sha256": "899b7453fc18531abb2dff34f166643fd333dae28a00769380becb97f1e92576",
+      "spec_sha256": "1f2a6957222bdddf3734ea8ffccf90f018c2cd0841d81c7441bdec578880d00b",
+      "spec_match": true,
+      "patched": true,
+      "note": ""
+    },
+    "novelty_reward.py": {
+      "preimage_sha256": "9249891004d370751e8ca7ba2a09d8459e2fae781946ce0e1ba2692094b3d5fa",
+      "target_sha256": "d31140dd49a0b3e5aef63cc37ab93646fadf1d9b878df5121931a14241e42c60",
+      "spec_sha256": "dd73fa324f32605911af78914a90f7297ddf4d4c4619e932bae71435494814f9",
+      "spec_match": false,
+      "patched": true,
+      "note": "The spec hash dd73fa32 is not in this checkout. This preimage is the novelty_reward.py that is here; the cited functions are experiment_body_signature and should_block_experiment."
+    },
+    "evidence_link.py": {
+      "preimage_sha256": "8d0ffaf73d6835dccaff46c8478525f819a45a862d37db4887921b058003931f",
+      "target_sha256": "8d0ffaf73d6835dccaff46c8478525f819a45a862d37db4887921b058003931f",
+      "spec_sha256": "a38681e3a262610abf9c2d020a600e6f23101f5327e6a6fbd85b8cad62a3b06d",
+      "spec_match": false,
+      "patched": false,
+      "note": "Not patched. The spec hash a38681e3 is the package before the run-3 label change. note_from_record is unchanged."
+    }
+  }
+}

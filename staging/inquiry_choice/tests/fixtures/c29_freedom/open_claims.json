@@ -1,0 +1,205 @@
+[
+  {
+    "id": "C1",
+    "status": "uncertain",
+    "text": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these families.",
+    "confidence": 0.5,
+    "n_evidence": 2
+  },
+  {
+    "id": "C2",
+    "status": "uncertain",
+    "text": "The fractal dimension of the Koch curve at an extreme iteration count (n=500) deviates significantly from its theoretical scale-invariance value (~1.26), whereas the Sierpinski carpet\u2019s dimension remains closer to 1.59 under identical sampling conditions, falsifying uniform scale-invariance across fractal families.",
+    "confidence": 0.3333,
+    "n_evidence": 2
+  },
+  {
+    "id": "C3",
+    "status": "hypothesis",
+    "text": "The fractal dimension of the Koch curve at extreme iteration count (n=500) will deviate significantly from its theoretical scale-invariance value (~1.26), exceeding 1.30 due to sampling noise or convergence artifacts, whereas the Sierpinski carpet\u2019s dimension remains stable near 1.59 under identical conditions, falsifying uniform scale-invariance across fractal families at high iteration depths.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C4",
+    "status": "hypothesis",
+    "text": "The fractal dimension of the Koch curve at extreme iteration depth (n=500) will exhibit greater sampling noise-induced deviation from its theoretical value (~1.26) compared to the Sierpinski carpet\u2019s stable dimension (~1.59), falsifying uniform scale-invariance across these fractal families under identical sampling conditions.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C5",
+    "status": "hypothesis",
+    "text": "The fractal dimension of synthetic point clouds generated via brushstroke algorithms under rightHipFlex proprioceptive strain episodes will exhibit statistically significant deviation from the baseline (no-strain) fractal dimension, falsifying the assumption that proprioceptive state does not influence fractal complexity in dynamic systems.",
+    "confidence": 0.3333,
+    "n_evidence": 1
+  },
+  {
+    "id": "C6",
+    "status": "hypothesis",
+    "text": "The Betti-0 genus of a 3D point cloud with uniform scaling (10%) will equal 1 if the original coordinates are connected.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C7",
+    "status": "hypothesis",
+    "text": "The Betti-0 genus of a 3D point cloud with uniform scaling (10%) will equal 1 if the coordinates are connected and the data is sampled from a continuous proprioceptive strain episode.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C8",
+    "status": "hypothesis",
+    "text": "The Betti-0 genus of a 10%-scaled synthetic point cloud with connected coordinates will equal 1 if the sampling is uniform.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C9",
+    "status": "uncertain",
+    "text": "\"The Betti-0 genus of a 10%-scaled synthetic point cloud with connected coordinates will equal 1 if the sampling is uniform\"** \u2014 *Falsifiable but indirect*: Propose a synthetic test case to validate C8, assuming uniform scaling preserves connectivity.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C10",
+    "status": "uncertain",
+    "text": "The Betti-0 genus of a 10%-scaled synthetic connected 3D helix will equal 1 if the sampling is uniform and coordinates are linearly scaled, but introducing random noise (\u00b15%) to coordinates may increase the genus count due to topological fragmentation.",
+    "confidence": 0.3333,
+    "n_evidence": 2
+  },
+  {
+    "id": "C11",
+    "status": "uncertain",
+    "text": "The Koch curve implementation in my workspace will fail to generate valid segments (i.e., contain degenerate segments of length zero) at some finite iteration order o, due to numerical precision limitations or algorithmic constraints. I hypothesize that this failure will occur beyond an order of approximately 4\u20136, based on known fractal properties and the need for precise geometric operations.",
+    "confidence": 0.3333,
+    "n_evidence": 1
+  },
+  {
+    "id": "C12",
+    "status": "uncertain",
+    "text": "refine_C11",
+    "confidence": 0.3333,
+    "n_evidence": 1
+  },
+  {
+    "id": "C13",
+    "status": "hypothesis",
+    "text": "Refine C1** to focus on *box-counting dimension* under noise [0.3] only, given the current blocker.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C14",
+    "status": "uncertain",
+    "text": "The box-counting dimension of the Sierpinski carpet with noise [0.3] will deviate by >0.05 from its clean value (~1.59) due to topological fragmentation.",
+    "confidence": 0.5236,
+    "n_evidence": 11
+  },
+  {
+    "id": "C15",
+    "status": "hypothesis",
+    "text": "The Menger sponge fractal's connected components will exhibit topological fragmentation (Betti-0 genus > 1) when coordinates are scaled uniformly within [-0.8, +1.2], falsifying the assumption that uniform scaling preserves connectivity under noise-free conditions.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C16",
+    "status": "supported",
+    "text": "The fractal dimension of the Menger sponge (order=3, noise_scale=0.2) projected onto a unit sphere and filtered to exclude points within 5% of the centroid cluster will deviate from its theoretical value (~2.7299) by less than 0.1 due to noise-induced perturbations, preserving topological self-similarity despite sampling constraints.",
+    "confidence": 0.6,
+    "n_evidence": 2
+  },
+  {
+    "id": "C17",
+    "status": "hypothesis",
+    "text": "The box-counting dimension of a Menger sponge (order=3) with noise_scale=0.01 will deviate by less than 0.2 from its theoretical value (~2.727), preserving topological self-similarity despite the reduced noise level.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C18",
+    "status": "hypothesis",
+    "text": "The box-counting dimension of the Sierpinski carpet at extreme iteration count (n=500) will deviate by more than 0.05 from its theoretical value (~1.59), falsifying the assumption of uniform scale-invariance under identical sampling conditions, due to potential noise-induced topological fragmentation.",
+    "confidence": 0.3333,
+    "n_evidence": 1
+  },
+  {
+    "id": "C19",
+    "status": "uncertain",
+    "text": "The box-counting dimension of the Sierpinski carpet with noise [0.3] will deviate by >0.05 from its clean value (~1.59) due to topological fragmentation, as evidenced by prior runs showing deviations of ~0.29 and ~0.18 at lower iterations (n=1024, n=2048).",
+    "confidence": 0.3333,
+    "n_evidence": 2
+  },
+  {
+    "id": "C20",
+    "status": "hypothesis",
+    "text": "The maximum order of the Menger Sponge with noise_scale=0.8 will be less than or equal to 4, as the Betti number b\u2080 (connected components) of its point cloud thresholded at r=0.6 will drop below the clean theoretical value of 2 due to topological fragmentation induced by high noise.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C21",
+    "status": "hypothesis",
+    "text": "The Betti number b\u2080 (connected components) of the Menger Sponge point cloud with noise_scale=0.8, when thresholded at r=0.6, will drop below the theoretical value of 2 due to topological fragmentation induced by high noise, thereby falsifying the assumption that the maximum order remains \u22654 under these conditions.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C22",
+    "status": "hypothesis",
+    "text": "The maximum value of *noise_scale* in `astra_tools.fractals.menger_sponge()` that preserves at least 2 distinct connected components (Betti number b\u2080 \u2265 2) for order=3 point clouds lies between 0.1 and 0.2, given prior observations that noise_scale=0.2 swamps the smallest cubes (~0.037), while noise_scale \u2264 0.1 may retain topological distinctness.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C23",
+    "status": "hypothesis",
+    "text": "The box-counting dimension of the Koch curve at an extreme iteration count (n=500) will deviate by more than 0.1 from its theoretical value (~1.26), falsifying uniform scale-invariance across fractal families under these conditions.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C24",
+    "status": "hypothesis",
+    "text": "The box-counting dimension of a self-similar Sierpinski carpet with order=4 and noise_scale=0.75 will deviate by less than 0.1 from its theoretical value (~log(8)/log(3) \u2248 1.8928), falsifying claims that high noise scale significantly alters fractal dimension in this regime.",
+    "confidence": 0.3333,
+    "n_evidence": 2
+  },
+  {
+    "id": "C25",
+    "status": "hypothesis",
+    "text": "The Betti number *b\u2080* (number of connected components) for a Menger sponge of order 3 will decrease from \u22652 to 1 when noise_scale increases from 0.1 to 0.5, due to the noise collapsing smaller substructures into larger clusters.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C26",
+    "status": "hypothesis",
+    "text": "The Betti number *b\u2080* for a Menger sponge of order 3 with noise_scale=0.5 will decrease to 1 (connected component) due to the noise collapsing smaller substructures, while with noise_scale=0.1 it will remain \u22652, falsifying the hypothesis that high noise scales uniformly reduce connected components.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C27",
+    "status": "hypothesis",
+    "text": "The fractal dimension of the Koch curve with order=4 and 60% noise perturbation on endpoints will deviate significantly from its theoretical value (~1.26) by exceeding 1.30 due to sampling artifacts, while the order=1 Koch curve under identical conditions will exhibit a smaller deviation, falsifying uniform scale-invariance across iterations.",
+    "confidence": 0.3333,
+    "n_evidence": 0
+  },
+  {
+    "id": "C28",
+    "status": "hypothesis",
+    "text": "The fractal dimension of random geometric graphs generated by projecting 500 points onto the unit circle using standard methods will differ significantly from that generated via my custom *project_to_unit_circle* function when Gaussian noise (std=0.1) is applied, due to potential discrepancies in projection normalization or coordinate scaling.",
+    "confidence": 0.3333,
+    "n_evidence": 1
+  },
+  {
+    "id": "C29",
+    "status": "hypothesis",
+    "text": "The box-counting dimension of the Sierpinski carpet with n_points=2048 will deviate by less than 0.05 from its theoretical value (~1.59), falsifying any hypothesis that extreme sampling conditions (n_points \u2265 2048) would significantly alter scale-invariance for this fractal.",
+    "confidence": 0.9675,
+    "n_evidence": 39
+  }
+]

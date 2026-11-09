@@ -1,0 +1,412 @@
+{
+  "id": "C29",
+  "text": "The box-counting dimension of the Sierpinski carpet with n_points=2048 will deviate by less than 0.05 from its theoretical value (~1.59), falsifying any hypothesis that extreme sampling conditions (n_points \u2265 2048) would significantly alter scale-invariance for this fractal.",
+  "status": "hypothesis",
+  "confidence": 0.9675,
+  "alpha": 29.750160000000015,
+  "beta": 1.0,
+  "meta": {
+    "scientific_origin": {
+      "paper": "C:\\Astra\\ASTRA-main\\astra_workspace\\paper",
+      "claim_id": "C29"
+    },
+    "carried_across_rotation": true
+  },
+  "evidence_n": 39,
+  "evidence_kinds": {
+    "reasoning": 31,
+    "experiment": 8
+  },
+  "evidence": [
+    {
+      "kind": "reasoning",
+      "ref": "box_dim=1.563748 drift_from_1.59=0.026252 (deviation < 0.05,",
+      "result": "box_dim=1.563748 drift_from_1.59=0.026252 (deviation < 0.05, falsifying alternative hypotheses) | paper/artifacts/runs/a1e644e0-c5ff-45d0-8045-db962b5873fd.json",
+      "supports": true,
+      "weight": 0.5993999999999999,
+      "source": "self",
+      "ts": 1792839983.299744,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n=160000 box_dim=1.5968 drift_from_1.59=0.0068 | experiment ",
+      "result": "n=160000 box_dim=1.5968 drift_from_1.59=0.0068 | experiment paper/experiments/exp_edge_n160000.py",
+      "supports": true,
+      "weight": 0.5993999999999999,
+      "source": "self",
+      "ts": 1792854100.838449,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "{\"box_dim\": 1.581230, \"drift_from_1.59\": 0.00877}",
+      "result": "{\"box_dim\": 1.581230, \"drift_from_1.59\": 0.00877}",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1792871887.1265452,
+      "run_id": "769bdaaa-07a8-4e93-ab75-8751af966e24"
+    },
+    {
+      "kind": "experiment",
+      "ref": "n=2048 box_dim=1.605979 drift_from_1.59=0.015979",
+      "result": "n=2048 box_dim=1.605979 drift_from_1.59=0.015979",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1792874475.7675433,
+      "run_id": "469dc38f-5fff-4a97-b8ef-2dfb4d292823"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=320000 box_dim=1.5810 drift_from_1.59=0.0090; contr",
+      "result": "n_points=320000 box_dim=1.5810 drift_from_1.59=0.0090; contrast with prior runs (n=2048: drift=0.180154) to probe sampling artifacts | experiment edge_n320000",
+      "supports": true,
+      "weight": 0.5993999999999999,
+      "source": "self",
+      "ts": 1792912013.8285716,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "\"The box-counting dimension of the Sierpinski carpet with n_",
+      "result": "\"The box-counting dimension of the Sierpinski carpet with n_points \u2265 2048 deviates by \u22640.05 from ~1.59 (drift=0.0090 at n=320k, drift=0.0068 at n=160k), falsifying extreme-sampling noise hypotheses.\" | experiment edge_n320000",
+      "supports": true,
+      "weight": 0.5993999999999999,
+      "source": "self",
+      "ts": 1792962287.2530453,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_dim=1.6025 drift_from_1.59=0.0125 (n_points=262144) | EX",
+      "result": "box_dim=1.6025 drift_from_1.59=0.0125 (n_points=262144) | EXPERIMENT verify_dimension_n262k",
+      "supports": true,
+      "weight": 0.5993999999999999,
+      "source": "self",
+      "ts": 1793034912.5697587,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "box_dim=1.6025 drift_from_1.59=0.0125",
+      "result": "box_dim=1.6025 drift_from_1.59=0.0125",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1793039662.571438,
+      "run_id": "48d042b4-9b95-46df-8ccb-35ee556255b7"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "\"The box-counting dimension of the Sierpinski carpet with n_",
+      "result": "\"The box-counting dimension of the Sierpinski carpet with n_points=2048 is 1.58123 (drift_from_1.59 = 0.00877)\" | paper/artifacts/verify_n_2048_dimension_fixed.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793074522.3710165,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n=2048 box_dim=1.581230 drift_from_1.59=0.008770 (drift < 0.",
+      "result": "n=2048 box_dim=1.581230 drift_from_1.59=0.008770 (drift < 0.05; supports scale-invariance) | paper/artifacts/runs/86d8e493c6684151.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793143700.206438,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "{\"box_count_dimension\": 1.581230, \"drift_from_1.59\": 0.00877",
+      "result": "{\"box_count_dimension\": 1.581230, \"drift_from_1.59\": 0.008770} | experiment -> paper/artifacts/runs/86d13e22-9136-4f4a-b74e-49454bc78ba1.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793169436.3689983,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "{\"box_count_dimension\": 1.581230, \"drift_from_1.59\": 0.00877",
+      "result": "{\"box_count_dimension\": 1.581230, \"drift_from_1.59\": 0.008770} | experiment -> paper/artifacts/runs/41e1a218-d324-4d71-9482-a7043488.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793176179.4704754,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.581230 drift_from_1.59=0.008770 (drift",
+      "result": "box_count_dimension=1.581230 drift_from_1.59=0.008770 (drift < 0.05) | verify_n_2048_final",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793177106.448669,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.5843 drift_from_1.59=0.0057 (drift < 0",
+      "result": "box_count_dimension=1.5843 drift_from_1.59=0.0057 (drift < 0.05) | edge_n320000",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793178493.1684813,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift <",
+      "result": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift < 0.05) | verify_sierpinski_n2048_fixed",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793192503.7292116,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.57910 drift_from_1.59=0.01090 (drift <",
+      "result": "box_count_dimension=1.57910 drift_from_1.59=0.01090 (drift < 0.05) | exp_scale_n5000",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793193048.8569338,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.5812 drift_from_1.59=0.0088 (drift < 0",
+      "result": "box_count_dimension=1.5812 drift_from_1.59=0.0088 (drift < 0.05) | verify_c29_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793223217.1776996,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift <",
+      "result": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift < 0.05) | verify_c29_n_2048_final",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793243840.5110316,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift <",
+      "result": "box_count_dimension=1.58123 drift_from_1.59=0.00877 (drift < 0.05) | verify_c29_n_2048_final | paper/artifacts/runs/d13caa78-b727-4ba7-976-f7476815e6f7.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793246829.912215,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "box_count_dimension=1.581230 drift_from_1.59=0.008770 (drift",
+      "result": "box_count_dimension=1.581230 drift_from_1.59=0.008770 (drift < 0.05)",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1793289948.0370107,
+      "run_id": "33586f06-e75e-40d2-b394-af3c7fccae20"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=2048 box_dim=1.58123 drift_from_1.59=0.008770 | run",
+      "result": "n_points=2048 box_dim=1.58123 drift_from_1.59=0.008770 | run d2596ef9-a062-4b5b-a907-67d15a91b219.json",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793296696.5139718,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "n_points=4096 box_dim=1.573874 drift_from_1.59=0.016126",
+      "result": "n_points=4096 box_dim=1.573874 drift_from_1.59=0.016126",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1793379590.3102338,
+      "run_id": "55ded84e-6de0-49f1-9926-4fb351913e73"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=2048 box_dim=1.581230 drift_from_1.59=0.008770 | ex",
+      "result": "n_points=2048 box_dim=1.581230 drift_from_1.59=0.008770 | exp_verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793396463.112208,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=8192 box_dim=1.588642 drift_from_1.59=0.001358 | fd",
+      "result": "n_points=8192 box_dim=1.588642 drift_from_1.59=0.001358 | fdac2188",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793416838.4706788,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "n_points=2048 box_dim=1.5812 drift_from_1.59=0.0088",
+      "result": "n_points=2048 box_dim=1.5812 drift_from_1.59=0.0088",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1793436099.0488174,
+      "run_id": "4d432e4a-f835-478b-af43-71533b18c57b"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "The box-counting dimension of the Sierpinski carpet with n_p",
+      "result": "The box-counting dimension of the Sierpinski carpet with n_points=2048 is 1.581230 (drift_from_1.59=0.008770), which deviates by less than 0.05 from its theoretical value (~1.59). This falsifies any hypothesis that extreme sampling conditions would significantly alter scale-invariance for this fractal. | EXPERIMENT: verify_n_2048_fixed",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793436640.4588232,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n=2048 dim=1.581230 drift=0.008770 | verify_n_2048",
+      "result": "n=2048 dim=1.581230 drift=0.008770 | verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793510672.35972,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=2048 box_dimension=1.58123 drift_from_1.59=0.00877 ",
+      "result": "n_points=2048 box_dimension=1.58123 drift_from_1.59=0.00877 | verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793675419.1160507,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "The box-counting dimension of the Sierpinski carpet with n_p",
+      "result": "The box-counting dimension of the Sierpinski carpet with n_points=2048 is 1.58123, drifting from 1.59 by 0.00877 | verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793683184.808803,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=2048 box-dimension=1.58123 drift_from_1.59=0.00877 ",
+      "result": "n_points=2048 box-dimension=1.58123 drift_from_1.59=0.00877 | verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793712013.3769581,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=4096 box-dimension=1.5739 drift_from_1.59=0.0161 | ",
+      "result": "n_points=4096 box-dimension=1.5739 drift_from_1.59=0.0161 | verify_n_4096",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793712539.337086,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=8192 box-dimension=1.58864 drift_from_1.59=0.00136 ",
+      "result": "n_points=8192 box-dimension=1.58864 drift_from_1.59=0.00136 | verify_n_8192",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793714856.0835319,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=4096 box-dimension=1.5739 drift_from_1.59=0.0161 | ",
+      "result": "n_points=4096 box-dimension=1.5739 drift_from_1.59=0.0161 | experiment verify_n_4096",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793716269.657467,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n=2048 dim=1.5812 drift_from_1.59=0.0088 | verify_n_2048",
+      "result": "n=2048 dim=1.5812 drift_from_1.59=0.0088 | verify_n_2048",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793727749.6883926,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=4096 dim=1.573874 drift_from_1.59=0.016126 | verify",
+      "result": "n_points=4096 dim=1.573874 drift_from_1.59=0.016126 | verify_n_4096",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793805248.9771621,
+      "run_id": null
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=8192 dim=1.588642 drift_from_1.59=0.001358 | verify",
+      "result": "n_points=8192 dim=1.588642 drift_from_1.59=0.001358 | verify_n_8192",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1793816754.8709993,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "n_points=4096 dim=1.5739 drift_from_1.59=0.0161",
+      "result": "n_points=4096 dim=1.5739 drift_from_1.59=0.0161",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1793896545.6392784,
+      "run_id": "5cb72666-f70b-4448-8ebb-7a7c87c7b8e1"
+    },
+    {
+      "kind": "reasoning",
+      "ref": "n_points=2048 dim=1.5812 drift_from_1.59=0.0088 | experiment",
+      "result": "n_points=2048 dim=1.5812 drift_from_1.59=0.0088 | experiment run 3ee6e3ed-2d80-4d5b-b878-8364c776b065",
+      "supports": true,
+      "weight": 0.59946,
+      "source": "self",
+      "ts": 1794055966.7735088,
+      "run_id": null
+    },
+    {
+      "kind": "experiment",
+      "ref": "n_points=8192 dim=1.5886 drift_from_1.59=0.0014",
+      "result": "n_points=8192 dim=1.5886 drift_from_1.59=0.0014",
+      "supports": true,
+      "weight": 1.3334,
+      "source": "tool",
+      "ts": 1794095109.7779448,
+      "run_id": "c787a9b9-c154-4bb9-9d2d-535bac4689d8"
+    }
+  ]
+}

@@ -66,13 +66,23 @@ def context_is_placeholder(text: Any) -> bool:
     stripped = text.strip()
     if not stripped:
         return False
+    if " object at 0x" in stripped:
+        return True
     if _OBJECT_REPR.search(stripped):
         return True
     return stripped.startswith("<") and " object at " in stripped
 
 
-def situation_text(value: Any) -> str | None:
-    """The situation's own text. An object repr is not a situation."""
+_SITUATION_FIELDS = ("stuck", "momentum", "error_freq", "regime")
+
+
+def serialise_situation(value: Any) -> str | None:
+    """A situation string that can be stored. An object repr is omitted.
+
+    ``efficacy.Situation`` has no ``__str__``. ``str(sit)`` is
+    ``<efficacy.Situation object at 0x...>``. The discrete fields are stored
+    instead. Anything else without its own text is omitted.
+    """
     if value is None:
         return None
     if isinstance(value, str):
@@ -80,6 +90,25 @@ def situation_text(value: Any) -> str | None:
         if not text or context_is_placeholder(text):
             return None
         return text
+    if all(hasattr(value, name) for name in _SITUATION_FIELDS):
+        parts: list[str] = []
+        for name in _SITUATION_FIELDS:
+            item = getattr(value, name)
+            if isinstance(item, bool):
+                parts.append(f"{name}={int(item)}")
+                continue
+            if isinstance(item, str) and item.strip() and not context_is_placeholder(item):
+                parts.append(f"{name}={item.strip()}")
+                continue
+            return None
+        text = "|".join(parts)
+        if context_is_placeholder(text):
+            return None
+        return text
+    return _situation_text_fields(value)
+
+
+def _situation_text_fields(value: Any) -> str | None:
     if isinstance(value, dict):
         for key in ("text", "summary", "prompt", "body"):
             item = value.get(key)
@@ -90,10 +119,12 @@ def situation_text(value: Any) -> str | None:
         item = getattr(value, attr, None)
         if isinstance(item, str) and item.strip() and not context_is_placeholder(item):
             return item.strip()
-    rendered = str(value).strip()
-    if not rendered or context_is_placeholder(rendered):
-        return None
-    return rendered
+    return None
+
+
+def situation_text(value: Any) -> str | None:
+    """The situation's own text. An object repr is not a situation."""
+    return serialise_situation(value)
 
 
 def record_ref(provenance: Any, artifact_ref: Any, result: Any) -> str:
@@ -425,8 +456,15 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
     claim_id = str(link.get("claim_id") or "")
     claim_text = str(link.get("claim_text") or "")
     context = str(arc.get("context") or "")
-    if context_is_placeholder(context) or context_is_placeholder(str((arc.get("state") or {}).get("situation") or "")):
+    state = arc.get("state") if isinstance(arc.get("state"), dict) else {}
+    raw_situation = state.get("situation") if isinstance(state, dict) else None
+    # An object repr in state.situation is the harvest bug, not a stale prompt.
+    # The corpus context stays the training prompt. The repr is ignored.
+    if isinstance(raw_situation, str) and context_is_placeholder(raw_situation):
+        raw_situation = None
+    if context_is_placeholder(context):
         return None, _quarantine("stale_context", run_id=run_id, claim_id=claim_id)
+    del raw_situation
     want_hash = link.get("context_sha256") or ""
     if want_hash and want_hash != _sha256(context):
         return None, _quarantine("stale_context", run_id=run_id, claim_id=claim_id)
@@ -507,6 +545,14 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
     caller = link.get("caller_verdict")
     if isinstance(caller, str) and caller.strip().lower() in {"pending", "unknown"}:
         return None, _quarantine("pending_verdict", run_id=run_id, claim_id=claim_id)
+    train_as = str(link.get("train_as") or "")
+    if train_as == "measurement":
+        judgement = None
+    elif train_as == "judged":
+        fresh = judgement if kind == "numeric" else None
+        if caller not in ("supported", "refuted") or fresh != caller:
+            reason = "pending_verdict" if fresh is None else "judge_disagreement"
+            return None, _quarantine(reason, run_id=run_id, claim_id=claim_id)
     prompt = context
     lines = [f"CLAIM: {claim_id}", f"RUN: {run_id}", f"RESULT_REF: {artifact}"]
     if kind == "nonnumeric":
@@ -520,10 +566,12 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
             shown = f"MEASUREMENT: {name}={stated[name]}"
             shown += f" unit={unit}" if unit else " unit=unavailable"
             lines.append(shown)
-        if judgement in ("supported", "refuted"):
+        if train_as == "measurement":
+            lines.append("TARGET: measurement_record")
+        elif judgement in ("supported", "refuted"):
             lines.append(f"JUDGEMENT: {judgement} source=research_loop.judge ground_truth=false")
         caller = link.get("caller_verdict")
-        if caller in ("supported", "refuted") and caller != judgement:
+        if train_as != "measurement" and caller in ("supported", "refuted") and caller != judgement:
             lines.append(f"CALLER_JUDGEMENT: {caller} source=caller ground_truth=false")
     command = str(arc.get("final_command") or "").strip()
     if command:
@@ -533,7 +581,7 @@ def _validate_pair(arc: dict[str, Any], link: dict[str, Any]) -> tuple[dict[str,
     if kind == "nonnumeric":
         markers.append("NONNUMERIC: execution_succeeded")
     else:
-        markers.extend(line for line in lines if line.startswith("MEASUREMENT: "))
+        markers.extend(line for line in lines if line.startswith("MEASUREMENT: ") or line.startswith("TARGET: "))
     pair = {
         "prompt": prompt,
         "completion": completion,

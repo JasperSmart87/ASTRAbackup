@@ -67,34 +67,55 @@ def after_scale0(*, scale0_passed: bool, gate_enabled: bool, decision: dict[str,
             "reason": "skill gate passed; NOT attached and NOT promoted"}
 
 
-def _load_module(name: str, path: Path) -> Any:
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise SkillGateError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+_CACHED_EVAL: Any = None
+
+
+def _exec_private(path: Path, private_name: str, expose: dict[str, Any] | None = None) -> Any:
+    """Load a handoff file under a private name.
+
+    ``command_model`` imports ``experiment_receipts`` by the public name, and
+    ``adapter_eval`` imports ``command_model`` the same way. Those names are
+    already bound in the training process to her live modules. The public
+    entries are swapped only while this file executes, then put back, so the
+    gate keeps its own copies and her imports stay hers.
+    """
+    saved: dict[str, Any] = {}
+    for name, module in (expose or {}).items():
+        saved[name] = sys.modules.get(name)
+        sys.modules[name] = module
+    try:
+        spec = importlib.util.spec_from_file_location(private_name, path)
+        if spec is None or spec.loader is None:
+            raise SkillGateError(f"cannot load {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[private_name] = module
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        for name, previous in saved.items():
+            if previous is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = previous
 
 
 def _adapter_eval() -> Any:
-    receipts = _VENDOR / "experiment_receipts.py"
-    command_model = _VENDOR / "command_model.py"
-    adapter_eval = _VENDOR / "tools" / "adapter_eval.py"
-    for module_name, path in (
-        ("experiment_receipts", receipts),
-        ("command_model", command_model),
-    ):
-        loaded = sys.modules.get(module_name)
-        if loaded is not None:
-            origin = Path(str(getattr(loaded, "__file__", ""))).resolve()
-            if origin != path.resolve():
-                raise SkillGateError(
-                    f"{module_name} is already loaded from {origin}, not the handoff file"
-                )
-            continue
-        _load_module(module_name, path)
-    return _load_module("evidence_training_adapter_eval", adapter_eval)
+    """Vendored scorer. Does not replace experiment_receipts or command_model."""
+    global _CACHED_EVAL
+    if _CACHED_EVAL is not None:
+        return _CACHED_EVAL
+    receipts = _exec_private(
+        _VENDOR / "experiment_receipts.py", "evidence_training_experiment_receipts",
+    )
+    command_model = _exec_private(
+        _VENDOR / "command_model.py", "evidence_training_command_model",
+        {"experiment_receipts": receipts},
+    )
+    _CACHED_EVAL = _exec_private(
+        _VENDOR / "tools" / "adapter_eval.py", "evidence_training_adapter_eval",
+        {"experiment_receipts": receipts, "command_model": command_model},
+    )
+    return _CACHED_EVAL
 
 
 def _loopback(url: str) -> None:

@@ -183,6 +183,20 @@ def _edits(text: str, name: str) -> str:
         )
         text = _replace_once(
             text,
+            "    with open(run_dir / \"pairs.jsonl\", \"w\", encoding=\"utf-8\") as f:\n"
+            "        for p in pairs:\n"
+            "            f.write(json.dumps({\"prompt\": p[\"prompt\"], \"completion\": p[\"completion\"]}, ensure_ascii=False) + \"\\n\")\n",
+            "    with open(run_dir / \"pairs.jsonl\", \"w\", encoding=\"utf-8\") as f:\n"
+            "        for p in pairs:\n"
+            "            if os.environ.get(\"ASTRA_EVIDENCE_TRAIN\", \"0\").strip() == \"1\":\n"
+            "                row = dict(p)\n"
+            "            else:\n"
+            "                row = {\"prompt\": p[\"prompt\"], \"completion\": p[\"completion\"]}\n"
+            "            f.write(json.dumps(row, ensure_ascii=False) + \"\\n\")\n",
+            name + " freeze",
+        )
+        text = _replace_once(
+            text,
             "    lab = [-100] * len(p) + full[len(p):]\n"
             "    return full[:seq], lab[:seq]\n",
             "    lab = [-100] * len(p) + full[len(p):]\n"

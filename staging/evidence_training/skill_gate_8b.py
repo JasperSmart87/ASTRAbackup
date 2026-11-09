@@ -2,8 +2,20 @@
 
 ``ASTRA_8B_SKILL_GATE`` must be exactly ``1`` before ``sleep_train_8b`` calls
 this. The default is off, and the old scale-0 path then still marks the adapter
-pending. This module does not load torch, Hugging Face, or a GGUF file. It
-asks a loopback llama.cpp server that is already serving the adapter.
+pending. This module does not load torch or a GGUF file itself. When the gate
+is on it starts a loopback llama-server, scores ``/v1/chat/completions``, and
+stops that server. ``/health`` stays on the server root.
+
+Install with the gate, or it refuses to score (it requires at least 8 persona
+probes; a tree that still has the old single persona probe will fail closed):
+
+- ``probes/skill_heldout.jsonl`` sha256
+  ``25ad31eac3c276ef4a504888cbb96bdc0441efe9dd09ebb87e08a1f01c26b09c``
+- ``ASTRA_LLAMA_SERVER`` the llama-server binary (b11580 on her machine)
+- ``ASTRA_8B_BASE_GGUF`` the base GGUF
+- ``ASTRA_8B_INCUMBENT_GGUF`` ``approved20261031-102324``
+
+Leave ``ASTRA_8B_SKILL_URL`` unset so the gate starts and stops its own server.
 """
 
 from __future__ import annotations
@@ -123,6 +135,33 @@ def chat_body(prompt: str, role: str) -> dict[str, Any]:
     }
 
 
+def require_lora_scales(body: dict[str, Any]) -> None:
+    """Refuse a request that would leave both adapters at the server's global scale.
+
+    ``--lora-init-without-apply`` still lists both adapters. A completion with
+    no per-request ``lora`` scales applies them at 1.0, so the candidate and
+    the incumbent would be the same model.
+    """
+    lora = body.get("lora") if isinstance(body, dict) else None
+    if not isinstance(lora, list) or len(lora) < 2:
+        raise SkillGateError(
+            "refusing a completion without per-request lora scales; "
+            "--lora-init-without-apply would leave both adapters at scale 1"
+        )
+    seen: dict[int, float] = {}
+    for item in lora:
+        if not isinstance(item, dict) or "id" not in item or "scale" not in item:
+            raise SkillGateError("refusing a lora entry that has no id and scale")
+        try:
+            slot = int(item["id"])
+            scale = float(item["scale"])
+        except (TypeError, ValueError) as exc:
+            raise SkillGateError("refusing a lora entry that has no id and scale") from exc
+        seen[slot] = scale
+    if set(seen) != {0, 1}:
+        raise SkillGateError("refusing a completion that does not scale adapter slots 0 and 1")
+
+
 def server_argv(binary: str, base: str, candidate: str, incumbent: str, port: int) -> list[str]:
     """Loopback llama-server. Paths are their own arguments, never ``path:scale``.
 
@@ -145,6 +184,7 @@ def server_argv(binary: str, base: str, candidate: str, incumbent: str, port: in
 
 def _post(url: str, body: dict[str, Any], timeout: float) -> str:
     _loopback(url)
+    require_lora_scales(body)
     data = json.dumps(body).encode("utf-8")
     request = urllib.request.Request(
         url, data=data, headers={"Content-Type": "application/json"}, method="POST",
@@ -452,7 +492,9 @@ def evaluate_served_from_env(
         else:
             argv, port = _server_argv_from_env(gguf_path)
             started = (launcher or launch_llama_server)(argv, port)
-            url = started.url
+            # /health stays on the server root. Scoring is the chat route;
+            # posting to the root returns 404 and used to fail every call.
+            url = started.url.rstrip("/") + "/v1/chat/completions"
         if embed_fn is None:
             embed_fn = (loader or (lambda: load_persona_embedder(adapter_train_path)))()
         return evaluate_served(

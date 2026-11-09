@@ -257,6 +257,81 @@ class SkillGateTests(unittest.TestCase):
         self.assertFalse(closed["passed"])
         self.assertIn("--lora-init-without-apply", closed["server_args"])
 
+    def test_started_server_posts_chat_completions_not_the_root(self) -> None:
+        paths: list[str] = []
+
+        class _ChatOnly(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                paths.append("GET " + self.path)
+                if self.path != "/health":
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def do_POST(self) -> None:  # noqa: N802
+                paths.append("POST " + self.path)
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                if self.path != "/v1/chat/completions":
+                    self.send_error(404)
+                    return
+                _Handler.bodies.append(body)
+                payload = json.dumps({"content": _reply(body)}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, fmt: str, *args) -> None:
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _ChatOnly)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        host, port = server.server_address
+        base = f"http://{host}:{port}"
+        _Handler.bodies = []
+        _Handler.mode = "better"
+
+        class _Started:
+            def __init__(self) -> None:
+                self.url = base
+                self.stopped = False
+
+            def stop(self) -> None:
+                self.stopped = True
+
+        started = _Started()
+        old = {name: os.environ.get(name) for name in (
+            "ASTRA_8B_SKILL_URL", "ASTRA_LLAMA_SERVER", "ASTRA_8B_BASE_GGUF", "ASTRA_8B_INCUMBENT_GGUF",
+        )}
+        os.environ.pop("ASTRA_8B_SKILL_URL", None)
+        os.environ["ASTRA_LLAMA_SERVER"] = "llama-server"
+        os.environ["ASTRA_8B_BASE_GGUF"] = r"C:\Astra\base.gguf"
+        os.environ["ASTRA_8B_INCUMBENT_GGUF"] = r"C:\Astra\approved20261031-102324.gguf"
+        try:
+            decision = skill_gate_8b.evaluate_served_from_env(
+                r"C:\Astra\cand.gguf", embed_fn=embed, launcher=lambda _argv, _port: started,
+            )
+        finally:
+            for name, value in old.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+        self.assertTrue(decision["passed"], decision.get("reasons"))
+        self.assertTrue(started.stopped)
+        self.assertTrue(paths)
+        self.assertTrue(all(path == "POST /v1/chat/completions" for path in paths))
+        self.assertFalse(any(path in {"POST /", "POST /completion"} for path in paths))
+        with self.assertRaises(skill_gate_8b.SkillGateError):
+            skill_gate_8b._post(base + "/v1/chat/completions", {"messages": []}, timeout=1)
+
     def test_patch_places_the_gate_after_scale0_and_before_pending(self) -> None:
         out = Path(tempfile.mkdtemp(prefix="skill-gate-patch-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(out, ignore_errors=True))

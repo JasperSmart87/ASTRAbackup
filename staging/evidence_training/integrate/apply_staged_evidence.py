@@ -217,6 +217,7 @@ def _edits(text: str, name: str) -> str:
             "                import skill_gate_8b as _sg\n"
             "                _decision = _sg.evaluate_served_from_env(\n"
             "                    gguf_path, embed_fn=getattr(deps, \"embed_fn\", None),\n"
+            "                    adapter_train_path=str(Path(__file__).with_name(\"adapter_train.py\")),\n"
             "                )\n"
             "                run[\"skill_gate\"] = _decision\n"
             "                _disp = _sg.after_scale0(\n"

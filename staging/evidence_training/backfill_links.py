@@ -6,9 +6,11 @@ Writes only a new links jsonl. A run is joined only when one claim matches by
 claim's evidence and that evidence carries the same claim hash. Measurement
 values must be equal. Nothing is inferred.
 
-``timeline.ZEROED_RUNS`` was not in the handoff. Pass ``--zeroed-runs`` or have
-the live ``timeline`` module importable. Without that set the tool refuses,
-including in dry-run, so a zeroed run cannot be counted as accepted.
+``timeline.ZEROED_RUNS`` holds run-id prefixes, not only full UUIDs. Pass
+``--zeroed-runs`` as a JSON list or as a path to ``timeline.py``. The Python
+file is parsed and not imported. A prefix shorter than 8 characters is an
+error, and a prefix that matches no corpus run is an error, so a typo is
+visible. Without that set the tool refuses, including in dry-run.
 
 Rows with no judge verdict are ``train_as=measurement``. They train the
 measurement record, not a supported or refuted outcome.
@@ -16,6 +18,7 @@ measurement record, not a supported or refuted outcome.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import sys
@@ -25,6 +28,8 @@ from typing import Any
 import evidence_link
 
 PROVENANCE = "backfill"
+RECEIPT_ONLY = "receipt_only"
+_MIN_PREFIX = 8
 
 
 class BackfillError(RuntimeError):
@@ -47,24 +52,79 @@ def _read_jsonl(path: Path) -> list[Any]:
     return rows
 
 
-def load_zeroed_runs(path: str | None) -> set[str]:
-    if path:
-        data = _read_json(Path(path))
-        values = data.get("run_id") if isinstance(data, dict) else data
-        if not isinstance(values, list) or any(not isinstance(item, str) or not item for item in values):
-            raise BackfillError("--zeroed-runs must be a JSON list of run ids, or {\"run_id\": [...]}")
-        return set(values)
+def _prefix_list(values: list[str]) -> list[str]:
+    prefixes: list[str] = []
+    for item in values:
+        text = item.strip().lower()
+        if len(text) < _MIN_PREFIX:
+            raise BackfillError(
+                f"zeroed-run prefix {item!r} is shorter than {_MIN_PREFIX} characters"
+            )
+        prefixes.append(text)
+    if not prefixes:
+        raise BackfillError("zeroed-run prefix list is empty")
+    return prefixes
+
+
+def _literal_strings(node: ast.AST) -> list[str]:
+    if not isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+        raise BackfillError("ZEROED_RUNS must be a set, list, or tuple of string literals")
+    values: list[str] = []
+    for elt in node.elts:
+        if isinstance(elt, ast.Constant) and isinstance(elt.value, str) and elt.value.strip():
+            values.append(elt.value)
+            continue
+        raise BackfillError("ZEROED_RUNS entries must be string literals")
+    return values
+
+
+def zeroed_prefixes_from_timeline(path: str) -> list[str]:
+    """Read ``ZEROED_RUNS`` from a timeline.py file without importing it."""
+    file = Path(path)
     try:
-        import timeline
-    except Exception as exc:
+        tree = ast.parse(file.read_text(encoding="utf-8"), filename=str(file))
+    except (OSError, SyntaxError) as exc:
+        raise BackfillError(f"cannot parse {file}: {type(exc).__name__}: {exc}") from exc
+    found: ast.AST | None = None
+    for node in tree.body:
+        value = None
+        names: list[str] = []
+        if isinstance(node, ast.Assign):
+            value = node.value
+            names = [target.id for target in node.targets if isinstance(target, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            value = node.value
+            names = [node.target.id]
+        if "ZEROED_RUNS" in names:
+            if value is None:
+                raise BackfillError("ZEROED_RUNS has no value")
+            found = value
+    if found is None:
+        raise BackfillError(f"{file} has no ZEROED_RUNS assignment")
+    return _prefix_list(_literal_strings(found))
+
+
+def load_zeroed_prefixes(path: str | None) -> list[str]:
+    if not path:
         raise BackfillError(
-            "timeline.ZEROED_RUNS was not in the handoff and --zeroed-runs was not given "
-            f"({type(exc).__name__})"
-        ) from exc
-    runs = getattr(timeline, "ZEROED_RUNS", None)
-    if not isinstance(runs, (set, list, tuple)) or not runs or any(not isinstance(item, str) for item in runs):
-        raise BackfillError("timeline.ZEROED_RUNS is missing or empty; refusing to backfill")
-    return {str(item) for item in runs}
+            "timeline.ZEROED_RUNS was not in the handoff and --zeroed-runs was not given"
+        )
+    file = Path(path)
+    if file.suffix == ".py":
+        return zeroed_prefixes_from_timeline(str(file))
+    try:
+        data = _read_json(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BackfillError(f"cannot read zeroed runs {file}: {type(exc).__name__}: {exc}") from exc
+    values = data.get("run_id") if isinstance(data, dict) else data
+    if not isinstance(values, list) or any(not isinstance(item, str) or not item.strip() for item in values):
+        raise BackfillError("--zeroed-runs must be a JSON list of prefixes, or {\"run_id\": [...]}")
+    return _prefix_list(values)
+
+
+def _is_zeroed(run_id: str, prefixes: list[str]) -> bool:
+    folded = run_id.lower()
+    return any(folded.startswith(prefix) for prefix in prefixes)
 
 
 def _claims(path: Path) -> list[dict[str, Any]]:
@@ -109,13 +169,24 @@ def _same_measurements(left: Any, right: Any) -> bool:
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
 
 
-def _link(arc: dict[str, Any], claim: dict[str, Any], measurements: dict[str, Any], run_id: str) -> dict[str, Any]:
+def _receipt_self_verifies(receipt: dict[str, Any]) -> bool:
+    """The stored receipt_sha256 matches the receipt's own canonical content."""
+    digest = receipt.get("receipt_sha256")
+    measurements = receipt.get("measurements")
+    if not isinstance(digest, str) or not digest or not isinstance(measurements, dict) or not measurements:
+        return False
+    sealed = evidence_link._RECEIPTS._seal(receipt)
+    return sealed.get("receipt_sha256") == digest
+
+
+def _link(arc: dict[str, Any], claim: dict[str, Any], measurements: dict[str, Any], run_id: str,
+          *, provenance: str = PROVENANCE) -> dict[str, Any]:
     claim_text = str(claim.get("text") or "")
     judged = evidence_link._judge_label(claim_text, measurements)
     train_as = "judged" if judged in ("supported", "refuted") else "measurement"
     link = {
         "type": "evidence_link",
-        "provenance": PROVENANCE,
+        "provenance": provenance,
         "train_as": train_as,
         "run_id": run_id,
         "claim_id": claim.get("id"),
@@ -146,7 +217,7 @@ def plan(
 ) -> dict[str, Any]:
     """Count exact joins. Does not write."""
     try:
-        zeroed = load_zeroed_runs(zeroed_path)
+        zeroed = load_zeroed_prefixes(zeroed_path)
     except BackfillError as exc:
         return {"refused": True, "writes": False, "reason": str(exc), "accepted": 0, "links": []}
     corpus = Path(corpus_path)
@@ -172,6 +243,13 @@ def plan(
             missing_id += 1
             continue
         by_run.setdefault(run_id, []).append(row)
+    unused = [prefix for prefix in zeroed if not any(_is_zeroed(run_id, [prefix]) for run_id in by_run)]
+    if unused:
+        listed = ", ".join(unused)
+        return {
+            "refused": True, "writes": False, "accepted": 0, "links": [],
+            "reason": f"zeroed-run prefix matched no corpus run: {listed}",
+        }
     reasons: dict[str, int] = {}
     if missing_id:
         reasons["missing_id"] = missing_id
@@ -185,7 +263,7 @@ def plan(
             skip("ambiguous_join")
             continue
         arc = arcs[0]
-        if run_id in zeroed:
+        if _is_zeroed(run_id, zeroed):
             skip("zeroed_run")
             continue
         if run_id in denylist["run_id"] or run_id in denylist["heldout_run_id"]:
@@ -205,19 +283,25 @@ def plan(
             skip("no_measurements")
             continue
         artifact_path = runs / f"{run_id}.json"
+        provenance = PROVENANCE
         if not artifact_path.is_file():
-            skip("missing_artifact")
-            continue
-        artifact = _read_json(artifact_path)
-        artifact_receipt = artifact.get("execution_receipt") if isinstance(artifact, dict) else None
-        if not isinstance(artifact_receipt, dict):
-            skip("missing_artifact")
-            continue
-        if artifact_receipt.get("run_id") != run_id or not _same_measurements(
-            artifact_receipt.get("measurements"), measurements,
-        ):
-            skip("wrong_value")
-            continue
+            # No run file. Keep the row quarantined unless the corpus receipt
+            # carries a hash of its own canonical content and has measurements.
+            if not _receipt_self_verifies(receipt):
+                skip("missing_artifact")
+                continue
+            provenance = RECEIPT_ONLY
+        else:
+            artifact = _read_json(artifact_path)
+            artifact_receipt = artifact.get("execution_receipt") if isinstance(artifact, dict) else None
+            if not isinstance(artifact_receipt, dict):
+                skip("missing_artifact")
+                continue
+            if artifact_receipt.get("run_id") != run_id or not _same_measurements(
+                artifact_receipt.get("measurements"), measurements,
+            ):
+                skip("wrong_value")
+                continue
         binding = receipt.get("claim_binding") if isinstance(receipt.get("claim_binding"), dict) else None
         claim: dict[str, Any] | None = None
         if binding is not None:
@@ -249,17 +333,21 @@ def plan(
         if (claim_id, run_id) in denylist["claim_run"] or (claim_id, run_id) in denylist["heldout_claim_run"]:
             skip("heldout" if (claim_id, run_id) in denylist["heldout_claim_run"] else "denylist")
             continue
-        links.append(_link(arc, claim, measurements, run_id))
+        links.append(_link(arc, claim, measurements, run_id, provenance=provenance))
     judged = sum(1 for link in links if link["train_as"] == "judged")
+    receipt_only = sum(1 for link in links if link["provenance"] == RECEIPT_ONLY)
     return {
         "refused": False,
         "writes": False,
         "accepted": len(links),
         "measurement_records": len(links) - judged,
         "judged_records": judged,
+        "receipt_only": receipt_only,
+        "artifact_backed": len(links) - receipt_only,
+        "missing_artifact_before_receipt_only": reasons.get("missing_artifact", 0) + receipt_only,
         "reasons": reasons,
         "links": links,
-        "zeroed_runs": len(zeroed),
+        "zeroed_prefixes": len(zeroed),
     }
 
 

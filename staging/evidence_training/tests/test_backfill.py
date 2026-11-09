@@ -171,14 +171,22 @@ class BackfillTests(unittest.TestCase):
         corpus = self.directory / "corpus.jsonl"
         claims_path = self.directory / "claims.json"
         row = _arc(receipt)
-        corpus.write_text(json.dumps(row) + "\n" + json.dumps(row) + "\n", encoding="utf-8")
+        corpus.write_text(
+            json.dumps(row) + "\n" + json.dumps(row) + "\n"
+            + json.dumps({"provenance": {"run_id": ZEROED}, "final_command": "EXPERIMENT: x | print(1)"}) + "\n",
+            encoding="utf-8",
+        )
         claims_path.write_text(json.dumps({"claims": [{"id": "C1", "text": JUDGED, "evidence": []}]}), encoding="utf-8")
         ambiguous = backfill_links.plan(
             str(corpus), str(claims_path), str(self.runs), zeroed_path=str(self.zeroed),
         )
         self.assertEqual(ambiguous["accepted"], 0)
         self.assertEqual(ambiguous["reasons"].get("ambiguous_join"), 1)
-        corpus.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        corpus.write_text(
+            json.dumps(row) + "\n"
+            + json.dumps({"provenance": {"run_id": ZEROED}, "final_command": "EXPERIMENT: x | print(1)"}) + "\n",
+            encoding="utf-8",
+        )
         unequal = backfill_links.plan(
             str(corpus), str(claims_path), str(mismatched), zeroed_path=str(self.zeroed),
         )
@@ -202,8 +210,77 @@ class BackfillTests(unittest.TestCase):
             ],
             check=False, capture_output=True, text=True,
         )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         got = json.loads(proc.stdout)
+        self.assertTrue(got["refused"])
         self.assertFalse(got["writes"])
-        self.assertFalse(got["refused"])
+        self.assertIn(ZEROED.lower(), got["reason"])
         self.assertFalse((self.directory / "links.jsonl").exists())
+
+    def test_zeroed_prefixes_and_timeline_ast(self) -> None:
+        receipt = _receipt("dimension=0\n", run_id=RUN, claim_id="C1", claim_text=JUDGED)
+        self._write_run(receipt)
+        corpus = self.directory / "corpus.jsonl"
+        claims_path = self.directory / "claims.json"
+        corpus.write_text(json.dumps(_arc(receipt)) + "\n", encoding="utf-8")
+        claims_path.write_text(json.dumps({"claims": [{"id": "C1", "text": JUDGED, "evidence": []}]}), encoding="utf-8")
+        short = self.directory / "short.json"
+        short.write_text(json.dumps(["3333333"]), encoding="utf-8")
+        refused = backfill_links.plan(str(corpus), str(claims_path), str(self.runs), zeroed_path=str(short))
+        self.assertTrue(refused["refused"])
+        self.assertIn("shorter than 8", refused["reason"])
+        typo = self.directory / "typo.json"
+        typo.write_text(json.dumps(["99999999"]), encoding="utf-8")
+        missed = backfill_links.plan(str(corpus), str(claims_path), str(self.runs), zeroed_path=str(typo))
+        self.assertTrue(missed["refused"])
+        self.assertIn("99999999", missed["reason"])
+        timeline = self.directory / "timeline.py"
+        timeline.write_text(
+            "raise SystemExit('timeline was imported')\n"
+            "ZEROED_RUNS = {\n"
+            "    '11111111',  # prefix, not a full uuid\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        prefixes = backfill_links.zeroed_prefixes_from_timeline(str(timeline))
+        self.assertEqual(prefixes, ["11111111"])
+        self.assertNotIn("timeline", sys.modules)
+        excluded = backfill_links.plan(
+            str(corpus), str(claims_path), str(self.runs), zeroed_path=str(timeline),
+        )
+        self.assertFalse(excluded["refused"])
+        self.assertEqual(excluded["accepted"], 0)
+        self.assertEqual(excluded["reasons"].get("zeroed_run"), 1)
+
+    def test_receipt_only_join_is_counted_apart_from_missing_artifacts(self) -> None:
+        verified = _receipt("dimension=0\n", run_id=RUN, claim_id="C1", claim_text=JUDGED)
+        broken = _receipt("dimension=1\n", run_id=OTHER, claim_id="C2", claim_text=CLAIM)
+        broken["measurements"] = {"dimension": 9}
+        broken["receipt_sha256"] = "0" * 64
+        corpus = self.directory / "corpus.jsonl"
+        claims_path = self.directory / "claims.json"
+        corpus.write_text(
+            json.dumps(_arc(verified)) + "\n" + json.dumps(_arc(broken)) + "\n"
+            + json.dumps({"provenance": {"run_id": ZEROED}, "final_command": "EXPERIMENT: x | print(1)"}) + "\n",
+            encoding="utf-8",
+        )
+        claims_path.write_text(json.dumps({"claims": [
+            {"id": "C1", "text": JUDGED, "evidence": []},
+            {"id": "C2", "text": CLAIM, "evidence": []},
+        ]}), encoding="utf-8")
+        # No files under runs/. Before the receipt-only rule both measured rows
+        # would be missing_artifact. After it, only the hash mismatch stays there.
+        summary = backfill_links.plan(
+            str(corpus), str(claims_path), str(self.runs), zeroed_path=str(self.zeroed),
+        )
+        self.assertEqual(summary["missing_artifact_before_receipt_only"], 2)
+        self.assertEqual(summary["reasons"].get("missing_artifact"), 1)
+        self.assertEqual(summary["receipt_only"], 1)
+        self.assertEqual(summary["artifact_backed"], 0)
+        self.assertEqual(summary["accepted"], 1)
+        self.assertEqual(summary["links"][0]["provenance"], "receipt_only")
+        self.assertEqual(summary["links"][0]["run_id"], RUN)
+        self.assertEqual(
+            summary["missing_artifact_before_receipt_only"],
+            summary["reasons"]["missing_artifact"] + summary["receipt_only"],
+        )

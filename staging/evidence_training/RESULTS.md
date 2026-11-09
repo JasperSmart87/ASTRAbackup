@@ -7,9 +7,16 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 29 tests in 4.610s
+Ran 38 tests in 5.805s
 OK
 ```
+
+The run-3 fixture (not the live 185-row file, which is not in this checkout)
+drops 59 normalised duplicates, caps C29, and adds one RECORD row per kept
+link. Before: C29 174, C1 3, C2 2, C10 2, C14 2, C18 2 (185). After dedupe:
+C29 115 plus those other claims (126). After the cap and the RECORD rows:
+C29 14, C1 6, C2 4, C10 4, C14 4, C18 4 (36). A replay file that can fill the
+band adds 12 rows, 48 final, 25%.
 
 Windows had already passed 23/23 on package `1be037d0` and then run the real
 8B server. This tree is the delta for the five defects that run found. The

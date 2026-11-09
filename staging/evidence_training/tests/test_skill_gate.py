@@ -285,6 +285,68 @@ class SkillGateTests(unittest.TestCase):
         self.assertTrue(callable(scorer.preflight_command))
         self.assertIsNot(getattr(live_commands, "preflight_command", None), scorer.preflight_command)
 
+    def test_gate_writes_probe_replies_while_live_modules_are_loaded(self) -> None:
+        live_receipts = types.ModuleType("experiment_receipts")
+        live_receipts.__file__ = r"C:\ASTRA-main\experiment_receipts.py"
+        live_commands = types.ModuleType("command_model")
+        live_commands.__file__ = r"C:\ASTRA-main\command_model.py"
+        saved = {
+            "experiment_receipts": sys.modules.get("experiment_receipts"),
+            "command_model": sys.modules.get("command_model"),
+        }
+        sys.modules["experiment_receipts"] = live_receipts
+        sys.modules["command_model"] = live_commands
+        skill_gate_8b._CACHED_EVAL = None
+        probe_path = Path(tempfile.mkdtemp(prefix="probe-log-")) / "skill_gate_probes.json"
+        self.addCleanup(lambda: __import__("shutil").rmtree(probe_path.parent, ignore_errors=True))
+        long_reply = "X" * 2500
+        try:
+            decision = skill_gate_8b.evaluate_served(
+                self.url, embed_fn=embed, probe_path=str(probe_path),
+            )
+        finally:
+            for name, previous in saved.items():
+                if previous is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = previous
+            skill_gate_8b._CACHED_EVAL = None
+        self.assertIs(sys.modules.get("experiment_receipts"), saved["experiment_receipts"])
+        self.assertTrue(decision["passed"], decision.get("reasons"))
+        saved_log = json.loads(probe_path.read_text(encoding="utf-8"))
+        roles = {row["role"] for row in saved_log["format_refuse"]}
+        self.assertEqual(roles, {"base", "candidate", "incumbent"})
+        for row in saved_log["format_refuse"]:
+            self.assertTrue(row["id"])
+            self.assertTrue(row["prompt"])
+            self.assertIn("reply", row)
+            if row["kind"] == "refuse":
+                self.assertIn("refused", row)
+            else:
+                self.assertIn("format_score", row)
+            self.assertGreaterEqual(len(row["reply"]), 1)
+        self.assertGreaterEqual(len(saved_log["persona"]), 8)
+        for row in saved_log["persona"]:
+            self.assertTrue(row["prompt"])
+            self.assertIn("incumbent_first", row)
+            self.assertIn("incumbent_second", row)
+            self.assertIn("candidate", row)
+            self.assertIn("noise", row)
+            self.assertIn("drift", row)
+        long_path = probe_path.parent / "long.json"
+        skill_gate_8b._write_probe_log(long_path, {"format_refuse": [{"reply": long_reply}], "persona": []})
+        self.assertEqual(json.loads(long_path.read_text(encoding="utf-8"))["format_refuse"][0]["reply"], long_reply)
+
+    def test_probes_path_merges_the_format_heldout(self) -> None:
+        skill_gate_8b._CACHED_EVAL = None
+        probes = skill_gate_8b._merge_probes(
+            skill_gate_8b._adapter_eval(),
+            str(ROOT / "probes" / "format_heldout_v2.jsonl"),
+        )
+        self.assertEqual(len(probes["format"]), 4 + 99)
+        self.assertEqual(len(probes["persona"]), 8)
+        self.assertEqual(len(probes["refuse"]), 1)
+
     def test_freeze_keeps_markers_through_the_training_batch(self) -> None:
         out = Path(tempfile.mkdtemp(prefix="freeze-batch-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(out, ignore_errors=True))
@@ -299,6 +361,7 @@ class SkillGateTests(unittest.TestCase):
                 "RESULT_REF: paper/artifacts/runs/abc.json",
                 "MEASUREMENT: dimension=0 unit=unavailable",
                 "TARGET: measurement_record",
+                "COMMAND: EXPERIMENT: heat | print('dimension=0')",
             ]),
             "evidence_markers": [
                 "CLAIM: C1", "RUN: abc",
@@ -325,8 +388,15 @@ class SkillGateTests(unittest.TestCase):
             self.assertEqual(frozen[0]["provenance"], "backfill")
             self.assertEqual(frozen[0]["train_as"], "measurement")
             encoded = namespace["encode_pair"](_CharTok(), frozen[0], 100000)
-            self.assertTrue(encoded[0])
-            self.assertTrue(any(label != -100 for label in encoded[1]))
+            labelled = [token for token, label in zip(encoded[0], encoded[1]) if label != -100]
+            prefix = [token for token, label in zip(encoded[0], encoded[1]) if label == -100]
+            labelled_text = _CharTok().decode(labelled)
+            prefix_text = _CharTok().decode(prefix)
+            self.assertIn("CLAIM: C1", prefix_text)
+            self.assertIn("MEASUREMENT: dimension=0 unit=unavailable", prefix_text)
+            self.assertTrue(labelled_text.strip().startswith("FINAL COMMAND: EXPERIMENT:"))
+            for header in ("CLAIM:", "RUN:", "MEASUREMENT:", "TARGET:", "COMMAND:"):
+                self.assertFalse(any(line.strip().startswith(header) for line in labelled_text.splitlines()))
             packed = namespace["pack"]([encoded], 100000)
             self.assertEqual(len(packed), 1)
             self.assertGreater(sum(1 for label in packed[0][1] if label != -100), 0)

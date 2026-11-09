@@ -843,23 +843,61 @@ def _dry_run_main(argv: list[str]) -> int:
     return 0
 
 
+_HEADER_PREFIXES = ("CLAIM:", "RUN:", "MEASUREMENT:", "TARGET:", "COMMAND:")
+_COMMAND_VERBS = ("EXPERIMENT", "FORGE", "PATCH", "RECORD")
+
+
+def _has_header_line(text: str) -> bool:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(_HEADER_PREFIXES):
+            return True
+    return False
+
+
+def _command_verb(text: str) -> str:
+    body = text.strip()
+    if body.upper().startswith("FINAL COMMAND:"):
+        body = body[len("FINAL COMMAND:"):].strip()
+    return body.split(":", 1)[0].strip().upper()
+
+
 def labelled_ids_keep_target(pair: dict[str, Any], full_ids: list[int], labels: list[int], tokenizer: Any) -> bool:
-    """The answer-only labels, and not a dropped tail, still contain every marker."""
-    if not markers_in_completion(pair):
+    """Keep a pair whose markers survived, either in the prompt or in the answer.
+
+    The older rule required every marker inside the supervised span. Run 3 moves
+    that header into the prompt, so a legal ``FINAL COMMAND`` line is enough
+    when the markers are in the unsupervised prefix. A completion that still
+    carries the markers uses the older rule.
+    """
+    markers = pair.get("evidence_markers")
+    if not isinstance(markers, list) or not markers:
         return False
     if len(full_ids) != len(labels):
-        return False
-    labelled = [token for token, label in zip(full_ids, labels) if label != -100]
-    if not labelled:
         return False
     decode = getattr(tokenizer, "decode", None)
     if decode is None:
         return False
-    text = str(decode(labelled))
-    if any(marker not in text for marker in pair["evidence_markers"]):
+    labelled_ids = [token for token, label in zip(full_ids, labels) if label != -100]
+    if not labelled_ids:
+        return False
+    labelled_text = str(decode(labelled_ids))
+    prefix_ids = [token for token, label in zip(full_ids, labels) if label == -100]
+    prefix_text = str(decode(prefix_ids)) if prefix_ids else ""
+    if all(isinstance(marker, str) and marker and marker in prefix_text for marker in markers):
+        if _has_header_line(labelled_text):
+            return False
+        body = labelled_text.strip()
+        if body.upper().startswith("FINAL COMMAND:"):
+            body = body[len("FINAL COMMAND:"):].strip()
+        verb = _command_verb(labelled_text)
+        return verb in _COMMAND_VERBS and ":" in body
+    if not markers_in_completion(pair):
+        return False
+    if any(marker not in labelled_text for marker in markers):
         return False
     prompt = str(pair.get("prompt") or "")
-    if prompt and prompt in text and all(marker in prompt for marker in pair["evidence_markers"]):
+    if prompt and prompt in labelled_text and all(marker in prompt for marker in markers):
         return False
     return True
 

@@ -21,13 +21,13 @@
     },
     "astra_discord.py": {
       "preimage_sha256": "76178511c78c2852b59050fc9f72b7a23dc90540ef263cd380a9e042d5458525",
-      "target_sha256": "203ece01894347db5e5d7b0b2d44826ad8b3ddf86ca2761c0316dac87648ffeb",
+      "target_sha256": "84337bf4a66e2b6e426a47a5518274d1e05b6a381748e946e1b1443efabe4e4c",
       "in_fileread_pack": true,
       "pack_sha256": "76178511c78c2852b59050fc9f72b7a23dc90540ef263cd380a9e042d5458525"
     },
     "dream_exec.py": {
       "preimage_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0",
-      "target_sha256": "735b96fdca23fa3e00080ba9c64b161e056371080e9eba9b26fc9a3e04e3b130",
+      "target_sha256": "893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284",
       "in_fileread_pack": true,
       "pack_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0"
     },

@@ -10,7 +10,13 @@ They do not summarise a file for her and they do not put a sentence in her mouth
 All four switches default off. Unset, or any value other than exactly `1`, is off.
 `read_url` is unchanged. `Artificer.read_document` is unchanged. Voice notes stay
 on `voice_notes.voice_attachment`. Fetch uses `jurist_evidence._public_url` and
-`_bounded_fetch`, not `Artificer._fetch_page_text`.
+`_bounded_fetch`, not `Artificer._fetch_page_text`. HTML page text uses
+`jurist_evidence._PageText`, the same extractor `fetch_page` uses.
+
+The workspace is `Artificer.workspace` (`config.CONFIG.project.workspace`).
+Discord save and the upload route call `workspace_dir()` and fail closed when
+that directory cannot be resolved. They do not use the process cwd, and they
+do not read `ASTRA_WORKSPACE` (her live run does not set it).
 
 Libraries, already in her venv, pinned and not changed here: `pypdf==7.0.0`,
 `python-docx==1.2.0`.
@@ -76,8 +82,25 @@ Leave the four switches unset.
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest staging.file_read.tests.test_file_read
 ```
 
-On this machine: `Ran 6 tests` / `OK`. They cover private addresses and a
-redirect onto loopback, oversize, a refused executable, traversal and a
-symlink out of the workspace, PDF and DOCX paging, a Discord file-only
-message, a voice note left on the voice path, and a loopback-only upload
-with a timeline fact.
+On this machine: `Ran 7 tests` / `OK`. They cover private addresses and a
+redirect onto loopback, oversize, a refused executable, traversal (a symlink
+out of the workspace, skipped when `os.symlink` raises WinError 1314, plus a
+`mklink /J` junction on Windows), PDF and DOCX paging, a docx zip that lacks
+`[Content_Types].xml` and `word/document.xml`, HTML text with script hidden,
+a Discord file-only message whose attachment `read()` is async and whose
+`size` is checked before download, a voice note left on the voice path, a
+loopback upload that rejects a foreign Origin even with a good Referer, and
+a timeline fact.
+
+## Windows review (46f42475)
+
+Fixed in this tarball, still staged only. The six pack pre-images are unchanged.
+
+1. Workspace comes from `workspace_dir()` (the Artificer workspace), never cwd.
+2. Discord uses `await attachment.read()` and skips the download when `size` is over the cap.
+3. A docx must be a zip containing `[Content_Types].xml` and `word/document.xml`.
+4. Upload uses the image button's Origin/Referer rule, including loopback `remote_addr`.
+5. `copy_drop` stats the file before reading and streams it.
+6. HTML reads go through `fetch_page`'s `_PageText` extractor.
+7. Architect `READ`, when paging is on, returns `read_document_text` (a string).
+8. The symlink case is skipped when the OS refuses it; Windows runs a junction case.

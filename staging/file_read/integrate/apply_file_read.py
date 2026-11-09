@@ -79,11 +79,19 @@ def _patch_memory(text: str) -> str:
 def _patch_discord(text: str) -> str:
     return _once(
         text,
-        "    if not text:\n        return None\n",
-        "    if not text and os.environ.get('ASTRA_FILE_INBOX_DISCORD', '0').strip() == '1':\n"
+        "    inbound.identify(user)\n"
+        "    row = row_from(message, int(user.id), allow)\n",
+        "    inbound.identify(user)\n"
+        "    _file_text = None\n"
+        "    if (os.environ.get('ASTRA_FILE_INBOX_DISCORD', '0').strip() == '1'\n"
+        "            and not str(getattr(message, 'content', '') or '').strip()):\n"
         "        import file_tools as _ft\n"
-        "        text = _ft.discord_inbox_note(message, os.environ.get('ASTRA_WORKSPACE', '') or os.getcwd())\n"
-        "    if not text:\n        return None\n",
+        "        try:\n"
+        "            _file_text = await _ft.discord_inbox_note(message, _ft.workspace_dir())\n"
+        "        except Exception as _fte:\n"
+        "            _log(f'file inbox: {type(_fte).__name__}: {str(_fte)[:120]}')\n"
+        "            _file_text = None\n"
+        "    row = row_from(message, int(user.id), allow, text_override=_file_text)\n",
         "discord",
     )
 
@@ -98,7 +106,7 @@ def _patch_dream(text: str) -> str:
         "                if os.environ.get(\"ASTRA_FILE_READ\", \"0\").strip() == \"1\":\n"
         "                    import file_tools as _fr\n"
         "                    if _fr.paged_read_wanted(filename):\n"
-        "                        return _fr.read_document(\n"
+        "                        return _fr.read_document_text(\n"
         "                            filename, workspace=self.brain.artificer.workspace, page=1,\n"
         "                            look_at_image=getattr(self.brain.artificer, \"look_at_image\", None),\n"
         "                        )\n"

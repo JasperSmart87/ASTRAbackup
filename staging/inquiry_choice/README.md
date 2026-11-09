@@ -1,3 +1,9 @@
+# Inquiry choice (staged, superseded, not installed)
+
+Jasper rejected this package on 9 Nov 2026 (t1309u). It stays on disk and will
+not be installed. The learning-progress package supersedes it. Do not port the
+choice block or the family-retune sentence.
+
 # Inquiry choice (staged, not installed)
 
 This package offers Astra a choice when one claim's experiments have stopped

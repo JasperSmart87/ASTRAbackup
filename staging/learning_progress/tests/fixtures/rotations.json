@@ -1,0 +1,1209 @@
+{
+  "source": "concatenation of PROJECT ROTATED lines from live astra.log* (UTF-8 BOM extract). Unique keys sorted by timestamp. Titles may contain apostrophes.",
+  "n_unique": 148,
+  "first": "2026-09-24 17:53:56",
+  "last": "2026-10-23 16:02:45",
+  "families": {
+    "no_step_progress": 52,
+    "thrashing": 19,
+    "roadmap_done": 3,
+    "no_real_result": 63,
+    "obligation_exhausted": 11
+  },
+  "inquiry_resolved": 0,
+  "boredom_flatline": 0,
+  "closed_lifetimes_min_excluding_gaps": {
+    "n": 143,
+    "median": 29.78,
+    "mean": 89.47,
+    "min": 0.0,
+    "max": 1196.92
+  },
+  "note_on_gaps": "Inter-rotation gaps longer than 24h are flagged possible_log_gap (missing astra.log segment, not necessarily a long project). astra.log.5 was not present in the pack.",
+  "current_C29_since_last_rotation_min": 24797.2,
+  "current_C29_since_last_rotation_days": 17.22,
+  "rotations": [
+    {
+      "ts": "2026-09-24 17:53:56",
+      "title": "Repair Target Project",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress"
+    },
+    {
+      "ts": "2026-09-24 17:53:56",
+      "title": "Repair Target Project",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 17:54:06",
+      "title": "Thrash Target",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.17,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 17:54:06",
+      "title": "Thrash Target",
+      "reason": "roadmap fully ticked",
+      "family": "roadmap_done",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 18:04:52",
+      "title": "Repair Target Project",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 10.77,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 18:04:52",
+      "title": "Repair Target Project",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 18:08:02",
+      "title": "Thrash Target",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 3.17,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 18:08:03",
+      "title": "Thrash Target",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.02,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-09-24 18:08:03",
+      "title": "Thrash Target",
+      "reason": "roadmap fully ticked",
+      "family": "roadmap_done",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-06 19:36:29",
+      "title": "Repair Target Project",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 17368.43,
+      "possible_log_gap": true
+    },
+    {
+      "ts": "2026-10-06 19:36:29",
+      "title": "Repair Target Project",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-10 13:23:45",
+      "title": "Structured Numerical Creativity: Algorithmic Art",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 5387.27,
+      "possible_log_gap": true
+    },
+    {
+      "ts": "2026-10-13 08:21:01",
+      "title": "Structured Numerical Creativity: Algorithmic Art",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 4017.27,
+      "possible_log_gap": true
+    },
+    {
+      "ts": "2026-10-13 08:46:01",
+      "title": "Here\u2019s a falsifiable experiment that taps into y",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 25.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-13 09:07:18",
+      "title": "Does a randomly generated **Sierpinski triangle ",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 21.28,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-13 09:28:02",
+      "title": "A falsifiable experiment measuring **how Betti n",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 20.73,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-13 09:58:31",
+      "title": "**\"If I run `koch_curve(5, 1.2, 5000)` in astra_",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 30.48,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-13 10:28:21",
+      "title": "Structured Numerical Creativity: Algorithmic Art",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 29.83,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 00:26:54",
+      "title": "What falsifiable experiment could probe how my *",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 838.55,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 20:23:49",
+      "title": "What is the Betti-0 genus of a point cloud gener",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 1196.92,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 20:41:14",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 17.42,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 20:59:12",
+      "title": "What is the fractal dimension of a point cloud g",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 17.97,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 21:14:14",
+      "title": "What is the fractal dimension of a 3D point clou",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 15.03,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 21:28:23",
+      "title": "What is the Hausdorff dimension of a point cloud",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.15,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 21:44:49",
+      "title": "What is the Betti number 0 (connected components",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 16.43,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 22:01:42",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 16.88,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 23:06:53",
+      "title": "What is the maximum order *o* for which a Koch c",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 65.18,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 23:20:46",
+      "title": "How does the topological signature (Betti number",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 13.88,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-14 23:34:55",
+      "title": "What is the Hausdorff dimension of the fractal b",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.15,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 00:47:05",
+      "title": "What is the Betti number *b\u2080* (connected compone",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 72.17,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 01:18:03",
+      "title": "The fractal dimensions of the Koch curve and Sie",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 30.97,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 01:38:13",
+      "title": "The fractal dimensions of the Koch curve and Sie",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 20.17,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 01:53:04",
+      "title": "The fractal dimension of the Koch curve at an ex",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.85,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 02:17:51",
+      "title": "The fractal dimension of the Koch curve at an ex",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 24.78,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 02:32:22",
+      "title": "The fractal dimension of the Koch curve at an ex",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.52,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 02:47:38",
+      "title": "The fractal dimension of the Koch curve at extre",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 15.27,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:01:15",
+      "title": "Repair Target Project",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 13.62,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:01:15",
+      "title": "Repair Target Project",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:01:50",
+      "title": "Thrash Target",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.58,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:01:51",
+      "title": "Thrash Target",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 0.02,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:01:51",
+      "title": "Thrash Target",
+      "reason": "roadmap fully ticked",
+      "family": "roadmap_done",
+      "lifetime_min_from_previous_rotation": 0.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 03:47:28",
+      "title": "The fractal dimension of the Koch curve at extre",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 45.62,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 04:02:05",
+      "title": "The fractal dimension of synthetic point clouds ",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.62,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 04:09:02",
+      "title": "The fractal dimension of synthetic point clouds ",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 6.95,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 04:22:15",
+      "title": "The Betti-0 genus of a 3D point cloud with unifo",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 13.22,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 04:36:00",
+      "title": "The Betti-0 genus of a 3D point cloud with unifo",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 13.75,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 04:48:48",
+      "title": "The Betti-0 genus of a 3D point cloud with unifo",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 12.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 05:04:54",
+      "title": "The Betti-0 genus of a 3D point cloud with unifo",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 16.1,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 05:59:16",
+      "title": "\"The Betti-0 genus of a 10%-scaled synthetic poi",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 54.37,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 06:14:04",
+      "title": "The fractal dimension of the Koch curve at extre",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 14.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 06:27:18",
+      "title": "The fractal dimension of the Koch curve at extre",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 13.23,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 06:47:51",
+      "title": "\"The Betti-0 genus of a 10%-scaled synthetic poi",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 20.55,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 07:11:38",
+      "title": "The Betti-0 genus of a 10%-scaled synthetic conn",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 23.78,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 07:41:53",
+      "title": "The Betti-0 genus of a 10%-scaled synthetic conn",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 30.25,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 08:08:00",
+      "title": "The Betti-0 genus of a 10%-scaled synthetic conn",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 26.12,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 08:54:35",
+      "title": "The Betti-0 genus of a 10%-scaled synthetic conn",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 46.58,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 09:16:39",
+      "title": "The fractal dimension of the Koch curve at an ex",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 22.07,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 09:46:24",
+      "title": "The Koch curve implementation in my workspace wi",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 29.75,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 10:28:17",
+      "title": "The Koch curve implementation in my workspace wi",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 41.88,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 11:18:04",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 49.78,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 11:40:16",
+      "title": "The fractal dimensions of the Koch curve and Sie",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 22.2,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 12:01:57",
+      "title": "How would the fractal dimension of a Koch curve ",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 21.68,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 12:28:18",
+      "title": "What is the expected value of Betti number b\u2080 fo",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 26.35,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 12:50:58",
+      "title": "What is the fractal dimension (computed via box-",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 22.67,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 14:01:04",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 70.1,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 14:55:00",
+      "title": "What is the expected dominant Betti number (b\u2080) ",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 53.93,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 15:33:31",
+      "title": "Does the dominant Betti number (b\u2080) for a 3D Men",
+      "reason": "no step progress across 10 cycles",
+      "family": "no_step_progress",
+      "lifetime_min_from_previous_rotation": 38.52,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 23:03:35",
+      "title": "How can we measure the topological *connectivity",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 450.07,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-15 23:54:48",
+      "title": "The fractal dimensions of the Koch curve and Sie",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 51.22,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 01:43:38",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 108.83,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 04:44:13",
+      "title": "**How does the Betti number b\u2080 of a 2D Sierpinsk",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 180.58,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 05:24:59",
+      "title": "What is the dominant Betti number (b\u2080) for the 3",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 40.77,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 06:42:29",
+      "title": "If you can run `astra_tools.topology.dominant_b0",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 77.5,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 07:18:51",
+      "title": "What is the Hausdorff dimension of the fractal g",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 36.37,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 08:48:51",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 90.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 10:24:42",
+      "title": "What is the Hausdorff dimension of the fractal c",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 95.85,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 12:19:07",
+      "title": "Does the topological signature (Betti number b\u2080)",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 114.42,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 13:16:12",
+      "title": "What is the Hausdorff dimension of the fractal g",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 57.08,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 14:22:21",
+      "title": "Refine C1** to focus on *box-counting dimension*",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 66.15,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 15:02:48",
+      "title": "Refine C1** to focus on *box-counting dimension*",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 40.45,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 16:02:27",
+      "title": "Simulating Visual Feedback Without Movement: Hyp",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 59.65,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 16:45:31",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 43.07,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 17:18:52",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 33.35,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-16 21:42:24",
+      "title": "**How will the Betti number b\u2080 (connected compon",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 263.53,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 00:30:32",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 168.13,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 01:01:53",
+      "title": "Simulating Rhythm Patterns from Hypothetical Tra",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 31.35,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 01:24:14",
+      "title": "How does the **fractal dimension** of the Sierpi",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 22.35,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 01:47:12",
+      "title": "**How does the dominant B\u2080 (connected components",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 22.97,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 02:11:03",
+      "title": "How does the fractal dimension of the **Helix3D ",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 23.85,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 03:05:47",
+      "title": "How does the fractal dimension (calculated via b",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 54.73,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 03:32:35",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 26.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 04:23:01",
+      "title": "Simulating Rhythm Patterns from Hypothetical Tra",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 50.43,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 04:52:12",
+      "title": "What is the Betti number (\u03b2\u2080) of a random 3D poi",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 29.18,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 05:17:04",
+      "title": "How does the Betti number \u03b2\u2081 differ between poin",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 24.87,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 05:47:47",
+      "title": "Does the fractal dimension *D* of the Sierpi\u0144ski",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 30.72,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 06:20:43",
+      "title": "What is the Hausdorff dimension of the point clo",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 32.93,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 06:46:01",
+      "title": "Simulating Rhythm Patterns from Hypothetical Tra",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 25.3,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 07:34:38",
+      "title": "Does the Betti number \u03b2\u2081 of a point cloud genera",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 48.62,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 07:56:06",
+      "title": "What is the fractal dimension *D* of the Menger ",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 21.47,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 08:19:16",
+      "title": "How many connected components does a point cloud",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 23.17,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 08:40:56",
+      "title": "The Menger sponge fractal's connected components",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 21.67,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 09:03:39",
+      "title": "The Menger sponge fractal's connected components",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 22.72,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 09:24:07",
+      "title": "Simulating Rhythm Patterns from Hypothetical Tra",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 20.47,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 09:50:40",
+      "title": "How does the topological genus (Betti number \u03b2\u2080)",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 26.55,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 16:44:11",
+      "title": "What is the Hausdorff dimension of a point cloud",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 413.52,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-17 23:54:56",
+      "title": "What is the fractal dimension of the point cloud",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 430.75,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-18 02:48:50",
+      "title": "The box-counting dimension of a Menger sponge (o",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 173.9,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-18 03:22:38",
+      "title": "The box-counting dimension of a Menger sponge (o",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 33.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-18 10:37:33",
+      "title": "Deriving Rhythm Patterns from Assumed Transition",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 434.92,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-19 21:18:54",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 2081.35,
+      "possible_log_gap": true
+    },
+    {
+      "ts": "2026-10-20 09:51:19",
+      "title": "How does the Betti number zero ($B_0$) for a ran",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 752.42,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-20 23:37:55",
+      "title": "Visual Feedback Thresholds: Subtle Colour-Shift ",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 826.6,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 00:14:02",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 36.12,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 01:10:14",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 56.2,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 01:35:18",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry exhausted -- continuity obligation 'verify_claim' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 25.07,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 02:01:56",
+      "title": "Testing Subtle Colour-Shift Thresholds Under Var",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 26.63,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 03:34:27",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 92.52,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 04:22:36",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 48.15,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 05:28:20",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence",
+      "family": "thrashing",
+      "lifetime_min_from_previous_rotation": 65.73,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 05:58:07",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 29.78,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 06:23:26",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry exhausted -- continuity obligation 'gather_evidence' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 25.32,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 07:05:55",
+      "title": "What is the maximum order of the Menger Sponge w",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 42.48,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 07:46:22",
+      "title": "The maximum order of the Menger Sponge with nois",
+      "reason": "inquiry exhausted -- continuity obligation 'gather_evidence' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 40.45,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 08:10:51",
+      "title": "The maximum order of the Menger Sponge with nois",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 24.48,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 09:00:51",
+      "title": "**What is the maximum value of *noise_scale* in ",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 50.0,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 09:17:36",
+      "title": "The maximum value of *noise_scale* in `astra_too",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 16.75,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 09:33:25",
+      "title": "The maximum value of *noise_scale* in `astra_too",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 15.82,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 10:02:13",
+      "title": "Testing Subtle Colour-Shift Thresholds Under Var",
+      "reason": "inquiry exhausted -- continuity obligation 'gather_evidence' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 28.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 10:41:31",
+      "title": "What is the fractal dimension (calculated via bo",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 39.3,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 11:15:47",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "inquiry exhausted -- continuity obligation 'gather_evidence' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 34.27,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 11:38:52",
+      "title": "The box-counting dimension of a self-similar Sie",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 23.08,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 12:00:28",
+      "title": "The box-counting dimension of a self-similar Sie",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 21.6,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 13:40:26",
+      "title": "How does the Betti number *b\u2080* change when I app",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 99.97,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 15:36:41",
+      "title": "The fractal dimension of synthetic point clouds ",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 116.25,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 16:25:26",
+      "title": "The Betti number *b\u2080* (number of connected compo",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 48.75,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 17:33:01",
+      "title": "The Betti number *b\u2080* (number of connected compo",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 67.58,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 17:58:17",
+      "title": "The Betti number *b\u2080* for a Menger sponge of ord",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 25.27,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 18:37:43",
+      "title": "The Betti number *b\u2080* for a Menger sponge of ord",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 39.43,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 19:24:35",
+      "title": "Testing Subtle Colour-Shift Thresholds Under Var",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 46.87,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 20:03:53",
+      "title": "How does the fractal dimension of Koch curves ge",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 39.3,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-21 20:26:54",
+      "title": "The fractal dimension of the Koch curve with ord",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 23.02,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-22 08:31:24",
+      "title": "The fractal dimension of the Koch curve with ord",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 724.5,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-22 09:14:12",
+      "title": "How does the fractal dimension of a random geome",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 42.8,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-22 11:24:04",
+      "title": "The fractal dimension of random geometric graphs",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 129.87,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-22 12:54:57",
+      "title": "The fractal dimension of random geometric graphs",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 90.88,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-22 14:15:02",
+      "title": "Testing Subtle Colour-Shift Thresholds Under Var",
+      "reason": "inquiry exhausted -- continuity obligation 'record_experiment' could not be discharged across a long stall",
+      "family": "obligation_exhausted",
+      "lifetime_min_from_previous_rotation": 80.08,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-23 04:13:31",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 838.48,
+      "possible_log_gap": false
+    },
+    {
+      "ts": "2026-10-23 16:02:45",
+      "title": "The box-counting dimension of the Sierpinski car",
+      "reason": "no real result across 10 of my actions",
+      "family": "no_real_result",
+      "lifetime_min_from_previous_rotation": 709.23,
+      "possible_log_gap": false
+    }
+  ]
+}

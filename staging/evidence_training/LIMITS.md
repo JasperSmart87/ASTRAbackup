@@ -19,9 +19,21 @@ No persona embedder is bundled, so the env entrypoint fails closed until the
 caller supplies one. This does not load the GGUF and does not replace the
 Windows tokenizer or batch check.
 
-`timeline.py` was not in the handoff, so `ZEROED_RUNS` is not copied from this
-checkout. Backfill refuses, including its dry-run, until `--zeroed-runs` or a
-live `timeline.ZEROED_RUNS` is available.
+`timeline.py` was not in the handoff. `ZEROED_RUNS` is a list of run-id
+prefixes. `--zeroed-runs` accepts a JSON list or a `timeline.py` path, which
+is parsed and not imported. A prefix shorter than 8 characters, or one that
+matches no corpus run, is an error.
+
+A missing `paper/artifacts/runs/<run_id>.json` stays quarantined unless the
+corpus receipt has measurements and its `receipt_sha256` matches the receipt's
+own canonical bytes. Those joins are `provenance=receipt_only`. Claim, denylist,
+and zeroed-run rules are unchanged.
+
+The persona embedder is the handoff `_local_persona_embedder`, which loads
+`SentenceTransformer` on CPU from `ASTRA_ADAPTER_EVAL_EMBED_MODEL` or
+`models/nomic-embed-text-v1.5` next to `adapter_train.py`. It is loaded only
+when the skill gate is on and no embedder was injected. A hash mismatch with
+the handoff `adapter_train.py`, a missing model, or a failed import fails closed.
 
 Nothing here was applied. No labelled restart is required to keep the current
 process as it is. If the patched `omega_bridge.py` were later copied into a

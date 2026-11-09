@@ -101,8 +101,12 @@ python3 staging/evidence_training/backfill_links.py \
 path. Joins require one claim id whose text hash matches, or one evidence row
 whose stored claim hash matches, and equal measurement values. A row with no
 judge verdict is `train_as=measurement` and is not trained as supported or
-refuted. `timeline.ZEROED_RUNS` was not in the handoff; without
-`--zeroed-runs` the tool refuses.
+refuted. `timeline.ZEROED_RUNS` is run-id prefixes. `--zeroed-runs` takes a JSON list
+or a `timeline.py` path, parsed and not imported. A prefix under 8 characters,
+or one that matches nothing, is an error. A missing run file can still join
+when the corpus receipt's `receipt_sha256` matches that receipt and
+measurements are present; the link is `provenance=receipt_only`. Other join
+rules are unchanged.
 
 ## 8B skill gate
 
@@ -111,8 +115,11 @@ pending, the sleep path asks a loopback llama.cpp server. Candidate and
 incumbent `approved20261031-102324` are requested at LoRA scale 0.5. The
 vendored `adapter_eval.gate` uses min_gain 0.02, regress_eps 0.02, drift_max
 0.15, and max_type_drop 0.10. A failure does not mark the adapter pending. A
-pass still does not attach or promote it. No persona embedder is bundled, so
-the env entrypoint fails closed until one is supplied. The locked held-out
+pass still does not attach or promote it. When no embedder is injected, the
+gate loads `adapter_train._local_persona_embedder` on CPU
+(`ASTRA_ADAPTER_EVAL_EMBED_MODEL` or `models/nomic-embed-text-v1.5`). That load
+happens only while the gate is on. A missing model or a failed import fails
+closed. The locked held-out
 cases are `probes/skill_heldout.jsonl`. `ASTRA_PROBES_PATH` adds
 `probes/behavioral_probes.jsonl` from the live tree when that path is set and
 the file is present.

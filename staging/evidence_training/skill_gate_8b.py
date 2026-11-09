@@ -8,6 +8,8 @@ asks a loopback llama.cpp server that is already serving the adapter.
 
 from __future__ import annotations
 
+import ast
+import hashlib
 import importlib.util
 import json
 import os
@@ -187,13 +189,70 @@ def evaluate_served(
     return decision
 
 
-def evaluate_served_from_env(gguf_path: str, embed_fn: Callable[[str], list[float]] | None = None) -> dict[str, Any]:
-    """Entrypoint used by the staged sleep patch. A missing server fails closed."""
+def load_persona_embedder(adapter_train_path: str | None = None) -> Callable[[str], list[float]]:
+    """The vendored ``adapter_train._local_persona_embedder``, loaded only on demand.
+
+    The function body is the handoff file's function, not a second copy. It
+    already pins ``SentenceTransformer(..., device="cpu")``, so the embedder
+    does not take the card the 8B is using. ``__file__`` is the live
+    ``adapter_train.py`` only when that file's bytes match the handoff
+    preimage; otherwise the model path falls back to ``ASTRA_ADAPTER_EVAL_EMBED_MODEL``.
+    This does not import ``adapter_train``. A missing model or a failed import
+    fails closed.
+    """
+    vendored = _VENDOR / "tools" / "adapter_train.py"
+    source_file = vendored
+    if adapter_train_path:
+        candidate = Path(adapter_train_path)
+        if not candidate.is_file():
+            raise SkillGateError(f"adapter_train.py missing: {candidate}")
+        if hashlib.sha256(candidate.read_bytes()).hexdigest() != hashlib.sha256(vendored.read_bytes()).hexdigest():
+            raise SkillGateError(
+                "adapter_train.py does not match the handoff preimage; refusing its embedder"
+            )
+        source_file = candidate
+    source = vendored.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    segment = None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "_local_persona_embedder":
+            segment = ast.get_source_segment(source, node)
+            break
+    if not segment or 'device="cpu"' not in segment:
+        raise SkillGateError("vendored _local_persona_embedder is missing or does not pin CPU")
+    namespace: dict[str, Any] = {
+        "__file__": str(source_file),
+        "os": os,
+        "List": list,
+        "Callable": Callable,
+        "TrainingUnavailable": SkillGateError,
+    }
+    exec(segment, namespace)
+    return namespace["_local_persona_embedder"]()
+
+
+def evaluate_served_from_env(
+    gguf_path: str,
+    embed_fn: Callable[[str], list[float]] | None = None,
+    loader: Callable[[], Callable[[str], list[float]]] | None = None,
+    adapter_train_path: str | None = None,
+) -> dict[str, Any]:
+    """Entrypoint used by the staged sleep patch. A missing server or embedder fails closed."""
     del gguf_path  # the server is already serving this file; this process does not load it
     url = os.environ.get("ASTRA_8B_SKILL_URL", "").strip()
     if not url:
         return {"passed": False, "promoted": False, "pending": False,
                 "reasons": ["ASTRA_8B_SKILL_URL is unset; skill gate failed closed"]}
+    try:
+        _loopback(url)
+    except SkillGateError as exc:
+        return {"passed": False, "promoted": False, "pending": False, "reasons": [str(exc)]}
+    if embed_fn is None:
+        try:
+            embed_fn = (loader or (lambda: load_persona_embedder(adapter_train_path)))()
+        except Exception as exc:
+            return {"passed": False, "promoted": False, "pending": False,
+                    "reasons": [f"persona embedder failed closed: {type(exc).__name__}: {exc}"]}
     return evaluate_served(
         url, embed_fn=embed_fn,
         probes_path=os.environ.get("ASTRA_PROBES_PATH", "") or None,

@@ -7,30 +7,28 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 23 tests in 2.025s
+Ran 26 tests in 2.577s
 OK
 ```
 
-The new tests cover:
+Windows checked `b28cccac` at 23/23, inherited and isolated, with matching
+preimages. This tree is 26 tests.
 
-- an object-repr `state.situation` ignored when `context` is usable, and a
-  `Situation` serialised as `stuck|momentum|error_freq|regime` rather than
-  `str(sit)`
-- exact backfill joins, a unique evidence join labelled `measurement`, a judged
-  join labelled `ground_truth=false`, zeroed-run exclusion, denylist exclusion,
-  ambiguous runs, unequal artifact measurements, refusal to overwrite inputs,
-  and a dry-run that writes nothing
-- a fake loopback server: base scale 0, candidate and incumbent
-  `approved20261031-102324` at scale 0.5, a RECORD-skill drop that fails closed,
-  a non-loopback URL that fails closed, and the sleep patch ordering the gate
-  after scale-0 and before `pending=True`
+New coverage:
 
-Format scores in that fake-server run were 0.5 where the vendored preflight did
-not give full credit. The gate decision still used min_gain 0.02, regress_eps
-0.02, drift_max 0.15, and max_type_drop 0.10. No GGUF was loaded and no adapter
-was promoted.
+- a zeroed prefix of at least 8 characters matches a full run id; a shorter
+  prefix is an error; a prefix that matches no corpus run is named and the
+  run is refused
+- `timeline.py` is parsed with `ast` and not imported; a file that would exit
+  on import still yields `ZEROED_RUNS`
+- a missing run file with a self-consistent `receipt_sha256` and measurements
+  becomes one `receipt_only` link; a broken hash stays `missing_artifact`.
+  The summary checks `missing_artifact_before_receipt_only == missing_artifact + receipt_only`
+- the persona loader is the vendored `_local_persona_embedder` (`device="cpu"`).
+  It is not called when the skill URL is unset. A missing model fails closed.
+  No GGUF was loaded and no adapter was promoted.
 
-The previous Windows check (13 evidence tests, 33 recovery tests, 5 patched
-files parsed, 12 preimages exact) was the earlier package. This tree is 23
-evidence tests and needs that recheck. No live apply, training, or restart was
-done here.
+No live preimage hash changed. The handoff bytes under `vendor/exact_src/` are
+the same. The staged sleep patch now passes the live `adapter_train.py` path
+into the embedder, and uses it only when that file matches
+`e0d718351b109222e5b393a1fdbe381e295faaee043488d3257496bb0a14247b`.

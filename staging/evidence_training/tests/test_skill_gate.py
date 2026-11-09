@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -115,6 +116,46 @@ class SkillGateTests(unittest.TestCase):
         off = skill_gate_8b.after_scale0(scale0_passed=True, gate_enabled=False, decision=None)
         self.assertTrue(off["pending"])
         self.assertFalse(off["promoted"])
+
+    def test_persona_embedder_is_the_vendored_cpu_function_and_loads_only_when_needed(self) -> None:
+        source = (ROOT / "vendor" / "exact_src" / "tools" / "adapter_train.py").read_text(encoding="utf-8")
+        self.assertIn("def _local_persona_embedder", source)
+        self.assertIn('device="cpu"', source)
+        calls = {"n": 0}
+
+        def boom() -> None:
+            calls["n"] += 1
+            raise skill_gate_8b.SkillGateError("synthetic model missing")
+
+        old = os.environ.get("ASTRA_8B_SKILL_URL")
+        os.environ.pop("ASTRA_8B_SKILL_URL", None)
+        try:
+            missing_url = skill_gate_8b.evaluate_served_from_env("adapter.gguf", loader=boom)
+        finally:
+            if old is None:
+                os.environ.pop("ASTRA_8B_SKILL_URL", None)
+            else:
+                os.environ["ASTRA_8B_SKILL_URL"] = old
+        self.assertEqual(calls["n"], 0)
+        self.assertFalse(missing_url["passed"])
+        os.environ["ASTRA_8B_SKILL_URL"] = self.url
+        try:
+            failed = skill_gate_8b.evaluate_served_from_env("adapter.gguf", loader=boom)
+        finally:
+            if old is None:
+                os.environ.pop("ASTRA_8B_SKILL_URL", None)
+            else:
+                os.environ["ASTRA_8B_SKILL_URL"] = old
+        self.assertEqual(calls["n"], 1)
+        self.assertFalse(failed["passed"])
+        self.assertFalse(failed["promoted"])
+        self.assertIn("failed closed", failed["reasons"][0])
+        try:
+            skill_gate_8b.load_persona_embedder()
+        except skill_gate_8b.SkillGateError as exc:
+            self.assertTrue(exc)
+        else:
+            self.fail("the persona model is not in this environment and the loader must fail closed")
 
     def test_patch_places_the_gate_after_scale0_and_before_pending(self) -> None:
         out = Path(tempfile.mkdtemp(prefix="skill-gate-patch-"))

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
 import sys
+import types
 import tempfile
 import threading
 import unittest
@@ -257,6 +259,95 @@ class SkillGateTests(unittest.TestCase):
         self.assertFalse(closed["passed"])
         self.assertIn("--lora-init-without-apply", closed["server_args"])
 
+    def test_gate_keeps_already_imported_live_modules(self) -> None:
+        live_receipts = types.ModuleType("experiment_receipts")
+        live_receipts.__file__ = r"C:\ASTRA-main\experiment_receipts.py"
+        live_commands = types.ModuleType("command_model")
+        live_commands.__file__ = r"C:\ASTRA-main\command_model.py"
+        saved = {
+            "experiment_receipts": sys.modules.get("experiment_receipts"),
+            "command_model": sys.modules.get("command_model"),
+        }
+        sys.modules["experiment_receipts"] = live_receipts
+        sys.modules["command_model"] = live_commands
+        skill_gate_8b._CACHED_EVAL = None
+        try:
+            scorer = skill_gate_8b._adapter_eval()
+        finally:
+            for name, previous in saved.items():
+                if previous is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = previous
+            skill_gate_8b._CACHED_EVAL = None
+        self.assertIs(sys.modules.get("experiment_receipts"), saved["experiment_receipts"])
+        self.assertIs(sys.modules.get("command_model"), saved["command_model"])
+        self.assertTrue(callable(scorer.preflight_command))
+        self.assertIsNot(getattr(live_commands, "preflight_command", None), scorer.preflight_command)
+
+    def test_freeze_keeps_markers_through_the_training_batch(self) -> None:
+        out = Path(tempfile.mkdtemp(prefix="freeze-batch-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(out, ignore_errors=True))
+        apply_staged(out)
+        source = (out / "patched" / "tools" / "sleep_train_8b.py").read_text(encoding="utf-8")
+        namespace = _sleep_funcs(source)
+        pair = {
+            "prompt": "synthetic context",
+            "completion": "\n".join([
+                "CLAIM: C1",
+                "RUN: abc",
+                "RESULT_REF: paper/artifacts/runs/abc.json",
+                "MEASUREMENT: dimension=0 unit=unavailable",
+                "TARGET: measurement_record",
+            ]),
+            "evidence_markers": [
+                "CLAIM: C1", "RUN: abc",
+                "RESULT_REF: paper/artifacts/runs/abc.json",
+                "MEASUREMENT: dimension=0 unit=unavailable",
+                "TARGET: measurement_record",
+            ],
+            "run_id": "abc",
+            "claim_id": "C1",
+            "kind": "evidence",
+            "ground_truth": "false",
+            "provenance": "backfill",
+            "train_as": "measurement",
+        }
+        work = out / "work"
+        old = os.environ.get("ASTRA_EVIDENCE_TRAIN")
+        os.environ["ASTRA_EVIDENCE_TRAIN"] = "1"
+        try:
+            run = namespace["_new_run"](work, {}, [pair], 1, lambda *_args: None)
+            frozen = [json.loads(line) for line in (Path(run["dir"]) / "pairs.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(frozen[0]["evidence_markers"], pair["evidence_markers"])
+            self.assertEqual(frozen[0]["run_id"], "abc")
+            self.assertEqual(frozen[0]["claim_id"], "C1")
+            self.assertEqual(frozen[0]["provenance"], "backfill")
+            self.assertEqual(frozen[0]["train_as"], "measurement")
+            encoded = namespace["encode_pair"](_CharTok(), frozen[0], 100000)
+            self.assertTrue(encoded[0])
+            self.assertTrue(any(label != -100 for label in encoded[1]))
+            packed = namespace["pack"]([encoded], 100000)
+            self.assertEqual(len(packed), 1)
+            self.assertGreater(sum(1 for label in packed[0][1] if label != -100), 0)
+            stripped = dict(frozen[0])
+            stripped.pop("evidence_markers")
+            empty = namespace["encode_pair"](_CharTok(), stripped, 100000)
+            self.assertEqual(empty, ([], []))
+            self.assertEqual(namespace["pack"]([empty], 100000), [])
+        finally:
+            if old is None:
+                os.environ.pop("ASTRA_EVIDENCE_TRAIN", None)
+            else:
+                os.environ["ASTRA_EVIDENCE_TRAIN"] = old
+        os.environ["ASTRA_EVIDENCE_TRAIN"] = "0"
+        try:
+            plain = namespace["_new_run"](work, {}, [pair], 1, lambda *_args: None)
+            row = json.loads((Path(plain["dir"]) / "pairs.jsonl").read_text(encoding="utf-8"))
+        finally:
+            os.environ.pop("ASTRA_EVIDENCE_TRAIN", None)
+        self.assertEqual(set(row), {"prompt", "completion"})
+
     def test_started_server_posts_chat_completions_not_the_root(self) -> None:
         paths: list[str] = []
 
@@ -345,3 +436,44 @@ class SkillGateTests(unittest.TestCase):
         bridge = (out / "patched" / "omega_bridge.py").read_text(encoding="utf-8")
         self.assertIn("serialise_situation", bridge)
         self.assertIn("str(sit)[:120]", bridge)
+
+
+class _CharTok:
+    eos_token_id = 0
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt=False):
+        text = "\n".join(item["role"] + ":" + item["content"] for item in messages)
+        if add_generation_prompt:
+            text += "\nassistant:"
+        return [ord(ch) for ch in text] if tokenize else text
+
+    def __call__(self, text, add_special_tokens=False):
+        del add_special_tokens
+        return [ord(ch) for ch in text]
+
+    def decode(self, ids):
+        return "".join(chr(item) for item in ids)
+
+
+def _sleep_funcs(source: str) -> dict:
+    tree = ast.parse(source)
+    names = {"_new_run", "encode_pair", "_ids", "pack"}
+    chunks = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            segment = ast.get_source_segment(source, node)
+            assert segment is not None
+            chunks.append(segment)
+    namespace: dict = {"os": os, "json": json, "Path": Path, "time": __import__("time")}
+    prelude = (
+        'SYSTEM_MSG = "You are ASTRA."\n'
+        'ANSWER_PREFIX = "FINAL COMMAND: "\n'
+        "def gmt():\n"
+        "    return 't'\n"
+    )
+    exec(
+        "from __future__ import annotations\nfrom typing import Any, Dict, Optional\n"
+        + prelude + "\n\n".join(chunks),
+        namespace,
+    )
+    return namespace

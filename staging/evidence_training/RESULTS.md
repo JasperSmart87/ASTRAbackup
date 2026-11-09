@@ -7,7 +7,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 26 tests in 2.614s
+Ran 29 tests in 4.610s
 OK
 ```
 
@@ -25,8 +25,16 @@ same 26 tests cover the earlier join rules plus:
 - a refused connection is `not scored`, not a zero that can pass
 - the server handle is stopped when the embedder fails after start
 
-No GGUF was loaded and no adapter was promoted. The five live patched files
-were not edited. Their preimage and post hashes are the same:
+A later run, 20261109-104410, froze pairs without `evidence_markers` and the
+gate refused her already-imported `experiment_receipts`. This tree keeps every
+pair field when `ASTRA_EVIDENCE_TRAIN=1`, and loads private copies of the
+handoff scorer without replacing her modules. 29 tests, OK.
+
+The sleep file's pre-image is the live patched file. Its post-image is the
+freeze change. `adapter_train.py` is unchanged. `skill_gate_8b.py` no longer
+requires the public module names to be the handoff paths.
+
+Previous note, still true for the files that were not edited then:
 
 - `corpus.py` `e3f9cd3ebf7a403c7208ac8042ba1d5def5fe74ea2f7cf901822794e9fd788db`
 - `omega_bridge.py` `abce12b8f762dded77e1ada0f43c3eda70d1779bcc6c383c13140df3bfe8e8c1`

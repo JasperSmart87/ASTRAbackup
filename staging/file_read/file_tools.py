@@ -8,9 +8,12 @@ look_at_image. Switches default off.
 from __future__ import annotations
 
 import hashlib
+import inspect
+import io
 import json
 import os
 import re
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -74,9 +77,9 @@ def sniff(data: bytes, name: str = "", content_type: str = "") -> str:
     elif head.startswith(b"RIFF") and data[8:12] == b"WEBP":
         kind = "webp"
     elif head.startswith(b"PK\x03\x04"):
-        kind = "docx" if _looks_like_docx(data, name, content_type) else ""
+        return "docx" if _looks_like_docx(data, name, content_type) else ""
     elif head.startswith(b"MZ"):
-        kind = ""
+        return ""
     else:
         kind = ""
     if not kind:
@@ -94,11 +97,35 @@ def sniff(data: bytes, name: str = "", content_type: str = "") -> str:
 
 
 def _looks_like_docx(data: bytes, name: str, content_type: str) -> bool:
-    suffix = Path(name).suffix.lower()
-    mime = content_type.split(";")[0].strip().lower()
-    if suffix == ".docx" or "wordprocessingml" in mime:
-        return b"word/" in data[:8000] or suffix == ".docx"
-    return b"[Content_Types].xml" in data[:4000] and b"word/" in data[:8000]
+    del name, content_type
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = set(archive.namelist())
+    except zipfile.BadZipFile:
+        return False
+    return "[Content_Types].xml" in names and "word/document.xml" in names
+
+
+def workspace_dir(explicit: str = "", brain: Any = None, config_module: Any = None) -> str:
+    """The same folder Artificer.workspace uses. Never the process cwd."""
+    if brain is not None:
+        artificer = getattr(brain, "artificer", None)
+        found = str(getattr(artificer, "workspace", "") or "")
+        if found and os.path.isdir(found):
+            return os.path.realpath(found)
+    if explicit and os.path.isdir(explicit):
+        return os.path.realpath(explicit)
+    module = config_module
+    if module is None:
+        try:
+            import config as module
+        except Exception as exc:
+            raise ValueError("The workspace could not be resolved.") from exc
+    project = getattr(getattr(module, "CONFIG", None), "project", None)
+    found = str(getattr(project, "workspace", "") or "")
+    if found and os.path.isdir(found):
+        return os.path.realpath(found)
+    raise ValueError("The workspace could not be resolved.")
 
 
 def _clean_name(name: str) -> str:
@@ -325,8 +352,17 @@ def _docx_window(path: str, offset: int) -> dict[str, Any]:
     return {"offset": offset, "next_offset": nxt, "text": window, "total_chars": len(text)}
 
 
-def _text_window(path: str, offset: int) -> dict[str, Any]:
-    text = Path(path).read_text(encoding="utf-8", errors="replace")
+def _page_text(raw: str) -> str:
+    """Same page text as jurist_evidence.fetch_page: _PageText, then collapsed whitespace."""
+    import jurist_evidence
+    parser = jurist_evidence._PageText()
+    parser.feed(raw)
+    return re.sub(r"\s+", " ", parser.text()).strip()
+
+
+def _text_window(path: str, offset: int, kind: str = "") -> dict[str, Any]:
+    raw = Path(path).read_text(encoding="utf-8", errors="replace")
+    text = _page_text(raw) if kind in {"html", "htm"} else raw
     window = text[offset:offset + PAGE_CHARS]
     nxt = offset + PAGE_CHARS if offset + PAGE_CHARS < len(text) else None
     return {"offset": offset, "next_offset": nxt, "text": window, "total_chars": len(text)}
@@ -361,8 +397,34 @@ def read_document(
         seen = look_at_image(relative)
         body = {"description": seen if isinstance(seen, str) else str(seen), "page": 1, "next_page": None}
     else:
-        body = _text_window(full, int(offset or 0))
+        body = _text_window(full, int(offset or 0), kind)
     return {"path": relative, "type": kind, "sha256": digest, "read": True, **body}
+
+
+def read_document_text(
+    path: str,
+    *,
+    workspace: str,
+    page: int = 1,
+    offset: int = 0,
+    look_at_image: Callable[[str], Any] | None = None,
+) -> str:
+    """Architect READ stays a string, the same type as coder.read_code."""
+    try:
+        result = read_document(
+            path, workspace=workspace, page=page, offset=offset, look_at_image=look_at_image,
+        )
+    except ValueError as exc:
+        return "ERROR: " + str(exc)
+    if not isinstance(result, dict) or not result.get("read"):
+        fact = result.get("fact") if isinstance(result, dict) else result
+        return "ERROR: " + str(fact)
+    lines = [f"path: {result.get('path')}", f"type: {result.get('type')}", f"sha256: {result.get('sha256')}"]
+    for key in ("page", "total_pages", "next_page", "offset", "next_offset", "total_chars"):
+        if result.get(key) is not None:
+            lines.append(f"{key}: {result[key]}")
+    lines.append(str(result.get("text") or result.get("description") or ""))
+    return "\n".join(lines)
 
 
 def list_inbox(workspace: str, *, offset: int = 0, limit: int = 20) -> dict[str, Any]:
@@ -393,10 +455,36 @@ def paged_read_wanted(path: str) -> bool:
     return suffix in {"pdf", "docx"} or suffix in _IMAGES or relative.startswith("inbox/")
 
 
-def discord_inbox_note(message: Any, workspace: str, *, write_moment: Callable[..., Any] | None = None) -> str:
+async def _attachment_bytes(attachment: Any) -> bytes | None:
+    """discord.py's Attachment.read is async. Size is checked before that download."""
+    size = getattr(attachment, "size", None)
+    try:
+        size_int = int(size) if size is not None else None
+    except (TypeError, ValueError):
+        size_int = None
+    if size_int is not None and size_int > MAX_FILE_BYTES:
+        return None
+    reader = getattr(attachment, "read", None)
+    if not callable(reader):
+        return None
+    result = reader()
+    if inspect.isawaitable(result):
+        data = await result
+    else:
+        data = result
+    if not isinstance(data, (bytes, bytearray)):
+        return None
+    if len(data) > MAX_FILE_BYTES:
+        return None
+    return bytes(data)
+
+
+async def discord_inbox_note(message: Any, workspace: str, *, write_moment: Callable[..., Any] | None = None) -> str:
     """Facts for a file-bearing Discord message. Empty when there is nothing new to keep."""
     if not on(DISCORD):
         return ""
+    if not workspace or not os.path.isdir(workspace):
+        raise ValueError("The workspace could not be resolved.")
     import voice_notes
     voice = voice_notes.voice_attachment(message)
     attachments = list(getattr(message, "attachments", None) or [])
@@ -409,12 +497,9 @@ def discord_inbox_note(message: Any, workspace: str, *, write_moment: Callable[.
         if attachment is voice:
             continue
         name = str(getattr(attachment, "filename", "") or "file")
-        data = b""
-        read = getattr(attachment, "read_bytes", None)
-        if callable(read):
-            data = bytes(read())
-        kind = sniff(data, name, str(getattr(attachment, "content_type", "") or ""))
-        if not data or not kind or len(data) > MAX_FILE_BYTES:
+        data = await _attachment_bytes(attachment)
+        kind = sniff(data or b"", name, str(getattr(attachment, "content_type", "") or ""))
+        if not data or not kind:
             notes.append(f"{name} was not saved.")
             continue
         saved = save_bytes(
@@ -425,6 +510,26 @@ def discord_inbox_note(message: Any, workspace: str, *, write_moment: Callable[.
     return " ".join(notes)[:2000]
 
 
+_LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+
+def upload_allowed(
+    origin: str,
+    referer: str,
+    port: int,
+    remote_addr: str,
+    own_page: Callable[[str, int], bool],
+) -> bool:
+    """Same bar as the image button: loopback peer, and Origin, or Referer only when Origin is absent."""
+    if remote_addr not in _LOOPBACK:
+        return False
+    origin = origin or ""
+    referer = referer or ""
+    if own_page(origin, port):
+        return True
+    return not origin and own_page(referer, port)
+
+
 def accept_upload(
     *,
     origin: str,
@@ -433,14 +538,17 @@ def accept_upload(
     data: bytes,
     name: str,
     workspace: str,
+    remote_addr: str = "",
     own_page: Callable[[str, int], bool] | None = None,
     write_moment: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     if not on(UPLOAD):
         return {"saved": False, "fact": "upload is off"}
+    if not workspace or not os.path.isdir(workspace):
+        return {"saved": False, "fact": "The workspace could not be resolved."}
     if own_page is None:
         from wren_image_button import _own_page as own_page
-    if not (own_page(origin, port) or own_page(referer, port)):
+    if not upload_allowed(origin, referer, port, remote_addr, own_page):
         return {"saved": False, "fact": "upload is only accepted from the loopback page"}
     kind = sniff(data, name, "")
     if not kind or len(data) > MAX_FILE_BYTES:
@@ -457,14 +565,36 @@ def copy_drop(drop: str, workspace: str, *, write_moment: Callable[..., Any] | N
     """Copy new allow-listed files from a drop folder. Does not create the folder."""
     if not on(UPLOAD) or not drop or not os.path.isdir(drop):
         return []
+    if not workspace or not os.path.isdir(workspace):
+        return []
     saved = []
     for name in sorted(os.listdir(drop)):
         source = os.path.join(drop, name)
         if not os.path.isfile(source):
             continue
-        data = Path(source).read_bytes()
+        try:
+            size = os.path.getsize(source)
+        except OSError:
+            continue
+        if size > MAX_FILE_BYTES:
+            continue
+        chunks = []
+        read = 0
+        with open(source, "rb") as handle:
+            while read < size:
+                chunk = handle.read(min(8192, size - read))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                read += len(chunk)
+                if read > MAX_FILE_BYTES:
+                    chunks = []
+                    break
+        if not chunks or read != size:
+            continue
+        data = b"".join(chunks)
         kind = sniff(data, name, "")
-        if not kind or len(data) > MAX_FILE_BYTES:
+        if not kind:
             continue
         digest = hashlib.sha256(data).hexdigest()
         if _inbox_has_sha(workspace, digest):
@@ -549,9 +679,11 @@ def tool_schemas() -> list[dict[str, Any]]:
 
 
 def execute(name: str, args: dict[str, Any], brain: Any = None, *, workspace: str = "") -> dict[str, Any]:
-    if brain is not None and not workspace:
-        artificer = getattr(brain, "artificer", None)
-        workspace = str(getattr(artificer, "workspace", "") or "")
+    if not workspace or not os.path.isdir(workspace):
+        try:
+            workspace = workspace_dir(brain=brain)
+        except ValueError as exc:
+            return {"saved": False, "read": False, "fact": str(exc)}
     if name == "fetch_file":
         return fetch_file(str(args.get("url") or ""), workspace=workspace)
     if name == "read_document":
@@ -583,7 +715,12 @@ def blueprint(port: int):
 
     @page.route("/api/file_upload", methods=["POST"])
     def upload():
-        workspace = os.environ.get("ASTRA_WORKSPACE", "")
+        if request.remote_addr not in _LOOPBACK:
+            return jsonify({"saved": False, "fact": "upload is only accepted from the loopback page"}), 403
+        try:
+            workspace = workspace_dir()
+        except ValueError as exc:
+            return jsonify({"saved": False, "fact": str(exc)}), 403
         uploaded = request.files.get("file")
         data = uploaded.read() if uploaded is not None else b""
         name = uploaded.filename if uploaded is not None else ""
@@ -591,6 +728,7 @@ def blueprint(port: int):
             origin=request.headers.get("Origin", ""),
             referer=request.headers.get("Referer", ""),
             port=port, data=data, name=name or "", workspace=workspace,
+            remote_addr=request.remote_addr or "",
         )
         code = 200 if result.get("saved") else 403
         return jsonify(result), code

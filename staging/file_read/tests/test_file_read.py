@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -99,15 +101,18 @@ class _Author:
 
 
 class _Attachment:
-    def __init__(self, name, data, content_type="application/pdf", voice=False):
+    def __init__(self, name, data, content_type="application/pdf", voice=False, size=None):
         self.filename = name
         self._data = data
         self.content_type = content_type
         self.voice = voice
+        self.size = len(data) if size is None else size
+        self.downloaded = False
         self.waveform = b"wave" if voice else None
         self.duration = 3 if voice else None
 
-    def read_bytes(self):
+    async def read(self):
+        self.downloaded = True
         return self._data
 
     def is_voice_message(self):
@@ -202,9 +207,28 @@ class FileReadTests(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
         Path(outside, "secret.txt").write_text("hidden", encoding="utf-8")
         link = Path(self.workspace, "escape")
-        os.symlink(outside, link)
-        with self.assertRaises(ValueError):
-            file_tools.read_document("escape/secret.txt", workspace=self.workspace)
+        linked = False
+        try:
+            os.symlink(outside, link, target_is_directory=True)
+            linked = True
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (1314,) and exc.errno not in (1, 13):
+                raise
+        if linked:
+            with self.assertRaises(ValueError):
+                file_tools.read_document("escape/secret.txt", workspace=self.workspace)
+            os.unlink(link)
+        if os.name == "nt":
+            junction = Path(self.workspace, "junction")
+            made = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(junction), outside],
+                capture_output=True, text=True,
+            )
+            if made.returncode != 0:
+                self.skipTest("junction was not created: " + made.stderr.strip())
+            self.addCleanup(lambda: subprocess.run(["cmd", "/c", "rmdir", str(junction)], capture_output=True))
+            with self.assertRaises(ValueError):
+                file_tools.read_document("junction/secret.txt", workspace=self.workspace)
         pdf = _pdf(["Page one says the river is cold.", "Page two says the hill is quiet."])
         saved = file_tools.save_bytes(
             self.workspace, pdf, original_name="notes.pdf", kind="pdf", who="url", source_url=None,
@@ -235,32 +259,53 @@ class FileReadTests(unittest.TestCase):
 
     def test_discord_file_only_message_and_voice_note(self):
         pdf = _pdf(["A short page."])
-        message = _Message([_Attachment("notes.pdf", pdf)])
-        self.assertEqual(file_tools.discord_inbox_note(message, self.workspace), "")
+        attachment = _Attachment("notes.pdf", pdf)
+        message = _Message([attachment])
+        self.assertEqual(asyncio.run(file_tools.discord_inbox_note(message, self.workspace)), "")
+        self.assertFalse(attachment.downloaded)
         os.environ["ASTRA_FILE_INBOX_DISCORD"] = "1"
-        note = file_tools.discord_inbox_note(message, self.workspace, write_moment=lambda *args, **kwargs: None)
+        note = asyncio.run(file_tools.discord_inbox_note(
+            message, self.workspace, write_moment=lambda *args, **kwargs: None,
+        ))
+        self.assertTrue(attachment.downloaded)
         self.assertIn("notes.pdf", note)
         self.assertIn("sha256=", note)
         self.assertTrue(file_tools.moment_is_factual(note))
+        huge = _Attachment("huge.pdf", b"%PDF", size=file_tools.MAX_FILE_BYTES + 1)
+        skipped = asyncio.run(file_tools.discord_inbox_note(
+            _Message([huge]), self.workspace, write_moment=lambda *args, **kwargs: None,
+        ))
+        self.assertFalse(huge.downloaded)
+        self.assertIn("huge.pdf was not saved", skipped)
         voice = _Message([_Attachment("note.ogg", b"OggS", content_type="audio/ogg", voice=True)])
-        self.assertEqual(file_tools.discord_inbox_note(voice, self.workspace), "")
+        self.assertEqual(asyncio.run(file_tools.discord_inbox_note(voice, self.workspace)), "")
         discord = (self.out / "patched" / "astra_discord.py").read_text(encoding="utf-8")
         self.assertIn("ASTRA_FILE_INBOX_DISCORD", discord)
 
     def test_upload_is_loopback_only(self):
         pdf = _pdf(["Uploaded page."])
         os.environ["ASTRA_FILE_INBOX_UPLOAD"] = "1"
+        own = lambda value, port: bool(value) and value.startswith("http://127.0.0.1:%s" % port)
         bad = file_tools.accept_upload(
-            origin="https://example.com", referer="", port=80, data=pdf, name="up.pdf",
-            workspace=self.workspace, own_page=lambda value, port: False,
+            origin="https://example.com", referer="http://127.0.0.1:5000/", port=5000,
+            data=pdf, name="up.pdf", workspace=self.workspace, remote_addr="127.0.0.1", own_page=own,
         )
         self.assertFalse(bad["saved"])
+        remote = file_tools.accept_upload(
+            origin="http://127.0.0.1:5000/", referer="", port=5000, data=pdf, name="up.pdf",
+            workspace=self.workspace, remote_addr="8.8.8.8", own_page=own,
+        )
+        self.assertFalse(remote["saved"])
         self.assertFalse(list(Path(self.workspace).rglob("*.pdf")))
+        referer_only = file_tools.accept_upload(
+            origin="", referer="http://127.0.0.1:5000/", port=5000, data=pdf, name="via-referer.pdf",
+            workspace=self.workspace, remote_addr="127.0.0.1", own_page=own,
+        )
+        self.assertTrue(referer_only["saved"])
         moments = []
         good = file_tools.accept_upload(
             origin="http://127.0.0.1:5000/", referer="", port=5000, data=pdf, name="up.pdf",
-            workspace=self.workspace,
-            own_page=lambda value, port: value.startswith("http://127.0.0.1:%s" % port),
+            workspace=self.workspace, remote_addr="127.0.0.1", own_page=own,
             write_moment=lambda kind, fact, **kwargs: moments.append((kind, fact)),
         )
         self.assertTrue(good["saved"])
@@ -275,7 +320,7 @@ class FileReadTests(unittest.TestCase):
         del off
         closed = file_tools.accept_upload(
             origin="http://127.0.0.1:5000/", referer="", port=5000, data=pdf, name="other.pdf",
-            workspace=self.workspace, own_page=lambda value, port: True,
+            workspace=self.workspace, remote_addr="127.0.0.1", own_page=own,
         )
         self.assertFalse(closed["saved"])
 
@@ -285,6 +330,53 @@ class FileReadTests(unittest.TestCase):
         fetched = file_tools.fetch_file("http://8.8.8.8/a.pdf", workspace=self.workspace, session=_Session({}))
         self.assertFalse(fetched.get("saved"))
         self.assertEqual(fetched["fact"], "file fetch is off")
+
+    def test_docx_zip_html_drop_and_workspace(self):
+        import io
+        import zipfile
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("readme.txt", "not a document")
+        self.assertEqual(file_tools.sniff(buffer.getvalue(), "looks.docx", ""), "")
+        html = "<html><script>secret()</script><p>Visible paragraph.</p></html>"
+        os.environ["ASTRA_FILE_READ"] = "1"
+        saved = file_tools.save_bytes(
+            self.workspace, html.encode("utf-8"), original_name="page.html", kind="html",
+            who="url", source_url=None,
+        )
+        shown = file_tools.read_document(saved["path"], workspace=self.workspace)
+        self.assertIn("Visible paragraph", shown["text"])
+        self.assertNotIn("secret", shown["text"])
+        text = file_tools.read_document_text(saved["path"], workspace=self.workspace)
+        self.assertIsInstance(text, str)
+        self.assertIn("Visible paragraph", text)
+        os.environ["ASTRA_FILE_INBOX_UPLOAD"] = "1"
+        drop = tempfile.mkdtemp(prefix="drop-")
+        self.addCleanup(lambda: __import__("shutil").rmtree(drop, ignore_errors=True))
+        Path(drop, "big.txt").write_text("x" * 40, encoding="utf-8")
+        original = file_tools.MAX_FILE_BYTES
+        file_tools.MAX_FILE_BYTES = 8
+        try:
+            self.assertEqual(file_tools.copy_drop(drop, self.workspace), [])
+        finally:
+            file_tools.MAX_FILE_BYTES = original
+        Path(drop, "big.txt").unlink()
+        Path(drop, "note.txt").write_text("hello drop", encoding="utf-8")
+        copied = file_tools.copy_drop(drop, self.workspace)
+        self.assertEqual([row["path"].endswith("note.txt") for row in copied], [True])
+        who = [row["who"] for row in file_tools.list_inbox(self.workspace)["entries"]]
+        self.assertIn("inbox_drop", who)
+
+        class _Missing:
+            CONFIG = type("C", (), {"project": type("P", (), {"workspace": "/no/such/astra_workspace"})()})()
+
+        with self.assertRaises(ValueError):
+            file_tools.workspace_dir(brain=object(), config_module=_Missing)
+        discord = (self.out / "patched" / "astra_discord.py").read_text(encoding="utf-8")
+        self.assertNotIn("getcwd", discord)
+        self.assertIn("workspace_dir()", discord)
+        dream = (self.out / "patched" / "dream_exec.py").read_text(encoding="utf-8")
+        self.assertIn("read_document_text", dream)
 
 
 if __name__ == "__main__":

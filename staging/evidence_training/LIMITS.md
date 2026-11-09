@@ -29,11 +29,17 @@ corpus receipt has measurements and its `receipt_sha256` matches the receipt's
 own canonical bytes. Those joins are `provenance=receipt_only`. Claim, denylist,
 and zeroed-run rules are unchanged.
 
-The persona embedder is the handoff `_local_persona_embedder`, which loads
-`SentenceTransformer` on CPU from `ASTRA_ADAPTER_EVAL_EMBED_MODEL` or
-`models/nomic-embed-text-v1.5` next to `adapter_train.py`. It is loaded only
-when the skill gate is on and no embedder was injected. A hash mismatch with
-the handoff `adapter_train.py`, a missing model, or a failed import fails closed.
+The persona embedder is `_local_persona_embedder` taken from the live
+`adapter_train.py` by function name. The whole-file hash is not checked,
+because the live file is the patched one (`85dcad91…`), not the old handoff
+hash. The function must still pin `SentenceTransformer` to CPU. A missing
+function, a missing model, or a failed import fails closed. The gate starts
+its own loopback llama-server with `--lora` twice and
+`--lora-init-without-apply` (not `--lora-scaled path:scale`, which splits on
+a Windows drive letter) and always stops it. `ASTRA_8B_SKILL_URL` is only an
+override. Gain is against the incumbent. Persona drift is against the
+incumbent's own replies, with a threshold of repeat noise plus 0.05. A call
+that times out is a failed evaluation, not a zero score.
 
 Nothing here was applied. No labelled restart is required to keep the current
 process as it is. If the patched `omega_bridge.py` were later copied into a

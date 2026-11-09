@@ -7,28 +7,33 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s staging/evidence_train
 ```
 
 ```text
-Ran 26 tests in 2.577s
+Ran 26 tests in 2.614s
 OK
 ```
 
-Windows checked `b28cccac` at 23/23, inherited and isolated, with matching
-preimages. This tree is 26 tests.
+Windows had already passed 23/23 on package `1be037d0` and then run the real
+8B server. This tree is the delta for the five defects that run found. The
+same 26 tests cover the earlier join rules plus:
 
-New coverage:
+- a patched `adapter_train.py` whose hash is not `e0d71835` still reaches the
+  embedder function and fails closed on the missing model, not on the file hash
+- server argv is `--host 127.0.0.1`, `--lora` twice, `--lora-init-without-apply`,
+  and never `path:scale`
+- the fake server receives three different `lora` arrays
+- chat bodies use her system line, temperature 0, top_k 1, and a fixed seed
+- a copy of the incumbent fails with `no gain`
+- a refused connection is `not scored`, not a zero that can pass
+- the server handle is stopped when the embedder fails after start
 
-- a zeroed prefix of at least 8 characters matches a full run id; a shorter
-  prefix is an error; a prefix that matches no corpus run is named and the
-  run is refused
-- `timeline.py` is parsed with `ast` and not imported; a file that would exit
-  on import still yields `ZEROED_RUNS`
-- a missing run file with a self-consistent `receipt_sha256` and measurements
-  becomes one `receipt_only` link; a broken hash stays `missing_artifact`.
-  The summary checks `missing_artifact_before_receipt_only == missing_artifact + receipt_only`
-- the persona loader is the vendored `_local_persona_embedder` (`device="cpu"`).
-  It is not called when the skill URL is unset. A missing model fails closed.
-  No GGUF was loaded and no adapter was promoted.
+No GGUF was loaded and no adapter was promoted. The five live patched files
+were not edited. Their preimage and post hashes are the same:
 
-No live preimage hash changed. The handoff bytes under `vendor/exact_src/` are
-the same. The staged sleep patch now passes the live `adapter_train.py` path
-into the embedder, and uses it only when that file matches
-`e0d718351b109222e5b393a1fdbe381e295faaee043488d3257496bb0a14247b`.
+- `corpus.py` `e3f9cd3ebf7a403c7208ac8042ba1d5def5fe74ea2f7cf901822794e9fd788db`
+- `omega_bridge.py` `abce12b8f762dded77e1ada0f43c3eda70d1779bcc6c383c13140df3bfe8e8c1`
+- `dream_exec.py` `8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0`
+- `tools/adapter_train.py` `85dcad91f2a670c5f977874107d653715e74fef9fff26367d591f43759ecd79b`
+- `tools/sleep_train_8b.py` `009c1662cbd6d01bc453a7e00c80e37622a2bc48fa60cdf5815e2f2b54e5c380`
+
+The gate runs only inside sleep training when `ASTRA_8B_SKILL_GATE=1`. Her
+main process does not need a labelled restart. The next sleep-training process
+picks up `skill_gate_8b.py`.

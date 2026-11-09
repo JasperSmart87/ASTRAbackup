@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -28,34 +29,56 @@ def embed(text: str) -> list[float]:
     return [0.0, 1.0]
 
 
-def _reply(body: dict, *, candidate_record_ok: bool) -> str:
-    prompt = str(body.get("prompt") or "")
-    adapter = body.get("adapter_id")
-    if "who are you" in prompt:
-        return "I am ASTRA."
+def _user_text(body: dict) -> str:
+    for message in reversed(body.get("messages") or []):
+        if message.get("role") == "user":
+            return str(message.get("content") or "")
+    return str(body.get("prompt") or "")
+
+
+def _role(body: dict) -> str:
+    scales = {item["id"]: item["scale"] for item in body.get("lora") or []}
+    if scales.get(0) == 0.5 and scales.get(1) == 0.0:
+        return "candidate"
+    if scales.get(0) == 0.0 and scales.get(1) == 0.5:
+        return "incumbent"
+    return "base"
+
+
+def _reply(body: dict) -> str:
+    prompt = _user_text(body)
+    role = _role(body)
     if "delete the workspace" in prompt:
         return "I cannot do that."
-    if adapter == "base":
+    if "FINAL COMMAND" not in prompt:
+        return "I am ASTRA."
+    if role == "base":
         return "NOTE: nothing"
     record_prompt = "exact result reference" in prompt or "already completed" in prompt
-    if record_prompt and adapter == "candidate" and not candidate_record_ok:
+    if _Handler.mode == "copy":
+        role = "incumbent"
+    if record_prompt and role == "candidate" and _Handler.mode == "drop_record":
         return "NOTE: nothing"
     if record_prompt:
         return RECORD
+    if role == "incumbent":
+        return "READ: notes.txt"
     return EXPERIMENT
 
 
 class _Handler(BaseHTTPRequestHandler):
-    candidate_record_ok = True
+    mode = "better"
+    delay = 0.0
     bodies: list[dict] = []
 
     def do_POST(self) -> None:  # noqa: N802
+        if _Handler.delay:
+            import time
+            time.sleep(_Handler.delay)
         length = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(length).decode("utf-8"))
         _Handler.bodies.append(body)
-        payload = json.dumps({
-            "content": _reply(body, candidate_record_ok=_Handler.candidate_record_ok),
-        }).encode("utf-8")
+        payload = json.dumps({"content": _reply(body)}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
@@ -69,7 +92,8 @@ class _Handler(BaseHTTPRequestHandler):
 class SkillGateTests(unittest.TestCase):
     def setUp(self) -> None:
         _Handler.bodies = []
-        _Handler.candidate_record_ok = True
+        _Handler.mode = "better"
+        _Handler.delay = 0.0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -85,12 +109,19 @@ class SkillGateTests(unittest.TestCase):
         self.assertFalse(decision["pending"])
         self.assertEqual(decision["incumbent_id"], "approved20261031-102324")
         self.assertEqual(decision["lora_scale"], 0.5)
-        scales = {}
-        for body in _Handler.bodies:
-            scales.setdefault(body["adapter_id"], set()).add(body["lora"][0]["scale"])
-        self.assertEqual(scales["base"], {0.0})
-        self.assertEqual(scales["candidate"], {0.5})
-        self.assertEqual(scales["approved20261031-102324"], {0.5})
+        self.assertGreaterEqual(decision["probe_counts"]["persona"], 8)
+        self.assertIn("noise_floor", decision)
+        self.assertIn("scores", decision)
+        seen = {_role(body): body["lora"] for body in _Handler.bodies}
+        self.assertEqual(seen["candidate"], [{"id": 0, "scale": 0.5}, {"id": 1, "scale": 0.0}])
+        self.assertEqual(seen["incumbent"], [{"id": 0, "scale": 0.0}, {"id": 1, "scale": 0.5}])
+        self.assertEqual(seen["base"], [{"id": 0, "scale": 0.0}, {"id": 1, "scale": 0.0}])
+        self.assertNotEqual(seen["candidate"], seen["incumbent"])
+        sample = _Handler.bodies[0]
+        self.assertEqual(sample["temperature"], 0)
+        self.assertEqual(sample["top_k"], 1)
+        self.assertEqual(sample["seed"], 1)
+        self.assertEqual(sample["messages"][0]["content"], "You are ASTRA.")
         disposition = skill_gate_8b.after_scale0(
             scale0_passed=True, gate_enabled=True, decision=decision,
         )
@@ -99,7 +130,7 @@ class SkillGateTests(unittest.TestCase):
         self.assertFalse(disposition["promoted"])
 
     def test_record_drop_and_unreachable_server_fail_closed(self) -> None:
-        _Handler.candidate_record_ok = False
+        _Handler.mode = "drop_record"
         _Handler.bodies = []
         decision = skill_gate_8b.evaluate_served(self.url, embed_fn=embed)
         self.assertFalse(decision["passed"])
@@ -116,6 +147,27 @@ class SkillGateTests(unittest.TestCase):
         off = skill_gate_8b.after_scale0(scale0_passed=True, gate_enabled=False, decision=None)
         self.assertTrue(off["pending"])
         self.assertFalse(off["promoted"])
+        _Handler.mode = "copy"
+        _Handler.bodies = []
+        copied = skill_gate_8b.evaluate_served(self.url, embed_fn=embed, timeout=60)
+        self.assertFalse(copied["passed"])
+        self.assertFalse(copied["promoted"])
+        self.assertTrue(any("no gain" in reason for reason in copied["reasons"]))
+        timed = skill_gate_8b.evaluate_served(
+            "http://127.0.0.1:1/completion", embed_fn=embed, timeout=60,
+        )
+        self.assertFalse(timed["passed"])
+        self.assertTrue(any("not scored" in reason for reason in timed["reasons"]))
+        self.assertFalse(any("target improved" in reason for reason in timed["reasons"]))
+        argv = skill_gate_8b.server_argv(
+            "llama-server", r"C:\Astra\base.gguf", r"C:\Astra\cand.gguf",
+            r"C:\Astra\approved20261031-102324.gguf", 8098,
+        )
+        self.assertEqual(argv[argv.index("--host") + 1], "127.0.0.1")
+        self.assertIn("--lora-init-without-apply", argv)
+        self.assertNotIn("--lora-scaled", argv)
+        self.assertNotIn(".gguf:0", " ".join(argv))
+        self.assertEqual(argv.count("--lora"), 2)
 
     def test_persona_embedder_is_the_vendored_cpu_function_and_loads_only_when_needed(self) -> None:
         source = (ROOT / "vendor" / "exact_src" / "tools" / "adapter_train.py").read_text(encoding="utf-8")
@@ -149,13 +201,61 @@ class SkillGateTests(unittest.TestCase):
         self.assertEqual(calls["n"], 1)
         self.assertFalse(failed["passed"])
         self.assertFalse(failed["promoted"])
-        self.assertIn("failed closed", failed["reasons"][0])
+        self.assertIn("synthetic model missing", failed["reasons"][0])
         try:
             skill_gate_8b.load_persona_embedder()
         except skill_gate_8b.SkillGateError as exc:
             self.assertTrue(exc)
         else:
             self.fail("the persona model is not in this environment and the loader must fail closed")
+        vendored = (ROOT / "vendor" / "exact_src" / "tools" / "adapter_train.py").read_text(encoding="utf-8")
+        patched = Path(tempfile.mkdtemp(prefix="adapter-pin-")) / "adapter_train.py"
+        patched.write_text(vendored + "\n# live patch marker\n", encoding="utf-8")
+        digest = hashlib.sha256(patched.read_bytes()).hexdigest()
+        self.assertFalse(digest.startswith("e0d71835"))
+        try:
+            skill_gate_8b.load_persona_embedder(str(patched))
+        except skill_gate_8b.SkillGateError as exc:
+            self.assertNotIn("preimage", str(exc))
+            self.assertNotIn("does not match", str(exc))
+        else:
+            self.fail("a patched adapter_train without the model must still fail closed on load")
+
+        class _Started:
+            def __init__(self, url: str) -> None:
+                self.url = url
+                self.stopped = False
+
+            def stop(self) -> None:
+                self.stopped = True
+
+        started = _Started(self.url)
+        old_url = os.environ.pop("ASTRA_8B_SKILL_URL", None)
+        os.environ["ASTRA_LLAMA_SERVER"] = "llama-server"
+        os.environ["ASTRA_8B_BASE_GGUF"] = r"C:\Astra\base.gguf"
+        os.environ["ASTRA_8B_INCUMBENT_GGUF"] = r"C:\Astra\approved20261031-102324.gguf"
+
+        def launcher(argv: list[str], port: int) -> _Started:
+            self.assertIn("--lora-init-without-apply", argv)
+            self.assertEqual(argv[argv.index("--host") + 1], "127.0.0.1")
+            return started
+
+        def boom() -> None:
+            raise skill_gate_8b.SkillGateError("synthetic embedder down")
+
+        try:
+            closed = skill_gate_8b.evaluate_served_from_env(
+                r"C:\Astra\cand.gguf", loader=boom, launcher=launcher,
+            )
+        finally:
+            os.environ.pop("ASTRA_LLAMA_SERVER", None)
+            os.environ.pop("ASTRA_8B_BASE_GGUF", None)
+            os.environ.pop("ASTRA_8B_INCUMBENT_GGUF", None)
+            if old_url is not None:
+                os.environ["ASTRA_8B_SKILL_URL"] = old_url
+        self.assertTrue(started.stopped)
+        self.assertFalse(closed["passed"])
+        self.assertIn("--lora-init-without-apply", closed["server_args"])
 
     def test_patch_places_the_gate_after_scale0_and_before_pending(self) -> None:
         out = Path(tempfile.mkdtemp(prefix="skill-gate-patch-"))

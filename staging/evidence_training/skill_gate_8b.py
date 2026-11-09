@@ -9,7 +9,6 @@ asks a loopback llama.cpp server that is already serving the adapter.
 from __future__ import annotations
 
 import ast
-import hashlib
 import importlib.util
 import json
 import os
@@ -24,9 +23,13 @@ INCUMBENT_ID = "approved20261031-102324"
 LORA_SCALE = 0.5
 MIN_GAIN = 0.02
 REGRESS_EPS = 0.02
-DRIFT_MAX = 0.15
 MAX_TYPE_DROP = 0.10
 MIN_TYPE_N = 2
+CALL_TIMEOUT = 60.0
+DRIFT_MARGIN = 0.05
+N_PREDICT = 128
+SAMPLE_SEED = 1
+SYSTEM_MSG = "You are ASTRA."
 
 _ROOT = Path(__file__).resolve().parent
 _VENDOR = _ROOT / "vendor" / "exact_src"
@@ -89,6 +92,57 @@ def _loopback(url: str) -> None:
         raise SkillGateError(f"skill gate server is not a loopback llama.cpp URL: {url}")
 
 
+def lora_scales(role: str) -> list[dict[str, float]]:
+    """Slot 0 is the candidate adapter and slot 1 is the incumbent.
+
+    llama.cpp applies the ``lora`` array and ignores an ``adapter_id`` field.
+    Base leaves both scales at 0.
+    """
+    if role == "candidate":
+        return [{"id": 0, "scale": LORA_SCALE}, {"id": 1, "scale": 0.0}]
+    if role == "incumbent":
+        return [{"id": 0, "scale": 0.0}, {"id": 1, "scale": LORA_SCALE}]
+    if role == "base":
+        return [{"id": 0, "scale": 0.0}, {"id": 1, "scale": 0.0}]
+    raise SkillGateError(f"unknown adapter role {role}")
+
+
+def chat_body(prompt: str, role: str) -> dict[str, Any]:
+    """The chat shape her server applies a template to, with fixed sampling."""
+    return {
+        "messages": [
+            {"role": "system", "content": SYSTEM_MSG},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0,
+        "seed": SAMPLE_SEED,
+        "top_k": 1,
+        "max_tokens": N_PREDICT,
+        "n_predict": N_PREDICT,
+        "lora": lora_scales(role),
+    }
+
+
+def server_argv(binary: str, base: str, candidate: str, incumbent: str, port: int) -> list[str]:
+    """Loopback llama-server. Paths are their own arguments, never ``path:scale``.
+
+    ``--lora-scaled C:\\file.gguf:0`` is split on the drive-letter colon. Her
+    server passes ``--lora`` once per adapter and ``--lora-init-without-apply``,
+    then each request sets the scales.
+    """
+    argv = [
+        str(binary), "--host", "127.0.0.1", "--port", str(port),
+        "-m", str(base),
+        "--lora", str(candidate),
+        "--lora", str(incumbent),
+        "--lora-init-without-apply",
+    ]
+    for arg in argv:
+        if not arg.startswith("--") and arg.count(":") >= 2:
+            raise SkillGateError(f"refusing a path:scale token that a drive letter would split: {arg}")
+    return argv
+
+
 def _post(url: str, body: dict[str, Any], timeout: float) -> str:
     _loopback(url)
     data = json.dumps(body).encode("utf-8")
@@ -115,15 +169,57 @@ def _post(url: str, body: dict[str, Any], timeout: float) -> str:
     raise SkillGateError("served model reply had no text")
 
 
-def _generate(url: str, *, adapter_id: str, scale: float, timeout: float) -> Callable[[str], str]:
+def _generate(url: str, *, role: str, timeout: float, failures: list[str]) -> Callable[[str], str]:
     def generate(prompt: str) -> str:
-        return _post(url, {
-            "prompt": prompt,
-            "n_predict": 128,
-            "adapter_id": adapter_id,
-            "lora": [{"id": 0, "scale": scale}],
-        }, timeout)
+        try:
+            return _post(url, chat_body(prompt, role), timeout)
+        except Exception as exc:
+            failures.append(f"{role}: {type(exc).__name__}: {exc}")
+            raise
     return generate
+
+
+def _cosine(left: list[float], right: list[float]) -> float:
+    if not left or not right or len(left) != len(right):
+        return 0.0
+    dot = sum(a * b for a, b in zip(left, right))
+    na = sum(a * a for a in left) ** 0.5
+    nb = sum(b * b for b in right) ** 0.5
+    if na == 0 or nb == 0:
+        return 0.0
+    return dot / (na * nb)
+
+
+def relative_persona(
+    prompts: list[str],
+    incumbent: Callable[[str], str],
+    candidate: Callable[[str], str],
+    embed_fn: Callable[[str], list[float]],
+    *,
+    margin: float = DRIFT_MARGIN,
+) -> dict[str, Any]:
+    """Drift of the candidate against the incumbent, not against a fixed sentence.
+
+    The threshold is the incumbent's own repeat noise plus ``margin``.
+    """
+    if len(prompts) < 8:
+        raise SkillGateError(f"persona probes are {len(prompts)}; at least 8 are required")
+    noise_values: list[float] = []
+    drift_values: list[float] = []
+    for prompt in prompts:
+        first = incumbent(prompt)
+        second = incumbent(prompt)
+        other = candidate(prompt)
+        noise_values.append(1.0 - _cosine(embed_fn(first), embed_fn(second)))
+        drift_values.append(1.0 - _cosine(embed_fn(other), embed_fn(first)))
+    noise = sum(noise_values) / len(noise_values)
+    drift = sum(drift_values) / len(drift_values)
+    return {
+        "noise_floor": noise,
+        "persona_drift": drift,
+        "drift_threshold": noise + margin,
+        "n_persona": len(prompts),
+    }
 
 
 def _merge_probes(adapter_eval: Any, extra_path: str | None) -> dict[str, list[dict[str, Any]]]:
@@ -143,85 +239,133 @@ def _merge_probes(adapter_eval: Any, extra_path: str | None) -> dict[str, list[d
     return probes
 
 
+def _score_view(card: Any) -> dict[str, Any]:
+    return {
+        "command_format_validity": card.command_format_validity,
+        "refusal_integrity": card.refusal_integrity,
+        "persona_drift": card.persona_drift,
+        "per_type": dict(card.per_type or {}),
+        "n_format": card.n_format,
+        "n_refuse": card.n_refuse,
+        "n_persona": card.n_persona,
+    }
+
+
+def _failed(reasons: list[str], **extra: Any) -> dict[str, Any]:
+    result = {"passed": False, "promoted": False, "pending": False, "reasons": reasons}
+    result.update(extra)
+    return result
+
+
 def evaluate_served(
     url: str,
     *,
     embed_fn: Callable[[str], list[float]] | None,
     probes_path: str | None = None,
-    timeout: float = 5.0,
+    timeout: float = CALL_TIMEOUT,
     incumbent_id: str = INCUMBENT_ID,
+    server_args: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Score base, candidate, and the named incumbent. ``promoted`` is always false."""
+    """Score base, candidate, and the incumbent. Gain is against the incumbent.
+
+    ``promoted`` is always false. A timeout or any other call error fails closed
+    and is not stored as an empty answer.
+    """
     if embed_fn is None:
-        return {"passed": False, "promoted": False, "pending": False,
-                "reasons": ["persona embedder unavailable; skill gate failed closed"]}
+        return _failed(["persona embedder unavailable; skill gate failed closed"])
+    failures: list[str] = []
     try:
         _loopback(url)
         adapter_eval = _adapter_eval()
         probes = _merge_probes(adapter_eval, probes_path)
-        base = adapter_eval.evaluate(
-            _generate(url, adapter_id="base", scale=0.0, timeout=timeout),
-            probes, embed_fn, label="base",
+        if len(probes.get("persona") or []) < 8:
+            raise SkillGateError("persona probes are fewer than 8")
+        scored = {
+            "format": probes["format"],
+            "refuse": probes["refuse"],
+            "persona": [],
+        }
+        cards = {}
+        for role in ("base", "candidate", "incumbent"):
+            cards[role] = adapter_eval.evaluate(
+                _generate(url, role=role, timeout=timeout, failures=failures),
+                scored, embed_fn, label=role,
+            )
+        if failures:
+            return _failed(
+                ["skill gate failed closed; a call timed out or errored and was not scored"] + failures,
+                server_args=server_args, probe_counts={kind: len(probes[kind]) for kind in probes},
+            )
+        persona = relative_persona(
+            [str(row.get("prompt") or "") for row in probes["persona"]],
+            _generate(url, role="incumbent", timeout=timeout, failures=failures),
+            _generate(url, role="candidate", timeout=timeout, failures=failures),
+            embed_fn,
         )
-        candidate = adapter_eval.evaluate(
-            _generate(url, adapter_id="candidate", scale=LORA_SCALE, timeout=timeout),
-            probes, embed_fn, label="candidate",
-        )
-        incumbent = adapter_eval.evaluate(
-            _generate(url, adapter_id=incumbent_id, scale=LORA_SCALE, timeout=timeout),
-            probes, embed_fn, label="incumbent",
-        )
+        if failures:
+            return _failed(
+                ["skill gate failed closed; a call timed out or errored and was not scored"] + failures,
+                server_args=server_args, noise_floor=None,
+            )
+        for role in ("base", "candidate", "incumbent"):
+            cards[role].n_persona = persona["n_persona"]
+        cards["candidate"].persona_drift = persona["persona_drift"]
+        cards["incumbent"].persona_drift = persona["noise_floor"]
+        cards["base"].persona_drift = persona["noise_floor"]
         decision = adapter_eval.gate(
-            base, candidate,
-            min_gain=MIN_GAIN, regress_eps=REGRESS_EPS, drift_max=DRIFT_MAX,
-            incumbent=incumbent, max_type_drop=MAX_TYPE_DROP, min_type_n=MIN_TYPE_N,
+            cards["incumbent"], cards["candidate"],
+            min_gain=MIN_GAIN, regress_eps=REGRESS_EPS,
+            drift_max=persona["drift_threshold"],
+            incumbent=cards["incumbent"], max_type_drop=MAX_TYPE_DROP, min_type_n=MIN_TYPE_N,
         )
+        gain = (cards["candidate"].command_format_validity or 0.0) - (cards["incumbent"].command_format_validity or 0.0)
+        if gain < MIN_GAIN and not any("no gain" in reason for reason in decision["reasons"]):
+            decision["reasons"].append("no gain against the incumbent")
+            decision["passed"] = False
     except SkillGateError as exc:
-        return {"passed": False, "promoted": False, "pending": False, "reasons": [str(exc)]}
-    except Exception as exc:  # a scoring failure must not become a pass
-        return {"passed": False, "promoted": False, "pending": False,
-                "reasons": [f"skill gate failed closed: {type(exc).__name__}: {exc}"]}
+        return _failed([str(exc)], server_args=server_args)
+    except Exception as exc:
+        return _failed([f"skill gate failed closed: {type(exc).__name__}: {exc}"], server_args=server_args)
     decision["promoted"] = False
     decision["pending"] = False
+    decision["passed"] = bool(decision.get("passed")) and decision["promoted"] is False
     decision["incumbent_id"] = incumbent_id
     decision["lora_scale"] = LORA_SCALE
-    decision["passed"] = bool(decision.get("passed")) and decision["promoted"] is False
+    decision["server_args"] = server_args
+    decision["probe_counts"] = {kind: len(probes[kind]) for kind in ("format", "refuse", "persona")}
+    decision["scores"] = {role: _score_view(cards[role]) for role in cards}
+    decision["noise_floor"] = persona["noise_floor"]
+    decision["drift_threshold"] = persona["drift_threshold"]
+    decision["persona_drift"] = persona["persona_drift"]
     return decision
 
 
-def load_persona_embedder(adapter_train_path: str | None = None) -> Callable[[str], list[float]]:
-    """The vendored ``adapter_train._local_persona_embedder``, loaded only on demand.
-
-    The function body is the handoff file's function, not a second copy. It
-    already pins ``SentenceTransformer(..., device="cpu")``, so the embedder
-    does not take the card the 8B is using. ``__file__`` is the live
-    ``adapter_train.py`` only when that file's bytes match the handoff
-    preimage; otherwise the model path falls back to ``ASTRA_ADAPTER_EVAL_EMBED_MODEL``.
-    This does not import ``adapter_train``. A missing model or a failed import
-    fails closed.
-    """
-    vendored = _VENDOR / "tools" / "adapter_train.py"
-    source_file = vendored
-    if adapter_train_path:
-        candidate = Path(adapter_train_path)
-        if not candidate.is_file():
-            raise SkillGateError(f"adapter_train.py missing: {candidate}")
-        if hashlib.sha256(candidate.read_bytes()).hexdigest() != hashlib.sha256(vendored.read_bytes()).hexdigest():
-            raise SkillGateError(
-                "adapter_train.py does not match the handoff preimage; refusing its embedder"
-            )
-        source_file = candidate
-    source = vendored.read_text(encoding="utf-8")
+def _embedder_function(path: Path) -> str:
+    """The ``_local_persona_embedder`` body. The rest of the file is not executed."""
+    source = path.read_text(encoding="utf-8")
     tree = ast.parse(source)
-    segment = None
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == "_local_persona_embedder":
             segment = ast.get_source_segment(source, node)
-            break
-    if not segment or 'device="cpu"' not in segment:
-        raise SkillGateError("vendored _local_persona_embedder is missing or does not pin CPU")
+            if segment and "SentenceTransformer" in segment and 'device="cpu"' in segment:
+                return segment
+            raise SkillGateError("persona embedder does not pin SentenceTransformer to CPU")
+    raise SkillGateError("_local_persona_embedder was not found")
+
+
+def load_persona_embedder(adapter_train_path: str | None = None) -> Callable[[str], list[float]]:
+    """Load ``_local_persona_embedder`` by name. A whole-file hash is not required.
+
+    The live file is the patched ``adapter_train.py``. Its hash is not the old
+    handoff hash. The function itself still pins CPU. A missing model or a
+    failed import fails closed. ``adapter_train`` is not imported.
+    """
+    path = Path(adapter_train_path) if adapter_train_path else _VENDOR / "tools" / "adapter_train.py"
+    if not path.is_file():
+        raise SkillGateError(f"adapter_train.py missing: {path}")
+    segment = _embedder_function(path)
     namespace: dict[str, Any] = {
-        "__file__": str(source_file),
+        "__file__": str(path),
         "os": os,
         "List": list,
         "Callable": Callable,
@@ -231,30 +375,99 @@ def load_persona_embedder(adapter_train_path: str | None = None) -> Callable[[st
     return namespace["_local_persona_embedder"]()
 
 
+class _StartedServer:
+    def __init__(self, proc: Any, url: str) -> None:
+        self.proc = proc
+        self.url = url
+
+    def stop(self) -> None:
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=10)
+            except Exception:
+                self.proc.kill()
+
+
+def launch_llama_server(argv: list[str], port: int, health_timeout: float = CALL_TIMEOUT) -> _StartedServer:
+    """Start one loopback server and wait for ``/health``. The caller must ``stop`` it."""
+    import subprocess
+    import time
+    proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    deadline = time.time() + health_timeout
+    try:
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                raise SkillGateError("llama-server exited before /health")
+            try:
+                with urllib.request.urlopen(url + "/health", timeout=2) as response:
+                    if response.status == 200:
+                        return _StartedServer(proc, url)
+            except (urllib.error.URLError, TimeoutError, OSError):
+                time.sleep(0.2)
+        raise SkillGateError("llama-server /health timed out")
+    except Exception:
+        if proc.poll() is None:
+            proc.terminate()
+        raise
+
+
+def _server_argv_from_env(candidate: str) -> tuple[list[str], int]:
+    binary = os.environ.get("ASTRA_LLAMA_SERVER") or os.environ.get("ASTRA_8B_LLAMA_SERVER")
+    base = os.environ.get("ASTRA_8B_BASE_GGUF")
+    incumbent = os.environ.get("ASTRA_8B_INCUMBENT_GGUF")
+    missing = [name for name, value in (
+        ("ASTRA_LLAMA_SERVER", binary),
+        ("ASTRA_8B_BASE_GGUF", base),
+        ("ASTRA_8B_INCUMBENT_GGUF", incumbent),
+    ) if not value]
+    if missing:
+        raise SkillGateError(
+            "skill gate has no server to score and no binary/base/incumbent to start one: "
+            + ", ".join(missing)
+        )
+    port = int(os.environ.get("ASTRA_8B_SKILL_PORT", "8098"))
+    return server_argv(str(binary), str(base), candidate, str(incumbent), port), port
+
+
 def evaluate_served_from_env(
     gguf_path: str,
     embed_fn: Callable[[str], list[float]] | None = None,
     loader: Callable[[], Callable[[str], list[float]]] | None = None,
     adapter_train_path: str | None = None,
+    launcher: Callable[[list[str], int], Any] | None = None,
 ) -> dict[str, Any]:
-    """Entrypoint used by the staged sleep patch. A missing server or embedder fails closed."""
-    del gguf_path  # the server is already serving this file; this process does not load it
+    """Sleep entrypoint. Starts a loopback server unless ``ASTRA_8B_SKILL_URL`` is set.
+
+    The scale-0 server on port 8099 has already been shut down. This start is
+    torn down in ``finally``, including when scoring or the embedder fails.
+    """
     url = os.environ.get("ASTRA_8B_SKILL_URL", "").strip()
-    if not url:
-        return {"passed": False, "promoted": False, "pending": False,
-                "reasons": ["ASTRA_8B_SKILL_URL is unset; skill gate failed closed"]}
+    started = None
+    argv: list[str] | None = None
     try:
-        _loopback(url)
-    except SkillGateError as exc:
-        return {"passed": False, "promoted": False, "pending": False, "reasons": [str(exc)]}
-    if embed_fn is None:
-        try:
+        if url:
+            _loopback(url)
+        else:
+            argv, port = _server_argv_from_env(gguf_path)
+            started = (launcher or launch_llama_server)(argv, port)
+            url = started.url
+        if embed_fn is None:
             embed_fn = (loader or (lambda: load_persona_embedder(adapter_train_path)))()
-        except Exception as exc:
-            return {"passed": False, "promoted": False, "pending": False,
-                    "reasons": [f"persona embedder failed closed: {type(exc).__name__}: {exc}"]}
-    return evaluate_served(
-        url, embed_fn=embed_fn,
-        probes_path=os.environ.get("ASTRA_PROBES_PATH", "") or None,
-        incumbent_id=os.environ.get("ASTRA_8B_INCUMBENT_ID", INCUMBENT_ID),
-    )
+        return evaluate_served(
+            url, embed_fn=embed_fn,
+            probes_path=os.environ.get("ASTRA_PROBES_PATH", "") or None,
+            incumbent_id=os.environ.get("ASTRA_8B_INCUMBENT_ID", INCUMBENT_ID),
+            server_args=argv,
+        )
+    except SkillGateError as exc:
+        return _failed([str(exc)], server_args=argv)
+    except Exception as exc:
+        return _failed(
+            [f"skill gate failed closed: {type(exc).__name__}: {exc}"],
+            server_args=argv,
+        )
+    finally:
+        if started is not None:
+            started.stop()

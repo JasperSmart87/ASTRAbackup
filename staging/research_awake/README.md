@@ -17,12 +17,12 @@ The installer hash-checks before shutdown. These are checked and not written, be
 
 Pre-images from this branch. The installer aborts if the live file differs:
 
-- `research_request.py` `171e2ca7e7f4f1af7143e20dda5e75ced05e6cd80d90b86d632a027d4336b26e`
-- `activity_review.py` `2a3736236139da475ee846d94017879e4930fb6582539fc2aaf1e4952caebcd0`
-- `daily_agenda.py` `8116bee26c13591e379ebd1fdb98b93bcc161c15b088f9604b01987b4acbc81a`
-- `dream_exec.py` `893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284`, and the same file after the live-gaps dream patch `0480e92214a08a32c4295199159b118b2e2c729ec56a28d0b0781b694e76717f`
+- `research_request.py` `171e2ca7e7f4f1af7143e20dda5e75ced05e6cd80d90b86d632a027d4336b26e` (matches the live file)
+- `dream_exec.py` `893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284`, and the same file after the live-gaps dream patch `0480e92214a08a32c4295199159b118b2e2c729ec56a28d0b0781b694e76717f` (the live file)
 
-`research_loop.py` in this checkout is `16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874` and is not the live file. The installer does not write it. It aborts unless the live hash starts with `2c49cd8b`. The rest of that hash is not in this checkout.
+`activity_review.py` on the machine is `0db4d5fe1f55d13eaecf680abbb459c08448da79ecc6f42dc493edc79e7da919`. `daily_agenda.py` is `8b9431aca6b1f99644e41a1c92e2ca1583c6dbc2fa493ba6efe3b8c69a084785`. This checkout only has `2a373623…` and `8116bee2…`. Those two live files are not here, so this package does not retarget their anchors. The installer still expects the branch hashes and will abort on the machine until those two files are sent.
+
+`research_loop.py` in this checkout is `16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874` and is not written. The installer aborts unless the live hash is `2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36`.
 
 Copy happens after the port closes. Relaunch is `explorer.exe` on `run_astra.bat`. Readiness waits up to 6 minutes for the new `python app.py` and HTTP 200. The patch step uses `C:\Astra\ASTRA-main\.venv\Scripts\python.exe`, then `python`. A failed wait restores `SWITCHES.json` and the backed-up files, and removes `research_awake.py` if this install added it. Rollback does the same.
 

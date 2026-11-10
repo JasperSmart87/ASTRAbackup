@@ -36,7 +36,7 @@ process before restoring files. The detached path is
 `%ProgramData%\lg-20261110`. No `sleep_ledger` writes.
 
 Parameters: `-PageArgs`, `-ReceiptMatch`, `-UrlFetch`, `-ResearchFetch`,
-`-ClaimCriterion`.
+`-Deviate`.
 
 ## Tests
 

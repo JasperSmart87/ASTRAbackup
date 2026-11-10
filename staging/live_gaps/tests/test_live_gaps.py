@@ -197,12 +197,14 @@ class LiveGapTests(unittest.TestCase):
         from integrate.apply_live_gaps import _patch_research, _patch_url
         research = (ROOT / "vendor" / "fixture" / "research_loop_live.py").read_text(encoding="utf-8")
         patched = _patch_research(research)
-        self.assertIn("judge_claim", patched)
-        self.assertIn("judge_criterion", patched)
-        self.assertIn("research_fetch(str(query", patched)
+        judge = patched[patched.find("def judge"):patched.find("def auto_cite")]
+        cite = patched[patched.find("def auto_cite"):patched.find("def roadmap_grounding")]
+        self.assertIn("criterion: Optional[dict] = None", judge)
+        self.assertLess(judge.find("judge_claim"), judge.find("judge_criterion"))
+        self.assertLess(cite.find('"""'), cite.find("research_fetch"))
         self.assertIn("criterion_prompt", patched)
         with self.assertRaises(SystemExit):
-            _patch_research("def judge(claim_text, measurements):\n    return None\n")
+            _patch_research("def judge(claim_text: str, measurements: Dict[str, Any]) -> Optional[str]:\n    return None\n")
         url = (ROOT / "vendor" / "fixture" / "url_tools_live.py").read_text(encoding="utf-8")
         patched_url = _patch_url(url)
         self.assertIn("from_unsupported", patched_url)

@@ -121,7 +121,7 @@ def _patch_url(text: str) -> str:
         "    if result.get('status') != 'read':\n"
         "        raise ValueError('URL was not read: ' + str(result.get('error') or result.get('status')))\n",
         "    if result.get('status') != 'read':\n"
-        "        if os.environ.get('ASTRA_FILE_URL_FETCH', '0').strip() == '1':\n"
+        "        if __import__('os').environ.get('ASTRA_FILE_URL_FETCH', '0').strip() == '1':\n"
         "            import live_gaps\n"
         "            fallen = live_gaps.from_unsupported(result, url)\n"
         "            if fallen is not None:\n"

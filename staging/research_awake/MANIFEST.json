@@ -66,9 +66,9 @@
     },
     "research_loop.py": {
       "branch_preimage_sha256": "16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874",
-      "live_prefix": "2c49cd8b",
+      "live_prefix": "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36",
       "patched": false,
-      "note": "This checkout's research_loop.py is the branch copy and is not the live file. The installer does not write it. It aborts unless the live hash starts with 2c49cd8b, the prefix measured on the machine. The full live hash is not in this checkout."
+      "note": "This checkout's research_loop.py is the branch copy and is not the live file. The installer does not write it. It aborts unless the live hash is 2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36."
     }
   }
 }

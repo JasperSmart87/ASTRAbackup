@@ -19,7 +19,7 @@ LIVE_GAPS = "3a60e7cfa8de98e25b8e8141ab7c68435525c9853add7638f9602224ec367de6"
 FILE_TOOLS = "7f244cc28a3038703d64866426d32e6b386e0e56f970354f098e86a55ff5b1bd"
 FILE_ARRIVAL = "336eba8e19138ef5eb2c0011f261bc7014d4d5d2c989774a7798aaeccd626cdd"
 MEMORY = "ad912797e09081fcbfbf9a924ac2a29f490505b297e2735fca0e3765a2219185"
-RESEARCH_LOOP_PREFIX = "2c49cd8b"
+RESEARCH_LOOP_PREFIX = "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36"
 
 DREAM_BRANCH = REPO / "staging" / "live_gaps" / "vendor" / "live" / "dream_exec.py"
 REQUEST_BRANCH = REPO / "research_request.py"
@@ -314,8 +314,8 @@ def apply(out: Path) -> dict[str, object]:
         "patched": False,
         "note": (
             "This checkout's research_loop.py is the branch copy and is not the live file. "
-            "The installer does not write it. It aborts unless the live hash starts with 2c49cd8b, "
-            "the prefix measured on the machine. The full live hash is not in this checkout."
+            "The installer does not write it. It aborts unless the live hash is "
+            "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36."
         ),
     }
     manifest = {

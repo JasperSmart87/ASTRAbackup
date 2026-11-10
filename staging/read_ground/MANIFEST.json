@@ -10,17 +10,17 @@
   "files": {
     "memory_agent.py": {
       "preimage_sha256": "1aeedf8ea40bfb5587b18c9956de4485f8f3de3b15b3d1ee66a923a54ce6d706",
-      "target_sha256": "2ff5c52662e3e34c488435d5c34636c94a82074fe308d6b6d249aba776a45192",
+      "target_sha256": "ba320c1b91a70525d8e960a67876ce04b44f7b7e83ab0036c88f8df2a3573f7c",
       "patched": true
     },
     "file_arrival.py": {
       "preimage_sha256": "336eba8e19138ef5eb2c0011f261bc7014d4d5d2c989774a7798aaeccd626cdd",
-      "target_sha256": "7855499d7f9ba3778e37a2ee78ae2d4824fdb0b534f7e40d4a02d79305e647c5",
+      "target_sha256": "ebb07b5f5c98225d78daa0b4514438176084623a0b3cd89134488eef9da9aae5",
       "patched": true
     },
     "research_awake.py": {
       "preimage_sha256": "3cd87bfc615fc5968e5ca9cea0f967a1f5a474436b5796e6f500ab20405d4788",
-      "target_sha256": "b56cf01933f78edffaaa7c1a4a1282dc800c627e69db11f733e9d24abd33eacd",
+      "target_sha256": "cca4496a3ea84ecfa1aefb0d25dd415938d1a0b60010f0f822a88624aebb0d20",
       "patched": true,
       "note": "Logger only. The research behaviour is unchanged."
     },

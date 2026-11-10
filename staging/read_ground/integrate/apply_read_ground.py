@@ -210,7 +210,9 @@ CAP = '''def _cap_receipt(receipt, limit=REPLY_RECEIPT_CHARS, floor=0):
 '''
 
 DEEP_FIRST = '''    if _fresh_read_first():
-        _reads = [r for r in (work.get('tool_results') or []) if isinstance(r, dict)]
+        # file_arrival imports live_gaps, which imports file_arrival.
+        import file_arrival as _fa_reads
+        _reads = _fa_reads.turn_reads(receipts)
         if any(_fresh_competes(r, work.get('recent_dialogue')) for r in _reads):
             work.pop('recent_dialogue', None)
             ok, q_new, s_new = attempt('dialogue-trimmed')
@@ -223,7 +225,13 @@ DEEP_FIRST = '''    if _fresh_read_first():
                 return done(q_new, s_new)
     if isinstance(work.get('tool_results'), list):
         _left = work.get('recent_dialogue')
-        work['tool_results'] = [_cap_receipt(r, REPLY_SUMMARY_CHARS, floor=_read_floor(r, _left)) for r in work['tool_results']]
+        _floors = {}
+        if _fresh_read_first():
+            _floors = {_fa_reads.document_key(r): _read_floor(r, _left) for r in _fa_reads.turn_reads(receipts)}
+        work['tool_results'] = [_cap_receipt(
+            r, REPLY_SUMMARY_CHARS,
+            floor=_floors.get(_fa_reads.document_key(r), 0) if _fresh_read_first() else 0,
+        ) for r in work['tool_results']]
 '''
 
 OFFER = '''            if conversation and receipts:
@@ -244,9 +252,6 @@ OFFER = '''            if conversation and receipts:
                         active_daily = list(active_daily) + [
                             t for t in daily.get('schema') or []
                             if t['function']['name'] in _file_names and t['function']['name'] not in _have]
-                        receipts.append({'sufficiency_offered': True,
-                                         'arguments': {'action': 'read_sufficiency_offer'},
-                                         'success': False})
                         history.append({'role': 'assistant', 'content': content})
                         body_answer = None
                         continue
@@ -287,16 +292,19 @@ def _patch_memory(text: str) -> str:
         text,
         "        work['tool_results'] = [_cap_receipt(r, 200) for r in work['tool_results'][-3:]]\n",
         "        _left = work.get('recent_dialogue')\n"
-        "        work['tool_results'] = [_cap_receipt(r, 200, floor=_read_floor(r, _left)) for r in work['tool_results'][-3:]]\n",
+        "        _floors = {}\n"
+        "        if _fresh_read_first():\n"
+        "            import file_arrival as _fa_reads\n"
+        "            _floors = {_fa_reads.document_key(r): _read_floor(r, _left) for r in _fa_reads.turn_reads(receipts)}\n"
+        "        work['tool_results'] = [_cap_receipt(r, 200, floor=(_floors.get(_fa_reads.document_key(r), 0) if _fresh_read_first() else 0)) for r in work['tool_results'][-3:]]\n",
         "collapsed floor",
     )
     text = _once(
         text,
         "        initial, draft_conflict, action_states = _fa_ground.prepare_revision(\n"
         "            initial, draft_conflict, action_states, receipts)\n",
-        "        _offered = any(isinstance(r, dict) and r.get('sufficiency_offered') for r in receipts)\n"
         "        initial, draft_conflict, action_states = _fa_ground.prepare_revision(\n"
-        "            initial, draft_conflict, action_states, receipts, question=user_text, offered=_offered)\n",
+        "            initial, draft_conflict, action_states, receipts, question=user_text)\n",
         "question",
     )
     text = _once(
@@ -357,11 +365,35 @@ def _loci(text: str) -> set[tuple[str, str]]:
     return {(match.group(1).lower(), match.group(2)) for match in _LOCUS.finditer(text or "")}
 
 
+_TURN_READS = {"read_document", "read_url", "fetch_file"}
+
+
+def turn_reads(receipts: list[Any]) -> list[Any]:
+    """read_document, read_url, and fetch_file receipts already on this turn.
+
+    The same objects the tools appended. Nothing is copied into another store.
+    """
+    return [
+        row for row in receipts or []
+        if isinstance(row, dict) and row.get("success") is True and _tool_name(row) in _TURN_READS
+    ]
+
+
+def document_key(receipt: dict) -> str:
+    """One id for an abstract page, its PDF, and the read of that PDF."""
+    found = _ARXIV.search(_flat(receipt)[:20000])
+    if found:
+        return found.group(0).lower()
+    args = receipt.get("arguments") if isinstance(receipt.get("arguments"), dict) else {}
+    for raw in (args.get("url"), args.get("path")):
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip().lower()
+    return _tool_name(receipt)
+
+
 def _turn_read_text(receipts: list[Any]) -> str:
     parts = []
-    for receipt in receipts or []:
-        if not isinstance(receipt, dict) or receipt.get("success") is not True:
-            continue
+    for receipt in turn_reads(receipts):
         if _tool_name(receipt) not in {"read_document", "read_url"}:
             continue
         parts.append(_flat(receipt.get("result")))
@@ -383,18 +415,17 @@ def unread_document(receipts: list[Any]) -> str:
     import live_gaps
 
     links: list[str] = []
-    covered = ""
+    covered = "\\n".join(
+        _flat(row)[:20000] for row in turn_reads(receipts) if _tool_name(row) in {"fetch_file", "read_document"}
+    )
     for receipt in receipts or []:
         if not isinstance(receipt, dict) or receipt.get("success") is not True:
             continue
-        name = _tool_name(receipt)
-        blob = _flat(receipt)[:20000]
-        if name in {"fetch_file", "read_document"}:
-            covered += "\\n" + blob
-        elif name in {"read_url", "web_search"}:
-            url = live_gaps.document_url(blob)
-            if url:
-                links.append(url)
+        if _tool_name(receipt) not in {"read_url", "web_search"}:
+            continue
+        url = live_gaps.document_url(_flat(receipt)[:20000])
+        if url:
+            links.append(url)
     folded = covered.lower()
     for url in links:
         token = _ARXIV.search(url)
@@ -442,7 +473,8 @@ def _read_insufficient(draft: str, receipts: list[Any], question: str) -> bool:
 
 
 def _offered(receipts: list[Any]) -> bool:
-    return any(isinstance(row, dict) and row.get("sufficiency_offered") for row in receipts or [])
+    """The revision fetch is a real fetch_file receipt on this turn's list."""
+    return any(_tool_name(row) == "fetch_file" for row in turn_reads(receipts))
 
 
 '''
@@ -585,13 +617,52 @@ def _patch_awake(text: str) -> str:
     )
 
 
+def _patch_awake_step(text: str) -> str:
+    text = _once(
+        text,
+        "    consumed = 0\n"
+        "    verdict = None\n"
+        "    verify_line = \"\"\n"
+        "    for receipt in receipts or []:\n",
+        "    consumed = 0\n"
+        "    verdict = None\n"
+        "    verify_line = \"\"\n"
+        "    _read_step = set()\n"
+        "    for receipt in receipts or []:\n",
+        "one step set",
+    )
+    return _once(
+        text,
+        "        if name in RESEARCH_TOOLS:\n"
+        "            query = str(arguments.get(\"query\") or arguments.get(\"url\") or arguments.get(\"topic\") or \"\")\n"
+        "            if research_request.consume(query=query, summary=str(receipt.get(\"result\") or \"\")[:300], tags=[\"awake\"]):\n"
+        "                consumed += 1\n"
+        "                log.info(\"[RESEARCH-AWAKE] consumed a step on %s\", name)\n",
+        "        _charge = name in RESEARCH_TOOLS\n"
+        "        if name in (\"read_url\", \"fetch_file\", \"read_document\"):\n"
+        "            # file_arrival imports live_gaps, which imports file_arrival.\n"
+        "            import file_arrival as _fa_step\n"
+        "            _key = _fa_step.document_key(receipt)\n"
+        "            if _key in _read_step:\n"
+        "                _charge = False\n"
+        "            elif name in RESEARCH_TOOLS:\n"
+        "                _read_step.add(_key)\n"
+        "        if _charge:\n"
+        "            query = str(arguments.get(\"query\") or arguments.get(\"url\") or arguments.get(\"topic\") or \"\")\n"
+        "            if research_request.consume(query=query, summary=str(receipt.get(\"result\") or \"\")[:300], tags=[\"awake\"]):\n"
+        "                consumed += 1\n"
+        "                log.info(\"[RESEARCH-AWAKE] consumed a step on %s\", name)\n",
+        "one research step",
+    )
+
+
 def patch_text(name: str, text: str) -> str:
     if name == "memory_agent.py":
         return _patch_memory(text)
     if name == "file_arrival.py":
         return _patch_arrival(text)
     if name == "research_awake.py":
-        return _patch_awake(text)
+        return _patch_awake_step(_patch_awake(text))
     raise SystemExit(f"{name} is not patched from a live anchor")
 
 
@@ -612,7 +683,7 @@ def apply(out: Path) -> dict[str, object]:
             raise SystemExit(f"awake target drifted for {name}")
     memory = _patch_memory(_live_memory())
     arrival = _patch_arrival(_live_arrival())
-    awake = _patch_awake((REPO / "staging" / "research_awake" / "research_awake.py").read_text(encoding="utf-8"))
+    awake = _patch_awake_step(_patch_awake((REPO / "staging" / "research_awake" / "research_awake.py").read_text(encoding="utf-8")))
     ast.parse(memory)
     ast.parse(arrival)
     ast.parse(awake)

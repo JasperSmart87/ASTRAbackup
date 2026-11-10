@@ -16,9 +16,9 @@ PACK = {
     "memory_agent.py": "72abea8563d096e614455b63f42220eab5f42ec8d1a291aa848a09f4154d2b8c",
     "file_tools.py": "09505cdfb90c7354adf5f113bff18b6a9016d3874d41e07c68fae32daea32057",
     "daily_tools.py": "c4b3cec61b4db23fcf85dc8a1bc67275fd5d324ad407f06b375fdeb4141bbea7",
-    "app.py": "9bf6cbe396f80ec90d186c3af152831a26969fa00e73c1fbe733df7c74a8a028",
+    "app.py": "f83332776adc9a3babdac587567213e0c6704c62b0c309b08d14466c5c88f6dc",
     "dream_exec.py": "893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284",
-    "templates/index.html": "8f0d03a18ba7c2c5f5cb701e27349509be5a990530ea9ad7b0133b9f03bbead3",
+    "templates/index.html": "8cf049dcd5c82a485965067fabdc842ffebe4b5c17940c26cef80de79a88a195",
     "static/js/astra_file_button.js": "6d11158b7ff6f94aeac97ae174a75306009ce936b6d145a36a5fc566563f166c",
     "project_tools.py": "8221c62130103090f661e3ade37dd0e85deec480bcc084d429ec74e2405b32c5",
 }
@@ -240,7 +240,19 @@ def apply(out: Path) -> dict[str, object]:
         "learning_progress_files_touched": False,
         "project_tools_note": (
             "project_tools.py 8221c621… was not in this checkout and is not modified. "
-            "Inbox routing wraps daily execute after project_tools.extend_daily."
+            "Inbox routing wraps daily execute after project_tools.extend_daily. "
+            "Discord skips extend_daily, and select_tools only keeps names already in daily['schema'], "
+            "so read_workspace_file and list_workspace_files are not callable on the Discord path. "
+            "dialogue_context.filter_schema does not add them."
+        ),
+        "ui_plus_menu_note": (
+            "app.py and templates/index.html picked up ASTRA_UI_PLUS_MENU on 10 Nov 08:13. "
+            "This package does not patch them and must not overwrite those bytes."
+        ),
+        "switches_together": (
+            "ASTRA_FILE_ARRIVAL_EVENT, ASTRA_FILE_READ_ROUTE, and ASTRA_ACTION_CLAIM_GROUND "
+            "are meant to go on together. The one automatic read looks up unread arrivals, "
+            "which recent_events returns only while ASTRA_FILE_ARRIVAL_EVENT is on."
         ),
         "files": files,
     }

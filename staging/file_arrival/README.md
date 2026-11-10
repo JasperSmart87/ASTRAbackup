@@ -17,7 +17,7 @@ are not changed.
 | --- | --- |
 | `ASTRA_FILE_ARRIVAL_EVENT` | A save (Discord, dashboard, `fetch_file`, drop) is an unread percept: who, name, type, size, path. It is not their message. A caption stays their words. `/api/file_upload` logs accept and reject (outcome, size, type, path or reason; no file bytes). The File button says Saved or Failed. |
 | `ASTRA_FILE_READ_ROUTE` | `read_workspace_file` / `list_workspace_files` can also reach the inbox. A bare name must match one inbox file. `inbox/` paths use `file_tools.resolve_path`. pdf, docx, html, and images go to `read_document`. Text is a bounded window inside that containment. A real read clears unread and records coverage. |
-| `ASTRA_ACTION_CLAIM_GROUND` | After tool rounds, a first-person completed claim (read, checked, saved, sent, looked, ran) is compared with this turn's receipts. One unsupported claim gets one revision on the existing receipt finalizer. She rewords, or one read may run first if a read tool is on and a file is unread. No second pass. No canned replacement. |
+| `ASTRA_ACTION_CLAIM_GROUND` | After tool rounds, a completed claim is grounded only when the verb maps to a real tool and the object is a concrete resource (file, page, experiment, message). Idioms such as "read about" and "looked forward" are left alone. Receipts from this turn and earlier turns count, as do inbox read coverage and a timeline read of an inbox path. One unsupported claim gets one revision. If that revision still asserts it, only that sentence is dropped when the rest of her text stands; otherwise her own revised text is kept and logged ungrounded. No fixed wording and no second pass. |
 
 ## What was not edited
 
@@ -29,15 +29,35 @@ was not in this checkout. It is not modified. The route wraps `daily['execute']`
 after `project_tools.extend_daily`, so project-scratch paths still go there.
 The installer only checks that hash.
 
+Discord does not call `extend_daily` (`dialogue_context.is_discord()`).
+`select_tools` then keeps only names already in `daily['schema']`, and
+`filter_schema` does not add project tools. She cannot call
+`read_workspace_file` or `list_workspace_files` on the Discord path, so the
+wrap stays on the non-Discord branch. Both paths that can actually dispatch
+those tools are that one branch.
+
+`app.py` is now `f83332776adc9a3babdac587567213e0c6704c62b0c309b08d14466c5c88f6dc`
+and `templates/index.html` is `8cf049dcd5c82a485965067fabdc842ffebe4b5c17940c26cef80de79a88a195`
+(`ASTRA_UI_PLUS_MENU`, 10 Nov 08:13). This package does not patch them and the
+installer will not overwrite them.
+
+The three switches are meant to go on together. The single automatic read uses
+`recent_events()`, which returns unread arrivals only while
+`ASTRA_FILE_ARRIVAL_EVENT` is on.
+
 ## Install (not done)
 
-`install_fa.ps1` checks every pre-image hash, copies the payload to
-`C:\Astra\backups\20261110-file-arrival`, verifies the new hashes, then posts
-`/api/shutdown` with reason `labelled restart: file-arrival install` and starts
-`run_astra.bat` in a fresh console. On failure it restores the backup and starts
-her again. The script relaunches itself from `%ProgramData%\fa-20261110`, a path
-with no `astra` in it, so the shutdown does not kill the installer. It does not
-set the three switches.
+`install_fa.ps1` defaults to `C:\Astra\ASTRA-main`. It checks every pre-image
+hash, copies the payload to `C:\Astra\backups\20261110-file-arrival`, verifies
+the new hashes, then posts `/api/shutdown` with reason
+`labelled restart: file-arrival install`. `$stopped` is set only after that port
+has closed. It will not start a second instance while the port is still up.
+Relaunch is `explorer.exe` on `run_astra.bat`, a fresh console that inherits
+User env. `-ArrivalEvent`, `-ReadRoute`, and `-ClaimGround` set those User
+variables to `1` before the relaunch; omitting them leaves the variables unset.
+On failure it restores the backup and, if she is down, starts her again. The
+script relaunches itself from `%ProgramData%\fa-20261110`, a path with no
+`astra` in it. It does not write `sleep_ledger`.
 
 `ROLLBACK_fa.ps1` restores that backup, clears only the three new switches, and
 relaunches the same way with reason `labelled restart: file-arrival rollback`.

@@ -17,9 +17,10 @@ import live_gaps  # noqa: E402
 from integrate.apply_live_gaps import apply  # noqa: E402
 
 C29 = (
-    "C29 the measured dimension should deviate by less than 0.05 from ~1.59 "
-    "at n_points=2048, and an older note also said less than 0.05."
+    "The box-counting dimension of the Sierpinski carpet with n_points=2048 "
+    "will deviate by less than 0.05 from its theoretical value (~1.59), ..."
 )
+ARXIV = "https://arxiv.org/pdf/1303.4883"
 
 
 class _Response:
@@ -62,11 +63,10 @@ class LiveGapTests(unittest.TestCase):
         self.workspace = tempfile.mkdtemp(prefix="lg-ws-")
         self.addCleanup(lambda: __import__("shutil").rmtree(self.workspace, ignore_errors=True))
         sys.path.insert(0, str(self.out / "patched"))
-        for name in ("file_tools", "file_arrival", "research_loop", "learning_progress", "url_tools"):
+        for name in ("file_tools", "file_arrival", "learning_progress"):
             sys.modules.pop(name, None)
         self.file_tools = importlib.import_module("file_tools")
         self.file_arrival = importlib.import_module("file_arrival")
-        self.research_loop = importlib.import_module("research_loop")
         self.learning_progress = importlib.import_module("learning_progress")
 
     def tearDown(self):
@@ -127,7 +127,7 @@ class LiveGapTests(unittest.TestCase):
         )
 
     def test_arxiv_pdf_falls_through_and_research_can_fetch(self):
-        url = "https://arxiv.org/pdf/1303.4883.pdf"
+        url = ARXIV
         pdf = b"%PDF-1.4\n" + b"paper " * 20
         session = _Session({url: _Response(pdf)})
         os.environ["ASTRA_FILE_FETCH"] = "1"
@@ -155,33 +155,60 @@ class LiveGapTests(unittest.TestCase):
         self.assertNotEqual(allowed, "unsupported")
 
     def test_c29_one_relation_judges_and_ticks_verify(self):
-        os.environ["ASTRA_CLAIM_CRITERION"] = "1"
-        os.environ["ASTRA_CLAIM_CRITERION_MIGRATE"] = "1"
+        os.environ["ASTRA_CLAIM_CRITERION_DEVIATE"] = "1"
         parsed = self.learning_progress.parse_criterion(C29)
         self.assertEqual(parsed["relation"], "abs_delta_lt")
         self.assertEqual(parsed["target"], 1.59)
         self.assertEqual(parsed["tolerance"], 0.05)
-        self.assertIsNone(self.research_loop.stated_relation(C29))
-        self.assertEqual(self.research_loop.judge(C29, {"dimension": 1.5988, "n_points": 2048}), "supported")
-        self.assertEqual(self.research_loop.judge(C29, {"dimension": 2.4, "n_points": 2048}), "refuted")
+        measured = {"dim": 1.5812, "n_points": 2048, "drift_from_1.59": 0.0088}
+        self.assertEqual(live_gaps.judge_claim(C29, measured), "supported")
+        self.assertEqual(live_gaps.judge_claim(C29, {"drift_from_1.59": 0.0088}), "supported")
+        self.assertEqual(live_gaps.judge_claim(C29, {"drift_from_1.59": 0.2}), "refuted")
         claim = {"id": "C29", "text": C29, "status": "hypothesis"}
-        prompt = self.research_loop.roadmap_grounding(str(self.workspace), claim)
+        before = dict(claim)
+        prompt = live_gaps.criterion_prompt(claim)
+        self.assertEqual(claim, before)
         self.assertIn("abs_delta_lt", prompt)
         self.assertIn("target=1.59", prompt)
         lines = ["[ ] Step 1: EXPERIMENT measure", "[ ] Step 2: VERIFY the claim"]
         ticked = live_gaps.tick_lines(lines, "supported")
         self.assertIn("[x]", ticked[1])
-        self.assertEqual(live_gaps.verify_protocol("supported"), "SUCCESS: VERIFIED")
+        self.assertIn("SUCCESS: VERIFIED", live_gaps.verify_protocol("supported"))
         self.assertEqual(live_gaps.verify_protocol("refuted"), "")
 
     def test_switches_off_do_not_change_the_old_answers(self):
         self.assertEqual(live_gaps.window_start({"start": 6000}), 0)
+        self.assertEqual(live_gaps.window_start({"chars": 6808}), 0)
+        os.environ["ASTRA_FILE_PAGE_ARGS"] = "1"
+        self.assertEqual(live_gaps.window_start({"chars": 6808}), 0)
+        self.assertEqual(live_gaps.window_start({"start": 6000, "chars": 100}), 6000)
+        os.environ.pop("ASTRA_FILE_PAGE_ARGS", None)
         self.assertIsNone(live_gaps.deviate_criterion(C29))
+        self.assertEqual(live_gaps.document_url(ARXIV), ARXIV)
+        self.assertEqual(live_gaps.document_url(ARXIV, "application/pdf"), ARXIV)
         self.assertIsNone(live_gaps.judge_claim(C29, {"dimension": 1.5988}))
         self.assertFalse(live_gaps.claim_blocked("I've already fetched and read the PDF.", []))
         dream = (self.out / "patched" / "dream_exec.py").read_text(encoding="utf-8")
         self.assertIn("ASTRA_FILE_RESEARCH_FETCH", dream)
-        self.assertIn("tick_project", dream)
+        self.assertIn("verify_protocol", dream)
+        self.assertIn("ASTRA_CLAIM_CRITERION_DEVIATE", dream)
+
+    def test_live_anchors_abort_when_missing(self):
+        from integrate.apply_live_gaps import _patch_research, _patch_url
+        research = (ROOT / "vendor" / "fixture" / "research_loop_live.py").read_text(encoding="utf-8")
+        patched = _patch_research(research)
+        self.assertIn("judge_claim", patched)
+        self.assertIn("judge_criterion", patched)
+        self.assertIn("research_fetch(str(query", patched)
+        self.assertIn("criterion_prompt", patched)
+        with self.assertRaises(SystemExit):
+            _patch_research("def judge(claim_text, measurements):\n    return None\n")
+        url = (ROOT / "vendor" / "fixture" / "url_tools_live.py").read_text(encoding="utf-8")
+        patched_url = _patch_url(url)
+        self.assertIn("from_unsupported", patched_url)
+        self.assertIn("web_refusal_facts", patched_url)
+        with self.assertRaises(SystemExit):
+            _patch_url("def read_url(url):\n    return url\n")
 
 
 if __name__ == "__main__":

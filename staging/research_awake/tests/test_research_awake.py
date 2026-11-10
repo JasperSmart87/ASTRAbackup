@@ -186,5 +186,63 @@ class ResearchAwakeTests(unittest.TestCase):
             patch_text("dream_exec.py", "def execute(self):\n    return None\n")
 
 
+    def test_live_agenda_charges_free_time_before_the_step(self) -> None:
+        import hashlib
+        import types
+        live_review = (ROOT / "vendor" / "activity_review.py").read_bytes()
+        live_agenda = (ROOT / "vendor" / "daily_agenda.py").read_bytes()
+        self.assertEqual(hashlib.sha256(live_review).hexdigest(),
+                         "0db4d5fe1f55d13eaecf680abbb459c08448da79ecc6f42dc493edc79e7da919")
+        self.assertEqual(hashlib.sha256(live_agenda).hexdigest(),
+                         "8b9431aca6b1f99644e41a1c92e2ca1583c6dbc2fa493ba6efe3b8c69a084785")
+        patched_agenda = patch_text("daily_agenda.py", live_agenda.decode("utf-8"))
+        ast.parse(patched_agenda)
+        self.assertIn("open_fact", patched_agenda)
+        self.assertIn("_quiet_execute", patched_agenda)
+        self.assertIn("play_quiet_turn", patched_agenda)
+        self.assertIn("opportunity_withdrawn", patched_agenda)
+        self.assertNotIn("Please research", patched_agenda)
+        patched_review = patch_text("activity_review.py", live_review.decode("utf-8").replace("\r\n", "\n"))
+        ast.parse(patched_review)
+        path = self.out / "activity_review_live.py"
+        path.write_text(patched_review, encoding="utf-8")
+        os.environ["ASTRA_RESEARCH_AWAKE"] = "1"
+        calls = []
+        saved_modules = {name: sys.modules.get(name) for name in ("daily_agenda", "waking_mind")}
+
+        def _restore_modules() -> None:
+            for name, module in saved_modules.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
+
+        self.addCleanup(_restore_modules)
+        agenda = types.ModuleType("daily_agenda")
+        agenda.step = lambda *args, **kwargs: calls.append("step") or {"id": "turn"}
+        mind = types.ModuleType("waking_mind")
+
+        class _Waits:
+            def __enter__(self):
+                calls.append("wait")
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        mind.sleep_waits = _Waits
+        sys.modules["daily_agenda"] = agenda
+        sys.modules["waking_mind"] = mind
+        self.awake.note_free = lambda now=None: calls.append("free") or {"counted": False}
+        review = _load(path, "activity_review_live")
+        lock = type("Lock", (), {"acquire": lambda self, blocking=False: True, "release": lambda self: None})()
+        review.run(lock=lock, available=lambda: True, brain=object())
+        self.assertEqual(calls, ["free", "wait", "step"])
+        calls.clear()
+        os.environ["ASTRA_RESEARCH_AWAKE"] = "0"
+        review.run(lock=lock, available=lambda: True, brain=object())
+        self.assertEqual(calls, ["wait", "step"])
+
+
 if __name__ == "__main__":
     unittest.main()

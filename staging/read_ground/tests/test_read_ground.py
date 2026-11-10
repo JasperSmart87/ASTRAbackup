@@ -167,8 +167,14 @@ class ReadGroundTests(unittest.TestCase):
             DRAFT_C, conflict, [], [receipt], question=QUESTION_C,
         )
         self.assertEqual(conflict2, conflict)
-        marked = [receipt, {"sufficiency_offered": True, "arguments": {"action": "read_sufficiency_offer"}, "success": False}]
-        kept, skipped, _states = self.arrival.prepare_revision(DRAFT_C, None, [], marked, question=QUESTION_C)
+        fetched = {
+            "success": True,
+            "arguments": {"action": "fetch_file", "url": "https://arxiv.org/pdf/2204.07706"},
+            "result": {"saved": True, "path": "inbox/2204.07706.pdf"},
+        }
+        kept, skipped, _states = self.arrival.prepare_revision(
+            DRAFT_C, None, [], [receipt, fetched], question=QUESTION_C,
+        )
         self.assertEqual(kept, DRAFT_C)
         self.assertIsNone(skipped)
         fetched = {
@@ -199,6 +205,7 @@ class ReadGroundTests(unittest.TestCase):
         memory = (self.out / "patched" / "memory_agent.py").read_text(encoding="utf-8")
         ast.parse(memory)
         self.assertEqual(memory.count("_sufficiency_offered = True"), 1)
+        self.assertNotIn("read_sufficiency_offer", memory)
         self.assertLess(memory.index("attempt('dialogue-trimmed')"), memory.index("attempt('results')"))
         self.assertIn("ASTRA_REPLY_FRESH_READ_FIRST", memory)
 
@@ -246,23 +253,83 @@ class ReadGroundTests(unittest.TestCase):
         cut = agent._cap_receipt(receipt, 300, floor=len(receipt["result"]["text"]))
         self.assertNotIn("Theorem 1", json.dumps(cut))
 
+    def test_revision_fetch_is_one_step_on_the_same_receipts(self):
+        os.environ["ASTRA_CLAIM_LOCUS_GROUND"] = "1"
+        os.environ["ASTRA_READ_SUFFICIENCY"] = "1"
+        os.environ["ASTRA_REPLY_FRESH_READ_FIRST"] = "1"
+        os.environ["ASTRA_RESEARCH_AWAKE"] = "1"
+        abstract = _abs_page()
+        fetched = {
+            "success": True,
+            "arguments": {"action": "fetch_file", "url": "https://arxiv.org/pdf/2204.07706"},
+            "result": {"saved": True, "path": "inbox/2204.07706.pdf"},
+        }
+        read = {
+            "success": True,
+            "arguments": {"action": "read_document", "path": "inbox/2204.07706.pdf"},
+            "result": {"read": True, "text": "Opening. " + ("x" * 4000) + " Theorem 1 in Section 5."},
+        }
+        receipts = [abstract, fetched, read]
+        seen = self.arrival.turn_reads(receipts)
+        self.assertEqual([id(row) for row in seen], [id(row) for row in receipts])
+        self.assertEqual(
+            {self.arrival.document_key(row) for row in seen},
+            {"2204.07706"},
+        )
+        self.assertEqual(self.arrival.assess(DRAFT_A, receipts), "unsupported")
+        self.assertNotEqual(self.arrival.assess(DRAFT_A_RIGHT, receipts), "unsupported")
+        self.assertEqual(self.arrival.unread_document(receipts), "")
+        self.assertNotEqual(
+            self.arrival.assess(DRAFT_C, receipts, question=QUESTION_C),
+            "unsupported",
+        )
+        dialogue = [{"astra_replied": "Section 2, Proposition 2.5 of 2204.07706 is the whole result."}]
+        evidence = {"recent_dialogue": dialogue, "tool_results": [read]}
+        blob = json.dumps(evidence)
+        agent = self._budget_module()
+
+        def fit_messages(messages, reserve=0):
+            text = messages[0]["content"]
+            if "Theorem 1" in text and "Proposition 2.5" not in text:
+                return None
+            raise _BudgetError()
+
+        self._install_budget(agent, fit_messages)
+        _q, system, honest = agent._reply_budget_deep(
+            "inst\n" + blob, "inst\n" + blob, QUESTION_C, 192, evidence, blob, receipts,
+        )
+        self.assertIsNone(honest)
+        self.assertIn("Theorem 1", system)
+        self.assertNotIn("Proposition 2.5", system)
+        steps = []
+        request = types.ModuleType("research_request")
+        request.is_open = lambda: True
+        request.consume = lambda query="", summary="", tags=None, force_close=False: steps.append(query) or True
+        saved = sys.modules.get("research_request")
+        sys.modules["research_request"] = request
+        self.addCleanup(lambda: sys.modules.__setitem__("research_request", saved) if saved is not None else sys.modules.pop("research_request", None))
+        awake = _load(self.out / "patched" / "research_awake.py", "research_awake_one_step")
+        done = awake.play_quiet_turn(receipts)
+        self.assertLessEqual(done["consumed"], 1)
+        self.assertEqual(done["consumed"], 1)
+        self.assertEqual(len(steps), 1)
+
     def test_research_awake_log_reaches_the_file_logger(self):
         import log as astra_log
 
         path = self.out / "astra.log"
         os.environ["ASTRA_LOG_FILE"] = str(path)
         sink = astra_log._SINK
-        previous = dict(sink)
-        if sink.get("fh"):
-            sink["fh"].close()
+        handle = sink.get("fh")
+        if handle is not None and not handle.closed:
+            handle.close()
         sink.update(ready=False, fh=None, path=None, size=0, dead=False, max=0, keep=0)
 
         def _restore_sink():
-            handle = sink.get("fh")
-            if handle:
-                handle.close()
-            sink.clear()
-            sink.update(previous)
+            current = sink.get("fh")
+            if current is not None and not current.closed:
+                current.close()
+            sink.update(ready=False, fh=None, path=None, size=0, dead=False, max=0, keep=0)
 
         self.addCleanup(_restore_sink)
         module = _load(self.out / "patched" / "research_awake.py", "research_awake_logged")

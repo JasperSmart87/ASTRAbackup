@@ -10,6 +10,8 @@ Three switches, each default off. She writes every word herself. No sentence is 
 
 `research_awake` log lines still say `[RESEARCH-AWAKE]`. They go through `log.get_logger`, which is what the other tags write to `astra.log`.
 
+The three checks and the awake step read one list: the receipts `read_document`, `read_url`, and `fetch_file` already append, which the turn journal checkpoints. A revision-pass fetch is that same `fetch_file` receipt. Its reads stay on the list. Those receipts share one document id and one research step.
+
 The installer checks these pre-images and aborts before shutdown. `activity_review.py` is CRLF on disk; the check is the LF-normalized hash.
 
 - `memory_agent.py` `1aeedf8ea40bfb5587b18c9956de4485f8f3de3b15b3d1ee66a923a54ce6d706` (patched)

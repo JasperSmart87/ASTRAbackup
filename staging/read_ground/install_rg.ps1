@@ -158,7 +158,7 @@ foreach ($name in $names) {
     }
 }
 if (Test-Path $Backup) { throw "Backup already exists: $Backup" }
-$patchNames = @("memory_agent.py", "file_arrival.py", "research_awake.py")
+$patchNames = @("memory_agent.py", "file_arrival.py", "research_awake.py", "research_request.py")
 $copied = @()
 $stopped = $false
 $started = $false

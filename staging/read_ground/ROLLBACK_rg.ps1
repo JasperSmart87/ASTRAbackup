@@ -116,7 +116,7 @@ try {
     $body = @{ mode = "now"; by = "Jasper"; reason = $Reason } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$Port/api/shutdown" -ContentType "application/json" -Body $body | Out-Null
     Wait-PortClosed $Port
-    foreach ($name in @("memory_agent.py", "file_arrival.py", "research_awake.py")) {
+    foreach ($name in @("memory_agent.py", "file_arrival.py", "research_awake.py", "research_request.py")) {
         $kept = Join-Path $Backup $name
         if (Test-Path $kept) { Copy-Item -Force $kept (Join-Path $live $name) }
     }

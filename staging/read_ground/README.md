@@ -12,6 +12,8 @@ Three switches, each default off. She writes every word herself. No sentence is 
 
 The three checks and the awake step read one list: the receipts `read_document`, `read_url`, and `fetch_file` already append, which the turn journal checkpoints. A revision-pass fetch is that same `fetch_file` receipt. Its reads stay on the list. Those receipts share one document id and one research step.
 
+`research_request.request` keeps the open request when the new topic names a claim id already on it, such as C29. The chain, the remaining steps, and the timestamp stay. A larger `max_steps` extends that budget. Dream `RESEARCH` and awake free time both call `consume` on that same request. A claim with no open request is unchanged.
+
 The installer checks these pre-images and aborts before shutdown. `activity_review.py` is CRLF on disk; the check is the LF-normalized hash.
 
 - `memory_agent.py` `1aeedf8ea40bfb5587b18c9956de4485f8f3de3b15b3d1ee66a923a54ce6d706` (patched)
@@ -19,7 +21,7 @@ The installer checks these pre-images and aborts before shutdown. `activity_revi
 - `research_awake.py` `3cd87bfc615fc5968e5ca9cea0f967a1f5a474436b5796e6f500ab20405d4788` (logger only)
 - `live_gaps.py` `382ddfefec544a8ae1dd859fb54b1f9b7d17dcdc5e0e535262d6a02779a52662`
 - `file_tools.py` `7f244cc28a3038703d64866426d32e6b386e0e56f970354f098e86a55ff5b1bd`
-- `research_request.py` `fcd54d081ac8aeb6f97049a0211888cf1d9e41303f7d500821ff955d216e4137`
+- `research_request.py` `fcd54d081ac8aeb6f97049a0211888cf1d9e41303f7d500821ff955d216e4137` (patched: one open request per claim)
 - `daily_agenda.py` `10876fd64cf432fcb629ef39be21a55355d0b1ed4d4b1a1745dfa93ccb010c61`
 - `dream_exec.py` `1e1ed174dfef4fe7ec0a203c8dbf33f78369c8e22685dc53cebbccf80f840a54`
 - `activity_review.py` `d02d9dee78f10835e65b514fafd33d116e9bfebde816738cd9b89c1f374a9e58` (LF-normalized; CRLF on disk)

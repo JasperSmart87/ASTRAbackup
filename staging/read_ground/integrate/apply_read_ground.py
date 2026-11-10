@@ -656,6 +656,39 @@ def _patch_awake_step(text: str) -> str:
     )
 
 
+def _patch_request_reuse(text: str) -> str:
+    """A claim that already has an open request keeps that chain. Dream and awake both spend it."""
+    return _once(
+        text,
+        "    depth = max(1, min(12, depth))\n"
+        "    state = {\n"
+        "        \"open\": True,\n"
+        "        \"topic\": str(topic or \"\").strip(),\n",
+        "    depth = max(1, min(12, depth))\n"
+        "    topic_s = str(topic or \"\").strip()\n"
+        "    existing = read()\n"
+        "    same_claim = {item.upper() for item in re.findall(r\"\\bC\\d+\\b\", topic_s, flags=re.I)} & {\n"
+        "        item.upper() for item in re.findall(r\"\\bC\\d+\\b\", str(existing.get(\"topic\") or \"\"), flags=re.I)}\n"
+        "    if same_claim and is_open():\n"
+        "        try:\n"
+        "            grown = int(existing.get(\"max_steps\") or depth)\n"
+        "        except (TypeError, ValueError):\n"
+        "            grown = depth\n"
+        "        if depth > grown:\n"
+        "            existing[\"remaining\"] = _remaining(existing) + (depth - grown)\n"
+        "            existing[\"max_steps\"] = depth\n"
+        "        try:\n"
+        "            _atomic_write(STATE_PATH, existing)\n"
+        "        except OSError as _e:\n"
+        "            print(f\"[research_request] could not write {STATE_PATH}: {_e}\", flush=True)\n"
+        "        return existing\n"
+        "    state = {\n"
+        "        \"open\": True,\n"
+        "        \"topic\": topic_s,\n",
+        "reuse open claim",
+    )
+
+
 def patch_text(name: str, text: str) -> str:
     if name == "memory_agent.py":
         return _patch_memory(text)
@@ -663,6 +696,8 @@ def patch_text(name: str, text: str) -> str:
         return _patch_arrival(text)
     if name == "research_awake.py":
         return _patch_awake_step(_patch_awake(text))
+    if name == "research_request.py":
+        return _patch_request_reuse(text)
     raise SystemExit(f"{name} is not patched from a live anchor")
 
 
@@ -684,15 +719,25 @@ def apply(out: Path) -> dict[str, object]:
     memory = _patch_memory(_live_memory())
     arrival = _patch_arrival(_live_arrival())
     awake = _patch_awake_step(_patch_awake((REPO / "staging" / "research_awake" / "research_awake.py").read_text(encoding="utf-8")))
+    awake_apply = _load(
+        REPO / "staging" / "research_awake" / "integrate" / "apply_research_awake.py",
+        "apply_research_awake_request_for_read_ground",
+    )
+    request_live = awake_apply._patch_request((REPO / "research_request.py").read_text(encoding="utf-8"))
+    if _sha(request_live.encode("utf-8")) != RESEARCH_REQUEST:
+        raise SystemExit(f"research_request preimage drifted: {_sha(request_live.encode('utf-8'))}")
+    request_text = _patch_request_reuse(request_live)
     ast.parse(memory)
     ast.parse(arrival)
     ast.parse(awake)
+    ast.parse(request_text)
     patched = out / "patched"
     patched.mkdir(parents=True, exist_ok=True)
     blobs = {
         "memory_agent.py": memory.encode("utf-8"),
         "file_arrival.py": arrival.encode("utf-8"),
         "research_awake.py": awake.encode("utf-8"),
+        "research_request.py": request_text.encode("utf-8"),
     }
     for name, blob in blobs.items():
         (patched / name).write_bytes(blob)
@@ -709,7 +754,12 @@ def apply(out: Path) -> dict[str, object]:
                                   "note": "Logger only. The research behaviour is unchanged."},
             "live_gaps.py": {"preimage_sha256": LIVE_GAPS, "patched": False, "note": "Post live-fixes. Checked, not written."},
             "file_tools.py": {"preimage_sha256": FILE_TOOLS, "patched": False, "note": "Checked, not written."},
-            "research_request.py": {"preimage_sha256": RESEARCH_REQUEST, "patched": False, "note": "Awake-research target. Checked, not written."},
+            "research_request.py": {
+                "preimage_sha256": RESEARCH_REQUEST,
+                "target_sha256": _sha(blobs["research_request.py"]),
+                "patched": True,
+                "note": "Awake-research target. A second request for an open claim reuses that chain.",
+            },
             "daily_agenda.py": {"preimage_sha256": DAILY_AGENDA, "patched": False, "note": "Awake-research target. Checked, not written."},
             "dream_exec.py": {"preimage_sha256": DREAM_EXEC, "patched": False, "note": "Awake-research target. Checked, not written."},
             "activity_review.py": {

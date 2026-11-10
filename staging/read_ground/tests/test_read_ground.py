@@ -314,6 +314,50 @@ class ReadGroundTests(unittest.TestCase):
         self.assertEqual(done["consumed"], 1)
         self.assertEqual(len(steps), 1)
 
+    def test_second_c29_request_leaves_one_open_chain(self) -> None:
+        os.environ["ASTRA_RESEARCH_AWAKE"] = "1"
+        saved = {name: sys.modules.get(name) for name in ("research_request", "research_awake")}
+        rr = _load(self.out / "patched" / "research_request.py", "research_request")
+        rr.STATE_PATH = self.out / "one-request.json"
+        awake = _load(self.out / "patched" / "research_awake.py", "research_awake")
+
+        def _restore() -> None:
+            for name, module in saved.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
+
+        self.addCleanup(_restore)
+        first = rr.request("C29 the carpet dimension", by="jasper", max_steps=3)
+        self.assertTrue(rr.consume(query="dream read of C29", summary="dream"))
+        awake_turn = awake.play_quiet_turn([{
+            "success": True,
+            "arguments": {"action": "web_search", "query": "awake C29"},
+            "result": "awake finding",
+        }])
+        self.assertEqual(awake_turn["consumed"], 1)
+        shared = rr.read()
+        self.assertEqual(len(shared["chain"]), 2)
+        self.assertEqual(shared["chain"][0]["query"], "dream read of C29")
+        self.assertEqual(shared["chain"][1]["query"], "awake C29")
+        self.assertEqual(shared["remaining"], 1)
+        again = rr.request("Keep going on C29", by="astra", max_steps=3)
+        self.assertEqual(again["chain"], shared["chain"])
+        self.assertEqual(again["remaining"], 1)
+        self.assertEqual(again["at"], first["at"])
+        self.assertEqual(again["topic"], first["topic"])
+        self.assertTrue(again["open"])
+        on_disk = json.loads(rr.STATE_PATH.read_text(encoding="utf-8"))
+        self.assertIsInstance(on_disk, dict)
+        self.assertTrue(on_disk["open"])
+        self.assertNotIn("requests", on_disk)
+        extended = rr.request("C29 with a longer chain", max_steps=5)
+        self.assertEqual(extended["max_steps"], 5)
+        self.assertEqual(extended["remaining"], 3)
+        self.assertEqual(len(extended["chain"]), 2)
+        self.assertEqual(json.loads(rr.STATE_PATH.read_text(encoding="utf-8"))["open"], True)
+
     def test_research_awake_log_reaches_the_file_logger(self):
         import log as astra_log
 

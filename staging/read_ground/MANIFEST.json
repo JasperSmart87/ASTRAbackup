@@ -36,8 +36,9 @@
     },
     "research_request.py": {
       "preimage_sha256": "fcd54d081ac8aeb6f97049a0211888cf1d9e41303f7d500821ff955d216e4137",
-      "patched": false,
-      "note": "Awake-research target. Checked, not written."
+      "target_sha256": "39da05cbc6ee8e3f0f4111a450b1efbd9dcad380fa7777d2314d602eadcefa3b",
+      "patched": true,
+      "note": "Awake-research target. A second request for an open claim reuses that chain."
     },
     "daily_agenda.py": {
       "preimage_sha256": "10876fd64cf432fcb629ef39be21a55355d0b1ed4d4b1a1745dfa93ccb010c61",

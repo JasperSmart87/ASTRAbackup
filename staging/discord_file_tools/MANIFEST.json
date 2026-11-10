@@ -1,0 +1,25 @@
+{
+  "package": "discord-file-tools",
+  "applied": false,
+  "switches_default": "off",
+  "switch": "ASTRA_FILE_DISCORD_TOOLS",
+  "dialogue_context_note": "Live dialogue_context.py is not in this checkout. install_dft.ps1 patches the file on the machine when _REMOTE_TOOLS is present, and writes the measured pre-image and target hashes into the backup folder. The fixture under vendor/fixture is only for tests.",
+  "files": {
+    "discord_file_tools.py": {
+      "preimage_sha256": null,
+      "target_sha256": "a497cfe0dd72f81a28f799bb6821f976f845ae0ad3e64a90069573680c1c6d23",
+      "new": true
+    },
+    "integrate/apply_discord_file_tools.py": {
+      "preimage_sha256": null,
+      "target_sha256": "cc279be98d45814d348fe39e4d3379ffb9a95d9b7b312605cef810e0c5bda9a1",
+      "new": true
+    },
+    "dialogue_context.py": {
+      "preimage_sha256": null,
+      "target_sha256": null,
+      "patched": true,
+      "live_hash_recorded_at_install": true
+    }
+  }
+}

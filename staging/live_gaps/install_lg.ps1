@@ -8,11 +8,11 @@ param(
     [switch]$ReceiptMatch,
     [switch]$UrlFetch,
     [switch]$ResearchFetch,
-    [switch]$ClaimCriterion,
+    [switch]$Deviate,
     [switch]$Detached
 )
 $ErrorActionPreference = "Stop"
-$Reason = "labelled restart: paging, document fetch, and claim criterion"
+$Reason = "labelled restart: paging, document fetch, and claim criterion (asked by Wren for Jasper)"
 $Backup = "C:\Astra\backups\20261110-live-gaps"
 $Neutral = Join-Path $env:ProgramData "lg-20261110"
 if ($Neutral -match "astra") { throw "The detached path must not contain 'astra'." }
@@ -109,6 +109,8 @@ if (-not $Detached) {
     Copy-Item -Force (Join-Path $here "MANIFEST.json") (Join-Path $Neutral "MANIFEST.json")
     if (Test-Path (Join-Path $Neutral "patched")) { Remove-Item -Recurse -Force (Join-Path $Neutral "patched") }
     Copy-Item -Recurse -Force (Join-Path $here "patched") (Join-Path $Neutral "patched")
+    New-Item -ItemType Directory -Force -Path (Join-Path $Neutral "integrate") | Out-Null
+    Copy-Item -Force (Join-Path $here "integrate\apply_live_gaps.py") (Join-Path $Neutral "integrate\apply_live_gaps.py")
     $forward = @(
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $Neutral "install_lg.ps1"),
         "-Detached", "-Root", $Root, "-Port", "$Port"
@@ -117,7 +119,7 @@ if (-not $Detached) {
     if ($ReceiptMatch) { $forward += "-ReceiptMatch" }
     if ($UrlFetch) { $forward += "-UrlFetch" }
     if ($ResearchFetch) { $forward += "-ResearchFetch" }
-    if ($ClaimCriterion) { $forward += "-ClaimCriterion" }
+    if ($Deviate) { $forward += "-Deviate" }
     Start-Process -FilePath "powershell.exe" -ArgumentList $forward -WindowStyle Hidden | Out-Null
     exit 0
 }
@@ -129,9 +131,7 @@ $map = @(
     @{ Name = "live_gaps.py"; Rel = "live_gaps.py" },
     @{ Name = "file_arrival.py"; Rel = "file_arrival.py" },
     @{ Name = "file_tools.py"; Rel = "file_tools.py" },
-    @{ Name = "url_tools.py"; Rel = "url_tools.py" },
     @{ Name = "learning_progress.py"; Rel = "learning_progress.py" },
-    @{ Name = "research_loop.py"; Rel = "research_loop.py" },
     @{ Name = "dream_exec.py"; Rel = "dream_exec.py" }
 )
 $check = @(@{ Name = "daily_tools.py"; Rel = "daily_tools.py" })
@@ -144,35 +144,56 @@ foreach ($item in ($check + ($map | Where-Object { $_.Name -ne "live_gaps.py" })
 }
 if (Test-Path $Backup) { throw "Backup already exists: $Backup" }
 New-Item -ItemType Directory -Force -Path $Backup | Out-Null
+foreach ($name in @("url_tools.py", "research_loop.py")) {
+    $dest = Join-Path $live $name
+    if (-not (Test-Path $dest)) { throw "Missing live file $dest" }
+    $got = Get-Sha256 $dest
+    $want = (Get-Row $manifest $name).preimage_sha256
+    if ($got -ne $want) { throw "Pre-image mismatch for ${name}: $got" }
+}
 $copied = @()
 $stopped = $false
 $started = $false
 $healthy = $false
 try {
-    foreach ($item in $map) {
-        $dest = Join-Path $live $item.Rel
-        $source = Join-Path (Join-Path $here "patched") $item.Name
-        if (-not (Test-Path $source)) { throw "Payload missing $source" }
-        if (Test-Path $dest) {
-            $kept = Join-Path $Backup $item.Rel
-            Copy-Item -Force $dest $kept
-        }
-        Copy-Item -Force $source $dest
-        $copied += $item
-        $want = (Get-Row $manifest $item.Name).target_sha256
-        $got = Get-Sha256 $dest
-        if ($got -ne $want) { throw "Target mismatch for $($item.Name): $got" }
-    }
     $body = @{ mode = "now"; by = "Jasper"; reason = $Reason } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$Port/api/shutdown" -ContentType "application/json" -Body $body | Out-Null
     Wait-PortClosed $Port
     $stopped = $true
     if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
-    Set-ChosenSwitch "ASTRA_FILE_PAGE_ARGS" $PageArgs
-    Set-ChosenSwitch "ASTRA_CLAIM_RECEIPT_MATCH" $ReceiptMatch
-    Set-ChosenSwitch "ASTRA_FILE_URL_FETCH" $UrlFetch
-    Set-ChosenSwitch "ASTRA_FILE_RESEARCH_FETCH" $ResearchFetch
-    Set-ChosenSwitch "ASTRA_CLAIM_CRITERION" $ClaimCriterion
+    foreach ($item in $map) {
+        $dest = Join-Path $live $item.Rel
+        $source = Join-Path (Join-Path $here "patched") $item.Name
+        if (-not (Test-Path $source)) { throw "Payload missing $source" }
+        if (Test-Path $dest) {
+            Copy-Item -Force $dest (Join-Path $Backup $item.Rel)
+        }
+        Copy-Item -Force $source $dest
+        $copied += $item.Name
+        $want = (Get-Row $manifest $item.Name).target_sha256
+        $got = Get-Sha256 $dest
+        if ($got -ne $want) { throw "Target mismatch for $($item.Name): $got" }
+    }
+    foreach ($name in @("url_tools.py", "research_loop.py")) {
+        $dest = Join-Path $live $name
+        Copy-Item -Force $dest (Join-Path $Backup $name)
+        & python (Join-Path $here "integrate\apply_live_gaps.py") --patch $dest
+        if ($LASTEXITCODE -ne 0) { throw "Anchor patch failed for $name. Nothing else will be left half-applied." }
+        $copied += $name
+    }
+    $switchState = @{}
+    foreach ($pair in @(
+        @{ Name = "ASTRA_FILE_PAGE_ARGS"; On = [bool]$PageArgs },
+        @{ Name = "ASTRA_CLAIM_RECEIPT_MATCH"; On = [bool]$ReceiptMatch },
+        @{ Name = "ASTRA_FILE_URL_FETCH"; On = [bool]$UrlFetch },
+        @{ Name = "ASTRA_FILE_RESEARCH_FETCH"; On = [bool]$ResearchFetch },
+        @{ Name = "ASTRA_CLAIM_CRITERION_DEVIATE"; On = [bool]$Deviate }
+    )) {
+        if (-not $pair.On) { continue }
+        $switchState[$pair.Name] = [Environment]::GetEnvironmentVariable($pair.Name, "User")
+        [Environment]::SetEnvironmentVariable($pair.Name, "1", "User")
+    }
+    $switchState | ConvertTo-Json | Set-Content (Join-Path $Backup "SWITCHES.json") -Encoding ascii
     $prior = @(Get-TreePython $Root | ForEach-Object { [int]$_.ProcessId })
     Start-Astra $Root $Port
     $started = $true
@@ -182,11 +203,11 @@ try {
 } catch {
     Write-Output ("Install failed: " + $_.Exception.Message)
     if ($started -and -not $healthy) { Stop-TreePython $Root $Port }
-    foreach ($item in $copied) {
-        $dest = Join-Path $live $item.Rel
-        $kept = Join-Path $Backup $item.Rel
+    foreach ($name in $copied) {
+        $dest = Join-Path $live $name
+        $kept = Join-Path $Backup $name
         if (Test-Path $kept) { Copy-Item -Force $kept $dest }
-        elseif ($item.Name -eq "live_gaps.py" -and (Test-Path $dest)) { Remove-Item -Force $dest }
+        elseif ($name -eq "live_gaps.py" -and (Test-Path $dest)) { Remove-Item -Force $dest }
     }
     if ($stopped -and -not $healthy) {
         try {

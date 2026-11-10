@@ -17,9 +17,9 @@ LIVE = ROOT / "vendor" / "live"
 PACK = {
     "file_arrival.py": "bae41d392fc98a21afb911e1e4989915fe90f6f9a620a5ede7e484ee69807756",
     "file_tools.py": "0bd4b35ddd1977d9b0c478a445b1369578cce9f0822120d2b7a9db0e0c19f3eb",
-    "url_tools.py": None,
-    "learning_progress.py": None,
-    "research_loop.py": None,
+    "url_tools.py": "5351dfbbf70ae1c138bf757d22b133ed3e6d84d2fb5f67af1bba8cf3b38ec5f1",
+    "learning_progress.py": "532a3cc192666c53b00cddb49975cedbc8b3878f3a908d2889a14e6a064bbdfb",
+    "research_loop.py": "d8a65ac6180e016e4ce1d42ca8ee27a80ee7a58c1371ae9979c2da336d963225",
     "dream_exec.py": "893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284",
     "daily_tools.py": "c4b3cec61b4db23fcf85dc8a1bc67275fd5d324ad407f06b375fdeb4141bbea7",
 }
@@ -138,7 +138,7 @@ def _patch_learning(text: str) -> str:
         "    match = _CLAUSE.search(str(command or \"\").strip())\n",
         "def parse_criterion(command: str) -> dict[str, Any]:\n"
         "    \"\"\"Her structured clause, or unknown. Absent fields are not filled in.\"\"\"\n"
-        "    if on(CRITERION):\n"
+        "    if os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\":\n"
         "        import live_gaps\n"
         "        found = live_gaps.deviate_criterion(command)\n"
         "        if found:\n"
@@ -149,28 +149,54 @@ def _patch_learning(text: str) -> str:
 
 
 def _patch_research(text: str) -> str:
+    """Live judge already takes criterion and calls judge_criterion. Deviate sits beside that."""
     text = _once(
         text,
-        "def judge(claim_text: str, measurements: Dict[str, Any]) -> Optional[str]:\n"
-        "    \"\"\"'supported' / 'refuted' when every relevant measured value agrees /\n"
-        "    disagrees with the value my claim states; None when it cannot say.\"\"\"\n"
-        "    rel = stated_relation(claim_text)\n",
-        "def judge(claim_text: str, measurements: Dict[str, Any]) -> Optional[str]:\n"
-        "    \"\"\"'supported' / 'refuted' when every relevant measured value agrees /\n"
-        "    disagrees with the value my claim states; None when it cannot say.\"\"\"\n"
-        "    if os.environ.get(\"ASTRA_CLAIM_CRITERION\", \"0\").strip() == \"1\":\n"
+        "def judge(claim_text, measurements, criterion=None):\n",
+        "def judge(claim_text, measurements, criterion=None):\n"
+        "    if os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\":\n"
         "        import live_gaps\n"
-        "        verdict = live_gaps.judge_claim(claim_text, measurements)\n"
-        "        if verdict is not None:\n"
-        "            return verdict\n"
-        "    rel = stated_relation(claim_text)\n",
-        "judge deviate",
+        "        _deviate = live_gaps.judge_claim(claim_text, measurements)\n"
+        "        if _deviate is not None:\n"
+        "            return _deviate\n",
+        "judge signature",
+    )
+    text = _once(
+        text,
+        "def auto_cite(",
+        "def auto_cite(",
+        "auto cite",
+    )
+    # The anchor above is a no-op check that the live def exists and is unique.
+    # Insert the fetch on the following line, once, without depending on annotations.
+    needle = "def auto_cite("
+    start = text.find(needle)
+    line_end = text.find("\n", start)
+    header = text[start:line_end]
+    if "query" not in header or "result" not in header:
+        raise SystemExit("patch anchor missing: auto_cite query and result parameters")
+    insert = (
+        "\n"
+        "    if os.environ.get(\"ASTRA_FILE_RESEARCH_FETCH\", \"0\").strip() == \"1\":\n"
+        "        import live_gaps\n"
+        "        _fetched = live_gaps.research_fetch(str(query or \"\"))\n"
+        "        if _fetched is not None:\n"
+        "            result = str(result or \"\") + \"\\n\" + str(_fetched.get(\"fact\") or _fetched)\n"
+    )
+    if "live_gaps.research_fetch(str(query" in text:
+        raise SystemExit("research_loop.py already has the search fetch")
+    text = text[:line_end] + insert + text[line_end:]
+    text = _once(
+        text,
+        "def roadmap_grounding(",
+        "def roadmap_grounding(",
+        "roadmap def",
     )
     return _once(
         text,
         "    return \"\\n\".join(parts)\n",
         "    text = \"\\n\".join(parts)\n"
-        "    if claim is not None and os.environ.get(\"ASTRA_CLAIM_CRITERION\", \"0\").strip() == \"1\":\n"
+        "    if claim is not None and os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\":\n"
         "        import live_gaps\n"
         "        extra = live_gaps.criterion_prompt(claim)\n"
         "        if extra:\n"
@@ -207,14 +233,16 @@ def _patch_dream(text: str) -> str:
         "                        return _fetched\n",
         "research fetch",
     )
-    return _once(
+    text = _once(
         text,
         "                if _verdict and _rl_v is not None:\n"
         "                    if not _rl_v.apply_verdict(paper, resolved_cid, _verdict,\n",
+        "                _verify_line = \"\"\n"
         "                if (_verdict == \"supported\"\n"
-        "                        and os.environ.get(\"ASTRA_CLAIM_CRITERION\", \"0\").strip() == \"1\"):\n"
+        "                        and os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\"):\n"
         "                    try:\n"
         "                        import live_gaps as _lg_v\n"
+        "                        _verify_line = _lg_v.verify_protocol(_verdict)\n"
         "                        _proj = self.brain.state.load_project()\n"
         "                        _lg_v.tick_project(_proj, _verdict)\n"
         "                        if hasattr(self.brain.state, \"save_project\"):\n"
@@ -225,15 +253,23 @@ def _patch_dream(text: str) -> str:
         "                    if not _rl_v.apply_verdict(paper, resolved_cid, _verdict,\n",
         "verify tick",
     )
+    return _once(
+        text,
+        "                           if _verdict else \"\"))\n",
+        "                           if _verdict else \"\") + _verify_line)\n",
+        "verify protocol",
+    )
 
 
 PATCHERS = {
     "file_arrival.py": _patch_arrival,
     "file_tools.py": _patch_tools,
-    "url_tools.py": _patch_url,
     "learning_progress.py": _patch_learning,
-    "research_loop.py": _patch_research,
     "dream_exec.py": _patch_dream,
+}
+LIVE_PATCHERS = {
+    "url_tools.py": _patch_url,
+    "research_loop.py": _patch_research,
 }
 
 
@@ -271,6 +307,14 @@ def apply(out: Path) -> dict[str, object]:
         "patched": False,
         "note": "Post file-read live hash. The branch-root daily_tools.py is an older backup.",
     }
+    for name, expected in (("url_tools.py", PACK["url_tools.py"]), ("research_loop.py", PACK["research_loop.py"])):
+        files[name] = {
+            "preimage_sha256": expected,
+            "target_sha256": None,
+            "patched": True,
+            "patched_at_install": True,
+            "note": "Anchored patch on the live file. Aborts if the hash or the anchor does not match.",
+        }
     files["dialogue_context.py"] = {
         "preimage_sha256": None,
         "target_sha256": None,
@@ -289,11 +333,13 @@ def apply(out: Path) -> dict[str, object]:
         "package": "live-gaps",
         "applied": False,
         "switches_default": "off",
-        "switches": [PAGE, MATCH, URL_FETCH, RESEARCH_FETCH, CRITERION],
+        "switches": [PAGE, MATCH, URL_FETCH, RESEARCH_FETCH, "ASTRA_CLAIM_CRITERION_DEVIATE"],
         "preimage_risk": (
-            "research_loop.py and learning_progress.py are the copies on this branch, "
-            "not a fresh jaspie pull. daily_tools.py and dream_exec.py are the post "
-            "file-read hashes, not the older files at the repository root. "
+            "url_tools.py 5351dfbb… and research_loop.py d8a65ac6… are patched on the "
+            "machine from anchors. Those live files are not in this checkout. "
+            "The installer aborts without writing if the hash or the anchor does not match. "
+            "learning_progress.py is the branch copy. daily_tools.py and dream_exec.py are "
+            "the post file-read hashes, not the older repository-root files. "
             "dialogue_context.py was not vendored."
         ),
         "files": files,
@@ -312,9 +358,33 @@ RESEARCH_FETCH = "ASTRA_FILE_RESEARCH_FETCH"
 CRITERION = "ASTRA_CLAIM_CRITERION"
 
 
+def patch_live_file(path: Path) -> dict[str, str]:
+    """Patch one live url_tools.py or research_loop.py. Writes only after the anchor matches."""
+    name = path.name
+    patcher = LIVE_PATCHERS.get(name)
+    if patcher is None:
+        raise SystemExit(f"{name} is not patched from a live anchor")
+    data = path.read_bytes()
+    digest = _sha(data)
+    expected = PACK[name]
+    if digest != expected:
+        raise SystemExit(f"preimage mismatch for {name}: {digest} != {expected}")
+    crlf = b"\r\n" in data
+    text = patcher(data.decode("utf-8").replace("\r\n", "\n"))
+    ast.parse(text)
+    blob = text.replace("\n", "\r\n").encode("utf-8") if crlf else text.encode("utf-8")
+    path.write_bytes(blob)
+    return {"preimage_sha256": digest, "target_sha256": _sha(blob)}
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "--patch":
+        result = patch_live_file(Path(argv[1]))
+        print(result["preimage_sha256"])
+        print(result["target_sha256"])
+        return 0
     if len(argv) != 1:
-        raise SystemExit("usage: apply_live_gaps.py OUT_DIR")
+        raise SystemExit("usage: apply_live_gaps.py OUT_DIR | apply_live_gaps.py --patch LIVE_FILE")
     apply(Path(argv[0]))
     return 0
 

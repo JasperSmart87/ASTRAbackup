@@ -6,7 +6,7 @@ param(
     [switch]$Detached
 )
 $ErrorActionPreference = "Stop"
-$Reason = "labelled restart: live-gaps rollback"
+$Reason = "labelled restart: live-gaps rollback (asked by Wren for Jasper)"
 $Backup = "C:\Astra\backups\20261110-live-gaps"
 $Neutral = Join-Path $env:ProgramData "lg-20261110-rollback"
 if ($Neutral -match "astra") { throw "The detached path must not contain 'astra'." }
@@ -96,9 +96,17 @@ if (-not $Detached) {
 }
 
 $live = Resolve-Live $Root
-foreach ($name in @("ASTRA_FILE_PAGE_ARGS","ASTRA_CLAIM_RECEIPT_MATCH","ASTRA_FILE_URL_FETCH","ASTRA_FILE_RESEARCH_FETCH","ASTRA_CLAIM_CRITERION")) {
-    [Environment]::SetEnvironmentVariable($name, $null, "User")
-    Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+$switchFile = Join-Path $Backup "SWITCHES.json"
+if (Test-Path $switchFile) {
+    $saved = Get-Content -Raw $switchFile | ConvertFrom-Json
+    foreach ($prop in $saved.PSObject.Properties) {
+        if ([string]::IsNullOrEmpty([string]$prop.Value)) {
+            [Environment]::SetEnvironmentVariable($prop.Name, $null, "User")
+            Remove-Item "Env:$($prop.Name)" -ErrorAction SilentlyContinue
+        } else {
+            [Environment]::SetEnvironmentVariable($prop.Name, [string]$prop.Value, "User")
+        }
+    }
 }
 $stopped = $false
 $healthy = $false
@@ -108,7 +116,7 @@ try {
     Wait-PortClosed $Port
     $stopped = $true
     if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
-    Get-ChildItem -File $Backup | ForEach-Object {
+    Get-ChildItem -File $Backup -Filter *.py | ForEach-Object {
         Copy-Item -Force $_.FullName (Join-Path $live $_.Name)
     }
     $added = Join-Path $live "live_gaps.py"

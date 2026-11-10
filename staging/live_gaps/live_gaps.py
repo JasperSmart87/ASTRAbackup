@@ -15,13 +15,16 @@ URL_FETCH = "ASTRA_FILE_URL_FETCH"
 RESEARCH_FETCH = "ASTRA_FILE_RESEARCH_FETCH"
 FETCH = "ASTRA_FILE_FETCH"
 READ = "ASTRA_FILE_READ"
-CRITERION = "ASTRA_CLAIM_CRITERION"
+DEVIATE = "ASTRA_CLAIM_CRITERION_DEVIATE"
 
-_DOC_URL = re.compile(r"https?://\S+\.(?:pdf|docx)\b", re.I)
+_DOC_SUFFIX = re.compile(r"https?://\S+\.(?:pdf|docx)\b", re.I)
+_ARXIV_PDF = re.compile(r"https?://arxiv\.org/pdf/\d{4}\.\d{4,5}(?:v\d+)?\b", re.I)
+_ANY_URL = re.compile(r"https?://\S+", re.I)
 _DEVIATE = re.compile(
-    r"deviate by less than\s+(?P<tol>\d+(?:\.\d+)?)\s+from\s+~?\s*(?P<target>\d+(?:\.\d+)?)",
+    r"deviate by less than\s+(?P<tol>\d+(?:\.\d+)?)\s+from\b.{0,80}?\(?~?\s*(?P<target>\d+(?:\.\d+)?)",
     re.I,
 )
+_DRIFT = re.compile(r"^drift_from_[\d.]+$", re.I)
 _FETCHED_PDF = re.compile(
     r"\bI(?:['’]ve| have)\s+(?:already\s+)?(?:fetched|downloaded)\b[\s\S]{0,80}\bpdf\b",
     re.I,
@@ -45,7 +48,7 @@ def on(name: str) -> bool:
 
 
 def window_start(args: dict[str, Any] | None) -> int:
-    """offset, else start, else chars. Missing keys are not zero."""
+    """offset, else start. chars is a length and is never a start offset."""
     if not isinstance(args, dict):
         return 0
     if not on(PAGE):
@@ -53,7 +56,7 @@ def window_start(args: dict[str, Any] | None) -> int:
             return int(args.get("offset") or 0)
         except (TypeError, ValueError):
             return 0
-    for key in ("offset", "start", "chars"):
+    for key in ("offset", "start"):
         if key not in args or args.get(key) in (None, ""):
             continue
         try:
@@ -161,7 +164,7 @@ def claim_blocked(draft: str, receipts: list[Any], *, workspace: str = "") -> bo
 
 def deviate_criterion(text: str) -> dict[str, Any] | None:
     """One abs_delta_lt from 'deviate by less than X from Y'. Other numbers stay out of it."""
-    if not on(CRITERION):
+    if not on(DEVIATE):
         return None
     match = _DEVIATE.search(str(text or ""))
     if not match:
@@ -175,51 +178,61 @@ def deviate_criterion(text: str) -> dict[str, Any] | None:
     }
 
 
-def _measured_value(measurements: dict[str, Any], target: float) -> float | None:
+def _raw_values(measurements: dict[str, Any]) -> list[float]:
     values = []
     for name, value in measurements.items():
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             continue
         if str(name).lower() in {"n", "n_points", "order", "seed"}:
             continue
+        if _DRIFT.match(str(name)):
+            continue
         values.append(float(value))
-    if not values:
-        return None
-    return min(values, key=lambda item: abs(item - target))
+    return values
+
+
+def _drift_values(measurements: dict[str, Any]) -> list[float]:
+    values = []
+    for name, value in measurements.items():
+        if _DRIFT.match(str(name)) and isinstance(value, (int, float)) and not isinstance(value, bool):
+            values.append(float(value))
+    return values
 
 
 def judge_claim(claim_text: str, measurements: dict[str, Any]) -> str | None:
     criterion = deviate_criterion(claim_text)
     if criterion is None or not isinstance(measurements, dict):
         return None
-    value = _measured_value(measurements, float(criterion["target"]))
-    if value is None:
-        return None
-    ok = abs(value - float(criterion["target"])) < float(criterion["tolerance"])
+    target = float(criterion["target"])
+    tolerance = float(criterion["tolerance"])
+    raw = _raw_values(measurements)
+    if raw:
+        value = min(raw, key=lambda item: abs(item - target))
+        ok = abs(value - target) < tolerance
+    else:
+        drifts = _drift_values(measurements)
+        if not drifts:
+            return None
+        ok = drifts[0] < tolerance
     return "supported" if ok else "refuted"
 
 
 def criterion_prompt(claim: dict[str, Any]) -> str:
-    """A fact about her criterion. migrate_claim does not invent a target."""
-    if not on(CRITERION) or not isinstance(claim, dict):
+    """A fact copied from her words. The claim dict is not changed."""
+    if not on(DEVIATE) or not isinstance(claim, dict):
         return ""
-    import learning_progress
     found = deviate_criterion(str(claim.get("text") or ""))
-    if found and (not isinstance(claim.get("criterion"), dict) or claim["criterion"].get("status") != "stated"):
-        claim["criterion"] = found
-    learning_progress.migrate_claim(claim)
-    criterion = claim.get("criterion") if isinstance(claim.get("criterion"), dict) else {}
-    if criterion.get("status") == "stated":
-        return (
-            f"{claim.get('id') or 'claim'} criterion {criterion.get('relation')} "
-            f"target={criterion.get('target')} tol={criterion.get('tolerance')}."
-        )
-    return learning_progress.criterion_fact(claim)
+    if not found:
+        return ""
+    return (
+        f"{claim.get('id') or 'claim'} criterion {found['relation']} "
+        f"target={found['target']} tol={found['tolerance']}."
+    )
 
 
 def tick_lines(lines: list[str], verdict: str | None) -> list[str]:
     """Mark the first open VERIFY step when the measurement met her criterion."""
-    if not on(CRITERION) or verdict != "supported":
+    if not on(DEVIATE) or verdict != "supported":
         return list(lines)
     out = []
     done = False
@@ -248,21 +261,31 @@ def tick_project(project: dict[str, Any] | None, verdict: str | None) -> dict[st
 
 
 def verify_protocol(verdict: str | None) -> str:
-    if on(CRITERION) and verdict == "supported":
-        return "SUCCESS: VERIFIED"
+    if on(DEVIATE) and verdict == "supported":
+        return "\nSUCCESS: VERIFIED"
     return ""
 
 
-def _doc_url(text: str) -> str:
-    match = _DOC_URL.search(str(text or ""))
-    return match.group(0) if match else ""
+def document_url(text: str, content_type: str = "") -> str:
+    """A pdf/docx URL, an arXiv /pdf/<id> link, or any URL when the type is already a document."""
+    raw = str(text or "").strip()
+    ctype = str(content_type or "").lower()
+    if "pdf" in ctype or "wordprocessingml" in ctype:
+        match = _ANY_URL.search(raw)
+        return match.group(0).rstrip(").,") if match else raw
+    for pattern in (_DOC_SUFFIX, _ARXIV_PDF):
+        match = pattern.search(raw)
+        if match:
+            return match.group(0).rstrip(").,")
+    return ""
 
 
 def fetch_document(url: str, **kwargs: Any) -> dict[str, Any] | None:
     """fetch_file, then read_document when read is on. None when fetch is off or this is not a document URL."""
     if not on(FETCH):
         return None
-    target = _doc_url(url) or (url if str(url).lower().split("?")[0].endswith((".pdf", ".docx")) else "")
+    ctype = str(kwargs.pop("content_type", "") or "")
+    target = document_url(url, ctype)
     if not target:
         return None
     import file_tools
@@ -289,10 +312,11 @@ def from_unsupported(result: dict[str, Any], url: str, **kwargs: Any) -> dict[st
         return None
     if result.get("status") != "unsupported_content":
         return None
-    ctype = str(result.get("content_type") or "").lower()
-    if "pdf" not in ctype and "wordprocessingml" not in ctype and not _doc_url(url):
+    ctype = str(result.get("content_type") or "")
+    target = document_url(url, ctype)
+    if not target:
         return None
-    return fetch_document(url, **kwargs)
+    return fetch_document(target, content_type=ctype, **kwargs)
 
 
 def research_fetch(payload: str, **kwargs: Any) -> dict[str, Any] | None:

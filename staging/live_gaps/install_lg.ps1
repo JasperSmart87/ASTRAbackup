@@ -92,6 +92,24 @@ function Wait-Ready([string]$Tree, [int]$Port, [int[]]$Already) {
     if ($seen) { throw "The new process $seen was still alive but HTTP 200 did not arrive within 6 minutes." }
     throw "No new process answered HTTP 200 on http://127.0.0.1:$Port/ within 6 minutes."
 }
+function Get-AstraPython([string]$Tree) {
+    $venv = Join-Path $Tree ".venv\Scripts\python.exe"
+    if (Test-Path $venv) { return $venv }
+    return "python"
+}
+function Restore-RecordedSwitches([string]$BackupDir) {
+    $switchFile = Join-Path $BackupDir "SWITCHES.json"
+    if (-not (Test-Path $switchFile)) { return }
+    $saved = Get-Content -Raw $switchFile | ConvertFrom-Json
+    foreach ($prop in $saved.PSObject.Properties) {
+        if ([string]::IsNullOrEmpty([string]$prop.Value)) {
+            [Environment]::SetEnvironmentVariable($prop.Name, $null, "User")
+            Remove-Item "Env:$($prop.Name)" -ErrorAction SilentlyContinue
+        } else {
+            [Environment]::SetEnvironmentVariable($prop.Name, [string]$prop.Value, "User")
+        }
+    }
+}
 function Start-Astra([string]$Tree, [int]$Port) {
     if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
     $bat = Join-Path $Tree "run_astra.bat"
@@ -177,7 +195,7 @@ try {
     foreach ($name in @("url_tools.py", "research_loop.py")) {
         $dest = Join-Path $live $name
         Copy-Item -Force $dest (Join-Path $Backup $name)
-        & python (Join-Path $here "integrate\apply_live_gaps.py") --patch $dest
+        & (Get-AstraPython $Root) (Join-Path $here "integrate\apply_live_gaps.py") --patch $dest
         if ($LASTEXITCODE -ne 0) { throw "Anchor patch failed for $name. Nothing else will be left half-applied." }
         $copied += $name
     }
@@ -197,12 +215,13 @@ try {
     $prior = @(Get-TreePython $Root | ForEach-Object { [int]$_.ProcessId })
     Start-Astra $Root $Port
     $started = $true
-    try { Wait-Ready $Root $Port $prior | Out-Null } catch { Stop-TreePython $Root $Port; throw }
+    try { Wait-Ready $Root $Port $prior | Out-Null } catch { Stop-TreePython $Root $Port; Restore-RecordedSwitches $Backup; throw }
     $healthy = $true
     Write-Output "Live-gaps install is in place. She is back. Switches were set only when their parameters were passed."
 } catch {
     Write-Output ("Install failed: " + $_.Exception.Message)
     if ($started -and -not $healthy) { Stop-TreePython $Root $Port }
+    Restore-RecordedSwitches $Backup
     foreach ($name in $copied) {
         $dest = Join-Path $live $name
         $kept = Join-Path $Backup $name

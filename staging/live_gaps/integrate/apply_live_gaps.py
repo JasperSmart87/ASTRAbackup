@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -148,50 +149,93 @@ def _patch_learning(text: str) -> str:
     )
 
 
+_JUDGE_DEF = re.compile(
+    r"^def judge\((?P<args>.*?)\)(?:\s*->\s*[^:]+)?\s*:",
+    re.M,
+)
+
+
+def _after_docstring(text: str, def_at: int) -> int:
+    """Index of the first body line after a def, skipping one docstring."""
+    newline = text.find("\n", def_at)
+    if newline < 0:
+        raise SystemExit("patch anchor missing: def line end")
+    index = newline + 1
+    while index < len(text):
+        nxt = text.find("\n", index)
+        line = text[index:len(text) if nxt < 0 else nxt]
+        if line.strip() == "":
+            if nxt < 0:
+                return len(text)
+            index = nxt + 1
+            continue
+        stripped = line.lstrip()
+        if stripped.startswith('"""') or stripped.startswith("'''"):
+            quote = stripped[:3]
+            opening = index + line.index(quote)
+            close = text.find(quote, opening + 3)
+            if close < 0:
+                raise SystemExit("patch anchor missing: docstring end")
+            after = text.find("\n", close + 3)
+            return len(text) if after < 0 else after + 1
+        return index
+    return index
+
+
 def _patch_research(text: str) -> str:
-    """Live judge already takes criterion and calls judge_criterion. Deviate sits beside that."""
-    text = _once(
-        text,
-        "def judge(claim_text, measurements, criterion=None):\n",
-        "def judge(claim_text, measurements, criterion=None):\n"
-        "    if os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\":\n"
-        "        import live_gaps\n"
-        "        _deviate = live_gaps.judge_claim(claim_text, measurements)\n"
-        "        if _deviate is not None:\n"
-        "            return _deviate\n",
-        "judge signature",
+    """Live judge is annotated and already calls judge_criterion. Deviate sits beside that call."""
+    found = list(_JUDGE_DEF.finditer(text))
+    if len(found) != 1 or not re.search(r"\bcriterion\b[^=]*=\s*None\b", found[0].group("args")):
+        raise SystemExit("patch anchor missing: judge signature")
+    call_at = text.find("judge_criterion(", found[0].end())
+    if call_at < 0:
+        raise SystemExit("patch anchor missing: learning_progress.judge_criterion call")
+    call_line = text.rfind("\n", 0, call_at) + 1
+    call_indent = len(re.match(r"[ \t]*", text[call_line:]).group(0))
+    insert_at = call_line
+    scan = call_line
+    while scan > found[0].end():
+        prev = text.rfind("\n", 0, scan - 1) + 1
+        line = text[prev:scan]
+        if line.strip():
+            indent_n = len(re.match(r"[ \t]*", line).group(0))
+            if indent_n < call_indent:
+                insert_at = prev
+                break
+        if prev == 0:
+            break
+        scan = prev
+    indent = re.match(r"[ \t]*", text[insert_at:]).group(0)
+    line_at = insert_at
+    deviate = (
+        f"{indent}if os.environ.get(\"ASTRA_CLAIM_CRITERION_DEVIATE\", \"0\").strip() == \"1\":\n"
+        f"{indent}    import live_gaps\n"
+        f"{indent}    _deviate = live_gaps.judge_claim(claim_text, measurements)\n"
+        f"{indent}    if _deviate is not None:\n"
+        f"{indent}        return _deviate\n"
     )
-    text = _once(
-        text,
-        "def auto_cite(",
-        "def auto_cite(",
-        "auto cite",
-    )
-    # The anchor above is a no-op check that the live def exists and is unique.
-    # Insert the fetch on the following line, once, without depending on annotations.
+    if "live_gaps.judge_claim(claim_text, measurements)" in text:
+        raise SystemExit("research_loop.py already has the deviate judge")
+    text = text[:line_at] + deviate + text[line_at:]
     needle = "def auto_cite("
+    if text.count(needle) != 1:
+        raise SystemExit("patch anchor missing: auto cite")
     start = text.find(needle)
-    line_end = text.find("\n", start)
-    header = text[start:line_end]
+    header_end = text.find("\n", start)
+    header = text[start:header_end]
     if "query" not in header or "result" not in header:
         raise SystemExit("patch anchor missing: auto_cite query and result parameters")
-    insert = (
-        "\n"
+    insert_at = _after_docstring(text, start)
+    fetch = (
         "    if os.environ.get(\"ASTRA_FILE_RESEARCH_FETCH\", \"0\").strip() == \"1\":\n"
         "        import live_gaps\n"
         "        _fetched = live_gaps.research_fetch(str(query or \"\"))\n"
         "        if _fetched is not None:\n"
         "            result = str(result or \"\") + \"\\n\" + str(_fetched.get(\"fact\") or _fetched)\n"
     )
-    if "live_gaps.research_fetch(str(query" in text:
-        raise SystemExit("research_loop.py already has the search fetch")
-    text = text[:line_end] + insert + text[line_end:]
-    text = _once(
-        text,
-        "def roadmap_grounding(",
-        "def roadmap_grounding(",
-        "roadmap def",
-    )
+    text = text[:insert_at] + fetch + text[insert_at:]
+    if text.count("def roadmap_grounding(") != 1:
+        raise SystemExit("patch anchor missing: roadmap def")
     return _once(
         text,
         "    return \"\\n\".join(parts)\n",

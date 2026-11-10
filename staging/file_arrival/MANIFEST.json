@@ -8,7 +8,9 @@
     "ASTRA_ACTION_CLAIM_GROUND"
   ],
   "learning_progress_files_touched": false,
-  "project_tools_note": "project_tools.py 8221c621\u2026 was not in this checkout and is not modified. Inbox routing wraps daily execute after project_tools.extend_daily.",
+  "project_tools_note": "project_tools.py 8221c621\u2026 was not in this checkout and is not modified. Inbox routing wraps daily execute after project_tools.extend_daily. Discord skips extend_daily, and select_tools only keeps names already in daily['schema'], so read_workspace_file and list_workspace_files are not callable on the Discord path. dialogue_context.filter_schema does not add them.",
+  "ui_plus_menu_note": "app.py and templates/index.html picked up ASTRA_UI_PLUS_MENU on 10 Nov 08:13. This package does not patch them and must not overwrite those bytes.",
+  "switches_together": "ASTRA_FILE_ARRIVAL_EVENT, ASTRA_FILE_READ_ROUTE, and ASTRA_ACTION_CLAIM_GROUND are meant to go on together. The one automatic read looks up unread arrivals, which recent_events returns only while ASTRA_FILE_ARRIVAL_EVENT is on.",
   "files": {
     "astra_discord.py": {
       "preimage_sha256": "84337bf4a66e2b6e426a47a5518274d1e05b6a381748e946e1b1443efabe4e4c",
@@ -30,7 +32,7 @@
     },
     "file_arrival.py": {
       "preimage_sha256": null,
-      "target_sha256": "9ecef478a3ace94d7f9a3785887d29e9a78a0d00f2fda6cdae32513fd954c51d",
+      "target_sha256": "bae41d392fc98a21afb911e1e4989915fe90f6f9a620a5ede7e484ee69807756",
       "patched": true,
       "new": true
     },
@@ -47,8 +49,8 @@
       "in_spec": true
     },
     "app.py": {
-      "preimage_sha256": "9bf6cbe396f80ec90d186c3af152831a26969fa00e73c1fbe733df7c74a8a028",
-      "target_sha256": "9bf6cbe396f80ec90d186c3af152831a26969fa00e73c1fbe733df7c74a8a028",
+      "preimage_sha256": "f83332776adc9a3babdac587567213e0c6704c62b0c309b08d14466c5c88f6dc",
+      "target_sha256": "f83332776adc9a3babdac587567213e0c6704c62b0c309b08d14466c5c88f6dc",
       "patched": false,
       "in_spec": true
     },
@@ -59,8 +61,8 @@
       "in_spec": true
     },
     "templates/index.html": {
-      "preimage_sha256": "8f0d03a18ba7c2c5f5cb701e27349509be5a990530ea9ad7b0133b9f03bbead3",
-      "target_sha256": "8f0d03a18ba7c2c5f5cb701e27349509be5a990530ea9ad7b0133b9f03bbead3",
+      "preimage_sha256": "8cf049dcd5c82a485965067fabdc842ffebe4b5c17940c26cef80de79a88a195",
+      "target_sha256": "8cf049dcd5c82a485965067fabdc842ffebe4b5c17940c26cef80de79a88a195",
       "patched": false,
       "in_spec": true
     },

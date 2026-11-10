@@ -1,7 +1,7 @@
 # Roll back the file-arrival install from C:\Astra\backups\20261110-file-arrival.
 # Does not clear the four file-read switches. Does not write sleep_ledger.
 param(
-    [string]$Root = "C:\Astra",
+    [string]$Root = "C:\Astra\ASTRA-main",
     [int]$Port = 5000,
     [switch]$Detached
 )
@@ -11,25 +11,28 @@ $Backup = "C:\Astra\backups\20261110-file-arrival"
 $Neutral = Join-Path $env:ProgramData "fa-20261110-rollback"
 if ($Neutral -match "astra") { throw "The detached path must not contain 'astra'." }
 
+function Test-PortUp([int]$Port) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $client.Connect("127.0.0.1", $Port)
+        $client.Close()
+        return $true
+    } catch { return $false }
+}
 function Wait-Port([int]$Port, [bool]$Open, [int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     do {
-        $up = $false
-        try {
-            $client = New-Object System.Net.Sockets.TcpClient
-            $client.Connect("127.0.0.1", $Port)
-            $client.Close()
-            $up = $true
-        } catch { $up = $false }
+        $up = Test-PortUp $Port
         if ($up -eq $Open) { return }
         Start-Sleep -Milliseconds 400
     } while ((Get-Date) -lt $deadline)
     throw $(if ($Open) { "She did not come back on port $Port." } else { "She did not stop on port $Port." })
 }
-function Start-Astra([string]$Root) {
-    $bat = Join-Path $Root "run_astra.bat"
-    if (-not (Test-Path $bat)) { throw "run_astra.bat is not in $Root" }
-    Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", "`"$bat`"") -WorkingDirectory $Root | Out-Null
+function Start-Astra([string]$Tree, [int]$Port) {
+    if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
+    $bat = Join-Path $Tree "run_astra.bat"
+    if (-not (Test-Path $bat)) { throw "run_astra.bat is not in $Tree" }
+    Start-Process -FilePath "$env:SystemRoot\explorer.exe" -ArgumentList "`"$bat`""
 }
 function Resolve-Live([string]$Root) {
     foreach ($candidate in @($Root, (Join-Path $Root "src"))) {
@@ -67,17 +70,20 @@ try {
     $added = Join-Path $live "file_arrival.py"
     $kept = Join-Path $Backup "file_arrival.py"
     if ((Test-Path $added) -and -not (Test-Path $kept)) { Remove-Item -Force $added }
-    $stopped = $true
     $body = @{ mode = "now"; by = "Jasper"; reason = $Reason } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$Port/api/shutdown" -ContentType "application/json" -Body $body | Out-Null
     Wait-Port $Port $false 45
-    Start-Astra $Root
+    $stopped = $true
+    if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
+    Start-Astra $Root $Port
     Wait-Port $Port $true 90
     $healthy = $true
     Write-Output "File-arrival rollback restored the backup and she is back. The three new switches are unset."
 } catch {
     if ($stopped -and -not $healthy) {
-        try { Start-Astra $Root; Wait-Port $Port $true 90 } catch { Write-Output ("Relaunch failed: " + $_.Exception.Message) }
+        try {
+            if (-not (Test-PortUp $Port)) { Start-Astra $Root $Port; Wait-Port $Port $true 90 }
+        } catch { Write-Output ("Relaunch failed: " + $_.Exception.Message) }
     }
     throw
 }

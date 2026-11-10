@@ -1,10 +1,14 @@
 # Install the staged file-arrival package. Not run from this checkout.
+# Does not write sleep_ledger. Does not overwrite app.py or templates/index.html
+# (those carry ASTRA_UI_PLUS_MENU from 10 Nov 08:13).
 # Backup: C:\Astra\backups\20261110-file-arrival
-# The work runs from a detached copy whose path does not contain "astra",
-# so her shutdown cannot take the installer with it.
+# The work runs from a detached copy whose path does not contain "astra".
 param(
-    [string]$Root = "C:\Astra",
+    [string]$Root = "C:\Astra\ASTRA-main",
     [int]$Port = 5000,
+    [switch]$ArrivalEvent,
+    [switch]$ReadRoute,
+    [switch]$ClaimGround,
     [switch]$Detached
 )
 $ErrorActionPreference = "Stop"
@@ -27,25 +31,32 @@ function Resolve-Live([string]$Root) {
     }
     throw "memory_agent.py was not found under $Root"
 }
+function Test-PortUp([int]$Port) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $client.Connect("127.0.0.1", $Port)
+        $client.Close()
+        return $true
+    } catch { return $false }
+}
 function Wait-Port([int]$Port, [bool]$Open, [int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     do {
-        $up = $false
-        try {
-            $client = New-Object System.Net.Sockets.TcpClient
-            $client.Connect("127.0.0.1", $Port)
-            $client.Close()
-            $up = $true
-        } catch { $up = $false }
+        $up = Test-PortUp $Port
         if ($up -eq $Open) { return }
         Start-Sleep -Milliseconds 400
     } while ((Get-Date) -lt $deadline)
     throw $(if ($Open) { "She did not come back on port $Port." } else { "She did not stop on port $Port." })
 }
-function Start-Astra([string]$Root) {
-    $bat = Join-Path $Root "run_astra.bat"
-    if (-not (Test-Path $bat)) { throw "run_astra.bat is not in $Root" }
-    Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", "`"$bat`"") -WorkingDirectory $Root | Out-Null
+function Start-Astra([string]$Tree, [int]$Port) {
+    if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
+    $bat = Join-Path $Tree "run_astra.bat"
+    if (-not (Test-Path $bat)) { throw "run_astra.bat is not in $Tree" }
+    # explorer.exe opens a fresh console for the logged-on user, so User env is inherited.
+    Start-Process -FilePath "$env:SystemRoot\explorer.exe" -ArgumentList "`"$bat`""
+}
+function Set-ChosenSwitch([string]$Name, [bool]$On) {
+    if ($On) { [Environment]::SetEnvironmentVariable($Name, "1", "User") }
 }
 
 if (-not $Detached) {
@@ -55,10 +66,14 @@ if (-not $Detached) {
     Copy-Item -Force (Join-Path $here "MANIFEST.json") (Join-Path $Neutral "MANIFEST.json")
     if (Test-Path (Join-Path $Neutral "patched")) { Remove-Item -Recurse -Force (Join-Path $Neutral "patched") }
     Copy-Item -Recurse -Force (Join-Path $here "patched") (Join-Path $Neutral "patched")
-    Start-Process -FilePath "powershell.exe" -ArgumentList @(
+    $forward = @(
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $Neutral "install_fa.ps1"),
         "-Detached", "-Root", $Root, "-Port", "$Port"
-    ) -WindowStyle Hidden | Out-Null
+    )
+    if ($ArrivalEvent) { $forward += "-ArrivalEvent" }
+    if ($ReadRoute) { $forward += "-ReadRoute" }
+    if ($ClaimGround) { $forward += "-ClaimGround" }
+    Start-Process -FilePath "powershell.exe" -ArgumentList $forward -WindowStyle Hidden | Out-Null
     exit 0
 }
 
@@ -110,14 +125,18 @@ try {
         $got = Get-Sha256 $dest
         if ($got -ne $want) { throw "Target mismatch for $($item.Name): $got" }
     }
-    $stopped = $true
     $body = @{ mode = "now"; by = "Jasper"; reason = $Reason } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$Port/api/shutdown" -ContentType "application/json" -Body $body | Out-Null
     Wait-Port $Port $false 45
-    Start-Astra $Root
+    $stopped = $true
+    if (Test-PortUp $Port) { throw "She is still up on port $Port. Refusing a second instance." }
+    Set-ChosenSwitch "ASTRA_FILE_ARRIVAL_EVENT" $ArrivalEvent
+    Set-ChosenSwitch "ASTRA_FILE_READ_ROUTE" $ReadRoute
+    Set-ChosenSwitch "ASTRA_ACTION_CLAIM_GROUND" $ClaimGround
+    Start-Astra $Root $Port
     Wait-Port $Port $true 90
     $healthy = $true
-    Write-Output "File-arrival install is in place. Switches were left unset. She is back."
+    Write-Output "File-arrival install is in place. She is back. The three switches were set only when their parameters were passed, and they are meant to go on together."
 } catch {
     Write-Output ("Install failed: " + $_.Exception.Message)
     foreach ($item in $copied) {
@@ -127,7 +146,9 @@ try {
         elseif ($item.Name -eq "file_arrival.py" -and (Test-Path $dest)) { Remove-Item -Force $dest }
     }
     if ($stopped -and -not $healthy) {
-        try { Start-Astra $Root; Wait-Port $Port $true 90 } catch { Write-Output ("Relaunch after rollback failed: " + $_.Exception.Message) }
+        try {
+            if (-not (Test-PortUp $Port)) { Start-Astra $Root $Port; Wait-Port $Port $true 90 }
+        } catch { Write-Output ("Relaunch after rollback failed: " + $_.Exception.Message) }
     }
     throw
 }

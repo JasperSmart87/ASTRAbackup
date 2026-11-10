@@ -184,14 +184,15 @@ class FileArrivalTests(unittest.TestCase):
         self.assertTrue(file_arrival.recent_events(self.workspace))
 
         os.environ["ASTRA_FILE_READ_ROUTE"] = "1"
+        self.assertIsNone(file_arrival.route_read("../secret.txt", self.workspace))
+        self.assertIsNone(file_arrival.route_read("/etc/passwd", self.workspace))
         with self.assertRaises(ValueError):
-            file_arrival.route_read("../secret.txt", self.workspace)
-        with self.assertRaises(ValueError):
-            file_arrival.route_read("/etc/passwd", self.workspace)
+            file_arrival.route_read("inbox/../secret.txt", self.workspace)
         outside = tempfile.mkdtemp(prefix="fa-out-")
         self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
         Path(outside, "secret.txt").write_text("hidden", encoding="utf-8")
-        link = Path(self.workspace, "escape")
+        link = Path(self.workspace, "inbox", "escape")
+        link.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.symlink(outside, link, target_is_directory=True)
         except OSError as exc:
@@ -199,7 +200,7 @@ class FileArrivalTests(unittest.TestCase):
                 raise
         else:
             with self.assertRaises(ValueError):
-                file_tools.resolve_path(self.workspace, "escape/secret.txt")
+                file_arrival.route_read("inbox/escape/secret.txt", self.workspace)
             os.unlink(link)
         if os.name == "nt":
             junction = Path(self.workspace, "junction")
@@ -207,8 +208,14 @@ class FileArrivalTests(unittest.TestCase):
             if made.returncode != 0:
                 self.skipTest("junction was not created: " + made.stderr.strip())
             self.addCleanup(lambda: subprocess.run(["cmd", "/c", "rmdir", str(junction)], capture_output=True))
+            self.assertIsNone(file_arrival.route_read("junction/secret.txt", self.workspace))
+            inbox_junction = Path(self.workspace, "inbox", "junction")
+            made = subprocess.run(["cmd", "/c", "mklink", "/J", str(inbox_junction), outside], capture_output=True, text=True)
+            if made.returncode != 0:
+                self.skipTest("inbox junction was not created: " + made.stderr.strip())
+            self.addCleanup(lambda: subprocess.run(["cmd", "/c", "rmdir", str(inbox_junction)], capture_output=True))
             with self.assertRaises(ValueError):
-                file_arrival.route_read("junction/secret.txt", self.workspace)
+                file_arrival.route_read("inbox/junction/secret.txt", self.workspace)
 
     def test_grounding_off_does_not_rewrite_and_file_read_still_passes(self):
         draft = "I have read the document."
@@ -225,9 +232,17 @@ class FileArrivalTests(unittest.TestCase):
         self.assertEqual(same["text"], draft)
         self.assertEqual(same["decision"], "supported")
         blocked = file_arrival.revise_once(draft, [], reword=lambda draft, receipts: draft)
-        self.assertEqual(blocked["decision"], "stopped")
-        self.assertEqual(blocked["text"], "")
+        self.assertEqual(blocked["decision"], "ungrounded")
+        self.assertEqual(blocked["text"], draft)
         self.assertNotIn("I could not produce a reply consistent", blocked["text"])
+        self.assertNotIn("I could not generate an answer", blocked["text"])
+        mixed = file_arrival.settle_text(
+            "I have read the document. The kettle is on.",
+            [],
+            {"reason": "unsupported_action"},
+        )
+        self.assertEqual(mixed, "The kettle is on.")
+        self.assertIn("clause dropped", file_arrival.DECISIONS)
 
         pre = (LIVE / "memory_agent.py").read_text(encoding="utf-8")
         patched = (self.out / "patched" / "memory_agent.py").read_text(encoding="utf-8")
@@ -235,6 +250,9 @@ class FileArrivalTests(unittest.TestCase):
         self.assertEqual(_function(pre, "reply_receipt_states", "reply_draft_conflict"), _function(patched, "reply_receipt_states", "reply_draft_conflict"))
         self.assertIn("prepare_revision", patched)
         self.assertIn("extend_read_route", patched)
+        route_at = patched.index("extend_read_route")
+        self.assertIn("is_discord()", patched[route_at - 500:route_at])
+        self.assertIn("active_daily = [t for t in daily['schema'] if t['function']['name'] in names]", patched)
         discord = (self.out / "patched" / "astra_discord.py").read_text(encoding="utf-8")
         self.assertIn("speech_override", discord)
         self.assertNotIn("getcwd", discord)
@@ -251,9 +269,48 @@ class FileArrivalTests(unittest.TestCase):
                 env.pop(key)
         run = subprocess.run(
             [sys.executable, "-m", "unittest", "staging.file_read.tests.test_file_read"],
-            cwd="/workspace", env=env, capture_output=True, text=True,
+            cwd=str(Path(__file__).resolve().parents[3]), env=env, capture_output=True, text=True,
         )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+
+    def test_idioms_and_prior_reads_are_not_ungrounded_claims(self):
+        os.environ["ASTRA_ACTION_CLAIM_GROUND"] = "1"
+        for sentence in (
+            "I've read about this in books.",
+            "I have read about that before.",
+            "I have looked forward to this.",
+            "I have checked the time.",
+            "I will read the document.",
+            "I have not read it yet.",
+            "I have read it earlier.",
+            "I have read it previously.",
+            'The note was "I have read the document."',
+        ):
+            self.assertEqual(file_arrival.assess(sentence, []), "none", sentence)
+        self.assertEqual(file_arrival.assess("I have read the document.", []), "unsupported")
+        os.environ["ASTRA_FILE_ARRIVAL_EVENT"] = "1"
+        saved = self._save_text("Chronos_pilot.txt", "The pilot watches the clock.")
+        os.environ["ASTRA_FILE_READ_ROUTE"] = "1"
+        file_arrival.note_read(self.workspace, saved["path"], {"page": 1})
+        self.assertEqual(
+            file_arrival.assess("I have read the document you sent.", [], workspace=self.workspace),
+            "supported",
+        )
+        prior = [{"arguments": {"action": "read_document"}, "success": True, "result": {"read": True, "text": "page"}}]
+        self.assertEqual(file_arrival.assess("I have read the document you sent.", [], prior=prior), "supported")
+        bare = {"sha256": "abc", "original_name": "old.docx", "workspace_path": "inbox/20261110/old.docx", "saved_at": "2026-11-10T07:22:50+00:00"}
+        folder = Path(self.workspace, "inbox", "20261110")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "old.json").write_text(json.dumps(bare), encoding="utf-8")
+        read_row = dict(bare, original_name="done.txt", workspace_path="inbox/20261110/done.txt", unread=False, read=True, saved_at="2026-11-10T09:00:00+00:00")
+        (folder / "done.json").write_text(json.dumps(read_row), encoding="utf-8")
+        events = file_arrival.recent_events(self.workspace)
+        names = [row["name"] for row in events]
+        self.assertIn("old.docx", names)
+        self.assertNotIn("done.txt", names)
+        self.assertTrue(all(row["unread"] for row in events))
+        self.assertLessEqual(len(events), file_arrival.MAX_UNREAD)
 
 
 def _function(text: str, name: str, nxt: str) -> str:

@@ -15,17 +15,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 
-LIVE_GAPS = "3a60e7cfa8de98e25b8e8141ab7c68435525c9853add7638f9602224ec367de6"
+LIVE_GAPS = "382ddfefec544a8ae1dd859fb54b1f9b7d17dcdc5e0e535262d6a02779a52662"
 FILE_TOOLS = "7f244cc28a3038703d64866426d32e6b386e0e56f970354f098e86a55ff5b1bd"
 FILE_ARRIVAL = "336eba8e19138ef5eb2c0011f261bc7014d4d5d2c989774a7798aaeccd626cdd"
-MEMORY = "ad912797e09081fcbfbf9a924ac2a29f490505b297e2735fca0e3765a2219185"
-RESEARCH_LOOP_PREFIX = "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36"
+MEMORY = "1aeedf8ea40bfb5587b18c9956de4485f8f3de3b15b3d1ee66a923a54ce6d706"
+RESEARCH_LOOP = "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36"
+DREAM_LIVE = "0480e92214a08a32c4295199159b118b2e2c729ec56a28d0b0781b694e76717f"
+REVIEW_LIVE = "0db4d5fe1f55d13eaecf680abbb459c08448da79ecc6f42dc493edc79e7da919"
+AGENDA_LIVE = "8b9431aca6b1f99644e41a1c92e2ca1583c6dbc2fa493ba6efe3b8c69a084785"
 
 DREAM_BRANCH = REPO / "staging" / "live_gaps" / "vendor" / "live" / "dream_exec.py"
 REQUEST_BRANCH = REPO / "research_request.py"
-AGENDA_BRANCH = REPO / "daily_agenda.py"
-REVIEW_BRANCH = REPO / "activity_review.py"
-LOOP_BRANCH = REPO / "staging" / "evidence_training" / "vendor" / "exact_src" / "research_loop.py"
+REVIEW_LIVE_PATH = ROOT / "vendor" / "activity_review.py"
+AGENDA_LIVE_PATH = ROOT / "vendor" / "daily_agenda.py"
 
 
 def _sha(data: bytes) -> str:
@@ -97,6 +99,21 @@ def _patch_request(text: str) -> str:
 
 
 def _patch_review(text: str) -> str:
+    note = (
+        "        if __import__('os').environ.get(\"ASTRA_RESEARCH_AWAKE\", \"0\").strip() == \"1\":\n"
+        "            import research_awake\n"
+        "            research_awake.note_free()\n"
+    )
+    live = (
+        "        if not available():\n"
+        "            return None\n"
+        "        import daily_agenda\n"
+        "        import waking_mind   # ASTRA_SLEEP_AFTER_TURN: the dark-and-quiet sleep waits for this turn (no-op at 0)\n"
+        "        with waking_mind.sleep_waits():\n"
+        "            return daily_agenda.step(brain, interrupted=lambda: not available(), allow_discovery=True)\n"
+    )
+    if live in text:
+        return _once(text, live, live.replace("        import daily_agenda\n", note + "        import daily_agenda\n", 1), "free tick")
     return _once(
         text,
         "        if not available():\n"
@@ -105,9 +122,7 @@ def _patch_review(text: str) -> str:
         "        return daily_agenda.step(brain, interrupted=lambda: not available(), allow_discovery=True)\n",
         "        if not available():\n"
         "            return None\n"
-        "        if __import__('os').environ.get(\"ASTRA_RESEARCH_AWAKE\", \"0\").strip() == \"1\":\n"
-        "            import research_awake\n"
-        "            research_awake.note_free()\n"
+        + note +
         "        import daily_agenda\n"
         "        return daily_agenda.step(brain, interrupted=lambda: not available(), allow_discovery=True)\n",
         "free tick",
@@ -131,26 +146,57 @@ def _patch_agenda(text: str) -> str:
         "            allowed = list(allowed) + [_ra_tool.record_schema()]\n",
         "quiet fact",
     )
-    return _once(
-        text,
+    branch = (
         "    answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=8,\n"
         "        on_receipt=checkpoint,\n"
         "        daily={'schema': allowed, 'execute': lambda name, args: daily_tools.execute(\n"
         "                   name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts)),\n"
         "               'interrupted': interrupted, 'on_model_statement': retain_statement,\n"
         "               'selective_tools': True, 'autonomous': True, 'turn_id': identity})\n"
-        "    unavailable = bool(interrupted())\n",
+        "    unavailable = bool(interrupted())\n"
+    )
+    if branch in text:
+        return _once(
+            text,
+            branch,
+            "    def _quiet_execute(name, args):\n"
+            "        if name == 'record_measurement' and __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':\n"
+            "            import research_awake as _ra_rec\n"
+            "            return _ra_rec.record_measurement(args, brain=brain, receipts=tuple(latest_receipts), interrupted=interrupted)\n"
+            "        return daily_tools.execute(name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts))\n"
+            "    answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=8,\n"
+            "        on_receipt=checkpoint,\n"
+            "        daily={'schema': allowed, 'execute': _quiet_execute,\n"
+            "               'interrupted': interrupted, 'on_model_statement': retain_statement,\n"
+            "               'selective_tools': True, 'autonomous': True, 'turn_id': identity})\n"
+            "    unavailable = bool(interrupted())\n"
+            "    if __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':\n"
+            "        import research_awake as _ra_turn\n"
+            "        _ra_turn.play_quiet_turn(receipts, interrupted=unavailable, brain=brain)\n",
+            "quiet turn",
+        )
+    text = _once(
+        text,
+        "    with _cp.solo_turn('solo') as _solo_state, __import__('solo_heat_rest').gate():   # ASTRA_SOLO_HEAT_REST\n",
         "    def _quiet_execute(name, args):\n"
         "        if name == 'record_measurement' and __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':\n"
         "            import research_awake as _ra_rec\n"
-        "            return _ra_rec.record_measurement(args, brain=brain, receipts=tuple(latest_receipts), interrupted=interrupted)\n"
+        "            return _ra_rec.record_measurement(args, brain=brain, receipts=tuple(latest_receipts), interrupted=opportunity_withdrawn)\n"
         "        return daily_tools.execute(name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts))\n"
-        "    answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=8,\n"
-        "        on_receipt=checkpoint,\n"
-        "        daily={'schema': allowed, 'execute': _quiet_execute,\n"
-        "               'interrupted': interrupted, 'on_model_statement': retain_statement,\n"
-        "               'selective_tools': True, 'autonomous': True, 'turn_id': identity})\n"
-        "    unavailable = bool(interrupted())\n"
+        "    with _cp.solo_turn('solo') as _solo_state, __import__('solo_heat_rest').gate():   # ASTRA_SOLO_HEAT_REST\n",
+        "quiet execute",
+    )
+    text = _once(
+        text,
+        "            daily={'schema': allowed, 'execute': lambda name, args: daily_tools.execute(\n"
+        "                       name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts)),\n",
+        "            daily={'schema': allowed, 'execute': _quiet_execute,\n",
+        "quiet lambda",
+    )
+    return _once(
+        text,
+        "    unavailable = bool(interrupted()) or bool(yielded_to_owner) or solo_gave_way\n",
+        "    unavailable = bool(interrupted()) or bool(yielded_to_owner) or solo_gave_way\n"
         "    if __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':\n"
         "        import research_awake as _ra_turn\n"
         "        _ra_turn.play_quiet_turn(receipts, interrupted=unavailable, brain=brain)\n",
@@ -267,19 +313,34 @@ def apply(out: Path) -> dict[str, object]:
     (out / "patched" / "research_awake.py").write_bytes(module)
     files: dict[str, dict[str, object]] = {
         "research_awake.py": {"preimage_sha256": None, "target_sha256": _sha(module), "new": True},
-        "live_gaps.py": {"preimage_sha256": LIVE_GAPS, "patched": False, "note": "Installed file-follow module. Checked, not written."},
-        "file_tools.py": {"preimage_sha256": FILE_TOOLS, "patched": False, "note": "Installed file-follow target. Checked, not written."},
-        "file_arrival.py": {"preimage_sha256": FILE_ARRIVAL, "patched": False, "note": "Installed file-follow target. Checked, not written."},
-        "memory_agent.py": {"preimage_sha256": MEMORY, "patched": False, "note": "Installed file-follow target. Checked, not written."},
+        "live_gaps.py": {
+            "preimage_sha256": LIVE_GAPS,
+            "patched": False,
+            "note": "Post live-fixes module. Checked, not written.",
+        },
+        "file_tools.py": {"preimage_sha256": FILE_TOOLS, "patched": False, "note": "Unchanged by live-fixes. Checked, not written."},
+        "file_arrival.py": {"preimage_sha256": FILE_ARRIVAL, "patched": False, "note": "Unchanged by live-fixes. Checked, not written."},
+        "memory_agent.py": {
+            "preimage_sha256": MEMORY,
+            "patched": False,
+            "note": "Post live-fixes memory_agent.py. Checked, not written.",
+        },
     }
     specs = {
         "research_request.py": REQUEST_BRANCH,
-        "activity_review.py": REVIEW_BRANCH,
-        "daily_agenda.py": AGENDA_BRANCH,
+        "activity_review.py": REVIEW_LIVE_PATH,
+        "daily_agenda.py": AGENDA_LIVE_PATH,
+    }
+    expected = {
+        "research_request.py": "171e2ca7e7f4f1af7143e20dda5e75ced05e6cd80d90b86d632a027d4336b26e",
+        "activity_review.py": REVIEW_LIVE,
+        "daily_agenda.py": AGENDA_LIVE,
     }
     for name, path in specs.items():
         data = path.read_bytes()
         digest = _sha(data)
+        if digest != expected[name]:
+            raise SystemExit(f"preimage mismatch for {name}: {digest}")
         patched = patch_text(name, data.decode("utf-8").replace("\r\n", "\n"))
         ast.parse(patched)
         blob = patched.encode("utf-8")
@@ -288,35 +349,24 @@ def apply(out: Path) -> dict[str, object]:
             "preimage_sha256": digest,
             "target_sha256": _sha(blob),
             "patched": True,
-            "note": "Pre-image is the file on this branch. The installer aborts if the live file differs.",
+            "note": "Live pre-image. The installer aborts if the file differs.",
         }
-    dream = DREAM_BRANCH.read_bytes()
-    dream_text = dream.decode("utf-8").replace("\r\n", "\n")
-    dream_hash = _sha(dream)
-    direct = patch_text("dream_exec.py", dream_text)
-    ast.parse(direct)
-    descended = patch_text("dream_exec.py", _gaps_dream(dream_text))
+    dream_text = DREAM_BRANCH.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    descended_src = _gaps_dream(dream_text)
+    if _sha(descended_src.encode("utf-8")) != DREAM_LIVE:
+        raise SystemExit("dream_exec live descendant hash drifted")
+    descended = patch_text("dream_exec.py", descended_src)
     ast.parse(descended)
     files["dream_exec.py"] = {
-        "preimage_sha256": dream_hash,
-        "accepted_preimage_sha256": [dream_hash, _sha(_gaps_dream(dream_text).encode("utf-8"))],
-        "target_sha256": [_sha(direct.encode("utf-8")), _sha(descended.encode("utf-8"))],
+        "preimage_sha256": DREAM_LIVE,
+        "target_sha256": _sha(descended.encode("utf-8")),
         "patched": True,
-        "note": (
-            "Branch vendor staging/live_gaps/vendor/live/dream_exec.py, and the same file "
-            "after the live-gaps dream patch. Any other hash aborts."
-        ),
+        "note": "Post live-gaps dream_exec.py. The branch vendor is not accepted.",
     }
-    loop = LOOP_BRANCH.read_bytes()
     files["research_loop.py"] = {
-        "branch_preimage_sha256": _sha(loop),
-        "live_prefix": RESEARCH_LOOP_PREFIX,
+        "preimage_sha256": RESEARCH_LOOP,
         "patched": False,
-        "note": (
-            "This checkout's research_loop.py is the branch copy and is not the live file. "
-            "The installer does not write it. It aborts unless the live hash is "
-            "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36."
-        ),
+        "note": "Live research_loop.py. Not in this checkout and not written.",
     }
     manifest = {
         "package": "research-awake",

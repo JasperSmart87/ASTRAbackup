@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -34,26 +35,33 @@ STATUSES = ('proposed', 'authorised', 'queued', 'dispatching', 'dispatched', 'ad
 TERMINAL = ('completed', 'rejected', 'cancelled', 'superseded', 'expired')
 SOURCES = ('astra_choice', 'body_automatic', 'external_command', 'user', 'delegated', 'safety_controller', 'unknown')
 MOTOR_ACTIONS = frozenset(('attend', 'approach', 'take', 'sit', 'lie', 'sleep', 'switch', 'read', 'open', 'close',
-                           'use', 'pick', 'write', 'pose', 'interact'))
+                           'use', 'pick', 'write', 'pose', 'interact',
+                           'hand_contact', 'touch_self'))   # object_touch_pkg: same commissioning and rest rules as take
 SPEECH_ACTIONS = frozenset(('say',))
 # What a renderer receipt's outcome means for the request that caused it.
 RECEIPT_STATUS = {'requested': 'admitted', 'dispatched': 'admitted', 'unseen': 'running',
+                  'started': 'running',
                   'looked': 'completed', 'arrived': 'completed', 'reached': 'completed', 'done': 'completed',
-                  'refused': 'rejected', 'missed': 'rejected',
-                  'cancelled_by_rest': 'cancelled', 'cancelled_by_stop': 'cancelled'}
+                  'refused': 'rejected', 'missed': 'rejected', 'failed': 'rejected',
+                  'cancelled_by_rest': 'cancelled', 'cancelled_by_stop': 'cancelled',
+                  # object_touch_pkg: hand_contact / touch_self receipts (only sent when their switches are on)
+                  'touched': 'completed', 'short': 'rejected', 'short-of-part': 'rejected', 'impossible': 'rejected'}
 
 
 class OutboxError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS requests (request_id TEXT PRIMARY KEY, created_at REAL NOT NULL, '
                'status TEXT NOT NULL, command_id TEXT, data TEXT NOT NULL)')
     db.execute('CREATE INDEX IF NOT EXISTS requests_status ON requests(status)')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 
@@ -126,6 +134,8 @@ def check_preconditions(row: Dict[str, Any], *, live: Dict[str, Any], epoch: Opt
         problems.append(f"expired at {row['expiry']:.3f}; now {now:.3f}")
     if not live.get('body_live'):
         problems.append('body is not live')
+    if not live.get('publisher_id'):
+        problems.append('no live body publisher')
     if row.get('publisher_id') and live.get('publisher_id') != row['publisher_id']:
         problems.append(f"publisher changed: request was for {row['publisher_id']}, live is {live.get('publisher_id')}")
     if row.get('ownership_epoch') is not None and epoch != row['ownership_epoch']:
@@ -165,8 +175,13 @@ def dispatch(request_id: str, sender: Callable[[Dict[str, Any]], Dict[str, Any]]
         _transition(row, 'dispatching', now=now, dispatch_started_at=now)
         _save(db, row)
         db.execute('COMMIT')
-    op = {'op': row['action'], 'id': row['target'], 'source': row['source'], 'request_id': row['request_id'],
-          'reason': row['reason'], **row.get('payload', {})}
+    # Parameters must not rewrite the operation/identity/authorship that passed
+    # the precondition checks, nor sneak in transport routing identities.
+    reserved = {'op', 'id', 'source', 'request_id', 'reason', 'recipient_publisher',
+                'ownership_epoch', 'publisher_id', 'command_id', 'authorisation'}
+    op = {k: v for k, v in row.get('payload', {}).items() if k not in reserved}
+    op.update(op=row['action'], id=row['target'], source=row['source'],
+              request_id=row['request_id'], reason=row['reason'])
     try:
         delivery = sender(op) or {}
     except Exception as exc:  # noqa: BLE001
@@ -178,11 +193,20 @@ def dispatch(request_id: str, sender: Callable[[Dict[str, Any]], Dict[str, Any]]
             _save(db, row)
             db.execute('COMMIT')
         return dict(row)
+    recip = delivery.get('recipient_publisher')
     with _LOCK, closing(_connect()) as db:
         db.execute('BEGIN IMMEDIATE')
         row = _row(db, request_id)
-        _transition(row, 'dispatched', now=time.time(), command_id=delivery.get('id'),
-                    recipient_publisher=delivery.get('recipient_publisher'), delivery_epoch=delivery.get('ownership_epoch'))
+        if not recip:
+            # A delivery with no live publisher is not a claim. Reject now;
+            # do not leave a dispatched row that no page will ever run.
+            _transition(row, 'rejected', reason='no live body publisher claimed this command',
+                        now=time.time(), command_id=delivery.get('id'),
+                        recipient_publisher=None, delivery_epoch=delivery.get('ownership_epoch'),
+                        dispatched=False)
+        else:
+            _transition(row, 'dispatched', now=time.time(), command_id=delivery.get('id'),
+                        recipient_publisher=recip, delivery_epoch=delivery.get('ownership_epoch'))
         _save(db, row)
         db.execute('COMMIT')
     return dict(row)

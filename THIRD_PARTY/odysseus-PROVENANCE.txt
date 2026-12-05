@@ -1,0 +1,14 @@
+Odysseus pure helper/contract provenance
+Original local checkout: C:/Nova/odysseus-dev
+Upstream: https://github.com/odysseus-dev/odysseus (as identified in local project README)
+License: GNU Affero General Public License v3.0 or later, per repository LICENSE/README.
+License copy: THIRD_PARTY/odysseus-LICENSE. Local integration; no publication or remote service performed.
+The following files are byte-for-byte copies; no application startup code is vendored.
+
+src/context_budget.py -> odysseus_vendor/context_budget.py; SHA256 e19d1ff7e07ff4085b192627851b30b22802e979b0cbd5308e717e4c7410e581
+src/prompt_security.py -> odysseus_vendor/prompt_security.py; SHA256 c485eeb3c36c4dc59d805b31338de9d00320c4ff6c5290a169fceb8b1f25f1cb
+src/memory_provider.py -> odysseus_vendor/memory_provider.py; SHA256 2c668f2aa3f88da1a0923df3d6524ac87663e617ae0ec9c5d15ddfca8bfe035a
+
+ASTRA-specific new code: project_tools.py, odysseus_evidence.py; original integration by local synthesis task.
+MemoryProvider contract is included as a reusable seam; ASTRA native memory_catalog remains the actual memory owner.
+Canonical storage is not replaced by an unused provider registry.

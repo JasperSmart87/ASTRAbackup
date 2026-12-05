@@ -39,6 +39,11 @@ class MemoryAgentTests(unittest.TestCase):
         root=Path(self.temp.name)
         for target,value in [('people.STATE_PATH',str(root/'people.json')),('people.BASE',str(root))]:
             p=patch(target,value);p.start();self.addCleanup(p.stop)
+        # 22 Oct 2026 (Wren, Jasper approved): every test here gets a scratch turn journal. Brain.think journals the turn, so
+        # test_brain_keeps_direct_answer_without_entering_old_persona wrote 'hello Astra, who am i?' into her LIVE journal on each
+        # run (07:40:13 and 07:42:15 today), and her paint wanting then quoted it as her last conversation.
+        import turn_journal
+        p=patch.object(turn_journal,'PATH',root/'turn_journal.sqlite3');p.start();self.addCleanup(p.stop)
         person_memory.introduce('Rowan')
 
     def test_save_requires_quote_from_user(self):
@@ -165,7 +170,9 @@ class MemoryAgentTests(unittest.TestCase):
         class Model:
             def query_tools(self,*args,**kwargs):return 'Is this philosophical?',[]
             def query(self,prompt,**kwargs):
-                self.evidence=json.loads(kwargs['system'].split('\nEvidence: ',1)[1])
+                # 20261020-2000: directives now follow the Evidence line (body-state wording etc.); the evidence is
+                # still that one JSON line, so parse up to its end instead of to the end of the system text.
+                self.evidence=json.loads(kwargs['system'].split('\nEvidence: ',1)[1].split('\n',1)[0])
                 return 'Generated answer'
         model=Model()
         # 2026-09-16: the conversation evidence is the journal's recent dialogue (each exchange labelled by who spoke),

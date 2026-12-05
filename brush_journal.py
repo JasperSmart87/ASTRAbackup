@@ -71,6 +71,17 @@ def record_retrospective(title, *, file, strokes, saved_at, opened_at, question_
                    origin='brush session (retrospective)')
 
 
+def _look_flags(file):
+    """(look_kept, looked_since) for a saved file (brush_looks.look_status): is a look at it kept at all, and has she looked at it AFTER it was saved (a later look was made, or a kept look was read). Existence only; the text of a look is read by `paint look`, never copied
+    into a record or a prompt here. The folder is derived from the picture's own path."""
+    try:
+        import brush_looks  # noqa: PLC0415
+        st = brush_looks.look_status(file) if file else {'saved': False, 'later': False, 'viewed': False}
+        return bool(st['saved'] or st['later']), bool(st['later'] or st['viewed'])
+    except Exception:  # noqa: BLE001
+        return False, False
+
+
 def recent_artworks(limit=2):
     """The last saved paintings on record, newest last: a bounded reference, not the strokes."""
     import turn_journal  # noqa: PLC0415
@@ -91,16 +102,19 @@ def recent_artworks(limit=2):
                               'actor': res.get('actor'), 'retrospective': bool(res.get('retrospective')),
                               'turn': str(r.get('id') or '')[:8]})
     saves.sort(key=lambda s: s.get('saved_at') or 0)
-    return saves[-limit:]
+    saves = saves[-limit:]
+    for sv in saves:
+        sv['look_kept'], sv['looked_since'] = _look_flags(sv.get('file'))
+    return saves
 
 
 def artworks_block(limit=2):
     """What the grounded present carries when art is in question: a bounded reference plus the way to see more."""
     import brush_state  # noqa: PLC0415
-    works = recent_artworks(limit)
+    works = [{k: v for k, v in w.items() if k not in ('look_kept', 'looked_since')} for w in recent_artworks(limit)]      # the flags serve the records (life_record, barks); they are not a field of the prompt block
     open_now = brush_state.canvas() if hasattr(brush_state, 'canvas') else None
     return {'recent_saved': works or 'none on record',
             'canvas_open_now': ({'title': open_now.get('title'), 'strokes': len(open_now.get('strokes') or [])} if open_now else None),
             'meaning': ('saved paintings on her record, newest last; a file and a stroke count are records of making, not a look at the image. '
-                        'paint look inspects the canvas that is open now; a saved file is what it is on disk. '
+                        'paint look inspects the canvas that is open now, or with none open a SAVED picture (the newest, or the one args name); a saved file is what it is on disk. '
                         'A retrospective entry was reconstructed from the log and the file, not recorded at the time.')}

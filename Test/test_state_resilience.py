@@ -10,8 +10,8 @@ decode error by silently WIPING the project ("returning empty project") --
 step 72 and 34 history entries would have vanished at the next boot.
 
 Pinned here: (1) the writer fsyncs; (2) a valid-prefix-plus-garbage file is
-SALVAGED, not wiped, and rewritten clean; (3) a truly unrecoverable file
-still falls back to the empty project (no crash).
+SALVAGED for observation without replacing original bytes; (3) an unavailable
+existing book refuses mutation instead of manufacturing an empty project.
 """
 from __future__ import annotations
 def _repo_root():
@@ -91,8 +91,11 @@ class ProjectSalvage(unittest.TestCase):
         got = self._mgr(self.td).load_project()
         self.assertEqual(got["step"], 72)
         self.assertEqual(len(got["history"]), 1)
-        # and the file on disk was rewritten clean
-        json.load(open(self.path, encoding="utf-8"))
+        # Recovery observes the prefix; the damaged original remains intact.
+        with open(self.path, "r", encoding="utf-8") as f:
+            self.assertTrue(f.read().endswith("\x00" * 500))
+        with self.assertRaises(state_mod.StateStoreUnavailable):
+            self._mgr(self.td).save_project(step=73)
 
     def test_trailing_garbage_is_salvaged(self):
         with open(self.path, "w", encoding="utf-8") as f:
@@ -100,12 +103,13 @@ class ProjectSalvage(unittest.TestCase):
         got = self._mgr(self.td).load_project()
         self.assertEqual(got["step"], 72)
 
-    def test_unrecoverable_still_returns_empty_not_crash(self):
+    def test_unrecoverable_is_unavailable_not_an_empty_project(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("\x00\x00 not json at all")
-        got = self._mgr(self.td).load_project()
-        self.assertEqual(got["step"], 0)
-        self.assertEqual(got["history"], [])
+        with self.assertRaises(state_mod.StateStoreUnavailable):
+            self._mgr(self.td).load_project()
+        with open(self.path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "\x00\x00 not json at all")
 
     def test_clean_file_loads_normally(self):
         with open(self.path, "w", encoding="utf-8") as f:

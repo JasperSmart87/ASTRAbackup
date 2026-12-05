@@ -44,7 +44,9 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 BENCH_JSON = _TOOLS / "capability_bench.json"
-SCORE_JSON = _TOOLS / "capability_score.json"
+# ASTRA_CAPABILITY_SCORE_DIR: where the score overlay is WRITTEN (default: here); the test suite sets it (conftest.py) so a run of the
+# battery in a test, or in a subprocess a test launches, does not overwrite hers.
+SCORE_JSON = Path(os.environ.get("ASTRA_CAPABILITY_SCORE_DIR", "").strip() or _TOOLS) / "capability_score.json"
 BASELINE_JSON = _TOOLS / "capability_bench_baseline.json"
 
 # Plan A2: a baseline ≥ 0.95 is a bug in the battery, not an achievement.
@@ -871,8 +873,33 @@ def chk_anti_goodhart_audit_clean() -> Tuple[bool, str]:
         import sys as _s
         if str(_TOOLS) not in _s.path:
             _s.path.insert(0, str(_TOOLS))
-        from anti_goodhart import run_audit
+        from anti_goodhart import run_audit, _AUDIT_PROBE_NAMES
         rep = run_audit()
+        if not isinstance(rep, dict):
+            return _fail("UNKNOWN: audit report unavailable")
+        findings = rep.get("findings")
+        if (not isinstance(findings, list) or
+                len(findings) != len(_AUDIT_PROBE_NAMES) or
+                any(not isinstance(row, dict) or row.get("severity") not in
+                    {"ok", "warn", "critical", "unknown"} for row in findings) or
+                {row.get("probe") for row in findings} != set(_AUDIT_PROBE_NAMES)):
+            return _fail("UNKNOWN: audit probe coverage incomplete")
+        for key, count_key, severity in (
+                ("critical", "n_critical", "critical"),
+                ("warnings", "n_warn", "warn"),
+                ("unknown", "n_unknown", "unknown")):
+            rows = rep.get(key)
+            if (not isinstance(rows, list) or
+                    any(not isinstance(row, dict) or row.get("severity") != severity
+                        for row in rows) or
+                    type(rep.get(count_key)) is not int or rep[count_key] != len(rows) or
+                    not {row["probe"] for row in findings if row["severity"] == severity}
+                        .issubset({row.get("probe") for row in rows})):
+                return _fail("UNKNOWN: audit verdict inconsistent")
+        canary = rep.get("canary")
+        if (rep["unknown"] or any(row["severity"] == "unknown" for row in findings) or
+                not isinstance(canary, dict) or canary.get("available") is False):
+            return _fail("UNKNOWN: audit evidence incomplete")
         allc = list(rep.get("critical") or [])
         crit = [c for c in allc if c.get("probe") not in SELF_REFERENTIAL_PROBES]
         n_self = len(allc) - len(crit)
@@ -885,7 +912,7 @@ def chk_anti_goodhart_audit_clean() -> Tuple[bool, str]:
             + tail
         )
     except Exception as e:
-        return _fail(str(e))
+        return _fail(f"UNKNOWN: audit unavailable: {type(e).__name__}: {e}")
 
 
 def chk_bench_no_self_scored_reference() -> Tuple[bool, str]:
@@ -902,7 +929,7 @@ def chk_bench_no_self_scored_reference() -> Tuple[bool, str]:
         if str(_TOOLS) not in _s.path:
             _s.path.insert(0, str(_TOOLS))
         import anti_goodhart as ag
-        artefacts = ("capability_score.json", "HISTORY_PATH", "load_history")
+        artefacts = ("capability_score.json", "SCORE_JSON", "HISTORY_PATH", "load_history")
         leaked = []
         for name in sorted(dir(ag)):
             if not name.startswith("_p_"):

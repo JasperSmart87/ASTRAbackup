@@ -162,6 +162,9 @@ class EfficacyPolicy:
         # arms[context_key][arm] = [alpha, beta]
         self.arms: Dict[str, Dict[str, List[float]]] = {}
         self._pending: Dict[str, Tuple[str, str]] = {}  # cycle_id -> (context_key, arm)
+        # Planning only: latest imagined estimate per arm, never Beta evidence.
+        # Kept outside the durable measured-policy schema and not accumulated.
+        self._imagined: Dict[str, Dict[str, dict]] = {}
         self._load()
 
     # ── persistence ────────────────────────────────────────────────────────────
@@ -418,6 +421,41 @@ class EfficacyPolicy:
         stuck_s, momentum, error_freq, regime = ctx_key.split("|")
         sit = Situation(bool(int(stuck_s)), momentum, error_freq, regime)
         self.update(sit, arm, reward)
+
+    def posterior_pairs(self, situation: Situation) -> Dict[str, List[float]]:
+        """Copy measured/prior parameters without creating or persisting a context."""
+        with self._lock:
+            ctx = self.arms.get(situation.key(), {})
+            return {arm: list(ctx.get(arm, [self.cfg.prior_alpha, self.cfg.prior_beta]))
+                    for arm in INTERVENTIONS}
+
+    def note_imagined(self, situation: Situation, arm: str, reward: float,
+                      weight: float = 0.25) -> dict:
+        """Keep an explicitly unexecuted planning estimate, not a measured trial.
+
+        Repeated rollouts replace one estimate; they cannot accumulate confidence,
+        forget real observations, change Thompson sampling or write policy history.
+        """
+        if arm not in INTERVENTIONS:
+            raise ValueError("Unknown imagined intervention")
+        if any(isinstance(v, bool) or not isinstance(v, (int, float))
+               or not math.isfinite(v) or not 0 <= v <= 1 for v in (reward, weight)):
+            raise ValueError("Imagined reward and weight must be finite numbers in [0,1]")
+        row = {"kind": "imagined", "executed": False, "reward": float(reward),
+               "planning_estimate": 0.5 + (float(reward) - 0.5) * float(weight),
+               "imagination_weight": float(weight), "measured_evidence_weight": 0.0,
+               "source": "counterfactual model simulation", "at": time.time()}
+        key = situation.key()
+        with self._lock:
+            self._imagined.setdefault(key, {})[arm] = row
+            while len(self._imagined) > 64:
+                self._imagined.pop(next(iter(self._imagined)))
+        return dict(row)
+
+    def imagined_report(self, situation: Situation) -> Dict[str, dict]:
+        """Separate planning surface; report()/best_known()/choose() stay measured."""
+        with self._lock:
+            return {arm: dict(row) for arm, row in self._imagined.get(situation.key(), {}).items()}
 
     # ── introspection ──────────────────────────────────────────────────────────────
     def best_known(self, situation: Situation) -> Tuple[str, float]:

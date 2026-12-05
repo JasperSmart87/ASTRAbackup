@@ -1,0 +1,208 @@
+{
+ "claims": [
+  {
+   "id": "C1",
+   "text": "The fractal dimensions of the Koch curve and Sierpinski carpet differ significantly under the same point sampling conditions, challenging the assumption of scale-invariance uniformity across these families.",
+   "status": "uncertain",
+   "confidence": 0.5,
+   "alpha": 1.0,
+   "beta": 1.0,
+   "evidence": [
+    {
+     "kind": "experiment",
+     "ref": "run 5a810bd2-df51-4c91-b6c8-7ca06b06ad74",
+     "result": "auto-salvaged at archive from run 5a810bd2-df51-4c91-b6c8-7ca06b06ad74 ('validate_koch_dim', 2026-10-15T10:46:31); the run was not bound to this claim before it ran, so it carries no weight: n=5 min_segment=2.0 max_segment=2.0 box_dim=1.313",
+     "supports": true,
+     "weight": 0.0,
+     "source": "tool",
+     "ts": 1792059484.6412978,
+     "provenance": {
+      "verification": "legacy_unverified"
+     },
+     "auto_salvaged": {
+      "run_id": "5a810bd2-df51-4c91-b6c8-7ca06b06ad74",
+      "artifact_ref": "paper/artifacts/runs/5a810bd2-df51-4c91-b6c8-7ca06b06ad74.json",
+      "bound_before_run": false,
+      "ts": 1792059484.6412978
+     }
+    },
+    {
+     "kind": "literature",
+     "ref": "[box-counting · GitHub Topics · GitHub] <https://github.com/",
+     "result": "[box-counting · GitHub Topics · GitHub] <https://github.com/topics/box-counting>: Calculating fractal dimensions with box-counting.Multiscale fractal dimension analysis of vector lines using box-counting method, ensemble statistics, BY-FDR",
+     "supports": true,
+     "weight": 0.5,
+     "source": "web",
+     "ts": 1792079596.9136705
+    }
+   ],
+   "sources": [
+    "tool",
+    "web"
+   ],
+   "section": "Findings",
+   "ts": 1792152972.356252
+  },
+  {
+   "id": "C2",
+   "text": "The fractal dimension of the Koch curve at an extreme iteration count (n=500) deviates significantly from its theoretical scale-invariance value (~1.26), whereas the Sierpinski carpet’s dimension remains closer to 1.59 under identical sampling conditions, falsifying uniform scale-invariance across fractal families.",
+   "status": "uncertain",
+   "confidence": 0.3333,
+   "alpha": 0.5,
+   "beta": 1.0,
+   "evidence": [
+    {
+     "kind": "experiment",
+     "ref": "koch_dim_n4=1.2699",
+     "result": "koch_dim_n4=1.2699",
+     "supports": true,
+     "weight": 0.0,
+     "source": "tool",
+     "ts": 1792027071.5701883,
+     "provenance": {
+      "schema": "astra.experiment-receipt.v1",
+      "verification": "execution_receipt",
+      "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+      "source_sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+      "receipt_sha256": "7e3bc7131a38c4ca0004fd5a7e0b6411530112b12fe387ff4de933b3677a2ed8",
+      "artifact_ref": "paper/artifacts/runs/77615a83-d5c5-4fa5-a75e-8933a680f556.json",
+      "claim_sha256": "351fd32cba7d9a962f0d0353b3bc2893e5c03bd9ef13b7e0a4f073140ba57ed1",
+      "measurements": {
+       "koch_dim_n4": 1.2699
+      },
+      "execution_receipt": {
+       "schema": "astra.experiment-receipt.v1",
+       "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+       "source": {
+        "path": "astra_workspace/paper/experiments/exp_koch_dim_test_n4.py",
+        "sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+        "content_b64": "ZnJvbSBhc3RyYV90b29scy5mcmFjdGFscyBpbXBvcnQga29jaF9jdXJ2ZSwgYm94X2NvdW50X2RpbWVuc2lvbg0Kaz1rb2NoX2N1cnZlKDQpDQpkPWJveF9jb3VudF9kaW1lbnNpb24oaykNCnByaW50KGYna29jaF9kaW1fbjQ9e2Q6LjRmfSBkZXZpYXRpb25fZnJvbV8xLjI2PXthYnMoZC0xLjI2KTouNGZ9Jyk="
+       },
+       "source_after_sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+       "argv": [
+        "C:\\Astra\\ASTRA-main\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import sys,os,types,base64; target=sys.argv[1]; sys.argv=sys.argv[1:]; sys.path[0]=os.path.dirname(target); body=base64.b64decode(sys.stdin.buffer.read()); module=types.ModuleType('__main__'); module.__file__=target; module.__package__=None; module.__cached__=None; sys.modules['__main__']=module; exec(compile(body,target,'exec'),module.__dict__)",
+        "C:\\Astra\\ASTRA-main\\astra_workspace\\paper\\experiments\\exp_koch_dim_test_n4.py"
+       ],
+       "cwd": "C:\\Astra\\ASTRA-main\\astra_workspace",
+       "returncode": 0,
+       "stdout": "koch_dim_n4=1.2699 deviation_from_1.26=0.0099\n",
+       "stderr": "",
+       "stdout_sha256": "2768bdc2e198a182c1d72601daa86e9f4a2981ae3762a4951e7bcd2f8168549d",
+       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "started_at": 1792026367.8083525,
+       "completed_at": 1792026368.4710393,
+       "measurements": {
+        "koch_dim_n4": 1.2699
+       },
+       "measurement_errors": [],
+       "claim_binding": {
+        "claim_id": "C2",
+        "claim_sha256": "351fd32cba7d9a962f0d0353b3bc2893e5c03bd9ef13b7e0a4f073140ba57ed1"
+       },
+       "receipt_sha256": "7e3bc7131a38c4ca0004fd5a7e0b6411530112b12fe387ff4de933b3677a2ed8"
+      }
+     },
+     "auto_salvaged": {
+      "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+      "artifact_ref": "paper/artifacts/runs/77615a83-d5c5-4fa5-a75e-8933a680f556.json",
+      "bound_before_run": true,
+      "ts": 1792027071.5711894
+     },
+     "integrity_correction": {
+      "ts": 1792049758.4991555,
+      "by": "Wren, batch 20261015-08xx-integrity, approved by Jasper",
+      "was_weight": 1.3334,
+      "was_supports": true,
+      "why": "does not test the claim's stated condition: koch_dim_n4=1.2699 was measured at Koch order 4, not the n=500 this claim states; it lies 0.79% from the ~1.26 the claim says it deviates significantly from (within her 5% approx tolerance); the carpet half was not measured."
+     }
+    },
+    {
+     "kind": "experiment",
+     "ref": "koch_dim_n4=1.2699",
+     "result": "koch_dim_n4=1.2699",
+     "supports": true,
+     "weight": 0.0,
+     "source": "tool",
+     "ts": 1792027071.5701883,
+     "provenance": {
+      "schema": "astra.experiment-receipt.v1",
+      "verification": "execution_receipt",
+      "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+      "source_sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+      "receipt_sha256": "7e3bc7131a38c4ca0004fd5a7e0b6411530112b12fe387ff4de933b3677a2ed8",
+      "artifact_ref": "paper/artifacts/runs/77615a83-d5c5-4fa5-a75e-8933a680f556.json",
+      "claim_sha256": "351fd32cba7d9a962f0d0353b3bc2893e5c03bd9ef13b7e0a4f073140ba57ed1",
+      "measurements": {
+       "koch_dim_n4": 1.2699
+      },
+      "execution_receipt": {
+       "schema": "astra.experiment-receipt.v1",
+       "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+       "source": {
+        "path": "astra_workspace/paper/experiments/exp_koch_dim_test_n4.py",
+        "sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+        "content_b64": "ZnJvbSBhc3RyYV90b29scy5mcmFjdGFscyBpbXBvcnQga29jaF9jdXJ2ZSwgYm94X2NvdW50X2RpbWVuc2lvbg0Kaz1rb2NoX2N1cnZlKDQpDQpkPWJveF9jb3VudF9kaW1lbnNpb24oaykNCnByaW50KGYna29jaF9kaW1fbjQ9e2Q6LjRmfSBkZXZpYXRpb25fZnJvbV8xLjI2PXthYnMoZC0xLjI2KTouNGZ9Jyk="
+       },
+       "source_after_sha256": "2c179d9228b3fe3a9fc933fad61af446149fa61322aea841197626fcc746f359",
+       "argv": [
+        "C:\\Astra\\ASTRA-main\\.venv\\Scripts\\python.exe",
+        "-c",
+        "import sys,os,types,base64; target=sys.argv[1]; sys.argv=sys.argv[1:]; sys.path[0]=os.path.dirname(target); body=base64.b64decode(sys.stdin.buffer.read()); module=types.ModuleType('__main__'); module.__file__=target; module.__package__=None; module.__cached__=None; sys.modules['__main__']=module; exec(compile(body,target,'exec'),module.__dict__)",
+        "C:\\Astra\\ASTRA-main\\astra_workspace\\paper\\experiments\\exp_koch_dim_test_n4.py"
+       ],
+       "cwd": "C:\\Astra\\ASTRA-main\\astra_workspace",
+       "returncode": 0,
+       "stdout": "koch_dim_n4=1.2699 deviation_from_1.26=0.0099\n",
+       "stderr": "",
+       "stdout_sha256": "2768bdc2e198a182c1d72601daa86e9f4a2981ae3762a4951e7bcd2f8168549d",
+       "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "started_at": 1792026367.8083525,
+       "completed_at": 1792026368.4710393,
+       "measurements": {
+        "koch_dim_n4": 1.2699
+       },
+       "measurement_errors": [],
+       "claim_binding": {
+        "claim_id": "C2",
+        "claim_sha256": "351fd32cba7d9a962f0d0353b3bc2893e5c03bd9ef13b7e0a4f073140ba57ed1"
+       },
+       "receipt_sha256": "7e3bc7131a38c4ca0004fd5a7e0b6411530112b12fe387ff4de933b3677a2ed8"
+      }
+     },
+     "auto_salvaged": {
+      "run_id": "77615a83-d5c5-4fa5-a75e-8933a680f556",
+      "artifact_ref": "paper/artifacts/runs/77615a83-d5c5-4fa5-a75e-8933a680f556.json",
+      "bound_before_run": true,
+      "ts": 1792027071.5711894
+     },
+     "integrity_correction": {
+      "ts": 1792049758.4946492,
+      "by": "Wren, batch 20261015-08xx-integrity, approved by Jasper",
+      "was_weight": 1.3334,
+      "was_supports": true,
+      "why": "does not test the claim's stated condition: koch_dim_n4=1.2699 was measured at Koch order 4, not the n=500 this claim states; it lies 0.79% from the ~1.26 the claim says it deviates significantly from (within her 5% approx tolerance); the carpet half was not measured."
+     }
+    }
+   ],
+   "sources": [
+    "tool"
+   ],
+   "section": "Findings",
+   "ts": 1792152972.356252
+  },
+  {
+   "id": "C13",
+   "text": "Refine C1** to focus on *box-counting dimension* under noise [0.3] only, given the current blocker.",
+   "status": "hypothesis",
+   "confidence": 0.3333,
+   "alpha": 0.5,
+   "beta": 1.0,
+   "evidence": [],
+   "sources": [],
+   "section": "Findings",
+   "ts": 1792152972.356252
+  }
+ ]
+}

@@ -144,6 +144,10 @@ export class Salience {
 
     if (!candidates || !candidates.length) {
       this.because = "nothing in view";
+      this.holding = null;
+      this.heldFor = 0;
+      this.averting = false;
+      this.turnToward = null;
       this.holdLeft = 0;
       this.lastChoice = null;
       return null;
@@ -167,6 +171,8 @@ export class Salience {
           out.id = held.id;
           out.yaw = held.bearingYaw;
           out.pitch = held.bearingPitch;
+          this.turnToward = Math.abs(held.bearingYaw) > GAZE_COMFORT ? held.bearingYaw : null;
+          out.turnToward = this.turnToward;
           out.pursuing = held.slip > MOVED;
           out.averting = false;
           out.holding = true;

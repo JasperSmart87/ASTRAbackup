@@ -1,4 +1,4 @@
-"""Facts for her quiet-time prompts (ASTRA_SOLO_FACTS, on by default; =0 removes them). No instruction of its own, no score, no composed sentence about her: ages, counts and the records she already wrote (the one old block this replaces had two sentences of instruction, and they still ride, unchanged,
+"""Facts for her quiet-time prompts (ASTRA_SOLO_FACTS, OFF by default since 2026-10-05; =1 turns them on). No instruction of its own, no score, no composed sentence about her: ages, counts and the records she already wrote (the one old block this replaces had two sentences of instruction, and they still ride, unchanged,
 only after a quiet turn that ended 'incomplete', as before).
 
 Why (2026-10-02, work/loop-vs-spiral): her solo cycle ran as a loop of intention. One notebook ("Pattern Playground") was saved 106 times in 110 hours with the same next_step across 28 consecutive saves,
@@ -15,7 +15,7 @@ QUIET = ('solo activity continuation', 'self-directed quiet choice')
 
 
 def enabled():
-    return os.environ.get('ASTRA_SOLO_FACTS', '1') != '0'
+    return os.environ.get('ASTRA_SOLO_FACTS', '0') == '1'
 
 
 def _span(seconds):

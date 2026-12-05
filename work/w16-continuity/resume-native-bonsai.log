@@ -1,2 +1,0 @@
-[17:41:02] INFO  [LLM] Neural interface bound to http://localhost:1234/v1 (model: prism-ml/bonsai-27b...)
-{"phase": "resume", "elapsed_s": 0.052414655685424805, "activities": 1, "report": "C:\\Astra\\ASTRA-main\\work\\w16-continuity\\resume-native-bonsai.json"}

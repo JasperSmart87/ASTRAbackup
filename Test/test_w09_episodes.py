@@ -124,8 +124,13 @@ def test_heavy_background_work_yields_and_checkpoints_without_blocking_foregroun
     out = c.run(items, seen.append)
     assert out['processed'] == 0 and out['yielded_to_foreground'] is True and out['cursor'] == 0
     busy.clear()
-    out = c.run(items, seen.append, budget_s=0.0)                   # one chunk, then the budget ends
+    out = c.run(items, seen.append, budget_s=0.0)
+    assert out['processed'] == 0 and out['cursor'] == 0           # zero permits no background work
+    clock = iter([0.0, 0.0, 2.0, 2.0])
+    c.clock = lambda: next(clock)
+    out = c.run(items, seen.append, budget_s=1.0)                  # one chunk, then the budget ends
     assert out['processed'] == 10 and out['cursor'] == 10 and out['finished'] is False
+    c.clock = time.monotonic
     def slow(item):
         seen.append(item)
         if item == 25:

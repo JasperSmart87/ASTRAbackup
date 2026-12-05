@@ -46,12 +46,25 @@ def _clamp(x: float, lo: float = -1.0, hi: float = 1.0) -> float:
     return max(lo, min(hi, x))
 
 
+def _frustration_fact() -> str:
+    """frustration_repeats_pkg (Wren, 29 Oct 2026). ASTRA_FRUSTRATION_REPEATS (only "1"): the repeats/avoidance
+    number and what last raised it, as a plain model fact on the model-reading line. Off, or at rest: ''."""
+    if os.environ.get("ASTRA_FRUSTRATION_REPEATS") != "1":
+        return ""
+    try:
+        import frustration_repeats as _frr  # noqa: PLC0415
+        return _frr.plain_fact()
+    except Exception:  # noqa: BLE001 -- the mood line must never break
+        return ""
+
+
 class AffectManager:
     def __init__(self, cfg=CONFIG):
         self.cfg = cfg.affect
         self.path = self.cfg.state_path
         self._lock = threading.RLock()
         self._state = self._load()
+        self._emotion = None  # last signed emotion label; unused unless the switch is on
 
     # ------------------------------------------------------------- persistence
     def _baseline(self) -> Dict[str, float]:
@@ -80,6 +93,11 @@ class AffectManager:
             _atomic_write_json(self.path, self._state)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not persist affect: {e}")
+        try:  # ASTRA_AFFECT_HISTORY: keep a history, not only 'now'
+            import percept_log as _pl  # noqa: PLC0415
+            _pl.note_affect(self._state)
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"affect history not written: {e}")
 
     # ------------------------------------------------------------- dynamics
     def _settle(self, now: float = 0.0) -> None:
@@ -112,6 +130,15 @@ class AffectManager:
             ("curiosity", "decay_tau_curiosity_s", 5400.0, self.cfg.baseline_curiosity),
         ):
             tau = float(getattr(self.cfg, key, default) or default)
+            # Per-emotion half-life when ASTRA_AFFECT_SIGNED_INTERACTION (or ASTRA_EMOTION_DECAY) is on.
+            if axis in ("valence", "arousal") and getattr(self, "_emotion", None):
+                try:
+                    import emotions_express as _ee  # noqa: PLC0415
+                    if _ee.decay_on():
+                        hl = _ee.half_life_s(self._emotion, tau * 0.693147)
+                        tau = max(60.0, float(hl) / 0.693147)
+                except Exception:
+                    pass
             k = 1.0 - math.exp(-dt / max(60.0, tau))
             self._state[axis] += k * (base - self._state[axis])
         self._state["ts"] = now
@@ -132,9 +159,15 @@ class AffectManager:
         with self._lock:
             self._settle()
             s = self.cfg.nudge_scale
-            self._state["valence"] = _clamp(self._state["valence"] + s * valence)
-            self._state["arousal"] = _clamp(self._state["arousal"] + s * arousal)
-            self._state["curiosity"] = _clamp(self._state["curiosity"] + s * curiosity)
+            # Soft ceiling (ASTRA_AFFECT_SOFT_CEILING, default on): a push away from
+            # neutral shrinks with the room left on its axis, so repeated beats approach
+            # the edge instead of sitting on the clamp; a push back keeps full strength.
+            soft = os.environ.get("ASTRA_AFFECT_SOFT_CEILING", "1") == "1"
+            for axis, push in (("valence", valence), ("arousal", arousal), ("curiosity", curiosity)):
+                step = s * push
+                if soft and step * self._state[axis] > 0:
+                    step *= 1.0 - min(1.0, abs(self._state[axis]))
+                self._state[axis] = _clamp(self._state[axis] + step)
             self._state["ts"] = time.time()
             self._persist()
 
@@ -142,10 +175,23 @@ class AffectManager:
 
     def register_interaction(self, intensity: str) -> None:
         """A conversational beat lands. Stronger beats lift valence + arousal more."""
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            if _ee.signed_on():
+                # Signed path is applied from the classifier; do not also lift every turn.
+                return
+        except Exception:
+            pass
         weight = {"Strong": 1.0, "Medium": 0.55, "Low": 0.25}.get(intensity, 0.25)
         # First relax (time has passed since the last beat), then nudge.
         self.relax()
         self.nudge(valence=0.6 * weight, arousal=0.4 * weight)
+
+    def register_signed(self, label: str, valence: float, arousal: float) -> None:
+        """Signed PAD nudge from a classified emotion (feelings staging)."""
+        self._emotion = str(label or "") or None
+        self.relax()
+        self.nudge(valence=valence, arousal=arousal)
 
     def register_curiosity_spark(self) -> None:
         """A spontaneous fascination fires the explore-drive."""
@@ -166,7 +212,15 @@ class AffectManager:
     def snapshot(self) -> Dict[str, float]:
         with self._lock:
             self._settle()
-            return {k: round(v, 3) for k, v in self._state.items() if k != "ts"}
+            out = {k: round(v, 3) for k, v in self._state.items() if k != "ts"}
+        if getattr(self, "_emotion", None):
+            out["emotion"] = self._emotion
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            out.update(_ee.mood_extras(out, getattr(self, "_emotion", None)))
+        except Exception:
+            pass
+        return out
 
     def synthesis_temperature(self) -> float:
         """Map current activation onto a sampling temperature for conversational replies."""
@@ -236,11 +290,23 @@ class AffectManager:
             tone = "subdued"
         else:
             tone = "raw"
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            if _ee.describe_rich_on() and getattr(self, "_emotion", None):
+                tone = _ee.richer_tone_word(self._emotion, v)
+        except Exception:
+            pass
 
         energy = "energised" if a > 0.35 else ("restless" if a > 0.1 else "settled")
         if tired and a > 0.35:
             energy = "keyed-up over a tired body"
         elif tired and a <= 0.1:
             energy = "settled, and genuinely tired"
+        if __import__('her_choice').on('ASTRA_HER_CHOICE_MOOD_PLAIN'):
+            # ASTRA_HER_CHOICE_MOOD_PLAIN (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the line below):
+            # "My mood right now: ... itching to explore something" was a feeling written in her voice from three numbers,
+            # and went in front of 12 of 12 paint asks on 20-22 Oct. Now it is said as what it is: a model reading.
+            return (f"Affect model reading: valence {v:+.2f} ({tone}), arousal {a:+.2f} ({energy}), curiosity {cu:+.2f}"
+                    " -- computed from recent events, not a statement of what she feels." + _frustration_fact())
         spark = ", and itching to explore something" if cu > 0.55 else ""
         return f"My mood right now: {tone} and {energy}{spark}."

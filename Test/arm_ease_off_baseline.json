@@ -1,0 +1,5 @@
+{
+ "sha": "92936b57f3e7ddc32f277107ead53bfa97aceaccc186d1a156ef12f193d92dcc",
+ "frames": 4842,
+ "note": "flags-off trace from the code BEFORE the arm-ease build; seeded Math.random"
+}

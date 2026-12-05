@@ -59,6 +59,10 @@ class _Fake:
 def _bind():
     f = _Fake()
     f._guarded_tool_write = A.Artificer._guarded_tool_write.__get__(f)
+    # 20261020-2000: the gate now also calls these two methods of the same class (known-answer check,
+    # checked-boot mark); the fake bound only the first, so every accepted write died on AttributeError.
+    f._known_answer_gate = A.Artificer._known_answer_gate.__get__(f)
+    f._checked_mark_or_undo = A.Artificer._checked_mark_or_undo.__get__(f)
     return f
 
 
@@ -91,9 +95,33 @@ class ToolGate(unittest.TestCase):
             fh.write(GOOD_TOOL)
         self.f = _bind()
         os.environ.pop("ASTRA_TOOL_GATE", None)
+        # 20261020-2000: these tests pin the Run 52 instrument gate itself. Her live self-edit lifecycle switches
+        # (checked boot: the kill switch is deliberately ignored, records go to the lifecycle store) leaked in
+        # from the environment; they are pinned off here and restored in tearDown.
+        self._lc_env = {k: os.environ.get(k) for k in ("ASTRA_SELF_EDIT_LIFECYCLE", "ASTRA_LIFECYCLE_CHECKED_BOOT",
+                                                        "ASTRA_LIFECYCLE_PROTECT_BOOT")}
+        for k in self._lc_env:
+            os.environ[k] = "0"
+        # ASTRA_LIFECYCLE_TEST_ISOLATE (Jasper 2026-10-19; default 0 = as before): the gate's
+        # checked-boot records for these temp tools go to a store inside this test's own temp
+        # dir, never her live data/self_edit_lifecycle/checked (48 bogus records came from here).
+        self._lc_saved = os.environ.get("ASTRA_LIFECYCLE_DIR")
+        self._lc_isolated = os.environ.get("ASTRA_LIFECYCLE_TEST_ISOLATE", "0").strip() == "1"
+        if self._lc_isolated:
+            os.environ["ASTRA_LIFECYCLE_DIR"] = os.path.join(self.td, "_lifecycle")
 
     def tearDown(self):
         os.environ.pop("ASTRA_TOOL_GATE", None)
+        for k, v in self._lc_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        if self._lc_isolated:
+            if self._lc_saved is None:
+                os.environ.pop("ASTRA_LIFECYCLE_DIR", None)
+            else:
+                os.environ["ASTRA_LIFECYCLE_DIR"] = self._lc_saved
         shutil.rmtree(self.td, ignore_errors=True)
 
     def _read(self, p):

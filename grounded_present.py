@@ -21,11 +21,13 @@ import copy
 import json
 import math
 import os
+import sys
 import time
 
 BODY_SUBJECT = 'Astra (simulated body)'
 MAX_EVENTS = 4
 MAX_UNKNOWNS = 8
+AFFECT_FRESH_SECONDS = 60.0
 
 
 def enabled():
@@ -36,11 +38,42 @@ def _num(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def current_affect(affect, now=None):
+    """Pure projection of a trusted server reading; does not call a manager."""
+    now=time.time() if now is None else now
+    axes=('valence','arousal','curiosity')
+    result={'subject':'Astra (digital affect state)','source':'server_affect',
+            'status':'unavailable','at':None,'age_s':None,'values':{},'missing_axes':list(axes),
+            'meaning':'Recorded own mood axes, each from -1 to 1: valence is positive/negative tone, arousal is activation, curiosity is exploration. This snapshot states no cause or lasting preference.'}
+    if not isinstance(affect,dict) or affect.get('source')!='server_affect':
+        return result
+    stamp=affect.get('at')
+    if _num(stamp):
+        result['at']=stamp
+        if _num(now):
+            result['age_s']=round(now-stamp,2)
+    if (affect.get('status')!='reported' or result['age_s'] is None
+            or not 0 <= now-stamp <= AFFECT_FRESH_SECONDS):
+        return result
+    values=affect.get('values')
+    if not isinstance(values,dict):
+        return result
+    result['values']={axis:round(values[axis],4) for axis in axes
+                      if _num(values.get(axis)) and -1 <= values[axis] <= 1}
+    result['missing_axes']=[axis for axis in axes if axis not in result['values']]
+    if result['values']:
+        result['status']='reported'
+    return result
+
+
 def _tool_name(receipt):
     return (receipt.get('arguments') or {}).get('action') or (receipt.get('call') or {}).get('name')
 
 
 def _actor(source):
+    _lab = __import__('body_labels').actor(source)   # ASTRA_BODY_LABELS (None when off or not one of the four)
+    if _lab:
+        return _lab
     if source == 'body_automatic':
         return 'controller (automatic), not a native choice'
     if source == 'astra_choice':
@@ -50,7 +83,118 @@ def _actor(source):
     return str(source)
 
 
-def _reading(sensations, source):
+def _words(value, quantity):
+    """ASTRA_BODY_WORDS: a level through body_sense.normalized_reading, in words only."""
+    import body_sense  # noqa: PLC0415
+    reading = body_sense.normalized_reading(value, quantity)
+    return {'words': reading['words'], 'status': 'reported', 'exact': 'read_body gives the exact value'} if reading.get('words') else None
+
+
+def _wordify(out, skeletal, internal):
+    """Replace the reading's decimals with words (switch on, numbers not asked for). Absence stays absence."""
+    eff = out.get('effort')
+    if isinstance(eff, dict) and _num(eff.get('value')):
+        out['effort'] = _words(eff['value'], 'current effort') or eff
+    fat = out.get('fatigue')
+    if isinstance(fat, dict) and isinstance(fat.get('highest'), dict):
+        out['fatigue'] = {'status': fat['status'], 'channels': fat['channels'],
+                          'most_tired': {joint.replace('_', ' '): (_words(v, 'joint fatigue') or {}).get('words')
+                                         for joint, v in fat['highest'].items()},
+                          'exact': 'read_body gives the exact values'}
+    en = out.get('energy_reserve')
+    if isinstance(en, dict) and _num(en.get('value')):
+        w = _words(en['value'], 'available energy reserve')
+        out['energy_reserve'] = ({**w, 'meaning': 'available simulated reserve'} if w else en)
+    for key in ('age_s',):
+        if _num(out.get(key)):
+            out[key] = round(out[key])
+    return out
+
+
+def fatigue_overall(fat, words=True):
+    """ASTRA_JOINT_NAMES_ON_ASK: how tired the most tired joint is, without naming joints.
+    Used when the turn is not about her body, so one joint does not become a refrain."""
+    if not isinstance(fat, dict) or fat.get('status') != 'reported':
+        return fat
+    if fat.get('channels') == 0:                                       # ASTRA_FATIGUE_EMPTY_IS_FRESH: nothing to name
+        return fat
+    out = {'status': 'reported', 'channels': fat.get('channels')}
+    if isinstance(fat.get('most_tired'), dict) and fat['most_tired']:
+        out['most_tired_level'] = next(iter(fat['most_tired'].values()))
+    elif isinstance(fat.get('highest'), dict) and fat['highest']:
+        top = max(v for v in fat['highest'].values() if _num(v)) if any(_num(v) for v in fat['highest'].values()) else None
+        out['most_tired_level'] = ((_words(top, 'joint fatigue') or {}).get('words') if words and _num(top) else top)
+    out['joints'] = 'not named here because this turn is not about my body; read_body names them'
+    return out
+
+
+def _posture(out, skeletal):
+    """ASTRA_POSTURE_SETTLED: the settled posture, how long it has been held, and any transition."""
+    import body_sense  # noqa: PLC0415
+    posture = skeletal.get('posture') or {}
+    if not isinstance(posture, dict) or not isinstance(posture.get('settled'), str):
+        return
+    held = body_sense.held_words(posture.get('held_s'))
+    out['posture'] = posture['transition'] or posture['settled']
+    out['posture_detail'] = {'settled': posture['settled'], **({'held': held} if held else {}),
+                             'transition': posture.get('transition'),
+                             'meaning': ('A posture counts once held about 3 s; while a different one is forming it is '
+                                         'named as the transition. Passing frames are not her posture.')}
+
+
+def _affect_words(affect):
+    """ASTRA_BODY_WORDS: the mood axes in words (exact values only when asked)."""
+    if not isinstance(affect, dict) or not affect.get('values'):
+        return affect
+    import body_sense  # noqa: PLC0415
+    out = dict(affect)
+    out['values'] = {axis: (body_sense.normalized_reading(v, axis).get('words') or v) for axis, v in affect['values'].items()}
+    out['meaning'] = 'Her recorded mood, in words. Exact values are available when asked for.'
+    if _num(out.get('age_s')):
+        out['age_s'] = round(out['age_s'])
+    return out
+
+
+# ASTRA_BODY_PAGE_NOTE (staged 17 Oct by Wren; default 0 = the old wording). Her body readings
+# come from the browser body page; when it is closed they go stale and the present said only
+# "stale". With the switch on, a stale reading while no dashboard/body page is connected to
+# /stream (app._event_clients, read from the already-loaded app module, never imported here)
+# says plainly that the body page is not open. Unknown listener count = the old wording.
+def body_page_note_on():
+    return os.environ.get('ASTRA_BODY_PAGE_NOTE', '0').strip() == '1'
+
+
+def _body_page_listeners():
+    """Number of connected /stream clients, or None when it cannot be read."""
+    for name in ('__main__', 'app'):
+        mod = sys.modules.get(name)
+        clients = getattr(mod, '_event_clients', None) if mod is not None else None
+        if isinstance(clients, list):
+            try:
+                return len(clients)
+            except Exception:  # noqa: BLE001
+                return None
+    return None
+
+
+BODY_PAGE_CLOSED = 'not carried: my body page is not open (no dashboard is connected), so there is no fresh body reading'
+
+
+# ASTRA_FATIGUE_EMPTY_IS_FRESH (Wren, 21 Oct 2026, approved by Jasper; default 1). The body page lists a joint's
+# fatigue only above 0.02, so a fresh body with every joint recovered sent an empty map, and the present called that
+# "no channel reported -- not a reading of zero fatigue" and listed fatigue as unknown. On 21 Oct, energy full and
+# fatigue 0 everywhere, that unknown let her carry "knackered" over from an earlier reply. With the switch on, a
+# CURRENT reading with no joint over the threshold is reported as no fatigue in any joint (fresh). Stale or missing
+# readings keep the old honesty. 0 = the old wording everywhere.
+FATIGUE_REPORT_THRESHOLD = 0.02
+FATIGUE_FRESH = {'status': 'reported', 'channels': 0, 'most_tired_level': 'fresh', 'meaning': 'none in any joint (fresh)'}
+
+
+def fatigue_empty_is_fresh_on():
+    return os.environ.get('ASTRA_FATIGUE_EMPTY_IS_FRESH', '1').strip() != '0'
+
+
+def _reading(sensations, source, now=None, words=False):
     """Project one body packet (body_sense.from_states shape). Measured zero stays a value; absence stays absence."""
     skeletal = sensations.get('skeletal') if isinstance(sensations, dict) else None
     internal = sensations.get('internal') if isinstance(sensations, dict) else None
@@ -74,11 +218,16 @@ def _reading(sensations, source):
         if fatigue:
             highest = dict(sorted(fatigue.items(), key=lambda kv: kv[1], reverse=True)[:2])
             out['fatigue'] = {'status': 'reported', 'channels': len(fatigue), 'highest': highest}
+        elif fatigue_empty_is_fresh_on():                              # ASTRA_FATIGUE_EMPTY_IS_FRESH
+            out['fatigue'] = dict(FATIGUE_FRESH)
         else:
             out['fatigue'] = {'status': 'no channel reported', 'meaning': 'not a reading of zero fatigue'}
     elif _num(sampled):
         out['freshness'] = 'stale'
         out['values'] = 'not carried: the sample is older than the freshness window'
+        if body_page_note_on() and _body_page_listeners() == 0:
+            out['values'] = BODY_PAGE_CLOSED
+            out['body_page'] = 'not open'
     else:
         out['freshness'] = 'unavailable'
     if internal.get('available'):
@@ -87,6 +236,29 @@ def _reading(sensations, source):
                                  if _num(energy) else {'status': 'not reported in this reading'})
     else:
         out['energy_reserve'] = {'status': 'internal reading not available'}
+    import tactile_contact
+    contacts=[shown for item in (internal.get('recent_contact') or [])[-4:]
+              if (shown:=tactile_contact.project(item,time.time() if now is None else now)) is not None]
+    if contacts:
+        out['recent_contact']={'subject':BODY_SUBJECT,'scope':'Up to four recent recorded digital contact events.',
+                               'events':contacts,'identity_status':'Actor labels are as recorded; not inferred from the current speaker.'}
+    import body_sense  # noqa: PLC0415
+    if skeletal.get('available') and body_sense.posture_settled_on():
+        _posture(out, skeletal)
+    if skeletal.get('available') and isinstance(skeletal.get('hands'), dict) and skeletal['hands'].get('words'):   # fix176 ASTRA_BODY_STATE_VIEW
+        out['hands'] = skeletal['hands']['words']
+    try:   # fix176 ASTRA_MOVE_INTENT: my last announced moves, intent -> expected -> what happened
+        import move_intent as _mi  # noqa: PLC0415
+        _mf = _mi.fact_lines(now)
+        if _mf:
+            out['my_recent_moves'] = _mf
+    except Exception:  # noqa: BLE001
+        pass
+    if words:
+        _wordify(out, skeletal, internal)
+    shared = sensations.get('turn_snapshot') if isinstance(sensations, dict) else None
+    if isinstance(shared, dict):
+        out['turn_snapshot'] = shared
     return out
 
 
@@ -219,7 +391,97 @@ def _span(seconds):
     return f'{hours // 24} days {hours % 24} h'
 
 
-def situation(*, now, boot_at=None, last_exchange=None, waking=None):
+# 2026-10-08 morning fixes (ASTRA_PRESENT_LOCAL_TIMES, default on). At 07:27 on 8 Oct she answered "how did you
+# sleep?" with a made-up epoch ('around 1791436000') copied in shape from the raw floats the present carried (at,
+# sampled_at, contact and artwork times). The copy a model is shown now says each recorded time as this machine's
+# local clock with its age. The present itself (journal, directives, comparisons) keeps the raw numbers.
+_EPOCH_KEYS = frozenset(('at', 'ts', 'since', 'until'))
+
+
+def _local_times_on():
+    return os.environ.get('ASTRA_PRESENT_LOCAL_TIMES', '1') != '0'
+
+
+def _is_epoch_key(key):
+    key = str(key)
+    return key in _EPOCH_KEYS or key.endswith(('_at', '_ts', '_until'))
+
+
+def local_time(value, now):
+    """One recorded epoch as local clock text with its age, e.g. '07:27:18, 3 s ago'."""
+    here, today = time.localtime(value), time.localtime(now)
+    if here[:3] == today[:3]:
+        clock = time.strftime('%H:%M:%S', here)
+    elif abs(now - value) < 6 * 86400:
+        clock = time.strftime('%a %H:%M', here)
+    else:
+        clock = time.strftime('%a %d %b %Y %H:%M', here)
+    gap = now - value
+    if abs(gap) < 1:
+        return clock + ', now'
+    return clock + (f', {_span(gap)} ago' if gap > 0 else f', in {_span(-gap)}')
+
+
+def prompt_view(present, now=None):
+    """What a model is shown of a present (or a block of one): with ASTRA_PRESENT_LOCAL_TIMES on, a copy in which
+    every recorded epoch under a time key ('at', '..._at', '..._ts', ...) is local clock text; otherwise the object itself."""
+    if not _local_times_on() or not isinstance(present, (dict, list)):
+        return present
+    if now is None:
+        stamp = present.get('at') if isinstance(present, dict) else None
+        now = stamp if _num(stamp) else time.time()
+
+    def walk(node):
+        if isinstance(node, dict):
+            return {k: (local_time(v, now) if _is_epoch_key(k) and _num(v) and 1e9 <= v <= 4e9 else walk(v))
+                    for k, v in node.items()}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+    return walk(present)
+
+
+# 2026-10-08 (ASTRA_SITUATED_NIGHT, default on). The same morning the only rest fact in her present was the 54 s
+# process restart, and she told it as her night. The gap is now labelled for what it is, and a young run (or a
+# message about sleep) carries what the turn journal holds about the span: her solo turns, counted, from records only.
+RESTART_PREFIX = "Process restart gap, not a night's sleep: "
+QUIET_ORIGINS = ('solo activity continuation', 'self-directed quiet choice')
+_SYNTHETIC_RECEIPTS = frozenset(('decision_budget', 'model_generation'))
+
+
+def quiet_summary(rows, *, start, end, now, start_label, end_label):
+    """Her solo turns between two recorded times (start exclusive, end inclusive), from journal rows only."""
+    picked = sorted((r for r in rows or () if isinstance(r, dict) and r.get('origin') in QUIET_ORIGINS
+                     and _num(r.get('at')) and start < r['at'] <= end), key=lambda r: r['at'])
+    seen = set()
+    picked = [r for r in picked if not (r.get('id') in seen or seen.add(r.get('id')))]
+
+    def clock(stamp):
+        here = time.localtime(stamp)
+        return time.strftime('%H:%M' if here[:3] == time.localtime(now)[:3] else '%a %H:%M', here)
+    out = {'span': f'{clock(start)} ({start_label}) to {clock(end)} ({end_label})',
+           'solo_turns_on_record': len(picked)}
+    if picked:
+        ends, tools, failed = {}, {}, 0
+        for row in picked:
+            reason = str(row.get('end_reason') or ('complete' if row.get('completed') else 'not recorded'))
+            ends[reason] = ends.get(reason, 0) + 1
+            for receipt in row.get('receipts') or ():
+                if not isinstance(receipt, dict):
+                    continue
+                name = str(_tool_name(receipt) or '')
+                if not name or name in _SYNTHETIC_RECEIPTS:
+                    continue
+                tools[name] = tools.get(name, 0) + 1
+                failed += receipt.get('success') is False
+        out.update(first=clock(picked[0]['at']), last=clock(picked[-1]['at']), how_they_ended=ends,
+                   tools_used=dict(sorted(tools.items(), key=lambda kv: -kv[1])[:4]), failed_tool_calls=failed)
+    out['sleep'] = 'not on record: the journal keeps no sleep or dream record, so whether I slept then is unknown'
+    out['meaning'] = 'my own solo turns, from the turn journal only'
+    return out
+
+
+def situation(*, now, boot_at=None, last_exchange=None, waking=None, restart_gap=False, before_this_run=None, quiet_this_run=None):
     """Where and when she is: the machine's clock, how long this run has lasted, how long since the last person-turn.
 
     Pure. Every field is a record, an age computed from two recorded times, or
@@ -241,11 +503,15 @@ def situation(*, now, boot_at=None, last_exchange=None, waking=None):
     else:
         out['last_exchange'] = 'none on record'
     if waking:
-        out['waking'] = str(waking)[:400]
+        out['waking'] = (RESTART_PREFIX if restart_gap else '') + str(waking)[:400]
+    if before_this_run:
+        out['before_this_run'] = before_this_run
+    if quiet_this_run:
+        out['last_12_hours_of_this_run'] = quiet_this_run
     return out
 
 
-def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, generation=1, path='', artworks=None, situated=None, lately=None, said_first=None, record_behind=None, lead=None):
+def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, generation=1, path='', artworks=None, situated=None, lately=None, said_first=None, record_behind=None, lead=None, affect=None, exact_numbers=False, surroundings=None, joint_names=True):
     """Project the evidence into one present. `body` is the turn-start packet (body_sense.read shape) or None."""
     now = time.time() if now is None else now
     receipts = list(receipts or [])
@@ -253,13 +519,23 @@ def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, gener
                'subject': {'body_readings': BODY_SUBJECT,
                            'speaker': {'name': speaker or None, 'how_known': how_known or ('not identified' if not speaker else 'unknown'),
                                        'body': 'not measured by any evidence here'}}}
+    import body_sense  # noqa: PLC0415
+    words = body_sense.words_on() and not exact_numbers      # ASTRA_BODY_WORDS
+    if affect is not None:
+        present['affect']=current_affect(affect,now)
+        if words:
+            present['affect']=_affect_words(present['affect'])
     reading = None
     for i, r in enumerate(receipts):
         if _tool_name(r) == 'read_body' and r.get('success') and isinstance((r.get('result') or {}).get('sensations'), dict):
-            reading = _reading(r['result']['sensations'], f'read_body receipt {i} of this turn')
+            reading = _reading(r['result']['sensations'], f'read_body receipt {i} of this turn',now, words=words)
     if reading is None and isinstance(body, dict):
-        reading = _reading(body, 'reading at turn start')
+        reading = _reading(body, 'reading at turn start',now, words=words)
+    if isinstance(surroundings, dict):
+        present['surroundings'] = surroundings          # ASTRA_ROOM_REAL: where she is and what is around her
     present['body'] = reading or {'subject': BODY_SUBJECT, 'freshness': 'unavailable', 'source': 'no reading'}
+    if not joint_names and isinstance(present['body'].get('fatigue'), dict):    # ASTRA_JOINT_NAMES_ON_ASK
+        present['body']['fatigue'] = fatigue_overall(present['body']['fatigue'], words)
     requests = _requests(receipts)
     request_ids = {q.get('request_id') or q.get('command_id') for q in requests if q.get('request_id') or q.get('command_id')}
     if requests:
@@ -287,7 +563,7 @@ def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, gener
     if artworks:
         # Her recent artworks, when art is in question: a bounded reference
         # (title, time, strokes, file, actor, whether reconstructed), never the
-        # strokes, never a look; paint look is the way to see the open canvas.
+        # strokes, never a look; paint look is the way to see the open canvas (or, with none open, a saved picture).
         present['artworks'] = artworks
     if situated:
         present['situated'] = situated
@@ -306,7 +582,10 @@ def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, gener
     unknowns = []
     b = present['body']
     if b.get('freshness') != 'current':
-        unknowns.append(f'current body state: reading {b.get("freshness")}')
+        if b.get('body_page') == 'not open':
+            unknowns.append('current body state: my body page is not open, so there is no fresh body reading')
+        else:
+            unknowns.append(f'current body state: reading {b.get("freshness")}')
     else:
         if (b.get('effort') or {}).get('status') != 'reported':
             unknowns.append('current effort: not reported')
@@ -328,7 +607,7 @@ def build(*, body=None, receipts=(), speaker=None, how_known='', now=None, gener
         unknowns.append('length of the gap before this boot: only an upper bound is on record')
     if artworks:
         if not any(_tool_name(r) == 'paint' and (r.get('tool_arguments') or {}).get('command') == 'look' and r.get('success') for r in receipts):
-            unknowns.append('what the artwork looks like: not inspected this turn (paint look inspects the open canvas)')
+            unknowns.append('what the artwork looks like: not inspected this turn (paint look, with no canvas open, looks at a saved picture)')
     for rv in retrievals:
         if rv.get('more_beyond_this_window') or rv['tool'] == 'search':
             unknowns.append(f'{rv["tool"]}: records outside the returned window were not seen')
@@ -354,6 +633,11 @@ LATELY_DIRECTIVE = ("This question is about you. Answer it, drawing on what pres
 LATELY_UNTOLD_DIRECTIVE = ("Greet the person. Then tell them, as news, what present.lately records: it happened to you, so say 'I', never 'you', and "
                            "do not say they know or remember it (you have told no one). Keep words, numbers and times exactly as written; a word "
                            "you said afterward is yours. Add no reaction, reason or feeling it does not give.")
+
+
+# ASTRA_LATELY_GREETING_FACT: the same block as background, said as facts (her rule: facts and options, never imperatives).
+LATELY_UNTOLD_FACT = ("Background, not something their message asks about: lately lists things that happened to you that you have "
+                      "told no one yet. They are yours, not theirs, and their words, numbers and times are as recorded.")
 
 
 # 2026-10-01 (work/coherence-eval-2026-09-30, rounds 6 and 7): on his real self-directed questions the 8B answered with a report that repeated the directive's own words
@@ -386,6 +670,11 @@ def lately_directive(present):
     if not lately:
         return ''
     if isinstance(lately, dict) and lately.get('mode') == 'untold':
+        # ASTRA_LATELY_GREETING_FACT (Wren, 22 Oct 2026; default 1, 0 = the old directive): on 21 Oct the 3 of 9 web
+        # replies that opened with herself were exactly the 3 greeting turns carrying "Greet the person. Then tell them,
+        # as news" -- at 23:14 it filled the slot where his answer was due. Now a plain background fact, no instruction.
+        if os.environ.get('ASTRA_LATELY_GREETING_FACT', '1').strip().lower() in ('1', 'on', 'yes', 'true'):
+            return LATELY_UNTOLD_FACT
         return LATELY_UNTOLD_DIRECTIVE
     voice = os.environ.get('ASTRA_LATELY_VOICE', '3')          # 3 since round 12 (RESULT_SUMMARY_12); 0 = the original directive, 1/2 = the reworded V1
     if voice == '3':
@@ -457,10 +746,16 @@ def record_directive(present):
 
 
 def render(present):
-    text = HEADER + json.dumps(present, ensure_ascii=False, separators=(',', ':'))
+    # ASTRA_PRESENT_LOCAL_TIMES: the model's copy says recorded times as local clock text (prompt_view); HEADER is
+    # unchanged because readers find the block by it.
+    text = HEADER + json.dumps(prompt_view(present), ensure_ascii=False, separators=(',', ':'))
     lead = present.get('lead') if isinstance(present, dict) else None
     information = isinstance(lead, dict) and bool(lead.get('facts') or lead.get('invite_thoughts'))      # the thoughts forms replace the report directive: they ask for thoughts, not a report
     for directive in (None if information else lately_directive(present), said_first_directive(present), record_directive(present), lead_directive(present)):
         if directive:
             text += '\n' + directive
+    import feeling_reply  # ASTRA_FEELING_REPLY
+    _feel = feeling_reply.directive(present)
+    if _feel:
+        text += '\n' + _feel
     return text

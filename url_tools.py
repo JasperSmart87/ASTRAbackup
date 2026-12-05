@@ -12,6 +12,11 @@ def read_url(url, offset=0):
         raise ValueError('offset must be a nonnegative integer.')
     result = evidence._bounded_fetch(evidence.fetch_page, url, 12)
     if result.get('status') != 'read':
+        if __import__('os').environ.get('ASTRA_FILE_URL_FETCH', '0').strip() == '1':
+            import live_gaps
+            fallen = live_gaps.from_unsupported(result, url)
+            if fallen is not None:
+                return fallen
         raise ValueError('URL was not read: ' + str(result.get('error') or result.get('status')))
     text = result.pop('text', '')
     return {**result, 'text':text[offset:offset+6000], 'offset':offset,
@@ -29,10 +34,18 @@ def image_bytes(url):
             url=evidence._public_url(url)
             remaining=deadline-time.monotonic()
             if remaining <= 0: raise TimeoutError('Image fetch timed out.')
-            with session.get(url,timeout=remaining,stream=True,allow_redirects=False) as response:
+            _wrf=__import__('web_refusal_facts')   # ASTRA_WEB_REFUSAL_FACTS: browser-like image headers, refusals as facts
+            _hdr=dict(_wrf.IMAGE_HEADERS) if _wrf.on() else None
+            with session.get(url,timeout=remaining,stream=True,allow_redirects=False,**({'headers':_hdr} if _hdr else {})) as response:
                 if response.is_redirect:
                     url=urljoin(url,response.headers.get('Location',''))
                     continue
+                if _hdr and response.status_code in _wrf.REFUSAL_STATUSES:
+                    try:
+                        _body=next(response.iter_content(20000),b'').decode(response.encoding or 'utf-8',errors='replace')
+                    except Exception:  # noqa: BLE001
+                        _body=''
+                    return _wrf.refused(url,response.status_code,response.headers,_body)
                 response.raise_for_status()
                 if not response.headers.get('Content-Type','').lower().startswith('image/'):
                     raise ValueError('This is not a direct image URL. Read the page or watch its browser window.')
@@ -53,7 +66,13 @@ def inspect_image(url, question, brain):
     if 'bytes' not in result:
         raise ValueError('Image was not fetched: '+str(result.get('error',result.get('status'))))
     raw=result['bytes']
-    with Image.open(io.BytesIO(raw)) as image:
+    decode=raw
+    _wrf=__import__('web_refusal_facts')
+    if _wrf.on() and _wrf.is_svg(raw):
+        decode=_wrf.svg_to_png(raw) or raw   # ASTRA_WEB_REFUSAL_FACTS: SVG rasterised to PNG (resvg_py) when installed
+    if decode is raw and __import__('solo_edit_room').on() and __import__('solo_edit_room').is_svg(raw):
+        raise ValueError(__import__('solo_edit_room').SVG_MESSAGE)   # ASTRA_SOLO_EDIT_ROOM: not Pillow's raw error
+    with Image.open(io.BytesIO(decode)) as image:
         if image.width*image.height>16_000_000:
             raise ValueError('Image dimensions exceed the decoding limit.')
         image=image.convert('RGB')

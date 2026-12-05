@@ -32,7 +32,9 @@ boot after Omega.attach.
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import functools
+import copy
 import os
 import re
 import threading
@@ -69,6 +71,56 @@ _SCAFFOLD_TAGS = ("[META DIRECTIVE]", "[MIRROR SELF-MODEL]",
                   # is unreachable -- a system proposal, not my action.
                   "[OFFLINE MAINTENANCE]")
 
+# Grain batch 2026-10-15: the bridge instance that owns the one saving close
+# path (_close_and_handoff). Registered in __init__ so dream.py / activate.py
+# can hand a rotation to it (ASTRA_CLOSE_SINGLE_PATH).
+_ACTIVE_BRIDGE = None
+
+
+def _unified_progress() -> bool:
+    """ASTRA_PROGRESS_UNIFIED (default 1; 0 = every judge reads project.step
+    exactly as before)."""
+    return os.environ.get("ASTRA_PROGRESS_UNIFIED", "1") != "0"
+
+
+def _close_single_path() -> bool:
+    """ASTRA_CLOSE_SINGLE_PATH (default 1; 0 = each rotation path wipes the
+    project on its own, as before)."""
+    return os.environ.get("ASTRA_CLOSE_SINGLE_PATH", "1") != "0"
+
+
+def handoff_close(sub, state, reason: str, *, reset: dict, source: str) -> bool:
+    """ASTRA_CLOSE_SINGLE_PATH: hand a rotation/wipe to the bridge's one
+    saving close (memory, value reflection, PROJECT COMPLETE entry, salvage,
+    carry, reset, abandoned theme, value ice, archive_paper, timeline close
+    moment). `reset` is the exact save_project(...) the calling path used to
+    do on its own, so the project ends in the same state it always did.
+
+    Returns True when the bridge performed the close (the caller must then
+    NOT reset again), False when it could not -- the caller then runs its own
+    old reset unchanged, so a rotation is never lost."""
+    if not _close_single_path():
+        return False
+    bridge = _ACTIVE_BRIDGE
+    if bridge is None:
+        log.warning(f"[HANDOFF] {source}: no omega bridge registered; the old "
+                    f"reset runs without salvage/carry/archive.")
+        return False
+    try:
+        project = state.load_project()
+        title = (project.get("title") or "").strip()
+        if title in ("", "None", "none", "Unnamed_Project", "Untitled", "untitled"):
+            return False          # nothing to close; the caller's reset is harmless
+        history = list(project.get("history") or [])
+        log.info(f"[HANDOFF] {source}: '{title[:48]}' goes through the saving close ({reason}).")
+        bridge._close_and_handoff(state, project, title, history, reason,
+                                  reset=dict(reset), source=source)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[HANDOFF] {source}: saving close failed, old reset runs instead: "
+                    f"{type(e).__name__}: {e}")
+        return False
+
 
 def _extract_signals(state) -> Tuple[bool, List[int], int, str, str]:
     """
@@ -104,6 +156,15 @@ def _extract_signals(state) -> Tuple[bool, List[int], int, str, str]:
     # is_stuck: step barely moved across the last 4+ entries
     steps_window = recent_steps[-6:] if len(recent_steps) >= 4 else recent_steps
     is_stuck = len(steps_window) >= 4 and (max(steps_window) - min(steps_window)) <= 1
+    # ASTRA_PROGRESS_UNIFIED: stuck = 4 of my own actions in a row without a
+    # real result (the shared definition), over the whole project history.
+    if _unified_progress():
+        try:
+            import research_loop as _rl_x
+            is_stuck = _rl_x.unified_stuck(list(project.get("history") or []), _SCAFFOLD_TAGS)
+        except Exception as _uxe:  # noqa: BLE001
+            log.warning(f"[PROGRESS] unified stuck signal failed, step spread used: "
+                        f"{type(_uxe).__name__}: {_uxe}")
 
     last_action_log = str(history[-1]) if history else ""
     situation_text = (
@@ -176,6 +237,22 @@ def _grade_autonomous_on() -> bool:
         return True
 
 
+def _timeout_from_run_on() -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN (Wren, 29 Oct 2026): only "1" enables. Read at call time."""
+    return os.environ.get("ASTRA_TIMEOUT_FROM_RUN", "0").strip() == "1"
+
+
+def _repair_snapshot_due(action_log, idle_baseline) -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN: False when the outcome is the same entry that was
+    last BEFORE this batch (nothing new reached history). Live 28 Oct 23:34 and
+    23:42: curiosity cycles left history unmoved, critic.pending made the cycle
+    look fresh, and the old [2498] status text was re-checked and given a new
+    [SIMPLIFY TARGET] line. Switch off (or baseline unknown): always True, as before."""
+    if not _timeout_from_run_on() or idle_baseline is None:
+        return True
+    return action_log != idle_baseline
+
+
 class OmegaBridge:
     """
     Wires Omega/Loom/Counterfactual/Curator into a live Subconscious by patching
@@ -196,6 +273,8 @@ class OmegaBridge:
     ) -> None:
         self.sub = subconscious
         self.omega = omega
+        global _ACTIVE_BRIDGE
+        _ACTIVE_BRIDGE = self      # grain batch: owner of the one saving close
         self.loom = loom
         self.cf = counterfactual
         self.curator = curator
@@ -256,17 +335,33 @@ class OmegaBridge:
 
             @functools.wraps(original_exec)
             def wrapped_exec(command, *eargs, **ekwargs):
-                _res = bridge._enforce_then_execute(original_exec, command, *eargs, **ekwargs)
-                try:
-                    # P5.0: stash the emitted command + its result so the
-                    # corpus harvester can pair (context -> command) at cycle
-                    # close. The model's OWN emission is what we want for
-                    # command-emission distillation.
-                    bridge._last_arc_command = str(command or "")
-                    bridge._last_arc_result = str(_res or "")
-                except Exception:  # noqa: BLE001
-                    pass
-                return _res
+                # A proposal is not an execution receipt. The bridge may
+                # reject it or substitute a different command; only the exact
+                # command sent to the original executor can be curated.
+                bridge._last_arc_command = ""
+                bridge._last_arc_result = ""
+                bridge._last_arc_receipt = None
+                bridge._last_arc_receipt_command_sha256 = ""
+                bridge._last_arc_emitted = str(command or "")
+
+                def record_execution(actual_command, *actual_args, **actual_kwargs):
+                    result = original_exec(actual_command, *actual_args, **actual_kwargs)
+                    bridge._last_arc_command = str(actual_command or "")
+                    bridge._last_arc_result = "" if result is None else str(result)
+                    try:
+                        from experiment_receipts import checked_report_receipt
+                        bridge._last_arc_receipt = checked_report_receipt(result, str(actual_command))
+                        if bridge._last_arc_receipt is not None:
+                            import corpus
+                            bridge._last_arc_receipt_command_sha256 = corpus.command_digest(actual_command)
+                    except Exception as receipt_error:  # optional curation must not change the result
+                        bridge._last_arc_receipt = None
+                        bridge._last_arc_receipt_command_sha256 = ""
+                        log.debug(f"[corpus] receipt capture skipped: {receipt_error}")
+                    return result
+
+                return bridge._enforce_then_execute(
+                    record_execution, command, *eargs, **ekwargs)
 
             self.sub._execute_architect_command = wrapped_exec  # type: ignore[assignment]
 
@@ -297,14 +392,15 @@ class OmegaBridge:
 
     # When a verb is intercepted, substitute with one of these (in order). The
     # first whose verb makes sense for the situation wins; we just pick the head.
+    # ASTRA_VERB_RUNS (audit B1, 23 Oct 2026; default 1): this table is used only when the switch is 0.
     _AUTO_SUBSTITUTE = {
-        "READ":      "LINT",   # LINT gives structure without raw content
-        "SEARCH":    "DOCS",   # DOCS is usually what I actually wanted
-        "LINT":      "RUN",    # if I's looped on LINT, I need to actually execute
-        "DOCS":      "WRITE",  # I's looked up enough, time to apply
-        "VIEW":      "RUN",    # rerun the script instead of staring at output
-        "WORKSPACE": "RUN",    # I already knows the files exist
-        "TIME":      "RUN",    # the clock is never the issue
+        "READ":      "LINT",
+        "SEARCH":    "DOCS",
+        "LINT":      "RUN",
+        "DOCS":      "WRITE",
+        "VIEW":      "RUN",
+        "WORKSPACE": "RUN",
+        "TIME":      "RUN",
     }
 
     def _enforce_then_execute(self, original_exec, command, *args, **kwargs) -> str:
@@ -330,9 +426,10 @@ class OmegaBridge:
         confabulates about a READ I didn't actually run.
         """
         command = self._normalise_command(command)
+        import her_way as _hw  # audit package 23 Oct 2026
 
         try:
-            continuity_result = self._enforce_continuity_obligation(
+            continuity_result = None if _hw.on('ASTRA_OBLIGATION_REMINDER') else self._enforce_continuity_obligation(  # B2: never a lock
                 original_exec,
                 command,
                 *args,
@@ -342,6 +439,8 @@ class OmegaBridge:
                 return continuity_result
         except Exception as e:  # noqa: BLE001
             log.debug(f"continuity enforcement skipped: {type(e).__name__}: {e}")
+        if _hw.on('ASTRA_VERB_RUNS'):
+            return original_exec(command, *args, **kwargs)   # B1: her verb runs as written; no swap, no [REJECTED], no ban
 
         # TIER 2 (hard): if a soft DEBUG nudge was already issued for a file and
         # I IGNORED it (emitting another WRITE/FORGE on that same repeat-failing
@@ -526,6 +625,12 @@ class OmegaBridge:
         # Both verbs have their own preflight (INSTALL: one sane package name;
         # DOCS: one symbol, no pipe) — that's the right gate, not double-gating.
         setup_verbs = {"INSTALL", "DOCS"} | diagnostic_verbs
+        # ASTRA_TIMELINE_NOTEBOOK / ASTRA_TIMELINE_ASK (default 1; 0 = as before):
+        # a notebook line or a question for Jasper never breaks an obligation.
+        if os.environ.get("ASTRA_TIMELINE_NOTEBOOK", "1") != "0":
+            setup_verbs = setup_verbs | {"NOTEBOOK"}
+        if os.environ.get("ASTRA_TIMELINE_ASK", "1") != "0":
+            setup_verbs = setup_verbs | {"ASK_JASPER"}
         allowed = {
             "repair": {"DEBUG", "PATCH", "RECORD", "VERIFY"} | setup_verbs,
             "record_experiment": {"RECORD"} | setup_verbs,
@@ -716,7 +821,7 @@ class OmegaBridge:
         """
         # An escalation forbids the entire investigation set in one shot.
         if self._INVESTIGATION_VERBS.issubset(forbidden_set):
-            return ("the investigation class (READ/SEARCH/GREP/LINT/DOCS/VIEW/"
+            return ("the investigation class (READ/SEARCH/GREP/LINT/VIEW/"
                     "WORKSPACE/TIME/TEST/RESEARCH) is closed for several cycles "
                     "because I ignored prior single-verb bans on an "
                     "investigation verb. I MUST issue an ACTION verb "
@@ -785,6 +890,8 @@ class OmegaBridge:
         history backward; ESCALATED overrides apply for 3 cycles, single-verb
         bans apply only until the architect acts on a non-banned verb.
         """
+        if __import__('her_way').on('ASTRA_VERB_RUNS'):
+            return set()   # audit B1: no verb is banned
         try:
             project = self.sub.brain.state.load_project()
         except Exception:  # noqa: BLE001
@@ -832,6 +939,12 @@ class OmegaBridge:
         state = self.sub.brain.state
         # vessel = self.sub.brain.vessel  # Unused
         handle = None
+        # A batch that never dispatches must not inherit a prior receipt.
+        self._last_arc_command = ""
+        self._last_arc_result = ""
+        self._last_arc_emitted = ""
+        self._last_arc_receipt = None
+        self._last_arc_receipt_command_sha256 = ""
         old_step = 0
         _idle_baseline = None   # last history entry BEFORE the batch
         _could_act = True       # can this cycle issue an Architect command?
@@ -839,7 +952,7 @@ class OmegaBridge:
             if getattr(self.sub, "_last_autonomous_outcome", ""):
                 self.sub._last_autonomous_outcome = ""
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 865)
 
         # ── PRE: open the cycle ────────────────────────────────────────────────
         try:
@@ -882,7 +995,8 @@ class OmegaBridge:
                 # times in a row, write a CRITICAL OVERRIDE that explicitly forbids it.
                 # The architect prompt in dream.py reads these history entries directly
                 # and obeys them more reliably than the soft META DIRECTIVE.
-                self._inject_variety_override(state)
+                if not __import__('her_way').on('ASTRA_VERB_RUNS'):   # audit B1: no ban written into her history
+                    self._inject_variety_override(state)
                 # TIER 1: steer my to DEBUG a repeatedly-RUN-failing file instead of
                 # rewriting it from scratch.
                 self._inject_debug_nudge(state)
@@ -985,7 +1099,7 @@ class OmegaBridge:
                 try:
                     self.omega.oracle.void(handle.prediction)
                 except Exception:  # noqa: BLE001
-                    pass
+                    _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 1012)
             elif handle is not None and _fresh_outcome:
                 _ccpt = ""
                 try:
@@ -1005,7 +1119,7 @@ class OmegaBridge:
                 try:    # a void forecast must also release its pending slot
                     self.omega.oracle.void(handle.prediction)
                 except Exception:  # noqa: BLE001
-                    pass
+                    _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 1033)
             # NEW: when a RUN/PYTHON produced clean STDOUT, synthesise a plain-English
             # snapshot entry. The 9B model regularly hallucinates "no visible output"
             # even when STDOUT is right there in history; this writes an unambiguous
@@ -1018,7 +1132,8 @@ class OmegaBridge:
             # saw the content.
             if _fresh_outcome:
                 self._inject_read_snapshot(state, action_log)
-                self._inject_repair_snapshot(state, action_log)
+                if _repair_snapshot_due(action_log, _idle_baseline):   # ASTRA_TIMEOUT_FROM_RUN
+                    self._inject_repair_snapshot(state, action_log)
                 self._harvest_corpus_arc(handle, action_log, state)   # P5.0
                 # Structured per-cycle introspection record for pattern_aggregator.
                 self._write_introspection_log(handle, action_log, report, state)
@@ -1193,8 +1308,42 @@ class OmegaBridge:
         """True iff the project 'Step N' counter has barely moved across the
         recent window — genuine spinning. Needs a full window of parseable steps
         so a young project (few entries) never trips it."""
+        # ASTRA_NO_PROGRESS_CLOCK (Jasper, 23 Oct 2026; default 1, 0 = old):
+        # the project is not closed for a count of her actions without a
+        # real result (unified clock or step spread); this close rule is off.
+        import her_way as _hw_pc
+        if _hw_pc.on("ASTRA_NO_PROGRESS_CLOCK"):
+            return False
+        # ASTRA_PROGRESS_UNIFIED: stuck = _STAGNATION_WINDOW of my own actions
+        # since my last real result (research_loop.real_result), scaffolding
+        # (complete tag list) never counted. step spread is not consulted.
+        if _unified_progress():
+            try:
+                import research_loop as _rl_u
+                _c = _rl_u.clock(history, _SCAFFOLD_TAGS)
+                stuck = _rl_u.unified_stagnant(history, self._STAGNATION_WINDOW, _SCAFFOLD_TAGS)
+                if stuck:
+                    log.info(f"[PROGRESS] {_c['since']} of my actions since my last real "
+                             f"result ({_c['kind'] or 'none in this project'}); window "
+                             f"{self._STAGNATION_WINDOW} reached.")
+                return stuck
+            except Exception as _ue:  # noqa: BLE001
+                log.warning(f"[PROGRESS] unified clock failed, step spread used: "
+                            f"{type(_ue).__name__}: {_ue}")
         steps = []
-        for entry in history[-self._STAGNATION_WINDOW:]:
+        # ASTRA_STAGNATION_ACTIONS (default 1; 0 = raw history entries, old):
+        # judge the window over my own action entries, not the bridge's
+        # scaffolding (live 00:47: 10 raw entries were ~3 cycles).
+        window_src = history
+        try:
+            import research_loop as _rl_w
+            if _rl_w.actions_only_on():
+                window_src = _rl_w.action_entries(history, _SCAFFOLD_TAGS)
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[STAGNATION] action-only window failed, raw entries used: "
+                        f"{type(_we).__name__}: {_we}")
+            window_src = history
+        for entry in window_src[-self._STAGNATION_WINDOW:]:
             m = re.match(r"Step (\d+)\b", str(entry))
             if m:
                 steps.append(int(m.group(1)))
@@ -1246,7 +1395,7 @@ class OmegaBridge:
             # another open hypothesis. Live 2026-07-15: minting empty claims C2..C6 (none
             # ever settled) kept this True and vetoed rotation for a whole run. Raw
             # claim_count is the legacy signal, kept behind the flag for reversibility.
-            if os.environ.get("ASTRA_THRASH_ROTATE", "0") == "1":
+            if os.environ.get("ASTRA_THRASH_ROTATE", "1") == "1":  # fallback = config.py seed (2026-10-12)
                 sig = p.resolved_count() + _evidence
             else:
                 sig = p.claim_count() + _evidence
@@ -1363,19 +1512,32 @@ class OmegaBridge:
                 return value.strip()[:220]
         return ""
 
-    def _repair_resolved_after(self, entries: List[str], filename: str) -> bool:
-        fname = os.path.basename(filename or "")
+    def _repair_resolved_after(self, entries: List[str], filename: str,
+                               *, history=None, failure_index=0) -> bool:
+        # Successful execution/patch requires fresh source-bound action proof,
+        # anchored after this failure even when the caller filtered history.
+        try:
+            from behavior_guards import successful_repair_after, exp_key
+            records = getattr(getattr(self, "sub", None), "_action_history", ())
+            if history is not None and any(successful_repair_after(record, history, failure_index, filename)
+                                           for record in records or ()):
+                return True
+        except (ImportError, ValueError, TypeError):
+            pass
         for entry in entries:
             text = str(entry)
-            upper = text.upper()
-            if "EXPERIMENT DOWNGRADED" in upper or "LIMITATION_RECORDED" in upper:
-                return True
-            if "EXPERIMENT_RAN" in upper or "SUCCESS: EXPERIMENT" in upper:
-                return True
-            if fname and fname in text:
-                for verb in self._REPAIR_RESOLUTION_VERBS:
-                    if re.search(rf"Step \d+ \[{verb}\]", text, re.IGNORECASE):
-                        return True
+            # A specific retired experiment is a valid policy decision.
+            # Displayed stdout and unrelated downgrades cannot retire it.
+            if re.match(r"Step \d+ \[(?:EXPERIMENT|DOWNGRADE_EXPERIMENT)\]", text, re.IGNORECASE):
+                outcome = text.split("->", 1)[-1].strip()
+                match = re.match(r"EXPERIMENT DOWNGRADED:\s*'([^']+)'", outcome, re.IGNORECASE)
+                if match:
+                    try:
+                        from behavior_guards import exp_key
+                        if exp_key(match.group(1)) == exp_key(filename):
+                            return True
+                    except ImportError:
+                        pass
         return False
 
     def _active_repair_target(self, history, lookback: int | None = None) -> Optional[str]:
@@ -1398,7 +1560,8 @@ class OmegaBridge:
                 if not filename or filename.strip().lower() in {
                         "", "the failing script", "failing script"}:
                     continue
-            if self._repair_resolved_after(entries[idx + 1:], filename):
+            if self._repair_resolved_after(entries[idx + 1:], filename,
+                                            history=entries, failure_index=idx):
                 continue
             # Ticket 4+14: disposable exp_*.py probes never open repair latch.
             # Missing-tool failures must FORGE the instrument, not PATCH the probe.
@@ -1460,7 +1623,11 @@ class OmegaBridge:
             from paper import Paper
             import re as _re_ie
             p = Paper(os.path.join(self.sub.brain.artificer.workspace, "paper"))
-            if p.open_count() != 0:
+            if os.environ.get("ASTRA_INQUIRY_SCOPE", "0").strip() == "1":
+                import learning_progress as _lp
+                if _lp.scoped_open_count(p._data.get("claims") or [], project) != 0:
+                    return False
+            elif p.open_count() != 0:
                 return False
             settled = p.resolved_count()
             sections = p._data.get("sections") if hasattr(p, "_data") else {}
@@ -1547,8 +1714,9 @@ class OmegaBridge:
         auto-reinforced every cycle). Keyed on the PRINCIPLE, so a real through-line grows
         across many *different* inquiries; a one-off stays weak and later decays. A reply
         that reads like a topic/question is rejected -- I don't get to skip the work.
-        Opt-in via ASTRA_VALUE_REFLECT (default off); offline-safe; never raises."""
-        if os.environ.get("ASTRA_VALUE_REFLECT", "0") != "1":
+        ASTRA_VALUE_REFLECT (on; code fallback matches config.py's seed since 2026-10-12;
+        =0 turns it off); offline-safe; never raises."""
+        if os.environ.get("ASTRA_VALUE_REFLECT", "1") != "1":
             return
         values = getattr(self.omega, "values", None)
         brain = getattr(self.sub, "brain", None)
@@ -1593,7 +1761,8 @@ class OmegaBridge:
             if not principle or principle.upper() == "NONE":
                 log.info("[VALUE] reflection: no durable value this inquiry (NONE).")
                 return
-            if not _vmod.looks_like_principle(principle):
+            if (not _vmod.looks_like_principle(principle)
+                    and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN")):  # her-choice-runs item 8
                 log.info("[VALUE] reflection rejected (reads as a topic, not a "
                          f"principle): '{principle[:60]}'")
                 return
@@ -1781,7 +1950,7 @@ class OmegaBridge:
         # here so it can BYPASS the obligation streak below -- thrash IS the proof the
         # obligation is undischargeable, and step-creep would otherwise reset the streak
         # forever. (Jasper 2026-07-15.)
-        _thrash_on = os.environ.get("ASTRA_THRASH_ROTATE", "0") == "1"
+        _thrash_on = os.environ.get("ASTRA_THRASH_ROTATE", "1") == "1"  # fallback = config.py seed
         _thrashing = bool(_thrash_on and self._inquiry_thrashing(history))
         # A continuity obligation may DEFER moving on, but it must not IMPRISON me.
         # If I have provably been unable to advance the step counter across a long stall,
@@ -1797,6 +1966,13 @@ class OmegaBridge:
             # step. A real obligation clears fast (step advances -> streak resets); a
             # deadlock keeps climbing until we release it so I can conclude and move on.
             _cur_step = int(project.get("step", 0))
+            if _unified_progress():
+                # the streak resets when a NEW real result lands, not on step
+                try:
+                    import research_loop as _rl_o
+                    _cur_step = "rr:" + _rl_o.progress_key(history, _SCAFFOLD_TAGS)
+                except Exception as _oe:  # noqa: BLE001
+                    log.warning(f"[PROGRESS] obligation streak key fell back to step: {_oe}")
             if getattr(self, "_obl_streak_step", None) == _cur_step:
                 self._obl_streak = getattr(self, "_obl_streak", 0) + 1
             else:
@@ -1841,7 +2017,14 @@ class OmegaBridge:
         except Exception as _ng_e:  # noqa: BLE001
             log.warning(f"[omega_bridge] newborn_grace read suppressed: {_ng_e}")
             _ng = 12
-        if len(history or []) < _ng:
+        _ng_len = len(history or [])
+        if _unified_progress():
+            try:
+                import research_loop as _rl_n
+                _ng_len = _rl_n.action_count(history, _SCAFFOLD_TAGS)   # my actions, not raw entries
+            except Exception as _nge:  # noqa: BLE001
+                log.warning(f"[PROGRESS] newborn grace fell back to raw entries: {_nge}")
+        if _ng_len < _ng:
             stagnant = False
             bored = False
             _thrashing = False
@@ -1868,7 +2051,45 @@ class OmegaBridge:
                 roadmap_done = False
                 stagnant = False
         except Exception:
-            pass
+            _astra_silent_note('omega_bridge.OmegaBridge._check_project_completion', 1912)
+        # ASTRA_ARCHIVE_GRACE (default 1; 0 = old rule): a real result (measured
+        # EXPERIMENT output, accepted RECORD/VERIFY/CITE, literature find, a forge
+        # that added a def) inside the stagnation window resets the no-progress
+        # count, so give-up triggers cannot archive a project that just produced
+        # one. Positive completions (roadmap done, inquiry resolved) still apply.
+        try:
+            import research_loop as _rl_g
+            _gtags = _SCAFFOLD_TAGS if _rl_g.actions_only_on() else None
+            _gunit = "action entr(ies)" if _gtags is not None else "entr(ies)"
+            _held = (_rl_g.unified_in_grace(history, self._STAGNATION_WINDOW, _SCAFFOLD_TAGS)
+                     if _unified_progress()
+                     else _rl_g.in_grace(history, self._STAGNATION_WINDOW, _gtags))
+            if _unified_progress():
+                _gtags = _rl_g.full_scaffold_tags(_SCAFFOLD_TAGS)
+                _gunit = "of my action(s)"
+            if (_rl_g.grace_on()
+                    and (stagnant or bored or _thrashing or obligation_exhausted)
+                    and _held):
+                log.info(f"[GRACE] rotation held: my newest real result is "
+                         f"{(_rl_g.clock(history, _SCAFFOLD_TAGS)['since'] if _unified_progress() else _rl_g.last_evidence_age(history, _gtags))} {_gunit} old, inside "
+                         f"the {self._STAGNATION_WINDOW}-entry window.")
+                stagnant = False
+                bored = False
+                _thrashing = False
+                obligation_exhausted = False
+            elif (_rl_g.grace_on() and _rl_g.actions_only_on()
+                    and (stagnant or bored or _thrashing or obligation_exhausted)):
+                _gage = _rl_g.last_evidence_age(history, _gtags)
+                if _unified_progress():
+                    _gc = _rl_g.clock(history, _SCAFFOLD_TAGS)
+                    _gage = _gc["since"] if _gc["kind"] else None
+                log.info(f"[GRACE] not held: "
+                         + (f"my newest real result is {_gage} {_gunit} old, outside "
+                            f"the {self._STAGNATION_WINDOW}-entry window."
+                            if _gage is not None else
+                            "no real result in this project's history."))
+        except Exception as _ge:  # noqa: BLE001
+            log.warning(f"[GRACE] evidence check failed, old rotation rule applies: {_ge}")
         if not (roadmap_done or stagnant or bored or inquiry_done
                 or obligation_exhausted or _thrashing):
             return
@@ -1885,21 +2106,45 @@ class OmegaBridge:
         elif roadmap_done:
             reason = "roadmap fully ticked"
         elif stagnant:
-            reason = f"no step progress across {self._STAGNATION_WINDOW} cycles"
+            reason = (f"no real result across {self._STAGNATION_WINDOW} of my actions"
+                      if _unified_progress() else
+                      f"no step progress across {self._STAGNATION_WINDOW} cycles")
         else:
             reason = (f"surprise flatlined (boredom {bored_score:.2f}) — nothing "
                       f"left to learn from this project")
+        self._close_and_handoff(state, project, title, history, reason)
+
+    def _close_and_handoff(self, state, project, title, history, reason, *,
+                           reset=None, source="bridge") -> None:
+        """The one saving close (grain batch: extracted verbatim from
+        _check_project_completion so every rotation path can hand off to it
+        under ASTRA_CLOSE_SINGLE_PATH). reset=None is the bridge's own reset."""
+        _via = "" if source == "bridge" else f" via {source}"
         step_num = int(project.get("step", 0))
         _conclusion = self._conclusion_from_history(history)
         # 1) Archive to long-term memory WITH A CONCLUSION (mirrors dream.py's PROJECT
         #    COMPLETE path). The title's proper home is memory, not the value engine:
         #    record what the inquiry came to so I can move to the next idea without
         #    forgetting this one or what it meant (Jasper, 2026-07-14).
+        # ASTRA_TIMELINE_VIEWS (default 1; 0 = conclusion text only): the
+        # concluded-inquiry memory carries this project's measured numbers,
+        # verbatim from my timeline ("1.27" was in 0 of 21,181 memories).
+        _tl_res = ""
+        if os.environ.get("ASTRA_TIMELINE_VIEWS", "1") != "0":
+            try:
+                import timeline as _tl_v
+                _tl_line = _tl_v.results_line(title)
+                if _tl_line:
+                    _tl_res = f"What I measured (verbatim): {_tl_line}\n"
+            except Exception as e:  # noqa: BLE001
+                log.warning(f"[TIMELINE] results line for the concluded inquiry skipped: "
+                            f"{type(e).__name__}: {e}")
         try:
             self.sub.brain.vessel.add_memory(
                 (f"CONCLUDED INQUIRY: {title}\n"
                  f"Outcome: {reason}; reached step {step_num}.\n"
                  f"What it came to: {_conclusion}\n"
+                 f"{_tl_res}"
                  f"Archived so I can move on to the next idea without forgetting this "
                  f"one or what it meant."),
                 source="Bridge", status="CORE")
@@ -1915,13 +2160,56 @@ class OmegaBridge:
             self._insert_non_action_entry(
                 state,
                 (f"Step {step_num} [PROJECT COMPLETE]: '{title[:60]}' archived by "
-                 f"the omega-bridge ({reason}). Synthesising a new project next "
+                 f"the omega-bridge ({reason}){_via}. Synthesising a new project next "
                  f"cycle so I stop iterating a finished one."))
         except Exception as e:  # noqa: BLE001
             log.debug(f"PROJECT COMPLETE entry skipped: {type(e).__name__}: {e}")
+        # 2a) ASTRA_ARCHIVE_SALVAGE (default 1; 0 = nothing salvaged): successful
+        #     runs this paper never RECORDed are attached to their claim through
+        #     my paper API before the paper is archived (live 20:43 koch/sierp and
+        #     23:14 Koch Betti-0 were lost this way). Unmatched runs are carried.
+        _salvaged = None
+        try:
+            import research_loop as _rl_s
+            if _rl_s.salvage_on():
+                _salvaged = _rl_s.salvage(
+                    self.sub, os.path.join(self.sub.brain.artificer.workspace, "paper"))
+                if not _salvaged:
+                    _runs = os.path.join(self.sub.brain.artificer.workspace,
+                                         "paper", "artifacts", "runs")
+                    _nrun = (len([f for f in os.listdir(_runs) if f.endswith(".json")])
+                             if os.path.isdir(_runs) else 0)
+                    log.info(f"[SALVAGE] nothing to salvage for '{title[:48]}': "
+                             f"{_nrun} run receipt(s) in paper/artifacts/runs, none "
+                             f"successful, unrecorded and with measured output.")
+                for _it in _salvaged:
+                    log.info(f"[SALVAGE] run {_it['run_id'][:8]} '{_it['name']}' "
+                             f"{_it['measurements']} -> "
+                             f"{_it['claim'] or 'no single matching open claim (carried)'}"
+                             f"{' (measured evidence)' if _it['verified'] else (' (unweighted)' if _it['claim'] else '')}"
+                             f"{(' -> ' + _it['verdict']) if _it['verdict'] else ''}")
+        except Exception as e:  # noqa: BLE001
+            log.warn(f"[SALVAGE] runs of '{title[:48]}' not salvaged: "
+                     f"{type(e).__name__}: {e}")
+            _salvaged = None
+        # 2b) ASTRA_CARRY_PRIOR_RESULTS: keep my real success outcomes of this
+        #     project (verbatim history entries) for the first prompt of the
+        #     next one; the reset below empties history. 0 = old behaviour.
+        if os.environ.get("ASTRA_CARRY_PRIOR_RESULTS", "1") != "0":
+            try:
+                import prior_results as _prior
+                _n_carry = _prior.save_carry(self.sub.brain.artificer.workspace,
+                                             title, history, reason,
+                                             salvaged=_salvaged)
+                log.info(f"[CARRY] {_n_carry} result(s) of '{title[:48]}' carried "
+                         f"into the next project.")
+            except Exception as e:  # noqa: BLE001
+                log.warn(f"[CARRY] results of '{title[:48]}' not carried: "
+                         f"{type(e).__name__}: {e}")
         # 3) Reset to a REAL placeholder + active=False → dream.py synthesises anew.
         try:
-            state.save_project(title="None", step=0, history=[], active=False)
+            state.save_project(**(reset if reset is not None else
+                               dict(title="None", step=0, history=[], active=False)))
             log.banner(f"PROJECT ROTATED: archived '{title[:48]}' ({reason}); "
                        f"new project will synthesise next cycle.")
         except Exception as e:  # noqa: BLE001
@@ -1937,9 +2225,9 @@ class OmegaBridge:
             log.debug(f"abandoned-theme record skipped: {type(e).__name__}: {e}")
         # Ice the abandoned theme's value for a spell so newer themes get room to form.
         # REST, not removal: the value is parked in the archive fully intact and returns
-        # at full strength when the spell ends. Default OFF; enable with ASTRA_VALUE_ICE=1.
+        # at full strength when the spell ends. On (config.py seed and code fallback); ASTRA_VALUE_ICE=0 disables.
         try:
-            if (os.environ.get("ASTRA_VALUE_ICE", "0") == "1"
+            if (os.environ.get("ASTRA_VALUE_ICE", "1") == "1"  # fallback = config.py seed (2026-10-12)
                     and getattr(self.omega, "values", None) is not None):
                 self.omega.values.ice(title)
         except Exception as e:  # noqa: BLE001
@@ -1953,6 +2241,35 @@ class OmegaBridge:
                 log.debug("paper archived for the next line of inquiry.")
         except Exception as e:  # noqa: BLE001
             log.debug(f"paper archive skipped: {type(e).__name__}: {e}")
+        # 6) ASTRA_TIMELINE_MOMENTS (default 1; 0 = nothing written): the close
+        #    itself becomes a moment -- why, what it held (its results, salvaged
+        #    runs, claim states) and where its paper went -- so resetting the
+        #    history above destroys nothing I can recall.
+        try:
+            import timeline as _tl_c
+            if _tl_c.on(_tl_c.SW_MOMENTS):
+                _ws_c = self.sub.brain.artificer.workspace
+                _arch_root = os.path.join(_ws_c, "paper_archive")
+                _arch = ""
+                if os.path.isdir(_arch_root):
+                    _dirs = [d for d in os.listdir(_arch_root) if d.startswith("paper_")]
+                    if _dirs:
+                        _arch = os.path.join(_arch_root, max(
+                            _dirs, key=lambda d: os.path.getmtime(os.path.join(_arch_root, d))))
+                _claims_c = []
+                _cpath = os.path.join(_arch or os.path.join(_ws_c, "paper"), "claims.json")
+                if os.path.isfile(_cpath):
+                    import json as _json_c
+                    with open(_cpath, encoding="utf-8") as _cf:
+                        _claims_c = list((_json_c.load(_cf) or {}).get("claims") or [])
+                _tl_c.note_project_close(
+                    title, reason, step=step_num, history=history,
+                    claim_id=project.get("claim_id") or None, salvaged=_salvaged,
+                    claims=_claims_c, archive=_arch,
+                    affect=getattr(self.sub.brain, "affect", None))
+        except Exception as e:  # noqa: BLE001
+            log.warn(f"[TIMELINE] project close moment for '{title[:48]}' not written: "
+                     f"{type(e).__name__}: {e}")
 
     # ---------------------------------------------------------------- debug nudge
     # A RUN/PYTHON that failed leaves a history entry like:
@@ -2107,7 +2424,7 @@ class OmegaBridge:
                 if relevant:
                     lesson_clause = f' Relevant prior lesson: "{relevant[0]}"'
             except Exception:  # noqa: BLE001
-                pass
+                _astra_silent_note('omega_bridge.OmegaBridge._inject_debug_nudge', 2152)
         line = (
             f"Step {step_num} [CRITICAL OVERRIDE / DEBUG]: RUN/EXPERIMENT of '{fname}' has "
             f"FAILED with a traceback {cnt} time(s). STOP rewriting it from scratch "
@@ -2207,7 +2524,7 @@ class OmegaBridge:
         # Don't ban an only-once-stuck good action. We only ban "investigative"
         # verbs I compulsively repeats. Mutating verbs (WRITE/FORGE/RUN/PYTHON)
         # are fine to repeat as long as progress is made.
-        bannable = {"READ", "SEARCH", "LINT", "DOCS", "VIEW", "WORKSPACE", "TIME"}
+        bannable = {"READ", "SEARCH", "LINT", "VIEW", "WORKSPACE", "TIME"}
         if most_common not in bannable:
             return
 
@@ -2304,7 +2621,7 @@ class OmegaBridge:
                         _st = "DRIFTING from my self-model" if _drift else "consistent with my self-model"
                         surprise_str = f" Recent self-surprise {float(_ss):.2f} - {_st}."
             except Exception:
-                pass
+                _astra_silent_note('omega_bridge.OmegaBridge._inject_mirror_forecast', 2350)
             conf = getattr(sp, "confidence", 0.0)
             line = (
                 f"[MIRROR SELF-MODEL] My action-stream predicts I will use: {top_str} "
@@ -2394,7 +2711,7 @@ class OmegaBridge:
             f"Step {step_num} [CRITICAL OVERRIDE / ESCALATED]: I ignored a prior "
             f"single-verb ban on {banned_verb} ({count}×/{total_recent}). The "
             f"bridge is escalating: for the next 3 cycles, ALL investigation "
-            f"commands are CLOSED — no READ, SEARCH, GREP, DOCS, VIEW, LINT, "
+            f"commands are CLOSED — no READ, SEARCH, GREP, VIEW, LINT, "
             f"WORKSPACE, TIME, TEST, or RESEARCH. I may emit ONLY action "
             f"commands (WRITE, PATCH, RUN, PYTHON, FORGE, DEBUG, INSTALL, "
             f"DELETE, EXECUTE_TOOL) or meta commands (REFLECT, ENSHRINE, "
@@ -2442,9 +2759,9 @@ class OmegaBridge:
     # ---------------------------------------------------------------- state snapshot
     # ── Structured introspection log ──────────────────────────────────────────
     def _harvest_corpus_arc(self, handle, action_log, state) -> None:
-        """P5.0: persist the just-run (context -> verified command) arc if the
-        critic certified it (verdict-confirmed via SUCCESS + advantage>=min,
-        enforced inside corpus.harvest_arc). One-shot: clears the stashed
+        """Persist a successfully executed policy candidate with unverified claims.
+        Critic advantage is execution surprise, not scientific certification.
+        Experiment candidates require their exact run receipt. One-shot clears the stashed
         command so a cycle that ran NO architect command (preflight abort) does
         not re-harvest a stale one. Never raises."""
         try:
@@ -2459,14 +2776,25 @@ class OmegaBridge:
                 return
             advantage = getattr(self.omega, "_last_advantage", None)
             reward = getattr(self.omega, "_last_reward", None)
-            good = "SUCCESS" in (action_log or "").upper()
-            verdict = "confirmed" if good else "unconfirmed"
+            executed_result = getattr(self, "_last_arc_result", "") or ""
+            if not executed_result.strip():
+                return
+            good = _corpus.is_curated(executed_result, advantage, "execution_succeeded")
+            verdict = "execution_succeeded" if good else "unconfirmed"
+            emitted = getattr(self, "_last_arc_emitted", "") or ""
+            substituted = bool(emitted.strip() and emitted.strip() != final_command.strip())
             context = getattr(self, "_last_arc_context", "") or ""
             state_ctx = {}
             try:
                 sit = getattr(handle, "situation", None)
                 if sit is not None:
-                    state_ctx = {"situation": str(sit)[:120]}
+                    if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+                        import evidence_link as _et
+                        _sit = _et.serialise_situation(sit)
+                        if _sit:
+                            state_ctx = {"situation": _sit}
+                    else:
+                        state_ctx = {"situation": str(sit)[:120]}
             except Exception:  # noqa: BLE001
                 state_ctx = {}
             mode = ""
@@ -2477,12 +2805,17 @@ class OmegaBridge:
             arc_id = _corpus.harvest_arc(
                 context=context,
                 final_command=final_command,
-                outcome=action_log or "",
+                outcome=executed_result,
                 advantage=advantage,
                 verdict=verdict,
                 mode=mode,
                 state=state_ctx,
                 reward=reward,
+                damaged=emitted if substituted else None,
+                healed_by="omega_bridge" if substituted else "none",
+                tags=["bridge_substituted"] if substituted else [],
+                execution_receipt=getattr(self, "_last_arc_receipt", None),
+                receipt_command_sha256=getattr(self, "_last_arc_receipt_command_sha256", ""),
             )
             if arc_id:
                 _first = final_command.splitlines()[0] if final_command.splitlines() else final_command
@@ -2493,6 +2826,10 @@ class OmegaBridge:
         finally:
             # one-shot: never re-harvest a stale command next cycle
             self._last_arc_command = ""
+            self._last_arc_result = ""
+            self._last_arc_emitted = ""
+            self._last_arc_receipt = None
+            self._last_arc_receipt_command_sha256 = ""
 
     def _write_introspection_log(self, handle, action_log: str, report, state,
                                  graded: bool = True) -> None:
@@ -2577,14 +2914,14 @@ class OmegaBridge:
                 if sp is not None:
                     mirror_score = round(float(getattr(sp, "confidence", 0.0)), 4)
             except Exception:  # noqa: BLE001
-                pass
+                _astra_silent_note('omega_bridge.OmegaBridge._write_introspection_log', 2638)
 
             # ── Concept + arm ─────────────────────────────────────────────────
             concept = ""
             try:
                 concept = (state.load_project().get("title") or "").strip()
             except Exception:  # noqa: BLE001
-                pass
+                _astra_silent_note('omega_bridge.OmegaBridge._write_introspection_log', 2646)
 
             arm = getattr(handle, "arm", "") if handle else ""
 
@@ -2684,14 +3021,20 @@ class OmegaBridge:
             stdout = log_str.split("STDOUT:", 1)[1]
         except Exception:  # noqa: BLE001
             return
-        snippet = " ".join(stdout.split())[:220]
+        # ASTRA_VERDICT_SAYS_CUT (cut_both.py; 0 = [:220] and an always-added "…" as before): whole output, no
+        # "…"; cut output keeps head and tail in the same 221 chars and says how much (whole in the action log).
+        _whole_out = " ".join(stdout.split())
+        snippet = _whole_out[:220]
+        _shown_out = (f"{snippet}…" if not __import__("cut_note").on()
+                      else __import__("cut_both").fit(_whole_out, 221, "action log"))
         project = state.load_project()
         step_num = int(project.get("step", 0))
         line = (
             f"Step {step_num} [STATE SNAPSHOT]: Most recent execution PRODUCED "
-            f"VISIBLE STDOUT (not silent). Output begins: '{snippet}…'. "
-            f"The script is working as intended. Do not re-investigate it as "
-            f"'silent execution'. Proceed to the next roadmap phase."
+            f"VISIBLE STDOUT (not silent). Output begins: '{_shown_out}'. "
+            f"Execution reported success and was not silent. This output alone "
+            f"does not verify that the script achieved its intended result; "
+            f"check the actual output against the claim before RECORD or VERIFY."
         )
         try:
             self._insert_non_action_entry(state, line)
@@ -2709,15 +3052,23 @@ class OmegaBridge:
         # Live 2026-06-20: exp_functional_fit_optimization was DOWNGRADED but
         # the snapshot persisted, steering the Architect toward DEBUG/PATCH on
         # a retired experiment for 4+ subsequent cycles.
-        if "EXPERIMENT DOWNGRADED" in str(action_log):
+        _command = str(getattr(self, "_last_arc_command", "") or "").strip()
+        _result = str(getattr(self, "_last_arc_result", "") or "").strip()
+        _native_downgrade = re.match(r"EXPERIMENT DOWNGRADED:\s*'([^']+)'", _result)
+        _retired_name = ""
+        if _native_downgrade and _command.partition(":")[0].upper() in {"EXPERIMENT", "DOWNGRADE_EXPERIMENT"}:
+            from behavior_guards import exp_key
+            requested = _command.partition(":")[2].partition("|")[0].strip().split("@", 1)[0]
+            if exp_key(requested) == exp_key(_native_downgrade.group(1)):
+                _retired_name = _native_downgrade.group(1)
+        if _retired_name:
             # Extract the experiment name directly from the downgrade message.
             # The old approach (passing only action_log to _active_repair_target)
             # always returned None because the downgrade message contains no
             # [REPAIR TARGET] tag — so fname was always "" and cleanup never ran.
             # Fix: parse the name from "EXPERIMENT DOWNGRADED: '<name>'" then
             # reconstruct the filename the [REPAIR TARGET] entry would have used.
-            _dg_match = re.search(
-                r"EXPERIMENT DOWNGRADED: '([^']+)'", str(action_log))
+            _dg_match = _native_downgrade
             if _dg_match:
                 _dg_name = _dg_match.group(1).strip()
                 # Normalise to the exp_<name>.py form used in [REPAIR TARGET] entries.
@@ -2783,7 +3134,10 @@ class OmegaBridge:
                 log.debug(f"missing-surface forge hint skipped: {_me}")
             return
         # Timeout path: teach simplify, do NOT open a PATCH repair latch
-        if ("timed out" in _log_s.lower() or "timeout" in _log_s.lower()):
+        # ASTRA_TIMEOUT_FROM_RUN: 1 = only a runner's own timeout line counts
+        # (behavior_guards.run_timed_out); unset/0 = the old word match.
+        if (__import__("behavior_guards").run_timed_out(_log_s) if _timeout_from_run_on()
+                else ("timed out" in _log_s.lower() or "timeout" in _log_s.lower())):
             try:
                 project = state.load_project()
                 history = list(project.get("history") or [])
@@ -2923,7 +3277,7 @@ class OmegaBridge:
                     filename = filename.split("|", 1)[0].strip().strip("\"'`")
                     break
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('omega_bridge.OmegaBridge._inject_read_snapshot', 2995)
 
         # Extract content after "File Contents:".
         try:
@@ -2934,7 +3288,7 @@ class OmegaBridge:
             return
 
         line_count = content.count("\n") + 1
-        byte_count = len(content)
+        byte_count = len(content.encode("utf-8"))
 
         MAX_LINES = 200
         MAX_CHARS = 6000

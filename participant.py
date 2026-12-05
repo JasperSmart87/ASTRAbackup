@@ -59,6 +59,8 @@ class Participant:
         self.last_spoke_ts = 0.0
         self._own_played = deque(maxlen=12)
         self._own_played_lock = threading.Lock()
+        self._heard_faces = deque(maxlen=8)   # build76 ASTRA_ROOM_ADDRESSEE: (text, face, at) when a line was heard
+        self.last_addressee = None            # build76: the latest heard-line judgement (speaker not known yet)
 
     def note_own_playback(self, text: str, *, at=None):
         """Keep a bounded in-memory record after audio really played."""
@@ -80,7 +82,29 @@ class Participant:
             return "clapping"
         return None
 
-    def should_respond(self, transcript: str, *, playback=(), own_speech=(), watch_active=False):
+    def _note_addressee(self, transcript, face, now):
+        """build76 ASTRA_ROOM_ADDRESSEE (off = nothing): who this heard line was said to, from the words and the
+        gaze, logged; the verdict of should_respond is never changed here."""
+        try:
+            import room_addressee  # noqa: PLC0415
+            if not room_addressee.on():
+                return
+            snap = dict(face) if isinstance(face, dict) else None
+            self._heard_faces.append((str(transcript), snap, now))
+            j = room_addressee.judge(transcript, speaker=None, face=snap, now=now)
+            room_addressee.log_shadow(j, transcript, speaker=None, intent="heard")
+            self.last_addressee = j
+        except Exception:  # noqa: BLE001
+            pass
+
+    def face_when_heard(self, transcript):
+        """build76: the face snapshot taken when this line was heard (None if not kept)."""
+        for text, face, _at in reversed(self._heard_faces):
+            if text == str(transcript):
+                return face
+        return None
+
+    def should_respond(self, transcript: str, *, playback=(), own_speech=(), watch_active=False, face=None):
         """A mic turn may be spoken to Astra; matching playback is not one.
 
         EXIT needs direct address and a standalone command. During Watch it
@@ -118,6 +142,7 @@ class Participant:
                 " ", t, flags=re.I)):
             return "SOUND"
         if len(t) > 2 and _WORDS.search(t):
+            self._note_addressee(transcript, face, now)   # build76 ASTRA_ROOM_ADDRESSEE: log only
             return "YES"
         if self.sound_kind(t):
             return "SOUND"

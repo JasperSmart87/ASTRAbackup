@@ -1,6 +1,0 @@
-{"ts": 1788836672.739, "kind": "persona", "source": "local", "prompt": 620, "completion": 2, "total": 622, "max_out": 192, "working": 8192, "remain": 7570, "session_total": 622, "session_calls": 1}
-{"ts": 1788836678.602, "kind": "persona", "source": "local", "prompt": 850, "completion": 12, "total": 862, "max_out": 192, "working": 8192, "remain": 7330, "session_total": 1484, "session_calls": 2}
-{"ts": 1788836726.729, "kind": "verifier", "source": "local", "prompt": 1009, "completion": 138, "total": 1147, "max_out": 192, "working": 8192, "remain": 7045, "session_total": 2631, "session_calls": 3}
-{"ts": 1788836728.376, "kind": "verifier", "source": "local", "prompt": 1221, "completion": 17, "total": 1238, "max_out": 192, "working": 8192, "remain": 6954, "session_total": 3869, "session_calls": 4}
-{"ts": 1788836743.901, "kind": "persona", "source": "local", "prompt": 798, "completion": 72, "total": 870, "max_out": 192, "working": 8192, "remain": 7322, "session_total": 4739, "session_calls": 5}
-{"ts": 1788836785.989, "kind": "verifier", "source": "local", "prompt": 1201, "completion": 65, "total": 1266, "max_out": 192, "working": 8192, "remain": 6926, "session_total": 6005, "session_calls": 6}

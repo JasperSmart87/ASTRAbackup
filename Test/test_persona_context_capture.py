@@ -33,7 +33,7 @@ def _native_client(monkeypatch, result):
     monkeypatch.setattr(local_architect, 'generate_tools', lambda *args, **kwargs: result)
     import token_account
     monkeypatch.setattr(token_account, 'fit_messages',
-                        lambda messages, reserve: ([messages[0],
+                        lambda messages, reserve, **_kw: ([messages[0],   # 20261020-2000: fit_messages gained current_request=
                                                    {'role': 'assistant', 'content': ''},
                                                    {'role': 'user', 'content': 'Fitted question?'}], 100))
     client = object.__new__(llm.LLMClient)

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from contextlib import closing
 from pathlib import Path
 import sqlite3
@@ -87,8 +88,12 @@ def _verified_mutation(db: sqlite3.Connection, turn: dict, receipt: dict,
     timestamp = event.get("at")
     start = turn.get("at")
     end = turn.get("updated_at", start)
-    if (not isinstance(timestamp, (int, float)) or not isinstance(start, (int, float))
-            or not isinstance(end, (int, float)) or not start - 2 <= timestamp <= end + 2):
+    try:
+        invalid_time = any(type(value) not in (int, float) or not math.isfinite(value)
+                           for value in (timestamp, start, end))
+    except OverflowError:
+        return None
+    if invalid_time or end < start or not start - 2 <= timestamp <= end + 2:
         return None
     revision = result["revision"]
     if name == "create_activity":

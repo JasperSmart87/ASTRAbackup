@@ -4,8 +4,10 @@ dream_roadmap.py — ASTRA Subconscious: project roadmap scaffold (mixin).
 Extracted verbatim from dream.py (truncation-threshold hygiene). RoadmapMixin
 owns the durable per-project to-do list at <workspace>/paper/roadmap.txt: scaffolding
 it on project synthesis (_initialize_roadmap), reading it into the Architect
-prompt each cycle (_load_roadmap), and ticking steps on milestones
-(_update_roadmap_on_milestone). Uses only self.brain.* and self._roadmap_path.
+prompt each cycle (_load_roadmap). Ticking steps on milestones is
+dream.Subconscious._update_roadmap_on_milestone (the mixin's own copy was never
+reached through the MRO and was removed 2026-10-12). Uses only self.brain.* and
+self._roadmap_path.
 """
 
 from __future__ import annotations
@@ -65,12 +67,12 @@ class RoadmapMixin:
     def _roadmap_existing_path(self) -> str:
         """Prefer the paper roadmap, migrating a legacy roadmap if needed."""
         preferred = self._roadmap_path()
-        if os.path.exists(preferred):
+        if os.path.lexists(preferred):
             return preferred
         legacy = self._legacy_roadmap_path()
-        if os.path.exists(legacy):
+        if os.path.lexists(legacy):
             try:
-                with open(legacy, "r", encoding="utf-8", errors="replace") as f:
+                with open(legacy, "r", encoding="utf-8") as f:
                     legacy_text = f.read()
                 _atomic_write_text(preferred, legacy_text)
                 log.info(f"Roadmap migrated from {legacy} to {preferred}")
@@ -94,16 +96,17 @@ class RoadmapMixin:
         # don't overwrite. Use a stable prefix of the title (first ~40 chars)
         # so cosmetic punctuation differences don't make us regenerate.
         title_prefix = project_title_and_goal.split(":")[0].strip()[:100]
-        if title_prefix and os.path.exists(path):
+        if os.path.lexists(path):
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     existing = f.read()
-                if title_prefix in existing:
+                if title_prefix and title_prefix in existing:
                     log.info(f"Roadmap already exists for "
                              f"'{title_prefix[:100]}…'; preserving its state.")
                     return
             except Exception as e:  # noqa: BLE001
-                log.debug(f"roadmap idempotency check skipped: {type(e).__name__}: {e}")
+                log.warning(f"existing roadmap unavailable; preserving it: {type(e).__name__}: {e}")
+                return
 
         prompt = (
             "I just synthesized a new project:\n\n"
@@ -122,6 +125,26 @@ class RoadmapMixin:
             "...\n\n"
             "Keep each line under ~100 chars. Begin with `[ ] Step 1:`."
         )
+        # ASTRA_PROGRESS_FROM_EVIDENCE (default 1; 0 = the generic planner prompt):
+        # plan only with my real research verbs and tool signatures, and the claim
+        # this project continues, so every step can end in a real result.
+        try:
+            import research_loop as _rl
+            if _rl.progress_on():
+                _claim = None
+                try:
+                    _claim = _rl.project_claim(self._open_paper(),
+                                               self.brain.state.load_project())
+                except Exception as _ce:  # noqa: BLE001
+                    log.debug(f"roadmap claim unavailable: {_ce}")
+                _tools = getattr(self.brain.artificer, "tools_dir", "") or ""
+                if not _tools or not os.path.isdir(_tools):
+                    _tools = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                          "astra_tools")
+                prompt = _rl.roadmap_prompt(project_title_and_goal,
+                                            _rl.roadmap_grounding(_tools, _claim))
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"roadmap grounding unavailable, generic planner prompt used: {e}")
         try:
             roadmap_text = self.brain.query_lm(
                 prompt,
@@ -168,76 +191,3 @@ class RoadmapMixin:
                 return f.read().strip()
         except Exception:  # noqa: BLE001
             return ""
-
-    def _update_roadmap_on_milestone(self, command: str,
-                                     action_log: str) -> None:
-        """Tick the roadmap when a milestone closes one of its steps.
-
-        Fires only when the project step has just advanced (i.e. a real
-        SUCCESS WRITE or SUCCESS RUN). Asks the LLM to map the just-
-        completed action to one of the still-unticked `[ ]` steps. If the
-        mapping is decisive, that one box flips to `[x]`. If it's ambiguous
-        or none match, the roadmap is left untouched — false ticks would
-        mislead future cycles.
-        """
-        path = self._roadmap_existing_path()
-        if not os.path.exists(path):
-            return
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                current = f.read()
-        except Exception:  # noqa: BLE001
-            return
-        # All ticked already — nothing to do.
-        if "[ ]" not in current:
-            return
-
-        prompt = (
-            "Here is the project's current ROADMAP:\n\n"
-            f"{current}\n\n"
-            "The Architect just successfully executed this action:\n\n"
-            f"  COMMAND: {command[:300]}\n"
-            f"  RESULT : {str(action_log)[:300]}\n\n"
-            "Which roadmap step (if any) is now COMPLETE because of this "
-            "action? Reply with EXACTLY ONE of:\n\n"
-            "  STEP <N>     — the action closed step <N>; tick that box\n"
-            "  NONE         — the action did not finish any specific step\n\n"
-            "Reply on a single line, no preamble:"
-        )
-        try:
-            reply = self.brain.query_lm(
-                prompt,
-                system=("I am a careful project tracker. Only tick a "
-                        "step when the action clearly closed it."),
-                temp=0.2,
-            ).strip().upper()
-        except Exception:  # noqa: BLE001
-            return
-
-        if not reply.startswith("STEP "):
-            return
-        try:
-            step_num = int(reply.split()[1].strip(":.,"))
-        except (ValueError, IndexError):
-            return
-
-        # Tick the first matching unchecked line. Match by "Step N:" so
-        # multiple unticked items with the same number aren't ambiguous.
-        pattern = f"Step {step_num}:"
-        lines = current.split("\n")
-        ticked = False
-        new_lines = []
-        for ln in lines:
-            if not ticked and ln.startswith("[ ] ") and pattern in ln:
-                new_lines.append("[x] " + ln[4:])
-                ticked = True
-            else:
-                new_lines.append(ln)
-        if not ticked:
-            return
-        try:
-            _atomic_write_text(path, "\n".join(new_lines))
-            log.info(f"Roadmap step {step_num} ticked off "
-                     f"(triggered by {command[:40]}…).")
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Could not save roadmap update: {e}")

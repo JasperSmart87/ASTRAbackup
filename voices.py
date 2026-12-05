@@ -47,7 +47,39 @@ import numpy as np
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, "voices.json")
+# WAK-44 (Wren for Jasper, 3 Dec 2026), ASTRA_VOICES_ECAPA (default 1; 0 = Resemblyzer and voices.json, as before):
+# voice prints are ECAPA-TDNN embeddings (192-d, astra_voice.voice_id, models/voice_id/ecapa_voxceleb.onnx) kept in
+# voices_ecapa.json. The two stores never mix: a Resemblyzer centroid cannot be compared with an ECAPA one, so a
+# person enrolled before this change is re-enrolled once (tools/voice_reenrol.py re-embeds their consented samples).
+STATE_PATH_ECAPA = os.path.join(BASE, "voices_ecapa.json")
 _LOCK = threading.RLock()
+
+
+def ecapa_on() -> bool:
+    return os.environ.get("ASTRA_VOICES_ECAPA", "1").strip().lower() not in ("0", "off", "no", "false")
+
+
+def backend() -> str:
+    """'ecapa' when switched on and its model loads; else 'resemblyzer' (the old encoder)."""
+    if ecapa_on():
+        try:
+            from astra_voice import voice_id as _vid  # noqa: PLC0415
+            if _vid.Models.ecapa() is not None:
+                return "ecapa"
+        except Exception as _e:  # noqa: BLE001
+            print(f"[voices] ECAPA unavailable, using Resemblyzer: {_e}", flush=True)
+    return "resemblyzer"
+
+
+def _path(which: Optional[str] = None) -> str:
+    # The ECAPA store sits beside STATE_PATH (so a test that moves STATE_PATH moves both).
+    if (which or backend()) == "ecapa":
+        return os.path.join(os.path.dirname(STATE_PATH), os.path.basename(STATE_PATH_ECAPA))
+    return STATE_PATH
+
+
+# Per-encoder match rule. ECAPA values were measured on the box (WAK-44 notes, LibriSpeech test-clean).
+_RULES = {"resemblyzer": (0.68, 0.06, 0.75)}
 
 # Must match the encoder's training config (resemblyzer/hparams.py).
 SAMPLE_RATE = 16000
@@ -257,7 +289,14 @@ def wav_from_file(path: str) -> Optional[np.ndarray]:
 
 
 def embed(wav: np.ndarray) -> Optional[np.ndarray]:
-    """A 256-d unit vector for one utterance, or None. Never raises."""
+    """A unit vector for one utterance (192-d ECAPA, or 256-d Resemblyzer with ASTRA_VOICES_ECAPA=0), or None. Never raises."""
+    if backend() == "ecapa":
+        try:
+            from astra_voice import voice_id as _vid  # noqa: PLC0415
+            return _vid.embed(np.asarray(wav, dtype=np.float32).reshape(-1))
+        except Exception as _e:  # noqa: BLE001
+            print(f"[voices] ECAPA embed failed: {_e}", flush=True)
+            return None
     model = _encoder()
     if model is None or wav is None or len(wav) < SAMPLE_RATE // 2:
         return None
@@ -289,9 +328,10 @@ def embed(wav: np.ndarray) -> Optional[np.ndarray]:
 
 
 # ------------------------------------------------------------------- memory
-def _load() -> Dict[str, dict]:
+def _load(which: Optional[str] = None) -> Dict[str, dict]:
+    path = _path(which)
     try:
-        with open(STATE_PATH, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8") as fh:
             d = json.load(fh)
         if not isinstance(d, dict):
             raise ValueError('Voice state must contain a JSON object. Existing file was retained.')
@@ -299,18 +339,92 @@ def _load() -> Dict[str, dict]:
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError) as _e:
-        raise ValueError(f'Voice state is unreadable. Restore a checked backup before writing: {STATE_PATH}') from _e
+        raise ValueError(f'Voice state is unreadable. Restore a checked backup before writing: {path}') from _e
 
 
-def _save(d: Dict[str, dict]) -> None:
+def _save(d: Dict[str, dict], which: Optional[str] = None) -> None:
+    path = _path(which)
     try:
-        tmp = STATE_PATH + ".tmp"
+        tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(d, fh, indent=2)
-        os.replace(tmp, STATE_PATH)
+        os.replace(tmp, path)
     except OSError as _e:
-        print(f"[voices] could not write {STATE_PATH}: {_e}", flush=True)
+        print(f"[voices] could not write {path}: {_e}", flush=True)
         raise
+
+
+def store_for(which: str) -> Dict[str, dict]:
+    """The saved prints of one encoder ('ecapa' or 'resemblyzer'); {} when unreadable or absent."""
+    try:
+        return _load(which)
+    except ValueError:
+        return {}
+
+
+def forget(name: str) -> None:
+    """Withdrawn consent: this person's prints go from BOTH stores (both read first; an unreadable one raises)."""
+    with _LOCK:
+        stores = [(which, _load(which)) for which in ("resemblyzer", "ecapa")]
+        for which, d in stores:
+            if d.pop(name, None) is not None:
+                _save(d, which)
+
+
+_MIGRATE = {"started": False}
+
+
+def reenrol_from_samples(apply: bool = True, only_missing: bool = True) -> List[Tuple[str, int, int]]:
+    """WAK-44: ECAPA prints from the voice samples people already consented to (People page recordings).
+    Returns (name, usable samples, samples) per person with voice consent; writes only with apply=True and only
+    the ECAPA store. Samples of people without voice consent are never read."""
+    import person_memory  # noqa: PLC0415
+    done = []
+    have = set(_load("ecapa")) if only_missing else set()
+    for entry in person_memory.list_profiles():
+        name = entry.get("canonical_name") or entry.get("name")
+        if not name or name in have or (entry.get("biometric_consent") or {}).get("voice") is not True:
+            continue
+        paths = [person_memory.MEDIA_ROOT / x["path"] for x in entry.get("voice_samples", []) if x.get("path")]
+        paths = [x for x in paths if x.exists()]
+        embs = []
+        for x in paths:
+            audio = wav_from_file(str(x))
+            e = embed(audio) if audio is not None and audio.size >= SAMPLE_RATE * 2 else None
+            if e is not None:
+                embs.append(e)
+        if apply and embs:
+            with _LOCK:
+                d = _load("ecapa")
+                d.pop(name, None)
+                _save(d, "ecapa")
+            for e in embs:
+                enroll(name, e)
+        done.append((name, len(embs), len(paths)))
+    return done
+
+
+def _migrate_once() -> None:
+    """ASTRA_VOICES_ECAPA_MIGRATE (default 1): once per process, in the background, give each consented person who has
+    saved samples but no ECAPA print one, so the room mic keeps knowing them after the switch. 0 = only by hand."""
+    if _MIGRATE["started"] or os.environ.get("ASTRA_VOICES_ECAPA_MIGRATE", "1").strip().lower() in ("0", "off", "no", "false"):
+        return
+    _MIGRATE["started"] = True
+    def run():
+        try:
+            rows = reenrol_from_samples(apply=True, only_missing=True)
+            for name, ok, n in rows:
+                print(f"[voices] ECAPA re-enrol: {name} from {ok} of {n} consented sample(s)", flush=True)
+        except Exception as _e:  # noqa: BLE001
+            print(f"[voices] ECAPA re-enrol skipped: {type(_e).__name__}: {_e}", flush=True)
+    threading.Thread(target=run, name="voices-ecapa-reenrol", daemon=True).start()
+
+
+def _rule() -> Tuple[float, float, float]:
+    if backend() == "ecapa":
+        from astra_voice import voice_id as _vid  # noqa: PLC0415
+        return _vid.SURE, _vid.MARGIN, _vid.SURE
+    return _RULES["resemblyzer"]
 
 
 def enroll(name: str, emb: np.ndarray) -> int:
@@ -350,6 +464,8 @@ def identify(emb: np.ndarray, allowed_names=None) -> Tuple[Optional[str], float]
     """
     if emb is None:
         return None, 0.0
+    if len(emb) == 192:
+        _migrate_once()   # WAK-44: people enrolled before ECAPA get their print from their saved samples
     d = _load()
     scores: List[Tuple[float, str]] = []
     for name, e in d.items():
@@ -367,7 +483,8 @@ def identify(emb: np.ndarray, allowed_names=None) -> Tuple[Optional[str], float]
     scores.sort(reverse=True)
     best, who = scores[0]
     runner = scores[1][0] if len(scores) > 1 else -1.0
-    if best >= MIN_SIMILARITY and (best - runner) >= MIN_MARGIN:
+    min_sim, min_margin, _adopt = _rule()
+    if best >= min_sim and (best - runner) >= min_margin:
         return who, best
     return None, best
 

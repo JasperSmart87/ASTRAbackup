@@ -32,8 +32,10 @@ class Jurist:
 
         sourced = isinstance(raw_evidence_pack, EvidencePack)
         if sourced and not raw_evidence_pack.readable_sources:
+            log.info("Trial concluded. Verdict: INCONCLUSIVE (no readable sources)")
             return 'INCONCLUSIVE', 'No readable source pages; search snippets and prior notes are not proof.'
         if not sourced:
+            log.info("Trial concluded. Verdict: INCONCLUSIVE (no sourced evidence pack)")
             return 'INCONCLUSIVE', 'Evidence lacks a fetched-page or recorded-source receipt; raw assertions cannot verify a claim.'
         rules = ' ' + EVIDENCE_RULES + ' These three roles use the same model and evidence. Their agreement is not independent corroboration. Judge sources, not votes.'
 

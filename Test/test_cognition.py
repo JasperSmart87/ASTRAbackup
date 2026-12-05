@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import cognition
 import daily_tools
 import memory_agent
@@ -68,9 +68,12 @@ def test_model_can_choose_reasoning_without_delaying_every_turn():
     model.query_tools.side_effect = lambda *args, tools, **kwargs: (
         ('No A can be C.', []) if not tools else next(calls))
     execute = Mock()
-    _, receipts = memory_agent.run(model, 'Can an A be C?',
-        daily={'schema':daily_tools.SCHEMA, 'execute':execute, 'deliberation':False},
-        conversation={'cancelled':lambda:False})
+    # Exercise reasoning on the native tool path; cue-free chat now has a
+    # lightweight text route, independently checked by the greeting below.
+    with patch.object(memory_agent, 'requested_tool_names', return_value={'calculate'}):
+        _, receipts = memory_agent.run(model, 'Can an A be C?',
+            daily={'schema':daily_tools.SCHEMA, 'execute':execute, 'deliberation':False},
+            conversation={'cancelled':lambda:False})
     assert len(receipts) == 1
     assert receipts[0]['result'] == {'conclusion':'No A can be C.', 'verified':False, 'state_changed':False}
     execute.assert_not_called()
@@ -80,18 +83,22 @@ def test_model_can_choose_reasoning_without_delaying_every_turn():
     model.reset_mock()
     model.query_tools.side_effect = None
     model.query_tools.return_value = ('Hello.\nDONE', [])
-    memory_agent.run(model, 'Hello.', daily={'schema':daily_tools.SCHEMA, 'execute':execute, 'deliberation':False},
-                     conversation={'cancelled':lambda:False})
-    assert all(c.kwargs['tools'] for c in model.query_tools.call_args_list)
+    model.query.return_value = 'Hello.\nDONE'
+    answer, receipts = memory_agent.run(model, 'Hello.', daily={'schema':daily_tools.SCHEMA, 'execute':execute, 'deliberation':False},
+                                       conversation={'cancelled':lambda:False})
+    assert answer == 'Hello.' and receipts == []
+    model.query.assert_called_once()
+    model.query_tools.assert_not_called()
 
 
 def test_calculation_question_stays_in_conversation_after_result():
     model = Mock()
     model.query_tools.side_effect = [call('calculate',expression='7*8'), ('56 pieces remain.\nDONE', [])]
     execute = Mock(return_value={'exact':'56','state_changed':False})
-    answer, _ = memory_agent.run(model,'How many pieces is 7 times 8?',
-        daily={'schema':daily_tools.SCHEMA,'execute':execute,'deliberation':False},
-        conversation={'cancelled':lambda:False})
+    with patch.object(memory_agent, 'requested_tool_names', return_value={'calculate'}):
+        answer, _ = memory_agent.run(model,'How many pieces is 7 times 8?',
+            daily={'schema':daily_tools.SCHEMA,'execute':execute,'deliberation':False},
+            conversation={'cancelled':lambda:False})
     assert answer == '56 pieces remain.'
     after = model.query_tools.call_args_list[1].kwargs
     assert 'executing the current user request' not in after['system']

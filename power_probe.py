@@ -55,7 +55,73 @@ def gpu_line() -> str:
                     f"vram={mu}/{mt}MB sm={clk}MHz")
     except Exception:
         pass
-    return "GPU n/a"
+    return _lhm_gpu_line() or "GPU n/a"
+
+
+def _lhm_number(text):
+    import re
+    found = re.search(r"-?\d+(?:[.,]\d+)?", str(text or ""))
+    if not found:
+        return None
+    value = float(found.group(0).replace(",", "."))
+    unit = str(text).lower()
+    if "gb" in unit:
+        value *= 1024.0
+    return value
+
+
+def _lhm_gpu_line(data=None) -> str:
+    """GPU line from LibreHardwareMonitor's web data (any vendor); '' when it has no GPU or is not running."""
+    import json
+    import urllib.request
+    if data is None:
+        try:
+            url = os.environ.get("ASTRA_LHM_URL", "http://localhost:8085/data.json")
+            with urllib.request.urlopen(url, timeout=2) as reply:
+                data = json.loads(reply.read().decode("utf-8", "replace"))
+        except Exception:
+            return ""
+    found = {}
+
+    def walk(node, hardware, group):
+        if not isinstance(node, dict):
+            return
+        text = str(node.get("Text") or "")
+        kids = node.get("Children") or []
+        low = text.lower()
+        if kids and any(k in low for k in ("radeon", "geforce", "nvidia", "gpu", "intel arc")):
+            hardware = text
+        elif kids and hardware:
+            group = text
+        elif hardware and not kids and node.get("Value") not in (None, ""):
+            found[(group.lower(), text.lower())] = _lhm_number(node.get("Value"))
+        for kid in kids:
+            walk(kid, hardware, group)
+
+    try:
+        walk(data, "", "")
+    except Exception:
+        return ""
+    if not found:
+        return ""
+
+    def pick(group, *names):
+        for (g, n), v in found.items():
+            if group in g and n in names and v is not None:
+                return v
+        return None
+
+    def fmt(value, spec):
+        return "n/a" if value is None else format(value, spec)
+
+    temp = pick("temperature", "gpu core", "gpu hot spot")
+    power = pick("power", "gpu package", "gpu core", "gpu total board power")
+    load = pick("load", "gpu core")
+    used = pick("data", "gpu memory used", "d3d dedicated memory used")
+    total = pick("data", "gpu memory total", "d3d dedicated memory total")
+    clock = pick("clock", "gpu core")
+    return (f"GPU {fmt(temp, '.0f')}C {fmt(power, '.0f')}W util={fmt(load, '.0f')}% "
+            f"vram={fmt(used, '.0f')}/{fmt(total, '.0f')}MB sm={fmt(clock, '.0f')}MHz (LHM)")
 
 
 def cpu_temp() -> str:

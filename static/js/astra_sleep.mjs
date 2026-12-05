@@ -118,6 +118,7 @@ export class RestlessSleep {
     this._e = new THREE.Euler();
     this._q = new THREE.Quaternion();
     this.active = 0;         // eased 0..1 so it fades in as she falls asleep
+    this.soft = false;       // ASTRA_SLEEP_SOFT_POSE: arm shifts are small (she is a soft sleeper, not an arm-over-head one)
   }
 
   get positionName() {
@@ -185,8 +186,11 @@ export class RestlessSleep {
    * Multiply the current offsets onto the raw bones.
    * @param {Object<string,THREE.Object3D>} bones canonical key → raw bone
    */
-  apply(bones) {
+  apply(bones, opts = null) {
     if (this.active < 0.01) return;
+    // ASTRA_WAKE_ARMS: once she has left the sleep pose the arms are the pose layer's (they ease from where they were,
+    // which already carries this delta); adding it again here would be a second, unblended step.
+    const skipArms = !!(opts && opts.skipArms);
     const w = this.active;
     // Slow breathing, and a faint tremor so even a "still" sleeper is not
     // frozen — a perfectly static body is the thing that reads as dead.
@@ -195,8 +199,10 @@ export class RestlessSleep {
     for (const key of KEYS) {
       const b = bones[key];
       if (!b) continue;
+      if (skipArms && /Arm$/.test(key)) continue;
       const c = this._cur[key];
-      let x = c[0] * w, y = c[1] * w, z = c[2] * w;
+      const aw = (this.soft && /Arm$/.test(key)) ? 0.3 * w : w;
+      let x = c[0] * aw, y = c[1] * aw, z = c[2] * aw;
       if (key === "chest" || key === "spine") x += breath * w;
       if (key === "head") y += micro * w;
       if (x === 0 && y === 0 && z === 0) continue;

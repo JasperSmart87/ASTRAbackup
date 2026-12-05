@@ -24,12 +24,62 @@
     },
     {
       "file": "tools/self_eval.py",
-      "sha256": "3815b738a090916f849f6c9951b72250799eb58338760726a6518a9b08131740",
+      "sha256": "60e18dfab5a8c6e1887fada6bf49fee170d59fb983930fdd0907e93ccb265ead",
       "missing": false
     },
     {
       "file": "tools/self_checkpoint.py",
-      "sha256": "007a09141410b4ac05effe54620e4f4184ad768271ccc417b32a63ae8e48b662",
+      "sha256": "e1ee04f81c3ef968d6c215484e223e7f7e9add569ccf36db1874c3ea0292b0b2",
+      "missing": false
+    }
+  ],
+  "section_pins": [
+    {
+      "file": "dream_exec.py",
+      "begin": "# >>> ASTRA_GUARD_SECTION",
+      "end": "# <<< ASTRA_GUARD_SECTION",
+      "sha256": "6e77a3b5b9d404dd7b54da4b97948ccb59b8596613315337bb286c939f55c3e8"
+    }
+  ],
+  "repinned": {
+    "when": "2026-11-30 10:34",
+    "by": "Wren for Jasper (fix175 self-edit gate, Jasper t1724u)",
+    "why": "tools/self_checkpoint.py gained the self-edit gate hook"
+  },
+  "guard_pins": [
+    {
+      "file": "self_judgment.py",
+      "sha256": "ecbf59f4641eea6046660cebc0f9aaa40e24781270267cb2647a324404205085",
+      "missing": false
+    },
+    {
+      "file": "tools/si_deny.json",
+      "sha256": "b76724ac021f2e4e47f084c6419c92117093f787943f994203e6f010513f6822",
+      "missing": false
+    },
+    {
+      "file": "tools/guard_pins.py",
+      "sha256": "90e47c2729a09fd581ae6735c79afb2053dfa04dc05e48e777f1800c452ada80",
+      "missing": false
+    },
+    {
+      "file": "self_edit_lifecycle.py",
+      "sha256": "ea1718c6ae801e533bc210103c2f532ade0b38268a82c7d49c654a8a6002a8c3",
+      "missing": false
+    },
+    {
+      "file": "tools/self_edit_watchdog.py",
+      "sha256": "15f738835425ed7a5d37ac902191c701267e321784e80abb5bf9e386a2d7a9b7",
+      "missing": false
+    },
+    {
+      "file": "self_model.py",
+      "sha256": "678d5b806c49994ce6a4a0b6daa0d5b6447436c14dabe13d789ea49ad79ea07d",
+      "missing": false
+    },
+    {
+      "file": "self_edit_classifier.py",
+      "sha256": "6541f243dfc0422e4c0de1764dae33d34779ebd55c12ab9af6ed9a21f36c6f7f",
       "missing": false
     }
   ]

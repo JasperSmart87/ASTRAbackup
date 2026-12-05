@@ -1,0 +1,1 @@
+EXPERIMENT: family_switch_b0_s44 | from astra_tools.fractals import sierpinski; from astra_tools.topology import dominant_b0, b0_curve; pts = sierpinski(2500, seed=44); b0 = dominant_b0(pts); curve = b0_curve(pts, radii=6); print(f"family_switch b0={b0} curve0={curve[0] if curve else None} curveN={curve[-1] if curve else None} seed=44 n={len(pts)}")

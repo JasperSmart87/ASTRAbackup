@@ -19,6 +19,7 @@ and what else was running.
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -28,6 +29,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 
 ROOT = Path(__file__).parent
 PERMISSIONS_PATH = ROOT / 'permissions.json'
@@ -59,34 +62,79 @@ def _ledger(kind: str, payload: Dict[str, Any]) -> None:
         continuity_ledger.append(ec.envelope(kind, payload, producer_id='commissioning', source_category='system',
                                              dedup_key=f"{kind}:{payload.get('id')}:{payload.get('status')}:{payload.get('at')}"))
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('commissioning._ledger', 64)
 
 
 # ---------------------------------------------------------------- permissions (T105, T106, T109)
 
+def _reject_constant(value):
+    raise ValueError("nonfinite JSON constant")
+
+
+def _validate_permission_file(data):
+    if not isinstance(data, dict):
+        raise CommissioningError("permission book must be an object")
+    for name in DEFAULT_PERMISSIONS:
+        if name in data and not isinstance(data[name], bool):
+            raise CommissioningError("permission values must be explicit booleans")
+    cuts = data.get(CUTOFFS_KEY, {})
+    if not isinstance(cuts, dict):
+        raise CommissioningError("permission cutoffs must be an object")
+    for name, value in cuts.items():
+        if name in MODALITIES and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                  or not math.isfinite(value)):
+            raise CommissioningError("permission cutoff is invalid")
+    return data
+
+
 def _read_file() -> Dict[str, Any]:
     try:
-        data = json.loads(PERMISSIONS_PATH.read_text(encoding='utf-8'))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        return _validate_permission_file(json.loads(PERMISSIONS_PATH.read_text(encoding='utf-8'),
+                                                     parse_constant=_reject_constant))
+    except FileNotFoundError:
+        return {}  # Genuinely new installations preserve their native defaults.
+    except (OSError, ValueError) as error:
+        raise CommissioningError("existing permission book unavailable; original retained") from error
+
+
+_last_unavailable_warning = [None]
+
+
+def _warn_unavailable():
+    now = time.monotonic()
+    last = _last_unavailable_warning[0]
+    if last is None or now - last >= 30:
+        _last_unavailable_warning[0] = now
+        print("[commissioning] permission book unavailable; permissions denied until readable", flush=True)
 
 
 def permissions() -> Dict[str, bool]:
     with _LOCK:
-        data = _read_file()
+        try:
+            data = _read_file()
+        except CommissioningError:
+            _warn_unavailable()
+            return {name: False for name in DEFAULT_PERMISSIONS}
         out = dict(DEFAULT_PERMISSIONS)
-        out.update({k: bool(v) for k, v in data.items() if k in DEFAULT_PERMISSIONS})
-        out['sensing'] = all(out[m] for m in MODALITIES)          # the umbrella reads the modalities
+        out.update({key: value for key, value in data.items() if key in DEFAULT_PERMISSIONS})
+        # Legacy umbrella decisions apply only where no explicit modality exists.
+        if 'sensing' in data:
+            for modality in MODALITIES:
+                if modality not in data:
+                    out[modality] = data['sensing']
+        out['sensing'] = all(out[modality] for modality in MODALITIES)
         return out
 
 
 def cutoffs() -> Dict[str, float]:
-    """When each modality was switched off (wall time). A packet admitted after
-    its modality's cutoff is refused, however it was timed."""
+    """Return recorded modality revocation times without making old evidence live."""
     with _LOCK:
-        c = _read_file().get(CUTOFFS_KEY) or {}
-        return {k: float(v) for k, v in c.items() if k in MODALITIES and isinstance(v, (int, float))}
+        try:
+            cuts = _read_file().get(CUTOFFS_KEY, {})
+        except CommissioningError:
+            _warn_unavailable()
+            return {}
+        return {key: float(value) for key, value in cuts.items() if key in MODALITIES}
 
 
 def admit_observation(modality: str, *, received_time: Optional[float] = None) -> Dict[str, Any]:
@@ -112,8 +160,9 @@ def _write(perms: Dict[str, Any]) -> None:
     data.update({k: v for k, v in perms.items() if k in DEFAULT_PERMISSIONS})
     if CUTOFFS_KEY in perms:
         data[CUTOFFS_KEY] = perms[CUTOFFS_KEY]
+    _validate_permission_file(data)
     tmp = PERMISSIONS_PATH.with_suffix('.tmp')
-    tmp.write_text(json.dumps(data, indent=2), encoding='utf-8')
+    tmp.write_text(json.dumps(data, indent=2, allow_nan=False), encoding='utf-8')
     os.replace(tmp, PERMISSIONS_PATH)
 
 

@@ -25,8 +25,12 @@ REQUIREMENTS:
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
+from contextlib import contextmanager
+from functools import wraps
+from threading import RLock
 from typing import Dict, List, Optional, Tuple
 
 from log import get_logger
@@ -59,6 +63,15 @@ def _resolve_repeng_device(override: str, cuda_available: bool) -> str:
     return "cuda"
 
 log = get_logger("REPENG")
+
+
+def _engine_locked(method):
+    """Serialize model, cache and hook access on this engine only."""
+    @wraps(method)
+    def locked(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return locked
 
 _MODEL_PATH_ENV = "ASTRA_REPENG_MODEL_PATH"
 _DEFAULT_COEFF  = 1.5
@@ -330,6 +343,8 @@ class ControlVector:
         target_layers: List[int],
     ) -> "ControlVector":
         import torch
+        if not positives or len(positives) != len(negatives):
+            raise ValueError("Control vectors require nonempty, paired contrasts")
         model.eval()
         device = next(model.parameters()).device
 
@@ -365,19 +380,20 @@ def _collect_hidden_states(
         )
         enc = {k: v.to(device) for k, v in enc.items()}
 
-        out = model(**enc, output_hidden_states=True)
+        with torch.inference_mode():
+            out = model(**enc, output_hidden_states=True)
+            # Reduce inside inference mode too; never retain an autograd graph.
+            for l in layers:
+                hs = out.hidden_states[l + 1]
+                while hs.dim() > 3:
+                    hs = hs[0]
+                hs = hs[0]
+                accumulator[l].append(hs.mean(dim=0).cpu())
         # hidden_states: tuple of (1, seq_len, hidden) — one per layer incl. embedding.
         # Standard transformers contract: always the single active-stream tensor,
         # even for AltUp architectures (Gemma3n's model class extracts the active
         # stream before populating this tuple, to preserve the public API contract).
         # Defensive squeeze in case any architecture leaks an extra leading dim.
-        for l in layers:
-            # layer index in hidden_states tuple (0 = embedding, 1 = layer 0, …)
-            hs = out.hidden_states[l + 1]
-            while hs.dim() > 3:
-                hs = hs[0]  # drop unexpected leading dims (e.g. a stray altup axis)
-            hs = hs[0]  # (seq, hidden) — drop batch dim
-            accumulator[l].append(hs.mean(dim=0).cpu())
 
     return {l: torch.stack(accumulator[l]) for l in layers}
 
@@ -385,18 +401,31 @@ def _collect_hidden_states(
 def _principal_direction(diff) -> "torch.Tensor":
     """
     Extract the principal axis of variation from a (n, hidden) difference matrix.
-    Uses SVD; falls back to mean-difference if SVD fails.
+    SVD has arbitrary sign: orient its axis toward the labeled mean contrast.
+    Degenerate or orthogonal axes fall back to that contrast. This is a steering
+    heuristic, not a measurement of cognition or consciousness.
     """
     import torch
+    mean = diff.mean(dim=0)
+    mean_norm = float(mean.norm().item())
+    if not bool(torch.isfinite(mean).all().item()) or not math.isfinite(mean_norm) or mean_norm <= 0:
+        raise ValueError("No finite, nonzero labeled contrast for steering")
     try:
         centered = diff - diff.mean(dim=0, keepdim=True)
-        _, _, Vh = torch.linalg.svd(centered, full_matrices=False)
+        _, singular, Vh = torch.linalg.svd(centered, full_matrices=False)
+        if float(singular[0].item()) <= 0:
+            raise ValueError("Degenerate contrast axis")
         direction = Vh[0]
+        alignment = float(torch.dot(direction, mean).item())
+        if not bool(torch.isfinite(direction).all().item()) or abs(alignment) <= 1e-8 * mean_norm:
+            direction = mean
+        elif alignment < 0:
+            direction = -direction
     except Exception:
-        direction = diff.mean(dim=0)
+        direction = mean
 
     norm = direction.norm()
-    return direction / (norm + 1e-8)
+    return direction / norm
 
 
 # ── steering hooks ────────────────────────────────────────────────────────────
@@ -503,6 +532,7 @@ class RepEngEngine:
     """
 
     def __init__(self, model_path: Optional[str] = None, coeff: float = _DEFAULT_COEFF):
+        self._lock = RLock()
         self.coeff = coeff
         self._model_path = model_path or _find_model_path()
         self._available: Optional[bool] = None
@@ -510,26 +540,38 @@ class RepEngEngine:
         self._tokenizer = None
         self._target_layers: List[int] = []
         self._hooks = SteeringHookSet()
-        self._cache: Dict[str, Tuple["ControlVector", float]] = {}
+        self._cache: Dict[tuple, Tuple["ControlVector", float]] = {}
 
     @property
+    @_engine_locked
     def available(self) -> bool:
         if self._available is None:
             self._available = self._load()
         return self._available
 
+    @contextmanager
+    def steering_session(self):
+        """Keep one caller's prime/generate/reset sequence indivisible."""
+        with self._lock:
+            try:
+                yield self
+            finally:
+                self.reset()
+
+    @_engine_locked
     def prime(self, positive: str, negative: str, mode: str = "default") -> None:
         if not self.available:
             return
 
-        if mode in self._cache:
-            vec, ts = self._cache[mode]
-            if time.time() - ts < _CACHE_TTL_S:
-                log.debug(f"[REPENG] Using cached vector for mode='{mode}'")
-                self._hooks.apply(self._model, vec, self.coeff)
-                return
-
+        self.reset()
+        key = (mode, positive, negative, tuple(self._target_layers))
         try:
+            if key in self._cache:
+                vec, ts = self._cache[key]
+                if time.time() - ts < _CACHE_TTL_S:
+                    log.debug(f"[REPENG] Using cached vector for mode='{mode}'")
+                    self._hooks.apply(self._model, vec, self.coeff)
+                    return
             log.info(f"[REPENG] Training control vector for mode='{mode}' …")
             t0 = time.time()
             positives = _expand_sentences(positive)
@@ -540,26 +582,31 @@ class RepEngEngine:
                 self._target_layers,
             )
             elapsed = time.time() - t0
-            self._cache[mode] = (vec, time.time())
+            self._cache[key] = (vec, time.time())
             log.info(f"[REPENG] Vector trained in {elapsed:.1f}s — applying coeff={self.coeff}")
             self._hooks.apply(self._model, vec, self.coeff)
-        except Exception as e:
+        except BaseException as e:
             import traceback
+            self.reset()
+            if not isinstance(e, Exception):
+                raise
             log.warn(f"[REPENG] Training failed: {e}\n{traceback.format_exc()}")
 
+    @_engine_locked
     def reset(self) -> None:
         self._hooks.remove()
         log.debug("[REPENG] Hooks removed — model at neutral.")
 
+    @_engine_locked
     def _maybe_attach_trusted_adapter(self, device: str) -> None:
         """P5.4: if ASTRA_ADAPTER_LOAD=1 and the trust ledger names a TRUSTED
         (gate-passed + signed-off) adapter for the target skill, merge it into the
         loaded weights. merge_and_unload() folds the LoRA in and returns a plain
         model of the original class, so model.model.layers stays intact and the
         steering hooks are unaffected -- the adapter becomes part of my weights
-        for this boot. Fully guarded: any failure degrades to the un-adapted base
-        with a warning (a bad adapter never bricks boot). Reversible: delete the
-        adapter dir / ledger entry, or set the flag to 0, and I wake as base."""
+        for this boot. Attachment can mutate weights before raising. Once it
+        starts, any failure discards the entire engine model; partial weights
+        must never be advertised as an un-adapted base or used for inference."""
         if os.environ.get("ASTRA_ADAPTER_LOAD", "0") != "1":
             log.info("[REPENG] ASTRA_ADAPTER_LOAD!=1 — adapters not loaded "
                      "(set to 1 to load TRUSTED ledger adapters).")
@@ -600,6 +647,11 @@ class RepEngEngine:
             return
         try:
             from peft import PeftModel
+        except ImportError as e:
+            log.warn(f"[REPENG] Adapter loader unavailable; base remains unchanged: {e}")
+            return
+        mutation_started = False
+        try:
             for adapter_dir in adapters:
                 _ok, _why = adapter_ledger_io.adapter_matches_base(adapter_dir, _host)
                 if not _ok:
@@ -610,23 +662,34 @@ class RepEngEngine:
                 log.info(
                     f"[REPENG] Attaching TRUSTED adapter: {adapter_dir} ({_why})"
                 )
+                mutation_started = True
                 peft_model = PeftModel.from_pretrained(self._model, adapter_dir)
                 self._model = peft_model.merge_and_unload()
                 log.info(
                     f"[REPENG] Adapter merged into live weights "
                     f"({os.path.basename(adapter_dir)}). "
-                    "I wake changed -- by my own gate-verified experience."
+                    "Trust-ledger eligibility is a policy gate; it does not verify scientific claims."
                 )
-        except Exception as e:  # noqa: BLE001
+        except BaseException as e:
             import traceback
+            if mutation_started:
+                self._available = False
+                self._model = None
+                self._tokenizer = None
+                self._cache.clear()
+                self._hooks.remove()
             log.warn(
-                f"[REPENG] Adapter attach FAILED ({type(e).__name__}: {e}) — "
-                "degrading to un-adapted base. I wake as myself."
+                f"[REPENG] Adapter attach FAILED ({type(e).__name__}: {e}); "
+                "engine disabled and partial weights discarded."
             )
             log.warn(traceback.format_exc())
+            if not isinstance(e, Exception):
+                raise
+            raise RuntimeError("Adapter attachment failed; model discarded") from e
 
     # ── private ───────────────────────────────────────────────────────────────
 
+    @_engine_locked
     def _load(self) -> bool:
         if self._model_path is None:
             return False
@@ -757,10 +820,17 @@ class RepEngEngine:
             )
             return True
 
-        except Exception as e:
+        except BaseException as e:
             import traceback
+            self._hooks.remove()
+            self._cache.clear()
+            self._model = None
+            self._tokenizer = None
+            self._available = False
             log.warn(f"[REPENG] Model load failed: {type(e).__name__}: {e}")
             log.warn(traceback.format_exc())
+            if not isinstance(e, Exception):
+                raise
             return False
 
 
@@ -796,6 +866,13 @@ class DirectModelClient:
         max_tokens: int = 1024,
         temp: float = 0.7,
         max_time_s: float = 60.0,
+    ) -> str:
+        with self._engine._lock:
+            return self._query_locked(prompt, system, mode, max_tokens, temp, max_time_s)
+
+    def _query_locked(
+        self, prompt: str, system: Optional[str], mode: str,
+        max_tokens: int, temp: float, max_time_s: float,
     ) -> str:
         """
         Generate with the current steering vector active.
@@ -893,13 +970,12 @@ class DirectModelClient:
                           "MaxTimeCriteria/_AbsDeadline pair above still "
                           "bounds this generation")
 
-            with torch.no_grad():
+            with torch.inference_mode():
                 out = engine._model.generate(**inputs, **_gen_kwargs)
 
             elapsed = time.time() - t0
             new_tokens = out[0][inputs["input_ids"].shape[1]:]
             result = engine._tokenizer.decode(new_tokens, skip_special_tokens=True)
-            engine.reset()
             n_tok = int(new_tokens.shape[0])
             _tps = (n_tok / elapsed) if elapsed > 0 else 0.0
             _over = elapsed > (float(max_time_s) + 1.0)
@@ -933,5 +1009,6 @@ class DirectModelClient:
             import traceback
             log.warn(f"[REPENG] query failed: {type(e).__name__}: {e}")
             log.debug(traceback.format_exc())
-            engine.reset()
             return f"DirectModelClient error: {e}"
+        finally:
+            engine.reset()

@@ -81,6 +81,22 @@ def record(date_str: str, text: str, counts: Dict[str, Any]) -> bool:
             pass
         with open(DIARY_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        # ASTRA_TIMELINE_MOMENTS (default 1; 0 = diary file only): the page is a
+        # moment too. A ledger problem never costs the page.
+        try:
+            import timeline as _tl_d
+            if _tl_d.on(_tl_d.SW_MOMENTS):
+                _tl_d.note_diary(date_str, text)
+        except Exception as _tle:  # noqa: BLE001
+            print(f"[diary] timeline moment not written: {type(_tle).__name__}: {_tle}", flush=True)
+        # Spectrum (staged): a diary page is a private thought — values and her
+        # own moods, not the public share. Never costs the page.
+        try:
+            import spectrum as _sp_dy  # noqa: PLC0415
+            _at = row.get("at")
+            _sp_dy.note_private(text, kind="diary", at=_at)
+        except Exception:
+            pass
         return True
     except OSError as _e:
         print(f"[diary] could not write {DIARY_PATH}: {_e}", flush=True)
@@ -148,6 +164,93 @@ def wake_context() -> str:
     return "\n".join(bits)
 
 
+def inspire_on() -> bool:
+    """ASTRA_INSPIRE_DIARY (Wren, 22 Oct 2026, inspiration stage A; Jasper approved 17:46 BST). Default 1; 0 = the old
+    digest word for word. The old digest led with the two subjects I had returned to most, with their counts; touches
+    only grow, so the same subjects led page after page and the page then fed my next morning and my paint asks."""
+    return os.environ.get("ASTRA_INSPIRE_DIARY", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _yesterday_lead(date_str: str) -> str:
+    try:
+        yd = time.strftime("%Y-%m-%d", time.localtime(time.mktime(time.strptime(date_str, "%Y-%m-%d")) - 43200))
+    except (ValueError, OverflowError):
+        return ""
+    page = next((r for r in reversed(_read_rows()) if r.get("date") == yd), None) or {}
+    lead = str((page.get("counts") or {}).get("lead_subject") or "")
+    if lead:
+        return lead
+    # A page written before this switch: the subject it led with is the most-returned one it quoted.
+    text = str(page.get("text") or "")
+    _rp = str((page.get("counts") or {}).get("reappraisal_line") or "")
+    if _rp:   # ASTRA_REAPPRAISE_DIARY: the reappraisal line is never a lead
+        text = text.replace(_rp, "")
+    pre = _load_json(os.path.join(BASE, "preoccupations.json")) or []
+    best = ""
+    for r in sorted(pre, key=lambda r: -(r.get("touches") or 0)):
+        core = [w for w in (r.get("core") or []) if len(str(w)) > 3]
+        if core and sum(1 for w in core if str(w).lower() in text.lower()) >= max(2, len(core) // 2):
+            best = str(r.get("subject") or "")[:160]
+            break
+    return best
+
+
+_SELF_KINDS = ("connection", "became", "retired", "verdict", "took up", "put down")   # as preoccupations.SELF_KINDS
+
+
+def _outside_in(row, lo, hi) -> int:
+    return sum(1 for m in (row.get("movements") or []) if lo <= float(m.get("ts") or 0) < hi
+               and str(m.get("kind") or "") not in _SELF_KINDS)
+
+
+def new_that_day(lo: float, hi: float) -> List[str]:
+    """What came from outside me that day, third person, from my records: people's words, faces, news on a subject."""
+    out: List[str] = []
+    said = []
+    try:
+        with open(os.path.join(BASE, "conversations.jsonl"), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if r.get("sender") == "user" and lo <= float(r.get("at") or 0) < hi and str(r.get("text") or "").strip():
+                    said.append(r)
+    except OSError:
+        pass
+    if said:
+        out.append(f"Someone spoke to me {len(said)} time(s); the last, at "
+                   + time.strftime("%H:%M", time.localtime(float(said[-1]["at"]))) + ": "
+                   + " ".join(str(said[-1]["text"]).split())[:140])
+    names, faces = set(), 0
+    try:
+        with open(os.path.join(BASE, "camera_log.jsonl"), encoding="utf-8") as fh:
+            for line in fh:
+                if '"names": []' in line and '"faces": 0' in line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if lo <= float(r.get("ts") or 0) < hi:
+                    names.update(str(n) for n in (r.get("names") or []))
+                    faces += 1 if int(r.get("faces") or 0) else 0
+    except OSError:
+        pass
+    if names or faces:
+        out.append("The camera saw " + (", ".join(sorted(names)) if names else "a face")
+                   + f" ({faces} reading(s) with a face).")
+    pre = _load_json(os.path.join(BASE, "preoccupations.json")) or []
+    for r in pre:
+        for m in (r.get("movements") or []):
+            if lo <= float(m.get("ts") or 0) < hi and str(m.get("kind") or "") not in _SELF_KINDS:
+                out.append("News on something I carry: " + str(m.get("detail") or "")[:100])
+                break
+        if len(out) >= 5:
+            break
+    return out[:5]
+
+
 def _day_bounds(date_str: str):
     t = time.strptime(date_str, "%Y-%m-%d")
     start = time.mktime(t)
@@ -204,10 +307,27 @@ def gather_day(date_str: str) -> Dict[str, Any]:
     moved = [r for r in pre if lo <= float(r.get("last_touched") or 0) < hi
              and r.get("state") != "retired"]
     counts["preoccupations_touched"] = len(moved)
-    for r in sorted(moved, key=lambda r: -(r.get("touches") or 0))[:2]:
-        digest.append("I kept returning to: "
-                      + str(r.get("subject") or "")[:120]
-                      + f" ({r.get('touches')} returns so far)")
+    _new_lines: List[str] = []
+    if inspire_on():
+        # ASTRA_INSPIRE_DIARY: lead with what was new, skip the subject that led yesterday's page, no counts.
+        _new_lines = new_that_day(lo, hi)
+        _lead_y = _yesterday_lead(date_str)
+        _pick = [r for r in moved if str(r.get("subject") or "")[:160] != _lead_y]
+        _pick.sort(key=lambda r: (-_outside_in(r, lo, hi), -float(r.get("last_touched") or 0)))
+        for r in _pick[:2]:
+            digest.append("I came back to: " + str(r.get("subject") or "")[:120])
+        if _pick:
+            counts["lead_subject"] = str(_pick[0].get("subject") or "")[:160]
+            try:   # ASTRA_INSPIRE_TOPICS (stage B)
+                __import__("inspiration_topics").note(counts["lead_subject"], "diary")
+            except Exception:  # noqa: BLE001
+                pass
+        counts["new_that_day"] = len(_new_lines)
+    else:
+        for r in sorted(moved, key=lambda r: -(r.get("touches") or 0))[:2]:
+            digest.append("I kept returning to: "
+                          + str(r.get("subject") or "")[:120]
+                          + f" ({r.get('touches')} returns so far)")
 
     # Sleep ledger: wakes that day and how runs ended.
     wakes = 0
@@ -248,6 +368,15 @@ def gather_day(date_str: str) -> Dict[str, Any]:
         digest.append(f"I woke {wakes} time(s) that day; "
                       f"{unclean} of the runs before them ended uncleanly.")
 
-    material = bool(born or answered or testi or moved)
+    try:   # ASTRA_REAPPRAISE_DIARY (R4): after the lead subject above; names no subject, never noted as a topic
+        _rp_line = __import__("reappraise").diary_line(lo, hi)
+    except Exception:  # noqa: BLE001
+        _rp_line = ""
+    if _rp_line:
+        digest.append(_rp_line)
+        counts["reappraisal_line"] = _rp_line
+    material = bool(born or answered or testi or moved or _new_lines)
+    if _new_lines:
+        digest[:0] = ["New today:"] + _new_lines
     return {"material": material, "digest": "\n".join(digest),
             "counts": counts}

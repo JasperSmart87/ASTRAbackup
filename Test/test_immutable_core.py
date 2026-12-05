@@ -46,13 +46,19 @@ class ImmutableCore(unittest.TestCase):
             self.assertIn("IMMUTABLE_CORE_HALT", why)
 
     def test_kill_switch(self):
+        import os
         import kill_switch as ks
-        ks.clear()
-        self.assertFalse(ks.is_tripped())
-        ks.trip("test")
-        self.assertTrue(ks.is_tripped())
-        ks.clear()
-        self.assertFalse(ks.is_tripped())
+        # Her halt flag is "clear only by human": this test used to call ks.clear() on
+        # the real tools/.kill_switch first, deleting a flag she or Jasper had set, and
+        # then tripped and cleared it. It works on a flag of its own.
+        with tempfile.TemporaryDirectory() as td,                 mock.patch.object(ks, "FLAG_FILE", Path(td) / ".kill_switch"),                 mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(ks.ENV_KEY, None)
+            self.assertFalse(ks.is_tripped())
+            ks.trip("test")
+            self.assertTrue(ks.is_tripped())
+            self.assertTrue((Path(td) / ".kill_switch").is_file())
+            ks.clear()
+            self.assertFalse(ks.is_tripped())
 
 
 class BlastAndAutonomy(unittest.TestCase):

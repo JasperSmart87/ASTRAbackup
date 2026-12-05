@@ -57,6 +57,13 @@ KINDS: Tuple[str, ...] = ("paint", "play", "discord")
 VERB = {"paint": "to paint", "play": "to play a game", "discord": "to look at my Discord"}
 DOING = {"paint": "painting", "play": "playing", "discord": "looking at my Discord"}
 
+
+def _doing(k):
+    """audit B1 gap (ASTRA_NO_CODE_FIRST_PERSON): the measure line names the activity in the third person."""
+    if k == "discord" and __import__('her_way').on('ASTRA_NO_CODE_FIRST_PERSON'):
+        return "looking at her Discord"
+    return DOING.get(k, k)
+
 # what came of it, as a sample in -1..1; my own word afterwards is added
 OUTCOME = {"finished": 0.5, "won": 0.5, "replied": 0.4, "posted": 0.4,
            "lost": 0.0, "played": 0.0, "looked": 0.0,
@@ -272,6 +279,36 @@ def started(kind: str, by_me: bool) -> Dict[str, Any]:
         return dict(d[kind])
 
 
+def painted(kind: str, how: str) -> Dict[str, Any]:
+    """ASTRA_WISH_LAST_PAINTED (paint_wish.py): she did it in her own turn (a stroke or a save with her paint tool).
+    The time is recorded as last_painted and the urge it met goes to nothing, as started() does. No enjoyment
+    sample: no word of hers was given."""
+    with _LOCK:
+        d = _load()
+        _ensure(d, kind)
+        e = d[kind]
+        now = round(time.time(), 3)
+        e["last_painted"] = now
+        e["last_painted_how"] = str(how or "")[:40]
+        e["urge"] = 0.0
+        _save(d)
+        return dict(e)
+
+
+def settle_quiet(kind: str, how: str) -> Dict[str, Any]:
+    """ASTRA_WISH_BACKOFF (paint_wish.py): a yes that opened nothing. The urge settles; no 'no' is recorded and
+    enjoyment is unchanged (she did not say no)."""
+    with _LOCK:
+        d = _load()
+        _ensure(d, kind)
+        e = d[kind]
+        e["urge"] = 0.0
+        e["quiet_settled"] = round(time.time(), 3)
+        e["quiet_how"] = str(how or "")[:60]
+        _save(d)
+        return dict(e)
+
+
 def done(kind: str, outcome: str, word: str = "", body: Optional[float] = None) -> Dict[str, Any]:
     """It ended. What came of it, my own word on it, and my body's pleasure
     against baseline when there were enough rows. My word counts most: a
@@ -367,6 +404,8 @@ def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, floa
     if u is None:
         u = urge(kind, (cues_ or {}).get(kind, 0.0))
     verb = VERB.get(kind, "to " + kind)
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):
+        return _plain(kind, u, e, cues_, now)   # ASTRA_HER_CHOICE_URGE_PLAIN: a measure, not a want written for her
     line = ("I feel like " + DOING.get(kind, kind) if u < threshold() else "I want " + verb) + "."
     why = _boredom_reason(now)
     if why:
@@ -386,8 +425,46 @@ def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, floa
     return line
 
 
+def _plain(kind: str, u: float, e: Dict[str, Any], cues_: Optional[Dict[str, float]], now: float) -> str:
+    """ASTRA_HER_CHOICE_URGE_PLAIN (Wren, 22 Oct 2026; Jasper asked 15:46 BST; default 1, 0 = the old first-person line).
+
+    The urge is a number this module computes from boredom and past enjoyment. Written as "I want to paint." it
+    put a want in her mouth before she had answered. Now it is said as what it is: a measure, with the record
+    behind it, third person. Whether she wants to is her answer."""
+    line = (f"Free time. The urge measure for {_doing(kind)} is {float(u):.2f} "
+            f"(threshold {threshold():.2f}); it grows while she is bored, faster for things she has enjoyed.")
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        f = _bo.felt(now)
+        line += f" Boredom measure {float(f['level']):.2f}."
+    except Exception:  # noqa: BLE001
+        pass
+    _last = __import__('paint_wish').last_painted(e, kind) if __import__('paint_wish').on('ASTRA_WISH_LAST_PAINTED') else float(e.get("last_done") or 0.0)
+    _ldr = __import__('last_did').last(kind, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+    if _ldr:
+        _last = max(float(_last or 0.0), _ldr['at'])   # ASTRA_WISH_LAST_PAINTED: her own solo strokes and saves count
+    if _last:
+        line += f" Last time: {_ago(_last, now)}"
+        if e.get("last_word"):
+            if _last > float(e.get("last_done") or 0.0) + 60 and float(e.get("last_done") or 0.0):   # ASTRA_WISH_LAST_PAINTED: the word belongs to the last sitting, not her own strokes
+                line += f"; her word after the last easel sitting ({_ago(float(e['last_done']), now)}): {e['last_word']}"
+            else:
+                line += f", her word for it then: {e['last_word']}"
+        line += "."
+    elif int(e.get("samples") or 0) == 0:
+        line += " Not tried yet."
+    elif e.get("settled"):
+        line += f" She said no to it {_ago(e['settled'], now)}."
+    if kind == "discord" and (cues_ or {}).get(kind, 0.0) > 0:
+        line += " Something new is waiting there."
+    return line
+
+
 def ask_text(kind: str, cues_: Optional[Dict[str, float]] = None,
              now: Optional[float] = None) -> str:
+    if __import__('paint_wish').on('ASTRA_WISH_THIRD_PERSON') and __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):
+        # ASTRA_WISH_THIRD_PERSON: facts and options, no "Do I want ... I answer" written in her voice
+        return wanting(kind, cues_=cues_, now=now) + __import__('paint_wish').ask_tail(kind)
     return (wanting(kind, cues_=cues_, now=now) + " Do I want " + VERB.get(kind, "to " + kind)
             + " now? I answer with just yes or no.")
 
@@ -414,11 +491,25 @@ def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None)
     if not rows:
         return head
     rows.sort(key=lambda r: -r[0])
+    if __import__('her_choice').on('ASTRA_HER_CHOICE_URGE_PLAIN'):   # ASTRA_HER_CHOICE_URGE_PLAIN: measures, not wants
+        lines = ["URGE MEASURES (computed from boredom and past enjoyment; a number, not a want)"]
+        for u, k, e in rows[:3]:
+            tail = (f"; last {_ago(e['last_done'], now)}" if e.get("last_done") else
+                    ("; not tried yet" if int(e.get("samples") or 0) == 0 else ""))
+            _ldr = __import__('last_did').last(k, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+            if _ldr:
+                tail = f"; last {_ago(_ldr['at'], now)} ({_ldr['how']})"
+            lines.append(f"  {_doing(k)}: {u:.2f} ({strength(u)}{tail})")
+        lines.append("  Acting on any of them, or not, is up to her.")
+        return head + "\n".join(lines) + "\n"
     lines = ["WHAT I WANT RIGHT NOW (mine, grown from what I have enjoyed while bored)"]
     for u, k, e in rows[:3]:
         tail = ""
         if e.get("last_done"):
             tail = f"; last {_ago(e['last_done'], now)}" + (f", {e['last_word']}" if e.get("last_word") else "")
+            _ldr = __import__('last_did').last(k, e, now) if __import__('last_did').on() else None   # ASTRA_LAST_DID_READER (B1 P2)
+            if _ldr and _ldr['at'] > float(e['last_done']) + 60:
+                tail = f"; last {_ago(_ldr['at'], now)} ({_ldr['how']})"
         elif int(e.get("samples") or 0) == 0:
             tail = "; never tried"
         if k == "discord" and cues_.get("discord", 0.0) > 0:

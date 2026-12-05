@@ -117,6 +117,34 @@ class CopingStrategy:
         return " · ".join(parts)
 
 
+
+# ASTRA_VERDICT_SAYS_CUT (Wren, 24 Oct 2026; 0 = exactly as before). A learned strategy's name and hint always put
+# "…" after its failure signature, even when the signature was whole (it nearly always is: "Traceback"), so a whole
+# text read as a cut. On: that false "…" is not shown. (Stored names are unchanged; they are the strategy's name.)
+_LEARNED_NAME = re.compile(r"^After (.*)…, (\S+) worked$", re.S)
+_LEARNED_HINT = re.compile(r"^This shape of failure \((.*?)…\) was last ", re.S)
+
+
+def _whole_sig(s: "CopingStrategy", shown: str) -> bool:
+    return s.source == "learned" and re.escape(shown) == s.problem_pattern
+
+
+def _named(s: "CopingStrategy") -> str:
+    import cut_note  # noqa: PLC0415
+    m = _LEARNED_NAME.match(s.name or "") if cut_note.on() else None
+    if m and _whole_sig(s, m.group(1)):
+        return f"After {m.group(1)}, {m.group(2)} worked"
+    return s.name
+
+
+def _hinted(s: "CopingStrategy") -> str:
+    import cut_note  # noqa: PLC0415
+    h = s.action_hint or ""
+    m = _LEARNED_HINT.match(h) if cut_note.on() else None
+    if m and _whole_sig(s, m.group(1)):
+        return f"This shape of failure ({m.group(1)}) was last " + h[m.end():]
+    return h
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Seeded core strategies — the recipes Astra starts with on day one. These
 # directly target the failure modes Jasper has watched my hit repeatedly.
@@ -295,6 +323,7 @@ class CopingStrategies:
                                           "coping_strategies.json")
         self._lock = threading.RLock()
         self._strategies: Dict[str, CopingStrategy] = {}
+        self._store_available = True
         self._load_or_seed()
         # Cooldown for auto-learning so we don't spam recordings.
         self._last_learn_ts = 0.0
@@ -326,13 +355,21 @@ class CopingStrategies:
                     self._save()
                 return
             except Exception as e:  # noqa: BLE001
-                log.warn(f"coping file unreadable, reseeding: {e}")
+                # A damaged/unreadable history is not a new empty history.
+                # Keep the original bytes intact and suspend durable learning
+                # until that store can be inspected and loaded again.
+                self._store_available = False
+                log.warn(f"coping store unavailable ({type(e).__name__}); "
+                         "original retained, durable learning suspended")
+                return
         for s in _seed_core():
             self._strategies[s.id] = s
         self._save()
         log.info(f"Coping strategies seeded ({len(self._strategies)} core recipes).")
 
     def _save(self) -> None:
+        if not getattr(self, "_store_available", True):
+            return
         try:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -382,7 +419,7 @@ class CopingStrategies:
         lines = []
         for s in strategies:
             trust_pct = int(round(s.trust() * 100))
-            lines.append(f"  • {s.name}  (trust {trust_pct}%)\n     {s.action_hint}")
+            lines.append(f"  • {_named(s)}  (trust {trust_pct}%)\n     {_hinted(s)}")  # ASTRA_VERDICT_SAYS_CUT
             ctx = s.context_summary()
             if ctx:
                 lines.append(f"     (I learned this when: {ctx})")
@@ -395,6 +432,8 @@ class CopingStrategies:
         synthesise a coping strategy from the (failure pattern → successful
         action) shape. Returns the new strategy if recorded.
         """
+        if not getattr(self, "_store_available", True):
+            return None
         now = time.time()
         if now - self._last_learn_ts < self._learn_cooldown_s:
             return None
@@ -434,7 +473,9 @@ class CopingStrategies:
 
         # Find the trailing SUCCESS and the two preceding ERROR/FAILED entries.
         last = str(history[-1])
-        if "SUCCESS" not in last.upper():
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);", last)
+        if not receipts or receipts[-1] != "success":
             return None
         # Run 59 (live 2026-07-20 21:37:35): legacy adjacency learning
         # recorded "After ERROR: this code is GUARANTEED to crash..., PATCH

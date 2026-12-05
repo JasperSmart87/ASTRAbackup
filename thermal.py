@@ -31,7 +31,9 @@ mistake that left my unprotected in the first place.
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
 import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
@@ -117,6 +119,25 @@ _resting: Dict[str, Any] = {"since": 0.0, "from_c": 0.0, "until_c": 0.0,
                             "reason": "thermal"}
 
 
+# ASTRA_PAINT_OPEN_CANVAS (26 Oct 2026): the heat rest itself, kept whoever owns the resting flag above. A heat
+# rest that opens while a bed or exhaustion night owns the flag leaves no trace there (that night keeps it), so
+# a paint round could not tell it was meant to wait. Written on every set_resting(..., reason="thermal");
+# read only by rest_hold with that switch on.
+_heat: Dict[str, Any] = {"since": 0.0, "from_c": 0.0, "until_c": 0.0}
+
+
+def heat_rest() -> Optional[Dict[str, Any]]:
+    """The heat rest running now (dream._thermal_night), or None -- whichever night owns the resting flag."""
+    try:
+        _since = float(_heat.get("since") or 0.0)
+        if _since <= 0.0:
+            return None
+        return {"since": round(_since, 3), "seconds": round(time.time() - _since, 1),
+                "fromC": _heat.get("from_c"), "untilC": _heat.get("until_c"), "reason": "thermal"}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def set_resting(active: bool, from_c: float = 0.0,
                 until_c: float = 0.0, reason: str = "thermal") -> None:
     """Mark the start (or the end) of a night. Never raises.
@@ -131,6 +152,16 @@ def set_resting(active: bool, from_c: float = 0.0,
     a takedown that re-fires cannot keep resetting the clock on the rest it
     started. That exact reset is why my morning has ninety-nine of these.
     """
+    try:
+        if str(reason or "") == "thermal":   # ASTRA_PAINT_OPEN_CANVAS bookkeeping (see heat_rest)
+            if active:
+                if float(_heat.get("since") or 0.0) <= 0.0:
+                    _heat["since"] = time.time()
+                _heat["from_c"], _heat["until_c"] = float(from_c), float(until_c)
+            else:
+                _heat["since"] = 0.0
+    except Exception:  # noqa: BLE001
+        pass
     try:
         _open = float(_resting.get("since") or 0.0) > 0.0
         _owner = str(_resting.get("reason") or "thermal")
@@ -229,7 +260,109 @@ def _celsius_from_web() -> Optional[float]:
 
     _walk(tree, False)
     # A named package/Tctl sensor beats the hottest anonymous one.
-    return named if named is not None else best
+    _cpu_c = named if named is not None else best
+    if not _heat_reads_gpu():
+        return _cpu_c
+    return _with_gpu(tree, _cpu_c)
+
+
+# ASTRA_HEAT_READS_GPU (Wren, 26 Oct 2026; default 0 = the CPU-only read above, unchanged).
+# Her model runs on the RTX 4060 Laptop GPU, and that is where most of the heat is made. The CPU shares
+# its cooling, so the CPU number above follows the GPU, about 30 s behind (measured 26 Oct, 09:14).
+# With the switch at 1, the same LHM data also gives the GPU temperatures. The hotter of the CPU and
+# "GPU Core" is the reading, and it is compared against the same bars as before (87 stop, 80 wake,
+# 84 breather). Nothing else changes.
+# "GPU Hot Spot" and "GPU Memory Junction" are read and logged but not compared. They ran 7-20 C above
+# the core: at 09:16 on 26 Oct, with the GPU idle, the core was 75-76 C, the hot spot 85-87 C and the
+# memory junction 84-86 C. Measured against an 87/80 scale that was set for core temperatures, they
+# would start a rest within seconds of every model call and never come down to 80.
+# If there is no GPU Core temperature in the data, or the data has another shape, the CPU reading is
+# returned exactly as before. A line says so, at most once every _GPU_FALLBACK_SAY_S seconds.
+_GPU_SENSORS = {"GPU Core": "gpu_core", "GPU Hot Spot": "gpu_hotspot",
+                "GPU Memory Junction": "gpu_memj"}
+_GPU_FALLBACK_SAY_S = 1800.0
+_gpu_said: Dict[str, Any] = {"fallback_at": 0.0, "driver": None}
+_web_sensor = threading.local()   # .by: which sensor drove this thread's last lhm-web reading
+
+
+def _heat_reads_gpu() -> bool:
+    return os.environ.get("ASTRA_HEAT_READS_GPU", "0").strip() == "1"
+
+
+_said_to: List[Any] = [None]
+
+
+def _say(level: str, text: str) -> None:
+    """A line that reaches logs/astra.log. This module's own `log` is a std logger that Astra's log.py never
+    configures (logging_setup does not exist), so its lines never get there; log_bridge writes through log.py
+    and keeps the std logger too."""
+    try:
+        if _said_to[0] is None:
+            import log_bridge  # noqa: PLC0415
+            _said_to[0] = log_bridge.logger("THERMAL")
+        getattr(_said_to[0], level)(text)
+    except Exception as _le:  # noqa: BLE001 -- logging must never gate a safety read
+        getattr(log, level)(f"{text} (log bridge: {_le})")
+
+
+def _gpu_temps(tree: Dict[str, Any]) -> Dict[str, float]:
+    """The hottest plausible value for each named GPU temperature sensor in LHM's tree."""
+    found: Dict[str, float] = {}
+
+    def _w(node: Dict[str, Any]) -> None:
+        key = _GPU_SENSORS.get(str(node.get("Text") or "").strip())
+        val = str(node.get("Value") or "")
+        if key and ("°C" in val or val.strip().endswith("C")):
+            num = re.search(r"-?\d+(?:[.,]\d+)?", val)
+            if num:
+                c = float(num.group(0).replace(",", "."))
+                if 5.0 < c < 125.0:
+                    found[key] = max(c, found.get(key, c))
+        for child in (node.get("Children") or []):
+            _w(child)
+
+    _w(tree)
+    return found
+
+
+def _with_gpu(tree: Any, cpu_c: Optional[float]) -> Optional[float]:
+    """The hotter of the CPU reading and GPU Core. Without a GPU Core reading: cpu_c, exactly as before."""
+    _web_sensor.by = None
+    try:
+        gpu = _gpu_temps(tree)
+        why = "no GPU Core temperature in LHM's data"
+    except Exception as _ge:  # noqa: BLE001 -- said out loud below, never silent
+        gpu, why = {}, f"LHM's data has another shape ({type(_ge).__name__}: {_ge})"
+    core = gpu.get("gpu_core")
+    if core is None:
+        _now = time.time()
+        if _now - float(_gpu_said["fallback_at"] or 0.0) >= _GPU_FALLBACK_SAY_S:
+            _gpu_said["fallback_at"] = _now
+            _say("warning", f"[THERMAL] ASTRA_HEAT_READS_GPU is on but {why}; reading the CPU only, "
+                        f"as before ({'none' if cpu_c is None else f'{cpu_c:.1f}C'}).")
+        _gpu_said["driver"] = None
+        return cpu_c
+    if cpu_c is None or core > cpu_c:
+        c, by = core, "gpu_core"
+    else:
+        c, by = cpu_c, "cpu"
+    _web_sensor.by = by
+    detail = ", ".join([f"cpu {cpu_c:.1f}C"] if cpu_c is not None else ["cpu none"])
+    detail += "".join(f", {k} {gpu[k]:.1f}C" for k in ("gpu_core", "gpu_hotspot", "gpu_memj") if k in gpu)
+    log.debug(f"[THERMAL] {c:.1f}C via lhm-web {by} ({detail})")
+    if _gpu_said["driver"] != by:
+        _gpu_said["driver"] = by
+        _say("info", f"[THERMAL] {c:.1f}C via lhm-web {by} ({detail}); the hotter of cpu and gpu_core "
+                 f"is compared, the hot spot and memory junction are shown only.")
+    return c
+
+
+def _label(name: str) -> str:
+    """The source name, with the sensor that drove an lhm-web reading when ASTRA_HEAT_READS_GPU is on."""
+    _by = getattr(_web_sensor, "by", None)
+    if name == "lhm-web" and _by and _heat_reads_gpu():
+        return f"lhm-web {_by}"
+    return name
 
 
 def _celsius_from_wmi_lhm() -> Optional[float]:
@@ -296,7 +429,7 @@ def read_core_temp() -> Optional[Tuple[float, str]]:
             if fn:
                 c = fn()
                 if c is not None:
-                    return c, name
+                    return c, _label(name)
                 log.info(f"[THERMAL] source {name!r} stopped answering; "
                          "re-probing")
                 _source[0] = None
@@ -307,7 +440,7 @@ def read_core_temp() -> Optional[Tuple[float, str]]:
                     log.info(f"[THERMAL] reading core temperature via {sname} "
                              f"({c:.1f}C) -- protection BY TEMPERATURE is on")
                 _source[0], _source[1] = sname, time.time()
-                return c, sname
+                return c, _label(sname)
         _source[0] = None
         return None
     except Exception as _e:  # noqa: BLE001
@@ -321,4 +454,4 @@ def source_name() -> Optional[str]:
 
 
 __all__ = ["read_core_temp", "source_name", "LHM_URL",
-           "note_rest", "drain_rests", "set_resting", "resting"]
+           "note_rest", "drain_rests", "set_resting", "resting", "heat_rest"]

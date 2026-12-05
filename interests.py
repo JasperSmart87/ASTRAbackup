@@ -1,5 +1,7 @@
 """Revisable self-authored interests, with separate observed action evidence."""
+import difflib
 import json
+import os
 import re
 import time
 import uuid
@@ -16,8 +18,70 @@ def _tables(db):
 def _read(db, identity):
     row = db.execute('SELECT data FROM interests WHERE id=?', (identity,)).fetchone()
     if row is None:
+        if _hints_on():
+            raise ValueError(_not_found(db, identity))
         raise ValueError('Interest not found. List interests first.')
     return json.loads(row[0])
+
+
+# 2026-10-07 tools audit (ASTRA_INTERESTS_SPLIT, default on): say exactly which field is missing,
+# with an example, and name the closest interests when an identity is not found.
+_NEEDS = {'read': ('identity',), 'propose': ('title',),
+          'review': ('identity', 'revision', 'reflection', 'evidence_steps'),
+          'set_state': ('identity', 'revision', 'state', 'reflection'),
+          'link_project': ('identity', 'revision', 'activity_id')}
+_EXAMPLES = {
+    'read': '{"action": "read", "identity": "<id from list>"}',
+    'propose': '{"action": "propose", "title": "Sokoban planning"}',
+    'review': '{"action": "review", "identity": "<id from list>", "revision": 2, "reflection": '
+              '"The game showed I enjoy planning moves.", "evaluation": 1, "evidence_steps": [1]}',
+    'set_state': '{"action": "set_state", "identity": "<id from list>", "revision": 2, "state": "active", '
+                 '"reflection": "I keep coming back to it."}',
+    'link_project': '{"action": "link_project", "identity": "<id from list>", "revision": 2, '
+                    '"activity_id": "<solo notebook id>"}'}
+
+
+def _came(action, missing, evidence_steps, activity_id):
+    """Wren, 23 Oct 2026 (no switch; her tool): what came, so a failed call says what to add and that nothing
+    changed. Overnight 22-23 Oct 8 review/set_state calls carried activity_id and an empty evidence_steps list but
+    no reflection."""
+    out = ' Nothing was changed.'
+    if 'evidence_steps' in missing and isinstance(evidence_steps, (list, tuple)):
+        out += ' evidence_steps came as an empty list.'
+    if 'reflection' in missing:
+        out += ' reflection is her own words on what the evidence showed (1 to 1500 characters).'
+    if action in ('review', 'set_state') and str(activity_id or '').strip() and str(activity_id).strip().lower() != 'none':
+        out += (f' activity_id ({str(activity_id)[:40]!r}) is read only by link_project, which needs identity, '
+                f'revision and activity_id; {action} does not use it.')
+    return out
+
+
+def _hints_on():
+    return os.environ.get('ASTRA_INTERESTS_SPLIT', '1') != '0'
+
+
+def _missing_fields(action, values):
+    def empty(value):
+        return value is None or (isinstance(value, str) and not value.strip()) or (isinstance(value, (list, tuple)) and not value)
+    return [field for field in _NEEDS.get(action, ()) if empty(values.get(field))]
+
+
+def _not_found(db, identity):
+    items = [json.loads(r[0]) for r in db.execute('SELECT data FROM interests')]
+    if not items:
+        return 'Interest not found: there are no interests yet. Use propose with a title first.'
+    wanted = str(identity or '').strip()
+    exact = [i for i in items if str(i.get('title', '')).casefold() == wanted.casefold()]
+    if exact:
+        i = exact[0]
+        return (f'Interest not found: "{_safe(wanted, 80)}" is a title, not an identity. Use identity '
+                f"{i['id']} (revision {i.get('revision')}).")
+    titles = {str(i.get('title', '')).casefold(): i for i in items}
+    close = [titles[t] for t in difflib.get_close_matches(wanted.casefold(), list(titles), n=3, cutoff=0.4)]
+    close = close or sorted(items, key=lambda i: i.get('updated_at', 0), reverse=True)[:3]
+    named = '; '.join('"' + _safe(i.get('title'), 80) + '" (identity ' + str(i['id']) + ', revision ' + str(i.get('revision')) + ')' for i in close)
+    return (f'Interest not found for identity "{_safe(wanted, 80)}". Closest interests: {named}. '
+            'Use the identity value, not the title.')
 
 
 def listing(now=None):
@@ -99,6 +163,8 @@ def tool(action='list', identity='', title='', question='', reflection='', evalu
     if action == 'list':
         return {'interests': listing()}
     if action == 'read':
+        if _hints_on() and _missing_fields('read', {'identity': identity}):
+            raise ValueError(f"read is missing identity. Example: {_EXAMPLES['read']} (list shows each id).")
         with activities.database() as db:
             _tables(db)
             item = _read(db, identity)
@@ -107,6 +173,14 @@ def tool(action='list', identity='', title='', question='', reflection='', evalu
         return {'interest': item, 'events': events}
     if action not in ('propose', 'review', 'link_project', 'set_state'):
         raise ValueError('Choose list, read, propose, review, set_state or link_project.')
+    if _hints_on():
+        missing = _missing_fields(action, {'identity': identity, 'title': title, 'reflection': reflection, 'revision': revision,
+                                           'evidence_steps': evidence_steps, 'state': state, 'activity_id': activity_id})
+        if missing:
+            extra = (" evidence_steps are the step numbers of this turn's earlier game, paint, world, read_body or other "
+                     'observation calls; if there were none, do the activity first.') if 'evidence_steps' in missing else ''
+            raise ValueError(f"{action} is missing {', '.join(missing)}. {action} needs {', '.join(_NEEDS[action])}."
+                             f'{extra}{_came(action, missing, evidence_steps, activity_id)} Example: {_EXAMPLES[action]}')
     if state is not None and state not in STATES:
         raise ValueError('Invalid interest state.')
     question = activities._text(question, 'Question', 1000, required=False)
@@ -157,6 +231,9 @@ def tool(action='list', identity='', title='', question='', reflection='', evalu
             return item
         item = _read(db, identity)
         if type(revision) is not int or revision != item['revision']:
+            if _hints_on():
+                raise ValueError(f"Interest changed: revision {revision!r} is not current; its current revision is "
+                                 f"{item['revision']}. Nothing was changed; retry with revision {item['revision']}.")
             raise ValueError('Interest changed. Read it and use its current integer revision.')
         if action == 'link_project':
             project = activities._read(db, activity_id)

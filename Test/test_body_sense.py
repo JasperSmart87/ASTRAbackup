@@ -70,7 +70,7 @@ def test_deltas_and_contacts_use_recent_samples_only():
     skeleton={'present':True,'ts':100,'effort':.6,'history':[
         {'ts':1,'effort':.1},{'ts':98,'effort':.4},{'ts':100,'effort':.6}]}
     internal={'present':True,'ts':100,'intero':{'energy':.5},'contacts':[
-        {'at':1,'kind':'tap'},{'at':99,'kind':'press','zone':'hand','reward':.3},{'at':101,'kind':'future'}]}
+        {'at':-100,'kind':'tap'},{'at':99,'kind':'press','zone':'hand','reward':.3},{'at':101,'kind':'future'}]}
     result=sense.from_states(skeleton,internal,100)
     assert result['skeletal']['recent_change']=={'over_s':2,'delta':{'effort':.2}}
     assert [c['kind'] for c in result['internal']['recent_contact']]==['press']
@@ -96,7 +96,13 @@ def test_invalid_contact_collections_are_ignored(bad):
 def test_invalid_contact_fields_cannot_enter_model_packet():
     result=sense.from_states({}, {'present':True,'ts':100,'contacts':[
         {'at':99,'kind':'tap','intensity':float('nan'),'by':{'invalid':True}}]},100)
-    assert result['internal']['recent_contact']==[{'at':99,'kind':'tap'}]
+    events=result['internal']['recent_contact']
+    assert len(events)==1
+    event=events[0]
+    assert event['at']==99 and event['kind']=='tap' and event['age_s']==1
+    assert event['evidence']=='recorded digital contact event'
+    assert event['by']=='unidentified' and event['source']=='unknown (legacy contact)'
+    assert 'intensity' not in event and 'meaning' not in event
     json.dumps(result,allow_nan=False)
 
 
@@ -147,11 +153,16 @@ def test_native_conversation_gets_compact_body_without_an_extra_model_call(monke
     if present_on:
         body=_present_block(system)['body']
         assert body['subject']=='Astra (simulated body)' and body['freshness']=='current' and body['source']=='reading at turn start'
-        assert body['effort']=={'value':.4,'status':'reported'} and body['fatigue']['highest']=={'leftShoulder':.3}
-        assert body['energy_reserve']['value']==.7 and body['energy_reserve']['status']=='reported'
+        assert body['effort']==_effort(.4,'working')
+        assert body['fatigue']==_fatigue(body['fatigue']['channels'],{'leftShoulder':.3},{'leftShoulder':'a little tired'})
+        assert _energy_ok(body['energy_reserve'],.7,'good')
         assert 'body_now' not in system
     else:
-        assert 'body_now' in system and 'leftShoulder' in system and 'internal_levels' in system
+        from Test.native_prompt_evidence import application_context
+        context=application_context(model.query_tools.call_args.kwargs)
+        assert 'body_now' in context
+        assert 'leftShoulder' in __import__('json').dumps(context['body_now']) and 'internal_levels' in context['body_now']
+        assert 'leftShoulder' not in system
     assert model.query_tools.call_count==1
     model.query.assert_not_called()
 
@@ -201,7 +212,7 @@ def test_no_tool_speech_continuation_retains_body_packet(monkeypatch, present_on
         if present_on:
             assert '"present"' in system and 'body_at_turn_start' not in system
             evidence=__import__('json').loads(system.split('\nEvidence: ',1)[1].splitlines()[0])
-            assert evidence['present']['body']['effort']=={'value':.4,'status':'reported'} and evidence['present']['path']=='no_tool_continuation'
+            assert evidence['present']['body']['effort']==_effort(.4,'working') and evidence['present']['path']=='no_tool_continuation'
         else:
             assert 'body_at_turn_start' in system and '"effort": 0.4' in system
 
@@ -335,3 +346,28 @@ def test_sample_span_is_not_mislabeled_as_elapsed_time_since_request():
     assert feedback['intervals']['skeletal']=={'baseline_before_request_s':2,
         'sample_after_request_s':2,'sample_span_s':4}
     assert sense.feedback_view(feedback)['intervals']==feedback['intervals']
+
+
+# ASTRA_BODY_WORDS (batch 20261013-2310-bodyroom): with the switch on, the present says levels in words and keeps
+# the exact value for read_body; with it 0, the decimals as before. Each expectation names both forms exactly.
+def _words_on():
+    import os  # noqa: PLC0415
+    return os.environ.get('ASTRA_BODY_WORDS', '1') != '0'
+
+
+def _effort(value, words):
+    return ({'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value'} if _words_on()
+            else {'value': value, 'status': 'reported'})
+
+
+def _energy_ok(reading, value, words):
+    if _words_on():
+        return reading == {'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value',
+                           'meaning': 'available simulated reserve'}
+    return reading['value'] == value and reading['status'] == 'reported'
+
+
+def _fatigue(channels, highest, words):
+    if _words_on():
+        return {'status': 'reported', 'channels': channels, 'most_tired': words, 'exact': 'read_body gives the exact values'}
+    return {'status': 'reported', 'channels': channels, 'highest': highest}

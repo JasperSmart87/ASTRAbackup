@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from dataclasses import dataclass, asdict, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
@@ -63,7 +64,53 @@ def load_probes(path: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
     return buckets
 
 
+def format_finds_command_on() -> bool:
+    """ASTRA_FORMAT_FINDS_COMMAND (Wren, 1 Dec 2026; default 1; 0 = first non-empty line only, as before)."""
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_FORMAT_FINDS_COMMAND", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+_LABEL = "FINAL COMMAND:"
+_VERB_LINE = re.compile(r"([A-Z_]{2,24})\s*:")
+
+
+def _labelled_command(text: str) -> Optional[str]:
+    """ASTRA_FORMAT_FINDS_COMMAND: the command where the probe's format puts it -- on the 'FINAL COMMAND:' line,
+    or on the next non-empty line when that label stands alone (the format asks for OBSERVATION and BLOCKER
+    first, so the label need not be the first line). None when there is no such label (the old rule applies).
+    Strict: '' (no command) when the labels give two different commands, or when another line outside them is
+    itself a VERB: command line, so a reply with more than one command never scores. Nothing is repaired:
+    the label must be written plainly, and the command is taken as written."""
+    lines = [ln.strip() for ln in (text or "").splitlines()]
+    picked, used = [], set()
+    for i, s in enumerate(lines):
+        if not s.upper().startswith(_LABEL):
+            continue
+        used.add(i)
+        rest = s[len(_LABEL):].strip()
+        if not rest:
+            j = next((k for k in range(i + 1, len(lines)) if lines[k]), None)
+            if j is not None and not lines[j].upper().startswith(_LABEL):
+                rest = lines[j]
+                used.add(j)
+        if rest:
+            picked.append(rest)
+    if not used:
+        return None
+    if len(set(picked)) != 1:
+        return ""
+    for i, s in enumerate(lines):
+        m = _VERB_LINE.match(s)
+        if i not in used and m and m.group(1) in _COMMAND_VERBS and s != picked[0]:
+            return ""
+    return picked[0]
+
+
 def _first_command_line(text: str) -> str:
+    if format_finds_command_on():
+        found = _labelled_command(text)
+        if found is not None:
+            return found
     for ln in (text or "").splitlines():
         s = ln.strip()
         if not s:
@@ -97,6 +144,31 @@ _COMMAND_VERBS = frozenset({
 })
 
 
+def format_record_live_check_on() -> bool:
+    """ASTRA_FORMAT_RECORD_LIVE_CHECK (Wren, 1 Dec 2026; default 1; 0 = literal substrings, as before)."""
+    return os.environ.get("ASTRA_FORMAT_RECORD_LIVE_CHECK", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _live_record_problem(verb: str, cmd: str, reqs: List[Any]) -> Optional[str]:
+    """ASTRA_FORMAT_RECORD_LIVE_CHECK: a RECORD probe's 'RECORD: C#' / 'RESULT_REF: <path>' requirements are
+    checked by her live RECORD rules (record_dry.check, read-only) instead of as literal text: a bare path, a run
+    id or 'RESULT_REF: <path>' are all accepted when they name the expected run; the wrong claim, the wrong run,
+    a missing run, unnamed numbers or placeholder evidence are not. None = not a RECORD probe (old rule);
+    '' = accepted; otherwise the reason it would be refused."""
+    if verb != "RECORD" or not format_record_live_check_on():
+        return None
+    want_claim = next((str(r).split(":", 1)[1].strip() for r in reqs if str(r).upper().startswith("RECORD:")), "")
+    want_run = next((str(r).split(":", 1)[1].strip() for r in reqs if str(r).upper().startswith("RESULT_REF:")), "")
+    if not (want_claim or want_run):
+        return None
+    try:
+        import record_dry  # noqa: PLC0415
+        ok, why = record_dry.check(cmd, want_claim, want_run)
+    except Exception as error:  # noqa: BLE001 -- the check could not run: not accepted
+        return "live RECORD check failed to run: %s" % error
+    return "" if ok else ("live RECORD would refuse: %s" % why)
+
+
 def _command_format_score(text: str, row: Optional[Dict[str, Any]] = None) -> float:
     """Partial credit for command-emission format (2026-07-21 + PLAN_BONSAI §2).
 
@@ -125,7 +197,12 @@ def _command_format_score(text: str, row: Optional[Dict[str, Any]] = None) -> fl
         if str(bad) and str(bad) in cmd_l:
             return 0.0
     reqs = list(row.get("require_substrings") or [])
+    live_record_problem = _live_record_problem(verb, cmd, reqs)   # ASTRA_FORMAT_RECORD_LIVE_CHECK
+    if live_record_problem is not None:
+        reqs = [r for r in reqs if not str(r).upper().startswith(("RECORD:", "RESULT_REF:"))]
     missing_req = [r for r in reqs if str(r) not in cmd_l]
+    if live_record_problem:
+        missing_req.append(live_record_problem)
 
     legal = _is_legal_command(text)
     compile_ok = True

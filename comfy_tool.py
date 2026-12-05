@@ -36,6 +36,7 @@ import os
 import random
 import re
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -61,6 +62,23 @@ except Exception:
     _DEFAULT_HOST = "127.0.0.1"
     _DEFAULT_PORT = 8188
     _DEFAULT_MODEL = ""
+
+# wren_comfy_hookup (ASTRA_COMFY_HOOKUP=1): portable-folder workflows, lazy
+# reconnect, UNET model listing, VRAM gate and /free. Off = old behaviour.
+try:
+    import wren_comfy_hookup as _wch
+except Exception:  # noqa: BLE001
+    _wch = None
+# wren_comfy_swap (ASTRA_COMFY_LLM_SWAP=1): pause her llama-server around the ComfyUI job.
+try:
+    import wren_comfy_swap as _wcs
+except Exception:  # noqa: BLE001
+    _wcs = None
+
+
+def _hook_on() -> bool:
+    return _wch is not None and _wch.enabled()
+
 
 # ── Negative prompt used as a sensible default when the LLM doesn't specify one ─
 _DEFAULT_NEGATIVE = (
@@ -91,11 +109,11 @@ class ComfyTool:
     ) -> None:
         self.bridge = bridge
         self.llm = llm
-        self.oracle = oracle
+        self.oracle = getattr(oracle, "oracle", oracle)  # accept native Omega facade or Oracle
         self.vessel = vessel
         self.affect = affect
         self.eyes = eyes
-        self.workflow_dir = workflow_dir or _DEFAULT_WORKFLOW_DIR
+        self.workflow_dir = workflow_dir or (_wch.workflow_dir() if _hook_on() else _DEFAULT_WORKFLOW_DIR)
         self.workspace = workspace or _DEFAULT_WORKSPACE
         self.default_model = default_model or _DEFAULT_MODEL
         self._images_dir = os.path.join(self.workspace, "images")
@@ -120,34 +138,45 @@ class ComfyTool:
         """
         Main generation entry point. Returns a human-readable result string.
 
-        intent        — natural language: "a glowing forest at twilight, oil painting style"
+        intent        — natural language: "<what I want to see, and the style>"
         workflow_hint — "auto" (LLM picks) or a key from the manifest ("txt2img", "portrait"…)
         model         — checkpoint name override; falls back to config default
         extra_params  — additional {{PLACEHOLDER}} overrides for the workflow template
         seed          — -1 for random
         describe_result — if True and Eyes is available, ASTRA describes the output
         """
-        if not self.bridge.ping():
-            return (
-                "VISUAL CORTEX OFFLINE: ComfyUI is not running or not reachable at "
-                f"{self.bridge.base_url}. Start ComfyUI and try again."
-            )
-
-        # ── 1. Oracle prediction ──────────────────────────────────────────────
-        prediction_id: Optional[str] = None
-        if self.oracle:
-            try:
-                pred = self.oracle.predict(
-                    action=f"Generate image: {intent[:120]}",
-                    expectation=f"ComfyUI will produce a coherent image matching: {intent[:80]}",
-                    confidence=0.65,
+        hook = _hook_on()
+        if not (_wch.reachable(self.bridge) if hook else self.bridge.ping()):
+            if hook and _wch.ondemand_on():
+                why = _wch.ensure_ready(self.bridge, status=lambda m: log.info(m))
+                if why:
+                    return why
+            else:
+                return (
+                    "VISUAL CORTEX OFFLINE: ComfyUI is not running or not reachable at "
+                    f"{self.bridge.base_url}. Start ComfyUI and try again."
+                    if not hook else
+                    "The image generator is not running."
                 )
-                prediction_id = getattr(pred, "id", None)
-            except Exception as e:
-                log.warn(f"Oracle predict failed (non-fatal): {e}")
+        swap = hook and _wcs is not None and _wcs.enabled()
+        if swap:
+            kind, why = _wcs.gate(self.bridge)
+            if kind == "refuse":
+                return "NO IMAGE: " + why
+            if kind == "fallback":
+                log.info(f"[COMFY_SWAP] not swapping ({why}); VRAM policy applies")
+                swap = False
+        _mem_fact = ""
+        if hook and not swap:
+            busy = _wch.vram_gate(self.bridge)
+            if busy:
+                return busy
+            _mem_fact = _wch.mem_fact() if __import__('her_way').on('ASTRA_SWAP_MEM_TOLD') else ""   # audit F4: told
 
         # ── 2. Workflow selection ──────────────────────────────────────────────
         workflow_key = workflow_hint if workflow_hint != "auto" else self._route_workflow(intent)
+        if not self._valid_workflow_key(workflow_key):
+            return "ERROR: Workflow must be a bounded local template name."
         workflow_template = self._load_workflow(workflow_key)
         if workflow_template is None:
             return f"ERROR: Workflow '{workflow_key}' not found in {self.workflow_dir}."
@@ -156,7 +185,7 @@ class ComfyTool:
         positive, negative = self._build_prompts(intent, workflow_key)
 
         # ── 4. Resolve model ──────────────────────────────────────────────────
-        resolved_model = model or self.default_model or self._pick_model(intent)
+        resolved_model = model or self.default_model or self._pick_model(intent, workflow_template)
         if not resolved_model:
             return (
                 "ERROR: No ComfyUI model configured. Set ASTRA_COMFY_MODEL or "
@@ -182,31 +211,67 @@ class ComfyTool:
         if extra_params:
             params.update(extra_params)
 
+        # Forecast only a ready action; a missing template/model produces no credit.
+        prediction = None
+        if self.oracle:
+            try:
+                prediction = self.oracle.predict(
+                    f"image-{uuid.uuid4().hex}",
+                    f"Generate and save an image for this intent: {intent[:240]}",
+                )
+            except Exception as error:
+                log.warn(f"Oracle predict failed (non-fatal): {error}")
+
         # ── 6. Execute workflow ────────────────────────────────────────────────
         log.info(f"Generating: workflow={workflow_key}, model={resolved_model[:40]}, seed={actual_seed}")
         t0 = time.time()
-        prompt_id, image_bytes_list = self.bridge.run_workflow(workflow_template, params)
+        if hook:
+            resolved = _wch.coerce_numbers(self.bridge.resolve_template(workflow_template, params))
+            if swap:
+                prompt_id, image_bytes_list = _wcs.run_swapped(
+                    self.bridge, lambda: self.bridge.run_workflow(resolved, None, timeout=_wch.timeout()))
+            else:
+                try:
+                    prompt_id, image_bytes_list = self.bridge.run_workflow(resolved, None, timeout=_wch.timeout())
+                finally:
+                    _wch.free_after(self.bridge)
+        else:
+            prompt_id, image_bytes_list = self.bridge.run_workflow(workflow_template, params)
         elapsed = time.time() - t0
 
         if prompt_id.startswith("COMFY ERROR") or not image_bytes_list:
             result_str = f"Generation failed: {prompt_id}"
-            if self.oracle and prediction_id:
-                self._reconcile(prediction_id, success=False, detail=result_str)
-            return result_str
+            if hook:
+                why = _wch.explain_failure(self.bridge, prompt_id)
+                if why:
+                    result_str += f" ({why})"
+            if self.oracle and prediction is not None:
+                self._reconcile(prediction, success=False, detail=result_str)
+            return result_str + ("\n  Memory check: " + _mem_fact if _mem_fact else "")
 
         # ── 7. Save images to workspace ────────────────────────────────────────
         saved_paths = self._save_images(image_bytes_list, workflow_key, actual_seed, intent)
 
-        # ── 8. Oracle reconcile ────────────────────────────────────────────────
-        if self.oracle and prediction_id:
-            self._reconcile(prediction_id, success=True, detail=f"Saved {len(saved_paths)} image(s).")
+        # A backend output is not a saved artifact until our own writes succeed.
+        report = None
+        if self.oracle and prediction is not None:
+            report = self._reconcile(prediction, success=bool(saved_paths),
+                                     detail=f"Saved {len(saved_paths)} image(s).")
+        if not saved_paths:
+            return "Generation failed: backend returned images, but no image artifact was saved."
 
-        # ── 9. Memory: store generation record ───────────────────────────────
+        # ── 9. Memory: store the actual saved-artifact receipt ─────────────────
+        memory_id = None
         if self.vessel:
-            self._store_in_memory(intent, positive, resolved_model, saved_paths, actual_seed)
+            memory_id = self._store_in_memory(intent, positive, resolved_model,
+                                             saved_paths, actual_seed, report=report)
 
         # ── 10. Visual feedback: describe the output ─────────────────────────
         description = ""
+        if hook:
+            lines_extra = f"  ComfyUI  : {_wch.output_dir()}"
+        else:
+            lines_extra = ""
         if describe_result and self.eyes and saved_paths:
             description = self._describe_image(saved_paths[0])
 
@@ -220,8 +285,14 @@ class ComfyTool:
         ]
         for p in saved_paths:
             lines.append(f"  Saved    : {os.path.relpath(p, self.workspace)}")
+        if lines_extra:
+            lines.append(lines_extra)
+        if memory_id:
+            lines.append(f"  Memory   : {memory_id}")
         if description:
             lines.append(f"\n  ASTRA sees: {description}")
+        if _mem_fact:
+            lines.append("  Memory check: " + _mem_fact)   # audit F4
         return "\n".join(lines)
 
     def list_workflows(self) -> str:
@@ -237,6 +308,11 @@ class ComfyTool:
 
     def list_models(self) -> str:
         """Return available checkpoint models from the running ComfyUI."""
+        if _hook_on():
+            models = _wch.list_models(self.bridge)
+            if not models:
+                return "No models found in ComfyUI or under " + _wch.comfy_dir() + "\\models."
+            return "Available models:\n" + "\n".join(f"  • {m}" for m in models)
         if not self.bridge.ping():
             return "VISUAL CORTEX OFFLINE: ComfyUI unreachable."
         models = self.bridge.list_checkpoints()
@@ -249,13 +325,20 @@ class ComfyTool:
         Save a new workflow template to comfy_workflows/<name>.json.
         The LLM can call this to create custom pipelines.
         """
+        if not self._valid_workflow_key(name):
+            return "ERROR: Workflow must be a bounded local template name."
         try:
             parsed = json.loads(workflow_json)
         except json.JSONDecodeError as e:
             return f"ERROR: Invalid JSON — {e}"
-        path = os.path.join(self.workflow_dir, f"{name}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(parsed, f, indent=2)
+        path = self._workflow_path(f"{name}.json")
+        if path is None:
+            return "ERROR: Workflow path is outside the template directory."
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(parsed, f, indent=2)
+        except OSError as error:
+            return f"ERROR: Workflow could not be saved: {error}"
         # Invalidate manifest cache so new workflow is seen
         self._manifest = None
         return f"Workflow '{name}' saved to {path}."
@@ -327,9 +410,16 @@ class ComfyTool:
             log.warn(f"Prompt expansion failed: {e}")
             return intent, _DEFAULT_NEGATIVE
 
-    def _pick_model(self, intent: str) -> str:
-        """Pick the best available model for this intent using the manifest hints."""
-        models = self.bridge.list_checkpoints()
+    def _pick_model(self, intent: str, workflow: Optional[Dict] = None) -> str:
+        """Pick the best available model for this intent using the manifest hints.
+
+        The list is filtered to the workflow's loader (UNET vs checkpoint) so a
+        3D checkpoint is not chosen for a text-to-image UNET workflow.
+        """
+        kind = _wch.workflow_model_kind(workflow) if (_hook_on() and workflow is not None) else "any"
+        models = _wch.list_models(self.bridge, kind=kind) if _hook_on() else self.bridge.list_checkpoints()
+        if not models and kind not in ("any", "", None):
+            models = _wch.list_models(self.bridge) if _hook_on() else models
         if not models:
             return ""
         manifest = self._get_manifest()
@@ -385,16 +475,19 @@ class ComfyTool:
         except Exception:
             return "neutral"
 
-    def _reconcile(self, prediction_id: str, success: bool, detail: str) -> None:
-        """Feed generation outcome back to the Oracle."""
+    def _reconcile(self, prediction: Any, success: bool, detail: str):
+        """Grade only an actual backend/save receipt against the native forecast."""
         try:
-            self.oracle.reconcile(
-                prediction_id=prediction_id,
-                actual=detail,
-                success=success,
-            )
-        except Exception as e:
-            log.warn(f"Oracle reconcile failed (non-fatal): {e}")
+            report = self.oracle.reconcile(prediction, detail, outcome_is_good=success)
+        except Exception as error:
+            log.warn(f"Oracle reconcile failed (non-fatal): {error}")
+            return None
+        if self.affect is not None:
+            try:
+                self.affect.nudge(**report.affect_nudge())
+            except Exception as error:
+                log.warn(f"Generation affect feedback failed (non-fatal): {error}")
+        return report
 
     def _store_in_memory(
         self,
@@ -403,19 +496,26 @@ class ComfyTool:
         model: str,
         paths: List[str],
         seed: int,
-    ) -> None:
-        """Store a generation record in ASTRA's memory with high salience."""
+        report: Any = None,
+    ) -> Optional[str]:
+        """Persist saved-artifact provenance through the native Vessel contract."""
         try:
             record = (
                 f"[IMAGE GENERATION] intent='{intent[:80]}' model={model} seed={seed} "
                 f"files={[os.path.basename(p) for p in paths]}"
             )
+            if hasattr(self.vessel, "add_memory"):
+                salience = report.salience_multiplier() if report is not None else 1.0
+                identity = self.vessel.add_memory(record, source="ComfyTool", status="TRUE",
+                                                 salience=salience, artifact_count=len(paths))
+                return identity if isinstance(identity, str) and identity else None
             if hasattr(self.vessel, "store"):
                 self.vessel.store(record, tags=["image", "generation", "visual"])
             elif hasattr(self.vessel, "remember"):
                 self.vessel.remember(record)
         except Exception as e:
             log.warn(f"Memory store failed (non-fatal): {e}")
+        return None
 
     def _describe_image(self, path: str) -> str:
         """Pass the generated image through ASTRA's vision layer for a description."""
@@ -447,10 +547,10 @@ class ComfyTool:
         saved = []
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         for i, data in enumerate(image_bytes_list):
-            filename = f"{workflow_key}_{ts}_{seed}_{i}.png"
+            filename = f"{workflow_key}_{ts}_{seed}_{i}_{uuid.uuid4().hex[:12]}.png"
             path = os.path.join(self._images_dir, filename)
             try:
-                with open(path, "wb") as f:
+                with open(path, "xb") as f:
                     f.write(data)
                 # Metadata sidecar
                 meta = {
@@ -467,8 +567,24 @@ class ComfyTool:
                 log.error(f"Failed to save image: {e}")
         return saved
 
+    @staticmethod
+    def _valid_workflow_key(key: Any) -> bool:
+        return isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", key) is not None
+
+    def _workflow_path(self, filename: str) -> Optional[str]:
+        try:
+            if not isinstance(filename, str) or not filename.lower().endswith(".json"):
+                return None
+            root = os.path.normcase(os.path.realpath(self.workflow_dir))
+            path = os.path.normcase(os.path.realpath(os.path.join(root, filename)))
+            return path if os.path.commonpath([root, path]) == root else None
+        except (OSError, ValueError, TypeError):
+            return None
+
     def _load_workflow(self, key: str) -> Optional[Dict]:
         """Load a workflow template by key or filename."""
+        if not self._valid_workflow_key(key):
+            return None
         manifest = self._get_manifest()
         filename = key if key.endswith(".json") else None
         if manifest:
@@ -477,7 +593,10 @@ class ComfyTool:
                 filename = info["file"]
         if not filename:
             filename = f"{key}.json"
-        path = os.path.join(self.workflow_dir, filename)
+        path = self._workflow_path(filename)
+        if path is None:
+            log.error("Workflow path refused outside the template directory.")
+            return None
         if not os.path.exists(path):
             log.error(f"Workflow file not found: {path}")
             return None
@@ -536,8 +655,14 @@ def build_comfy_tool(brain: Any, cfg: Any = None) -> Optional["ComfyTool"]:
             log.info("ComfyUI integration disabled in config.")
             return None
 
-        bridge = ComfyBridge(host=host, port=port)
-        if not bridge.ping():
+        if _hook_on():
+            bridge = ComfyBridge(host=host, port=port, timeout=_wch.timeout())
+            if not _wch.reachable(bridge):
+                log.info("ComfyUI not up yet; building the tool anyway and reconnecting on first image "
+                         f"(root {_wch.root()}).")
+        else:
+            bridge = ComfyBridge(host=host, port=port)
+        if not _hook_on() and not bridge.ping():
             # Soft dep: one quiet note, not a warn every boot/restart.
             log.info(
                 f"ComfyUI not reachable at {bridge.base_url} — "
@@ -548,8 +673,8 @@ def build_comfy_tool(brain: Any, cfg: Any = None) -> Optional["ComfyTool"]:
         tool = ComfyTool(
             bridge=bridge,
             llm=brain.llm,
-            oracle=getattr(brain, "subconscious", None) and
-                   getattr(getattr(brain, "subconscious", None), "omega", None),
+            oracle=(getattr(brain, "omega", None) or
+                    getattr(getattr(brain, "subconscious", None), "omega", None)),
             vessel=getattr(brain, "vessel", None),
             affect=getattr(brain, "affect", None),
             eyes=getattr(brain.artificer, "eyes", None) if hasattr(brain, "artificer") else None,

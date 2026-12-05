@@ -5,6 +5,7 @@ Never send audio to Gemma.
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 from typing import Any, Dict, Optional
@@ -43,6 +44,9 @@ def parse_raw(raw: str) -> Dict[str, Any]:
 
 
 def available() -> bool:
+    # Installing funasr must not silently switch Watch-hear onto SenseVoice.
+    if os.environ.get('ASTRA_SENSEVOICE', '0') != '1':
+        return False
     if _failed:
         return False
     try:

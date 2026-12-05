@@ -6,6 +6,7 @@ from pathlib import Path
 
 from novelty_reward import reward_clamp_for, is_known_result, KNOWN_RESULT_REWARD
 from dream_exec import collect_experiment_static_issues
+from test_novelty_reward import receipt_result
 
 
 def test_record_never_known_result_clamp():
@@ -25,11 +26,9 @@ def test_record_never_known_result_clamp():
     )
     # series has 3+ distinct floats → is_known_result False for EXPERIMENT too
     # Use single known number for EXPERIMENT path
-    clamp_exp_single = reward_clamp_for(
-        "EXPERIMENT: sierpinski | print(box_dim=1.5899)",
-        "SUCCESS EXPERIMENT_RAN box_dim=1.5899",
-        ["prior SUCCESS box_dim=1.5899 EXPERIMENT_RAN"],
-    )
+    command = "EXPERIMENT: sierpinski | print(box_dim=1.5899)"
+    current, prior = receipt_result(command, "box_dim=1.5899")
+    clamp_exp_single = reward_clamp_for(command, current, [prior])
     assert clamp_exp_single is not None
     assert clamp_exp_single[0] == "known_result"
 

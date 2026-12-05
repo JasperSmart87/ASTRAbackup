@@ -28,6 +28,8 @@ import os
 import re
 import time
 import sys
+import tempfile
+import threading
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -239,10 +241,16 @@ def evidence_health() -> Dict[str, Dict[str, Any]]:
         try:
             st = path.stat()
             out[name] = {"path": str(path), "present": True,
-                         "bytes": st.st_size, "mtime": st.st_mtime}
+                         "bytes": st.st_size, "mtime": st.st_mtime,
+                         "readable": False}
+            try:
+                with path.open('rb'):
+                    out[name]["readable"] = True
+            except OSError:
+                pass
         except OSError:
             out[name] = {"path": str(path), "present": False,
-                         "bytes": 0, "mtime": None}
+                         "bytes": 0, "mtime": None, "readable": False}
 
     _stat("journal", JOURNAL_PATH)
     _stat("introspection", INTROSPECTION_PATH)
@@ -250,6 +258,7 @@ def evidence_health() -> Dict[str, Dict[str, Any]]:
     out["run_logs"] = {
         "path": str(PROJECT / RUN_LOG_GLOB),
         "present": bool(logs),
+        "readable": bool(logs),
         "bytes": sum((p.stat().st_size for p in logs if p.exists()), 0),
         "mtime": max((p.stat().st_mtime for p in logs if p.exists()),
                      default=None),
@@ -510,13 +519,18 @@ def aggregate(top_n: int = 5) -> Dict[str, Any]:
         # rather than needing a human to spot the difference.
         "evidence_sources":      _health,
         "blind":                 not any(
-            s.get("present") for s in _health.values()
+            s.get("readable") for s in _health.values()
         ),
     }
 
 
 # Gradient B1 — detect → decide: concrete queue items, not prose
 QUEUE_PATH = PROJECT / "tools" / "self_improve_queue.json"
+_QUEUE_LOCK = threading.RLock()
+
+
+class QueueUnavailable(RuntimeError):
+    """Existing SI queue could not be read or safely persisted."""
 # Project ROOT, matching loom.py, which is where omega_bridge actually writes
 # it. This used to read astra_workspace/ and therefore never resolved.
 INTROSPECTION_PATH = PROJECT / "introspection_log.jsonl"
@@ -537,21 +551,35 @@ _PROPOSE_DENY = frozenset({
 
 
 def _load_queue() -> List[Dict[str, Any]]:
-    if not QUEUE_PATH.exists():
-        return []
-    try:
-        data = json.loads(QUEUE_PATH.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except (OSError, json.JSONDecodeError):
-        return []
+    with _QUEUE_LOCK:
+        try:
+            data = json.loads(QUEUE_PATH.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            return []
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise QueueUnavailable(f"SI queue unavailable: {type(exc).__name__}") from exc
+        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+            raise QueueUnavailable("SI queue unavailable: expected list of task objects")
+        return data
 
 
 def _save_queue(tasks: List[Dict[str, Any]]) -> None:
-    QUEUE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    QUEUE_PATH.write_text(
-        json.dumps(tasks, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    with _QUEUE_LOCK:
+        temporary = None
+        try:
+            QUEUE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=QUEUE_PATH.parent,
+                                             prefix='.si-queue-', delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(json.dumps(tasks, indent=2, ensure_ascii=False) + '\n')
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, QUEUE_PATH)
+        except (OSError, TypeError, ValueError) as exc:
+            raise QueueUnavailable(f"SI queue save unavailable: {type(exc).__name__}") from exc
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
 
 def _queue_open_keys(tasks: List[Dict[str, Any]]) -> set:
@@ -756,6 +784,18 @@ def propose(top_n: int = 3) -> List[Dict[str, Any]]:
 
 def emit_queue(top_n: int = 3) -> Dict[str, Any]:
     """Append propose() items to self_improve_queue.json. Returns summary dict."""
+    with _QUEUE_LOCK:
+        try:
+            # Establish availability before mining or recording starvation.
+            _load_queue()
+            return _emit_queue_locked(top_n)
+        except QueueUnavailable as exc:
+            return {"appended": 0, "items": [], "queue_path": str(QUEUE_PATH),
+                    "available": False, "held": True, "error": str(exc)}
+
+
+def _emit_queue_locked(top_n: int) -> Dict[str, Any]:
+    """Read, deduplicate and atomically replace under the process queue lock."""
     props = propose(top_n=top_n)
     if not props:
         # Live 2026-08-05: empty journal → forever QueueStarvation. Cool off
@@ -876,7 +916,7 @@ def _render_text(result: Dict[str, Any]) -> str:
     health = result.get("evidence_sources") or {}
     lines.append("Evidence Sources (can she see failures at all?)")
     for _name, _info in health.items():
-        _mark = "ok  " if _info.get("present") else "DEAD"
+        _mark = "ok  " if _info.get("readable") else "DEAD"
         _extra = "  ({} file(s))".format(_info["count"]) if "count" in _info else ""
         lines.append("  [{}] {:<14} {}{}".format(
             _mark, _name, _info.get("path", "?"), _extra))
@@ -940,7 +980,7 @@ def _render_text(result: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
+def main() -> Optional[int]:
     ap = argparse.ArgumentParser(description="ASTRA cross-project pattern aggregator")
     ap.add_argument("--json",  action="store_true", help="Output JSON instead of text")
     ap.add_argument("--top",   type=int, default=5,  help="Top-N results per category")
@@ -956,6 +996,9 @@ def main() -> None:
 
     if args.emit_queue:
         summary = emit_queue(top_n=args.top)
+        if summary.get("available") is False:
+            print(json.dumps(summary, ensure_ascii=False))
+            return 3
         if args.json:
             print(json.dumps(summary, indent=2, ensure_ascii=False))
         else:
@@ -992,4 +1035,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

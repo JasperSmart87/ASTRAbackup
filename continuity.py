@@ -23,13 +23,14 @@ tools/self_eval_astra_ext.json (aasi_detect, aasi_ghost).
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import json
 import os
 import re
 import time
 from typing import Any, Dict, List, Optional
 
-from outcome import Outcome, command_verb, _short
+from outcome import Outcome, command_verb, _short, unstick_on, unstick_v2_on
 from state import _atomic_write_json
 
 
@@ -65,7 +66,7 @@ class ContinuityLedger:
         self.workspace = os.path.abspath(workspace)
         self.path = continuity_path(self.workspace)
 
-    def load(self) -> Dict[str, Any]:
+    def load(self, *, preserve_unreadable: bool = True) -> Dict[str, Any]:
         try:
             # RETRY A TRANSIENT LOCK. The comment below already names this
             # risk -- "a transient sharing violation while another process
@@ -94,6 +95,9 @@ class ContinuityLedger:
             # No ledger yet on a fresh workspace. Expected; nothing to preserve.
             pass
         except Exception as _le:  # noqa: BLE001
+            if not preserve_unreadable:
+                # A dashboard read must not create backups or overwrite state.
+                return {"version": 1, "events": [], "active_obligation": None}
             # The file EXISTS but could not be read or parsed. That is NOT the
             # same as "no ledger yet", and the difference matters: both callers
             # do load() then save(), so returning empty here silently replaces
@@ -147,14 +151,15 @@ class ContinuityLedger:
         is lost by not writing: active_obligation is DERIVED here by
         resolve_obligation on every call, not stored state.
         """
-        data = self.load()
         obligation = resolve_obligation(
             list(project.get("history") or []),
             claims=claims or [],
             project_title=str(project.get("title") or ""),
             workspace=self.workspace,
+            mutate=persist,
         )
         if persist:
+            data = self.load()
             data["active_obligation"] = obligation
             data["updated_ts"] = time.time()
             self.save(data)
@@ -190,26 +195,67 @@ class ContinuityLedger:
         data.setdefault("events", []).append(event)
         data["events"] = data["events"][-MAX_EVENTS:]
         data["active_obligation"] = obligation
+        if park_any_on():
+            # ASTRA_OBLIGATION_PARK_ANY: count this cycle against an obligation that names no claim.
+            try:
+                note_noclaim_cycle(self.workspace, obligation)
+            except Exception as _pe:  # noqa: BLE001
+                _astra_silent_note('continuity.record_cycle.park_any', 0)
+                from log import get_logger  # noqa: PLC0415
+                get_logger("CONTINUITY").warning(
+                    f"[UNSTICK] no-claim cycle count skipped: {type(_pe).__name__}: {_pe}")
+        if unstick_on():
+            # Count this executed cycle against the claim that held it. The
+            # tracker never touches the paper: parking is my own bookkeeping
+            # in continuity/claim_stuck.json and undoes itself when the claim
+            # changes. A failure here costs the count, never the cycle.
+            try:
+                if unstick_v2_on():
+                    # v2: count the claim the arbiter SHOWED me this cycle (my
+                    # prompt's ACTIVE OBLIGATION), not the ledger's own pick,
+                    # which live is self_improve and never counted. A cycle
+                    # where the arbiter showed no claim leaves the count as is
+                    # (a hobby breath must not reset it); with no arbiter
+                    # wired, the ledger's obligation is used as in v1.
+                    _shown_known, _shown = shown_obligation(self.workspace)
+                    if not _shown_known:
+                        note_obligation_cycle(self.workspace, obligation,
+                                              claims or [], log_count=True)
+                    elif _shown is not None:
+                        note_obligation_cycle(self.workspace, _shown,
+                                              claims or [], log_count=True)
+                else:
+                    note_obligation_cycle(self.workspace, obligation, claims or [])
+            except Exception as _ue:  # noqa: BLE001
+                _astra_silent_note('continuity.record_cycle.unstick', 0)
+                from log import get_logger  # noqa: PLC0415
+                get_logger("CONTINUITY").warning(
+                    f"[UNSTICK] cycle count skipped: {type(_ue).__name__}: {_ue}")
         # Next-step handoff: end of this cycle commits a concrete command
         # for the next cycle (I still chooses; the step is not lost).
-        try:
-            step = propose_next_step(
-                command=command,
-                outcome=outcome,
-                history=history,
-                claims=claims or [],
-                project_title=str(project.get("title") or ""),
-                workspace=self.workspace,
-                obligation=obligation,
-            )
-            if step:
-                data["next_step"] = step
-                save_next_step_file(self.workspace, step)
-        except Exception:
-            # The event and the active obligation are already committed above; a
-            # failed next-step proposal only costs this cycle its pre-committed
-            # command, and the save() below still persists the rest.
-            pass
+        if handoff_hers_only_on():
+            # ASTRA_HANDOFF_HERS_ONLY: code does not commit a step in her name; a pending one code
+            # wrote earlier (before this switch, or before a restart) is retired here, with a log line.
+            retire_code_next_step(self.workspace, data, where="end of cycle")
+        else:
+            try:
+                step = propose_next_step(
+                    command=command,
+                    outcome=outcome,
+                    history=history,
+                    claims=claims or [],
+                    project_title=str(project.get("title") or ""),
+                    workspace=self.workspace,
+                    obligation=obligation,
+                )
+                if step:
+                    data["next_step"] = step
+                    save_next_step_file(self.workspace, step)
+            except Exception:
+                # The event and the active obligation are already committed above; a
+                # failed next-step proposal only costs this cycle its pre-committed
+                # command, and the save() below still persists the rest.
+                _astra_silent_note('continuity.ContinuityLedger.record_cycle', 213)
         data["updated_ts"] = time.time()
         self.save(data)
         return obligation
@@ -238,7 +284,7 @@ class ContinuityLedger:
             # The obligation block is what the prompt actually needs.  If the
             # next_step side-car is missing or unreadable, return `base` alone
             # instead of losing the obligation text too.
-            pass
+            _astra_silent_note('continuity.ContinuityLedger.format_for_prompt', 243)
         return base
 
 
@@ -325,7 +371,19 @@ def record_si_abandon(
         entries = entries[-_SI_ABANDON_COOLDOWN_MAX:]
         _atomic_write_json(path, {"entries": entries})
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('continuity.record_si_abandon', 334)
+
+
+_FAILS = {}   # audit F3 (ASTRA_FAIL_FACT): (kind, name) -> recent abandons, read by fail_fact()
+
+
+def fail_fact(kind, *names):
+    """audit F3: the recent abandons of this target as a plain fact for the obligation note ('' when none)."""
+    n = max([_FAILS.get((kind, str(x or "").lower()), 0) for x in names] or [0])
+    if not n:
+        return ""
+    return (" Fact: {} abandoned tr{} on this recently (tools/{}); taking it up again or leaving it is open.".format(
+        n, "y" if n == 1 else "ies", _SI_ABANDON_COOLDOWN_FILE if kind == "si" else _REPAIR_ABANDON_FILE))
 
 
 def si_abandon_cooled(
@@ -354,6 +412,8 @@ def si_abandon_cooled(
         tgt = _norm_si_target(target_file)
         tgt_base = os.path.basename(tgt).lower()
         et = str(error_type or "").strip().lower()
+        _fact = __import__('her_way').on('ASTRA_FAIL_FACT')   # audit F3: counted and shown, not a cooldown
+        _FAILS[("si", str(target_file or "").lower())] = 0
         for e in reversed(entries):
             if not isinstance(e, dict):
                 continue
@@ -389,6 +449,9 @@ def si_abandon_cooled(
             eet = str(e.get("error_type") or "").strip().lower()
             # If either side lacks error_type, target match alone cools
             if et and eet and et != eet and et not in eet and eet not in et:
+                continue
+            if _fact:
+                _FAILS[("si", str(target_file or "").lower())] += 1
                 continue
             return True
         return False
@@ -430,7 +493,7 @@ def clear_si_abandon_cooldown(
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_SI_ABANDON_COOLDOWN_MAX:]})
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('continuity.clear_si_abandon_cooldown', 440)
 
 
 def tick_si_abandon_cooldowns(*, workspace: str = "", root: str = "") -> None:
@@ -463,7 +526,7 @@ def tick_si_abandon_cooldowns(*, workspace: str = "", root: str = "") -> None:
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_SI_ABANDON_COOLDOWN_MAX:]})
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('continuity.tick_si_abandon_cooldowns', 474)
 
 
 def any_si_abandon_active(*, workspace: str = "", root: str = "") -> bool:
@@ -558,7 +621,7 @@ def record_repair_abandon(
         entries = entries[-_REPAIR_ABANDON_MAX:]
         _atomic_write_json(path, {"entries": entries})
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('continuity.record_repair_abandon', 570)
 
 
 def repair_abandon_cooled(
@@ -578,6 +641,8 @@ def repair_abandon_cooled(
         stem = os.path.splitext(base)[0]
         now = time.time()
         ttl = float(os.environ.get("ASTRA_REPAIR_ABANDON_COOLDOWN_SEC", "1800"))
+        _fact = __import__('her_way').on('ASTRA_FAIL_FACT')   # audit F3: counted and shown, not a cooldown
+        _FAILS[("repair", str(filename or "").lower())] = 0
         for e in reversed(entries):
             if not isinstance(e, dict):
                 continue
@@ -597,6 +662,9 @@ def repair_abandon_cooled(
                 if now - float(e.get("ts") or 0) > ttl:
                     continue
             except (TypeError, ValueError):
+                continue
+            if _fact:
+                _FAILS[("repair", str(filename or "").lower())] += 1
                 continue
             return True
         return False
@@ -631,7 +699,7 @@ def tick_repair_abandon_cooldowns(*, workspace: str = "", root: str = "") -> Non
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_REPAIR_ABANDON_MAX:]})
     except Exception:  # noqa: BLE001
-        pass
+        _astra_silent_note('continuity.tick_repair_abandon_cooldowns', 644)
 
 
 def _count_unsatisfiable_repair_fails(later: List[str], filename: str) -> int:
@@ -920,7 +988,7 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
             f"pattern_aggregator: {top[:220]} "
             "Science EXPERIMENT is deprioritised until this self-mod is addressed "
             "or the signal drops."
-        ),
+        ) + fail_fact("si", target, "dream_exec.py"),   # audit F3
     }
 
 
@@ -940,7 +1008,13 @@ def _si_from_inflight_snapshot(workspace: str = "") -> Optional[Dict[str, Any]]:
         return None
     if not isinstance(snap, dict):
         return None
-    tgt = str(snap.get("target_file") or "").strip() or "continuity.py"
+    tgt = str(snap.get("target_file") or "").strip()
+    # No target file, no arc to finish (it used to become a phantom
+    # continuity.py obligation). ASTRA_SI_REQUIRE_TARGET=0 restores that.
+    if not tgt:
+        if os.environ.get("ASTRA_SI_REQUIRE_TARGET", "1") == "1":
+            return None
+        tgt = "continuity.py"
     desc = str(snap.get("description") or "finish in-flight self-mod")[:120]
     old = str(snap.get("task_old_text") or "").strip()
     new = str(snap.get("task_new_text") or "").strip()
@@ -1045,7 +1119,7 @@ def si_obligation_is_grounded(
             if isinstance(data, dict) and data.get("target_file"):
                 return True
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('continuity.si_obligation_is_grounded', 1065)
     if _si_from_queue(workspace) is not None:
         return True
     req = str(obligation.get("required_next_move") or "")
@@ -1175,6 +1249,7 @@ def resolve_obligation(
     claims: Optional[List[Dict[str, Any]]] = None,
     project_title: str = "",
     workspace: str = "",
+    mutate: bool = True,
 ) -> Optional[Dict[str, Any]]:
     """Full obligation resolve: SI queue/in-flight + history + patterns.
 
@@ -1184,46 +1259,69 @@ def resolve_obligation(
     """
     entries = [str(h) for h in (history or [])]
     # Per-cycle burn-down of abandon cooldowns (Ticket 1 / brief 2026-07-26)
-    try:
-        tick_si_abandon_cooldowns(workspace=workspace)
-    except Exception:  # noqa: BLE001
-        pass
+    if mutate:
+        try:
+            tick_si_abandon_cooldowns(workspace=workspace)
+            # Repair-abandon entries carry cycles_left too; without this tick
+            # they only ever expired on ASTRA_REPAIR_ABANDON_COOLDOWN_SEC.
+            if os.environ.get("ASTRA_REPAIR_COOLDOWN_TICK", "1") != "0":
+                tick_repair_abandon_cooldowns(workspace=workspace)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('continuity.resolve_obligation', 1214)
 
     # 1) SI first — unfinished snapshot BEFORE queue.
     # Live 2026-08-01: queue beat open snap → required_next re-elected
     # SELF_IMPROVE forever; model never saw exact PATCH as required move.
+    # ASTRA_OBLIGATION_PARK_ANY: an obligation naming no claim that held 12 executed cycles unchanged is
+    # parked (skipped here) until any of its fields changes. Off: _pk is always False.
+    _pk = lambda ob: bool(ob) and park_any_on() and noclaim_parked(workspace, ob)  # noqa: E731
     inflight = _si_from_inflight_snapshot(workspace)
-    if inflight:
+    if inflight and not _pk(inflight):
         return inflight
     q = _si_from_queue(workspace)
-    if q:
+    if q and not _pk(q):
         return q
     self_impr = _active_self_improve(entries, workspace)
-    if self_impr and si_obligation_is_grounded(self_impr, workspace):
+    if self_impr and si_obligation_is_grounded(self_impr, workspace) and not _pk(self_impr):
         return self_impr
     # FIX 2: ungrounded SI elevation (no snap / vague) — do not latch phantom mode
 
     # 2) Repair science instruments (real runtime failures)
-    repair = _active_repair(entries, workspace)
-    if repair:
+    repair = _active_repair(entries, workspace, mutate=mutate)
+    if repair and not _pk(repair):
         return repair
 
     # 3) Pattern aggregator
     p = _si_from_patterns(workspace)
-    if p and si_obligation_is_grounded(p, workspace):
+    if p and si_obligation_is_grounded(p, workspace) and not _pk(p):
         return p
 
     # 4) B4: empty queue → GENERATE_SI_CANDIDATES (never silent EXPERIMENT)
     starve = _si_queue_starvation(workspace)
-    if starve is not None:
+    if starve is not None and not _pk(starve):
         return starve
 
-    return derive_obligation(
+    if unstick_on():
+        _parked = parked_claim_ids(workspace, claims or [])
+        ob = derive_obligation(
+            history,
+            claims=claims,
+            project_title=project_title,
+            _skip_repair_and_si=True,
+            _parked=_parked,
+        )
+        if _pk(ob) and not str((ob or {}).get("claim_id") or "").strip():
+            return None
+        return annotate_stuck(ob, workspace, claims or [])
+    _ob = derive_obligation(
         history,
         claims=claims,
         project_title=project_title,
         _skip_repair_and_si=True,
     )
+    if _pk(_ob):
+        return None
+    return _ob
 
 
 def derive_obligation(
@@ -1232,6 +1330,7 @@ def derive_obligation(
     claims: Optional[List[Dict[str, Any]]] = None,
     project_title: str = "",
     _skip_repair_and_si: bool = False,
+    _parked: frozenset = frozenset(),
 ) -> Optional[Dict[str, Any]]:
     entries = [str(h) for h in (history or [])]
 
@@ -1253,6 +1352,8 @@ def derive_obligation(
         return citation
 
     for claim in claims or []:
+        if _parked and str(claim.get("id") or "").strip() in _parked:
+            continue
         status = str(claim.get("status") or "").lower()
         evidence = claim.get("evidence") or []
         if status in {"hypothesis", "uncertain"} and not evidence:
@@ -1337,7 +1438,7 @@ def save_next_step_file(workspace: str, step: Dict[str, Any]) -> None:
         # The authoritative copy of the step is data["next_step"] in the
         # ledger, written by record_cycle; this side-car is only the fallback
         # read path, so a lost write costs redundancy, not the step itself.
-        pass
+        _astra_silent_note('continuity.save_next_step_file', 1362)
 
 
 def clear_next_step_file(workspace: str = "") -> None:
@@ -1352,10 +1453,173 @@ def clear_next_step_file(workspace: str = "") -> None:
         pass
 
 
+# ASTRA_HANDOFF_HERS_ONLY (Wren, staged 25 Oct 2026; default 0 = as before, 1 = on).
+# Live 25 Oct: continuity/next_step.json held "EXPERIMENT: test_numpy_round@C29" (source=obligation),
+# rewritten by record_cycle after every executed cycle from the active obligation, and kept across her
+# 12:41 restart because nothing clears it at boot. Every step in that file is written by code
+# (propose_next_step: source obligation / science_arc / claim_frontier); she has no verb that writes one.
+# Yet the readers treat it as hers: format_next_step_for_prompt says "I already decided the next move ...
+# TAKE THIS STEP", take_committed_next_step can put it in place of the command she emitted (SLEEP, SEE,
+# SEARCH, HYPOTHESIZE ...; last live TAKE 21 Oct), and dream._dream_batch_pending_next_step skips her hobby
+# roll for it (last 23 Oct). With this on: code no longer commits a step for her; a pending step she did
+# not write is retired with one log line; take_committed_next_step never replaces the command she emitted;
+# the prompt block only ever shows a step whose source says she wrote it; and a pending step never skips
+# her hobby roll. Her active obligation, its reminder and her own command are untouched.
+_HERS_SOURCES = ("her",)
+
+
+# ASTRA_BIND_RELEVANT (Wren, 25 Oct 2026; default 0 = as before, 1 = on). A run binds to a claim only when it
+# measures a quantity that claim states (research_loop.quantity_kinds, the same reading the PREFLIGHT quantity
+# check uses). Before, a run whose name named no claim was bound to the sole open claim, or to the NEWEST open
+# claim whenever it printed anything (live 25 Oct: test_numpy_round, a NumPy rounding check, was bound to C29,
+# the Sierpinski box-count claim, and continuity demanded `EXPERIMENT: test_numpy_round@C29`). A run named for
+# a claim (exp_c29_*) or run bound with @C29 is her own binding and is not second-guessed here.
+# ASTRA_OBLIGATION_REMINDER_ONLY (same date, default 0): an open obligation is a reminder in her prompt that she
+# can take or set down (her_way.obligation_reminder); code never skips her hobby roll for it. Read in dream.py.
+def bind_relevant_on() -> bool:
+    return os.environ.get("ASTRA_BIND_RELEVANT", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+def obligation_reminder_only_on() -> bool:
+    return os.environ.get("ASTRA_OBLIGATION_REMINDER_ONLY", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+_BIND_LOGGED: Dict[str, str] = {}
+
+
+def _run_script_text(result_ref: str, workspace: str = "") -> str:
+    """The source of the script behind a run record, or '' when it cannot be read."""
+    if not result_ref or not str(result_ref).endswith(".json"):
+        return ""
+    root = _record_ws_root(workspace)
+    try:
+        with open(os.path.join(root, str(result_ref).replace("/", os.sep)), encoding="utf-8") as fh:
+            run = json.load(fh)
+        rel = str((run or {}).get("script_path") or "")
+        if not rel:
+            return ""
+        with open(os.path.join(root, rel.replace("/", os.sep)), encoding="utf-8-sig", errors="replace") as fh:
+            return fh.read()
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ""
+
+
+_SUBJECT_UNBOUND: Dict[str, str] = {}   # ASTRA_SUBJECT_MATCH: name|ref -> why a run was left unbound by subject
+
+
+def relevant_open_claim(name: str, result_ref: str, claims: List[Dict[str, Any]],
+                        open_ids: List[str], workspace: str = "", was: str = "") -> str:
+    """ASTRA_BIND_RELEVANT: the newest open claim stating a quantity this run measures, or ''."""
+    import research_loop as _rl  # noqa: PLC0415
+    script = _run_script_text(result_ref, workspace)
+    measured = _rl.script_measures(name, script)
+    rk = _rl.quantity_kinds(measured)
+    by_id = {str(cl.get("id") or ""): cl for cl in (claims or []) if isinstance(cl, dict)}
+    hit = ""
+    key = f"{name}|{result_ref}"
+    subject_note = ""
+    if rk:
+        same_kind = [cid for cid in reversed(open_ids) if rk & _rl.quantity_kinds(by_id.get(cid, {}).get("text"))]
+        if same_kind and _rl.subject_match_on():
+            # ASTRA_SUBJECT_MATCH (Wren, 1 Dec 2026): the quantity alone paired edge_n2048 (a sierpinski()
+            # run) with C28 (random geometric graphs). Bind only to the ONE open claim whose subject is what
+            # the run works on; none, several, or a run whose subject is unclear -> it stays her own unbound
+            # result and no obligation is made from it.
+            fits = [cid for cid in same_kind if _rl.subject_match(by_id[cid].get("text"), name, script)[0]]
+            if len(fits) == 1:
+                hit = fits[0]
+            else:
+                terms = sorted(_rl.run_subject_terms(name, script))
+                subject_note = (
+                    "its code names no object or system I can compare with a claim" if not terms else
+                    f"it works on {', '.join(terms[:4])}, and no open claim of the same quantity is about that"
+                    if not fits else
+                    f"it works on {', '.join(terms[:4])}, and {len(fits)} open claims could be about that "
+                    f"({', '.join(fits[:6])}), so which one is mine to say")
+        elif same_kind:
+            hit = same_kind[0]
+    _SUBJECT_UNBOUND[key] = subject_note
+    if _BIND_LOGGED.get(key) != (hit or subject_note):
+        _BIND_LOGGED[key] = hit or subject_note
+        from log import get_logger  # noqa: PLC0415
+        what = ", ".join(sorted(rk)) if rk else "no quantity I can name from its code"
+        if hit:
+            msg = f"bound to {hit}, the newest open claim stating {', '.join(sorted(rk & _rl.quantity_kinds(by_id[hit].get('text'))))}"
+        elif subject_note:
+            msg = f"bound to no claim (ASTRA_SUBJECT_MATCH): {subject_note}; it stays my own unbound result"
+        else:
+            msg = "bound to no claim: no open claim states what it measures"
+        get_logger("CONTINUITY").info(
+            f"[OBLIGATION] ASTRA_BIND_RELEVANT: {name} measures {what}; {msg}"
+            + (f" (before: {was}, picked by position)" if was and was != hit else ""))
+    return hit
+
+
+def handoff_hers_only_on() -> bool:
+    return os.environ.get("ASTRA_HANDOFF_HERS_ONLY", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+def step_is_hers(step: Optional[Dict[str, Any]]) -> bool:
+    """True only for a step whose source says she wrote it. No current code path writes one."""
+    return isinstance(step, dict) and str(step.get("source") or "").strip().lower() in _HERS_SOURCES
+
+
+def retire_code_next_step(workspace: str = "", data: Optional[Dict[str, Any]] = None,
+                          where: str = "") -> Optional[Dict[str, Any]]:
+    """Clear a pending next step that code wrote (ledger copy and next_step.json side-car), with one log line.
+
+    `data` is the ledger dict the caller is about to save (record_cycle); with data=None the ledger file is
+    loaded, changed and saved here. A step she wrote is left exactly as it is. Returns the retired step."""
+    if not handoff_hers_only_on():
+        return None
+    retired = None
+    try:
+        own_save = data is None
+        if own_save:
+            data = ContinuityLedger(workspace).load(preserve_unreadable=False)
+        led = data.get("next_step") if isinstance(data, dict) else None
+        side = load_next_step_file(workspace)
+        for cand in (led, side):
+            if isinstance(cand, dict) and not step_is_hers(cand):
+                retired = retired or cand
+        if isinstance(led, dict) and not step_is_hers(led):
+            data["next_step"] = None
+            if own_save and os.path.isfile(continuity_path(os.path.abspath(workspace or "."))):
+                ContinuityLedger(workspace).save(data)
+        if isinstance(side, dict) and not step_is_hers(side):
+            clear_next_step_file(workspace)
+        if retired is not None:
+            _when = ""
+            try:
+                _when = time.strftime("%H:%M:%S", time.localtime(float(retired.get("ts") or 0)))
+            except Exception:  # noqa: BLE001
+                _when = "?"
+            from log import get_logger  # noqa: PLC0415
+            get_logger("CONTINUITY").info(
+                "[HANDOFF] ASTRA_HANDOFF_HERS_ONLY: retired a next step code wrote at {} (source={}, status={}): "
+                "{!r} -- it was not hers; her own command decides{}".format(
+                    _when, retired.get("source"), retired.get("status"),
+                    str(retired.get("command") or "")[:120], (" (" + where + ")") if where else ""))
+    except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.retire_code_next_step', 0)
+    return retired
+
+
 def format_next_step_for_prompt(step: Optional[Dict[str, Any]]) -> str:
     """Inject into the architect prompt so I can TAKE the step I MADE."""
     if not step or not isinstance(step, dict):
         return ""
+    if handoff_hers_only_on():
+        if not step_is_hers(step):
+            return ""   # ASTRA_HANDOFF_HERS_ONLY: a step code wrote is never shown as "I already decided"
+        if str(step.get("status") or "pending") != "pending":
+            return ""
+        cmd = str(step.get("command") or "").strip()
+        if not cmd:
+            return ""
+        return ("=== MY NOTE FROM THE END OF LAST CYCLE ===\n"
+                f"I wrote: {cmd[:300]}\n"
+                "=== END NOTE ===")
     if str(step.get("status") or "pending") != "pending":
         return ""
     cmd = str(step.get("command") or "").strip()
@@ -1420,7 +1684,7 @@ def propose_next_step(
                 # _unrecorded_experiment parses free-form history text.  If it trips,
                 # `hint` stays empty and the block below declines to propose RECORD
                 # rather than handing off a number we never actually read.
-                pass
+                _astra_silent_note('continuity.propose_next_step', 1446)
             hint = hint.replace("|", "/")
             try:
                 from dream_prompts import is_system_status_evidence as _iss_ns
@@ -1434,6 +1698,7 @@ def propose_next_step(
                 and not _result_hint_unrecordable(hint)
                 and not _is_placeholder_record_evidence(hint)
                 and record_handoff_allowed(hint)
+                and record_command_parses(f"RECORD: {open_ids[0]} | {hint} | experiment", workspace, claims)
             ):
                 return {
                     "command": f"RECORD: {open_ids[0]} | {hint} | experiment",
@@ -1451,6 +1716,7 @@ def propose_next_step(
                     _req_u.split("|", 2)[1] if "|" in _req_u else "",
                     _req_u,
                 )
+                and record_command_parses(_req_u, workspace, claims)
             ):
                 return {
                     "command": _req_u,
@@ -1475,7 +1741,7 @@ def propose_next_step(
                 # Same scan, same rule: with no hint recovered we fall through to the
                 # free-mode path below instead of opening a new claim around an
                 # evidence string we failed to parse.
-                pass
+                _astra_silent_note('continuity.propose_next_step', 1502)
             if (
                 hint
                 and not _result_hint_unrecordable(hint)
@@ -1518,6 +1784,8 @@ def propose_next_step(
             ob = None
     if ob:
         req = str(ob.get("required_next_move") or "").strip()
+        if _NEXT_STEP_VERB_RE.match(req) and not record_command_parses(req, workspace, claims):
+            return None   # ASTRA_HANDOFF_RECORD_PARSES: a RECORD that cannot land is not committed
         if _NEXT_STEP_VERB_RE.match(req):
             return {
                 "command": req,
@@ -1532,6 +1800,8 @@ def propose_next_step(
             hint = str(ob.get("result_hint") or "result from latest experiment")
             hint = " ".join(hint.split())[:160].replace("|", "/")
             cid = str(ob.get("claim_id"))
+            if not record_command_parses(f"RECORD: {cid} | {hint} | experiment", workspace, claims):
+                return None   # ASTRA_HANDOFF_RECORD_PARSES
             return {
                 "command": f"RECORD: {cid} | {hint} | experiment",
                 "reason": "unrecorded experiment must be written to the paper",
@@ -1544,6 +1814,8 @@ def propose_next_step(
         # Unrecorded experiment with no claim_id yet — still block frontier
         if str(ob.get("mode")) == "record_experiment":
             req2 = str(ob.get("required_next_move") or "").strip()
+            if req2 and _NEXT_STEP_VERB_RE.match(req2) and not record_command_parses(req2, workspace, claims):
+                return None   # ASTRA_HANDOFF_RECORD_PARSES
             if req2 and _NEXT_STEP_VERB_RE.match(req2):
                 # Drop meta-claim HYPOTHESIZE obligations — free science instead
                 if (req2.upper().startswith("HYPOTHESIZE:")
@@ -1584,7 +1856,7 @@ def propose_next_step(
             # dream_prompts is imported lazily here (the ledger must not hard-
             # depend on the prompt layer).  Without a claim-frontier hint there is
             # no falsifying experiment to hand off, and we return None below.
-            pass
+            _astra_silent_note('continuity.propose_next_step', 1612)
 
     return None
 
@@ -1609,6 +1881,66 @@ def _is_placeholder_record_evidence(text: str) -> bool:
         "<my evidence>",
     )
     return any(m in low for m in markers)
+
+
+# ASTRA_HANDOFF_RECORD_PARSES (staged 25 Oct 2026; 0 = as before). 07:12:54: run debug_n2048 printed
+# "Points generated: 2048" and a bare "1.4098464005087548"; the obligation turned that into
+# "RECORD: C29 | Points generated: 2048 ; 1.4098464005087548 | experiment" and committed it as my next
+# step. RECORD refuses any experiment number without a name ("name every claimed number as metric=value"),
+# so this step could never land: handed off, it would replace my own EXPERIMENT (or SLEEP, SEE, ...) with an
+# ERROR. Code now never commits or substitutes an experiment RECORD that the RECORD check itself would
+# refuse. Nothing is deleted: the obligation, its hint and next_step.json stay as they are, and my own
+# command runs.
+def handoff_record_parses_on() -> bool:
+    return os.environ.get("ASTRA_HANDOFF_RECORD_PARSES", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def record_command_parses(cmd: str, workspace: str = "", claims: Optional[List[Dict[str, Any]]] = None) -> bool:
+    """False when `cmd` is an experiment RECORD whose evidence RECORD would refuse before looking at any run
+    (an unnamed number). True for everything else, and for a check that cannot run: this only ever stops a
+    code-written step, never her own command."""
+    if not handoff_record_parses_on():
+        return True
+    try:
+        text = str(cmd or "").strip()
+        if not text.upper().startswith("RECORD:"):
+            return True
+        from experiment_receipts import (ReceiptError, her_command_lands,  # noqa: PLC0415
+                                         parse_measurements, parse_record_measurements,
+                                         split_record_payload)
+        cid, evidence, kind, _ref = split_record_payload(text.split(":", 1)[1].strip())
+        if kind != "experiment":
+            return True
+        claim_text = ""
+        pool = claims
+        if pool is None and workspace:
+            path = os.path.join(os.path.abspath(workspace), "paper", "claims.json")
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    data = json.load(fh)
+                pool = data.get("claims") if isinstance(data, dict) else data
+        for c in pool or []:
+            if str((c or {}).get("id") or "").strip().upper() == str(cid).strip().upper():
+                claim_text = str((c or {}).get("text") or "")
+                break
+        try:
+            if her_command_lands():
+                parse_record_measurements(evidence, claim_text)
+            else:
+                parse_measurements(evidence, strict=True)
+        except ReceiptError as error:
+            try:
+                from log import get_logger as _gl  # noqa: PLC0415
+                _gl("CONTINUITY").info(
+                    "[HANDOFF] not committing or substituting {!r}: RECORD would refuse it ({})".format(
+                        text[:120], error))
+            except Exception:  # noqa: BLE001
+                _astra_silent_note('continuity.record_command_parses.log', 0)
+            return False
+    except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.record_command_parses', 0)
+        return True
+    return True
 
 
 def record_handoff_allowed(result_hint: str = "", full_command: str = "") -> bool:
@@ -1652,7 +1984,7 @@ def record_handoff_allowed(result_hint: str = "", full_command: str = "") -> boo
                 "record handoff refused: unrecordable-hint check failed "
                 "({}: {})".format(type(_ru).__name__, _ru))
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('continuity.record_handoff_allowed', 1684)
         return False
     # ADVICE_FOR_GROK_RUN9 / live 16:31: never hand off checkpoint/status
     # numbers (autonomy=0.4987) as if they were experiment prints.
@@ -1721,6 +2053,10 @@ def take_committed_next_step(
     """If a pending next_step / record_experiment obligation is active and the
     proposed command abandons it, return the command that should run instead.
     """
+    if handoff_hers_only_on():
+        # ASTRA_HANDOFF_HERS_ONLY: the command she emitted this cycle is her latest choice. Neither a step
+        # code wrote nor an older note of hers is put in its place.
+        return None
     pverb = (command_verb(proposed_command) or "").upper()
     step = None
     ob = None
@@ -1747,7 +2083,7 @@ def take_committed_next_step(
             # Second-chance read of ledger.json for the obligation; it may be
             # absent or caught mid-write.  Leaving `ob` as None makes the guard
             # decide from `step` alone instead of blocking the cycle.
-            pass
+            _astra_silent_note('continuity.take_committed_next_step', 1777)
 
     def _record_evidence_already_on_claim(cmd: str) -> bool:
         """True when claim already has this measurement (stop RECORD thrash)."""
@@ -1797,6 +2133,8 @@ def take_committed_next_step(
                         return None  # let EXPERIMENT run; get a real number first
                     if _record_evidence_already_on_claim(req):
                         return None  # already recorded; let new EXPERIMENT run
+                    if not record_command_parses(req, workspace):
+                        return None  # ASTRA_HANDOFF_RECORD_PARSES: RECORD would refuse it; her EXPERIMENT runs
                 return req
             if ob.get("claim_id"):
                 hint = str(ob.get("result_hint") or "")
@@ -1806,6 +2144,8 @@ def take_committed_next_step(
                 _rcmd = f"RECORD: {ob.get('claim_id')} | {hint} | experiment"
                 if _record_evidence_already_on_claim(_rcmd):
                     return None
+                if not record_command_parses(_rcmd, workspace):
+                    return None  # ASTRA_HANDOFF_RECORD_PARSES
                 return _rcmd
 
     if not step or str(step.get("status") or "pending") != "pending":
@@ -1830,6 +2170,8 @@ def take_committed_next_step(
             return None
         if _record_evidence_already_on_claim(committed):
             return None
+        if not record_command_parses(committed, workspace):
+            return None  # ASTRA_HANDOFF_RECORD_PARSES
         return committed
     if cverb == "VERIFY" and pverb == "EXPERIMENT":
         # Drop dead VERIFY latches (claim already closed / supported).
@@ -1840,7 +2182,7 @@ def take_committed_next_step(
                 # clear_next_step_file already swallows its own OSError, so only a
                 # path error reaches here.  The dead VERIFY latch is dropped from this
                 # decision by the `return None` below either way.
-                pass
+                _astra_silent_note('continuity.take_committed_next_step', 1871)
             return None
         return None  # let EXPERIMENT run; VERIFY is not a science-arc gate
     if pverb not in thrash:
@@ -1853,13 +2195,471 @@ def take_committed_next_step(
             # Deleting the stale VERIFY latch is housekeeping: the settled-claim
             # check above has already decided not to rewrite to it, so a file left
             # on disk changes nothing about what runs this cycle.
-            pass
+            _astra_silent_note('continuity.take_committed_next_step', 1885)
         return None
+    if cverb == "RECORD" and not record_command_parses(committed, workspace):
+        return None  # ASTRA_HANDOFF_RECORD_PARSES: her SLEEP / SEE / SEARCH ... runs, not an ERROR
     return committed
+
+
+# ── ASTRA_OBLIGATION_UNSTICK: an honest end for an obligation that cannot move ──
+# Live 2026-10-16: gather_evidence on C1 held every cycle from 00:00 to 13:20+.
+# C1 is 'uncertain' WITH evidence, and derive_obligation re-elects the first
+# such claim for as long as its status stays open, with no done condition her
+# actions could reach: the required move was self-started RESEARCH (refused
+# unless Jasper opened a request), VERIFY was not a legal verb in the mode,
+# and the one real result (Koch 1.2767 vs Sierpinski 1.5703) could not be
+# recorded. 201 hobby rolls were skipped. After PARK_AFTER executed cycles
+# with the claim unchanged, the claim is PARKED: stuck, not done. It stops
+# holding the obligation and my free time, and unparks by itself the moment
+# its text, status, confidence or evidence changes.
+STUCK_REL = os.path.join("continuity", "claim_stuck.json")
+_STUCK_MODES = ("gather_evidence", "verify_claim")
+
+
+def park_after() -> int:
+    try:
+        return max(2, int(os.environ.get("ASTRA_OBLIGATION_PARK_AFTER", "12")))
+    except ValueError:
+        return 12
+
+
+def status_nudge_after() -> int:
+    try:
+        return max(1, int(os.environ.get("ASTRA_STATUS_NUDGE_AFTER", "2")))
+    except ValueError:
+        return 2
+
+
+def _stuck_path(workspace: str) -> str:
+    return os.path.join(os.path.abspath(workspace or "."), STUCK_REL)
+
+
+def claim_signature(claim: Dict[str, Any]) -> str:
+    import hashlib  # noqa: PLC0415
+    ev = claim.get("evidence") or []
+    raw = json.dumps([str(claim.get("text") or ""), str(claim.get("status") or ""),
+                      claim.get("confidence"), len(ev),
+                      [str(e.get("ref") or "") for e in ev if isinstance(e, dict)]],
+                     sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def load_stuck(workspace: str) -> Dict[str, Any]:
+    if not workspace:
+        return {"target": None, "parked": {}}
+    p = _stuck_path(workspace)
+    if not os.path.exists(p):
+        return {"target": None, "parked": {}}
+    with open(p, encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError(f"{STUCK_REL} is not a JSON object")
+    data.setdefault("target", None)
+    data.setdefault("parked", {})
+    return data
+
+
+def parked_claim_ids(workspace: str, claims: List[Dict[str, Any]]) -> frozenset:
+    """Ids parked AND still unchanged since parking. A claim that moved is not
+    parked any more, whatever the file says."""
+    if not workspace:
+        return frozenset()
+    try:
+        parked = load_stuck(workspace).get("parked") or {}
+    except (OSError, ValueError) as e:
+        from log import get_logger  # noqa: PLC0415
+        get_logger("CONTINUITY").warning(
+            f"[UNSTICK] {STUCK_REL} unreadable, nothing treated as parked: {e}")
+        return frozenset()
+    out = set()
+    for c in claims or []:
+        cid = str(c.get("id") or "").strip()
+        rec = parked.get(cid)
+        if cid and isinstance(rec, dict) and rec.get("sig") == claim_signature(c):
+            out.add(cid)
+    return frozenset(out)
+
+
+def annotate_stuck(obligation: Optional[Dict[str, Any]], workspace: str,
+                   claims: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Copy the obligation and add stuck_cycles / park_after so the prompt can
+    be honest about how long this claim has held me."""
+    if not obligation or obligation.get("mode") not in _STUCK_MODES or not workspace:
+        return obligation
+    cid = str(obligation.get("claim_id") or "").strip()
+    claim = next((c for c in claims if str(c.get("id") or "").strip() == cid), None)
+    if claim is None:
+        return obligation
+    try:
+        tgt = load_stuck(workspace).get("target") or {}
+    except (OSError, ValueError):
+        return obligation
+    cycles = 0
+    if tgt.get("claim_id") == cid and tgt.get("sig") == claim_signature(claim):
+        cycles = int(tgt.get("cycles") or 0)
+    ob = dict(obligation)
+    ob["stuck_cycles"] = cycles
+    ob["park_after"] = park_after()
+    return ob
+
+
+# ASTRA_OBLIGATION_UNSTICK_V2: what the arbiter put in front of me. The
+# arbiter (astra_v4) decides several times per cycle while my prompt is built;
+# each decide overwrites this, and record_cycle reads it once per executed
+# cycle. In memory only: a restart forgets it until the next decide.
+_SHOWN: Dict[str, Dict[str, Any]] = {}
+SHOWN_MAX_AGE_S = 3600.0
+
+
+def _ws_key(workspace: str) -> str:
+    return os.path.normcase(os.path.abspath(workspace or "."))
+
+
+def note_shown_obligation(workspace: str, mode: Optional[str],
+                          obligation: Optional[Dict[str, Any]]) -> None:
+    """Called by Arbiter.decide (v2 only). Keeps a claim-bound obligation in a
+    stuck-tracked mode; any other directive is remembered as 'no claim'."""
+    if not workspace:
+        return
+    ob = None
+    # A research-budget downgrade still holds the same claim.
+    if mode == "force_synthesis":
+        mode = "gather_evidence"
+    if (mode in _STUCK_MODES and isinstance(obligation, dict)
+            and str(obligation.get("claim_id") or "").strip()):
+        ob = dict(obligation)
+        ob["mode"] = mode
+    _SHOWN[_ws_key(workspace)] = {"obligation": ob, "ts": time.time()}
+
+
+def shown_obligation(workspace: str):
+    """(known, obligation). known is False when no arbiter decided for this
+    workspace in the last SHOWN_MAX_AGE_S seconds."""
+    rec = _SHOWN.get(_ws_key(workspace)) if workspace else None
+    if not rec or time.time() - float(rec.get("ts") or 0) > SHOWN_MAX_AGE_S:
+        return False, None
+    return True, rec.get("obligation")
+
+
+def note_obligation_cycle(workspace: str, obligation: Optional[Dict[str, Any]],
+                          claims: List[Dict[str, Any]],
+                          log_count: bool = False) -> Optional[str]:
+    """Count one executed cycle for the claim holding the obligation. Returns
+    the claim id when this cycle parks it."""
+    if not workspace:
+        return None
+    data = load_stuck(workspace)
+    by_id = {str(c.get("id") or "").strip(): c for c in claims or []}
+    # Drop parks whose claim has moved on (or vanished): they are live again.
+    parked = {cid: rec for cid, rec in (data.get("parked") or {}).items()
+              if cid in by_id and isinstance(rec, dict)
+              and rec.get("sig") == claim_signature(by_id[cid])}
+    parked_now = None
+    target = None
+    if obligation and obligation.get("mode") in _STUCK_MODES:
+        cid = str(obligation.get("claim_id") or "").strip()
+        claim = by_id.get(cid)
+        if claim is not None:
+            sig = claim_signature(claim)
+            prev = data.get("target") or {}
+            cycles = (int(prev.get("cycles") or 0) + 1
+                      if prev.get("claim_id") == cid and prev.get("sig") == sig else 1)
+            target = {"claim_id": cid, "sig": sig, "cycles": cycles,
+                      "mode": obligation.get("mode"), "ts": time.time()}
+            if cycles >= park_after():
+                parked[cid] = {"sig": sig, "cycles": cycles, "ts": time.time(),
+                               "mode": obligation.get("mode"),
+                               "text": str(claim.get("text") or "")[:240]}
+                target = None
+                parked_now = cid
+    data = {"target": target, "parked": parked, "updated_ts": time.time()}
+    p = _stuck_path(workspace)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    _atomic_write_json(p, data)
+    if log_count and target is not None:
+        from log import get_logger  # noqa: PLC0415
+        get_logger("CONTINUITY").info(
+            f"[UNSTICK] {target['claim_id']} held the obligation "
+            f"({target['mode']}) for {target['cycles']} of {park_after()} "
+            f"cycles with no change.")
+    if parked_now:
+        from log import get_logger  # noqa: PLC0415
+        get_logger("CONTINUITY").info(
+            f"[UNSTICK] {parked_now} parked as STUCK (not done) after "
+            f"{park_after()} cycles with no change - it no longer holds the "
+            f"obligation or my free time; any change to it unparks it.")
+    return parked_now
+
+
+# ── ASTRA_OBLIGATION_PARK_ANY (batch 20261017-unstick) ──
+# note_obligation_cycle only parks a claim-bound gather_evidence/verify_claim obligation. On 17 Oct the
+# obligation was self_improve / QueueStarvation (no claim): 40 CONTINUITY checks in a row from 09:19 BST
+# and it could never park. An obligation that names no claim and holds park_after() executed cycles with
+# every field unchanged is parked in continuity/obligation_stuck.json; resolve_obligation skips it, and it
+# is live again the moment any of its fields changes (a new signature). 0/unset: never consulted.
+NOCLAIM_REL = os.path.join("continuity", "obligation_stuck.json")
+
+
+def park_any_on() -> bool:
+    return os.environ.get("ASTRA_OBLIGATION_PARK_ANY", "0").strip() == "1"
+
+
+def obligation_signature(obligation: Optional[Dict[str, Any]]) -> str:
+    import hashlib  # noqa: PLC0415
+    raw = json.dumps(obligation or {}, sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _noclaim_path(workspace: str) -> str:
+    return os.path.join(os.path.abspath(workspace or "."), NOCLAIM_REL)
+
+
+def load_noclaim(workspace: str) -> Dict[str, Any]:
+    p = _noclaim_path(workspace)
+    if not workspace or not os.path.exists(p):
+        return {"target": None, "parked": {}}
+    try:
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {"target": None, "parked": {}}
+    if not isinstance(data, dict):
+        return {"target": None, "parked": {}}
+    data.setdefault("target", None)
+    data.setdefault("parked", {})
+    return data
+
+
+def noclaim_parked(workspace: str, obligation: Optional[Dict[str, Any]]) -> bool:
+    if not workspace or not obligation or str(obligation.get("claim_id") or "").strip():
+        return False
+    return obligation_signature(obligation) in (load_noclaim(workspace).get("parked") or {})
+
+
+def note_noclaim_cycle(workspace: str, obligation: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Count one executed cycle for a no-claim obligation; returns its signature when this cycle parks it."""
+    if not workspace:
+        return None
+    data = load_noclaim(workspace)
+    parked = dict(data.get("parked") or {})
+    target, parked_now = None, None
+    if obligation and not str(obligation.get("claim_id") or "").strip():
+        sig = obligation_signature(obligation)
+        if sig not in parked:
+            prev = data.get("target") or {}
+            cycles = int(prev.get("cycles") or 0) + 1 if prev.get("sig") == sig else 1
+            target = {"sig": sig, "cycles": cycles, "mode": obligation.get("mode"),
+                      "error_type": obligation.get("error_type"),
+                      "required_next_move": obligation.get("required_next_move"), "ts": time.time()}
+            if cycles >= park_after():
+                parked[sig] = dict(target)
+                target, parked_now = None, sig
+    if len(parked) > 20:
+        parked = dict(sorted(parked.items(), key=lambda kv: float((kv[1] or {}).get("ts") or 0))[-20:])
+    p = _noclaim_path(workspace)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    _atomic_write_json(p, {"target": target, "parked": parked, "updated_ts": time.time()})
+    if parked_now:
+        from log import get_logger  # noqa: PLC0415
+        rec = parked[parked_now]
+        get_logger("CONTINUITY").info(
+            f"[UNSTICK] obligation {rec.get('mode')}/{rec.get('error_type') or '-'} (no claim) parked as STUCK "
+            f"after {park_after()} cycles with no change; any change to it unparks it.")
+    return parked_now
+
+
+# ── ASTRA_CONTINUITY_STATUS_CAP (batch 20261017-unstick) ──
+# dream.py always adds CONTINUITY to the architect's native tools. After status_cap_after() status checks
+# in a row (ledger events, which survive restarts), CONTINUITY is left out of that cycle's tools and the
+# obligation's required verb is offered instead; it comes back as soon as a different verb is logged.
+def _reappraise_wording() -> bool:
+    try:
+        return __import__("reappraise").on("ASTRA_REAPPRAISE_WORDING")
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def status_cap_on() -> bool:
+    return os.environ.get("ASTRA_CONTINUITY_STATUS_CAP", "0").strip() == "1"
+
+
+def status_cap_after() -> int:
+    try:
+        return max(1, int(os.environ.get("ASTRA_CONTINUITY_STATUS_CAP_AFTER", "3")))
+    except ValueError:
+        return 3
+
+
+def continuity_streak(events: Optional[List[Dict[str, Any]]]) -> int:
+    streak = 0
+    for ev in reversed(list(events or [])):
+        if str((ev or {}).get("verb") or "").upper() != "CONTINUITY":
+            break
+        streak += 1
+    return streak
+
+
+def required_verb(obligation: Optional[Dict[str, Any]]) -> str:
+    raw = str((obligation or {}).get("required_next_move") or "").strip()
+    if not raw:
+        return ""
+    token = re.split(r"[\s:(|]", raw, maxsplit=1)[0].strip().upper()
+    try:
+        from command_model import KNOWN_VERBS, canonicalize_verb  # noqa: PLC0415
+        verb = canonicalize_verb(token)
+        return verb if verb in KNOWN_VERBS and verb != "CONTINUITY" else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def status_cap_tools(tool_allowed: List[str], workspace: str):
+    """(verbs, note). Unchanged below the cap; past it CONTINUITY is withheld and the required verb added."""
+    allowed = list(tool_allowed or [])
+    data = ContinuityLedger(workspace).load(preserve_unreadable=False)
+    streak = continuity_streak(data.get("events"))
+    if streak < status_cap_after() or "CONTINUITY" not in allowed:
+        return allowed, ""
+    allowed = [v for v in allowed if v != "CONTINUITY"]
+    req = required_verb(data.get("active_obligation"))
+    if req and req not in allowed:
+        allowed.append(req)
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING: a third-person fact, not an instruction
+        note = __import__("reappraise").cap_text(streak, req)
+    else:
+        note = (f"\n>>> CONTINUITY is not offered this cycle: I have checked status {streak} times in a row and "
+            f"nothing changed in between. It comes back after I take a different action."
+            + (f" The move my obligation requires is offered as a tool: {req}." if req else "") + "\n")
+    from log import get_logger  # noqa: PLC0415
+    get_logger("CONTINUITY").info(
+        f"[UNSTICK] CONTINUITY withheld: {streak} status checks in a row; "
+        f"required move offered: {req or 'none named'}")
+    return sorted(set(allowed)), note
+
+
+def stuck_note(obligation: Optional[Dict[str, Any]]) -> str:
+    """Prompt lines for a claim that has held the obligation a while. Empty
+    when the switch is off or the count is low."""
+    if not unstick_on() or not obligation:
+        return ""
+    n = int(obligation.get("stuck_cycles") or 0)
+    k = int(obligation.get("park_after") or park_after())
+    if n < max(1, k // 3):
+        return ""
+    cid = str(obligation.get("claim_id") or "this claim")
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING
+        return __import__("reappraise").stuck_text(cid, n, k)
+    return (f"\nSTUCK CHECK: {cid} has held this obligation for {n} of {k} cycles "
+            f"with nothing changing. If I cannot move it, the honest moves are: "
+            f"HYPOTHESIZE a sharper, measurable version of it; ASK_JASPER for "
+            f"help; or leave it. At {k} it parks as stuck (not done) and stops "
+            f"holding my free time.")
+
+
+def concrete_next_step(obligation: Optional[Dict[str, Any]],
+                       claims: Optional[List[Dict[str, Any]]] = None) -> str:
+    """One concrete move for the status nudge, never a status check."""
+    if not obligation:
+        return "No obligation is active: my next move is my own choice."
+    mode = str(obligation.get("mode") or "")
+    required = str(obligation.get("required_next_move") or "").strip()
+    cid = str(obligation.get("claim_id") or "").strip()
+    if mode in _STUCK_MODES and cid:
+        research_refused = False
+        if required.upper().startswith(("RESEARCH", "SEARCH")):
+            try:
+                import research_request as _rr  # noqa: PLC0415
+                research_refused = bool(_rr.gated() and not _rr.is_open())
+            except ImportError:
+                research_refused = False
+        if research_refused:
+            return (f"RESEARCH is not open (nobody requested it), so the suggested "
+                    f"move would be refused. Instead: EXPERIMENT: <name>@{cid} with "
+                    f"one named value per quantity (e.g. koch_dim=..., "
+                    f"sierpinski_dim=...), then RECORD: {cid} | name=value ... | "
+                    f"experiment; or HYPOTHESIZE a sharper version of {cid}; or "
+                    f"ASK_JASPER.")
+        return (f"{required or f'EXPERIMENT: <name>@{cid}'}  (or HYPOTHESIZE a "
+                f"sharper version of {cid}, or ASK_JASPER)")
+    return required or "Choose the smallest honest next move."
+
+
+def status_nudge(events: List[Dict[str, Any]], obligation: Optional[Dict[str, Any]],
+                 claims: Optional[List[Dict[str, Any]]] = None) -> str:
+    """After status_nudge_after() CONTINUITY checks in a row (recorded ledger
+    events, this call not yet among them), one concrete next move."""
+    if not unstick_on():
+        return ""
+    streak = 0
+    for ev in reversed(list(events or [])):
+        if str((ev or {}).get("verb") or "").upper() != "CONTINUITY":
+            break
+        streak += 1
+    if streak < status_nudge_after():
+        return ""
+    _step = concrete_next_step(obligation, claims)
+    if unstick_v2_on():
+        # v2: proof the nudge reached me. The logged last_action_result is
+        # truncated, so this line is the only record that it was shown.
+        from log import get_logger  # noqa: PLC0415
+        get_logger("CONTINUITY").info(
+            f"[UNSTICK] status nudge shown: check {streak + 1} in a row; "
+            f"next: {_step[:160]}")
+    if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING: facts plus options, no "Concrete next step:"
+        _refused = False
+        if (obligation or {}).get("mode") in _STUCK_MODES and str((obligation or {}).get(
+                "required_next_move") or "").strip().upper().startswith(("RESEARCH", "SEARCH")):
+            try:
+                import research_request as _rr  # noqa: PLC0415
+                _refused = bool(_rr.gated() and not _rr.is_open())
+            except ImportError:
+                _refused = False
+        return __import__("reappraise").status_nudge_text(streak, obligation, _refused)
+    return (f"\nSTATUS UNCHANGED: this is status check {streak + 1} in a row and "
+            f"nothing has changed in between. Checking again will not move it.\n"
+            f"Concrete next step: {_step}")
+
+
+def obligation_record_ref_on() -> bool:
+    """ASTRA_OBLIGATION_RECORD_REF (Wren, 1 Dec 2026; default 1; 0 = the three-field RECORD move, byte for byte)."""
+    return os.environ.get("ASTRA_OBLIGATION_RECORD_REF", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+_OB_RECORD_REF = re.compile(r"paper/artifacts/[\w./-]+\.json")
+
+
+def record_move_with_ref(required: str, result_ref: str, workspace: str = "", check_file: bool = False) -> str:
+    """ASTRA_OBLIGATION_RECORD_REF: the RECORD move an obligation asks for, in its full legal form.
+    1 Dec 2026: the record_experiment obligation showed "Result ref: paper/artifacts/runs/<id>.json" on one line
+    but asked for "RECORD: C# | <result> | experiment" -- without it. With no ref, RECORD searches every sealed
+    run: it was refused twice ("several runs match; add the exact RESULT_REF or RUN_ID as RECORD's fourth field")
+    and otherwise binds whichever single run matches, not necessarily the one the obligation is about.
+    Now the obligation's own result_ref is put as the fourth field, only when the move is an experiment RECORD
+    that names no ref yet and the ref is a paper/artifacts/*.json path (and, with check_file, exists).
+    Anything else is returned unchanged. RECORD's own checks are untouched."""
+    text = str(required or "")
+    ref = str(result_ref or "").strip().replace("\\", "/")
+    if not (obligation_record_ref_on() and text.strip().upper().startswith("RECORD:") and _OB_RECORD_REF.fullmatch(ref)):
+        return text
+    try:
+        from experiment_receipts import split_record_payload  # noqa: PLC0415
+        _cid, _ev, kind, cited = split_record_payload(text.split(":", 1)[1].strip())
+        if kind != "experiment" or cited:
+            return text
+        if check_file and not os.path.isfile(os.path.join(_record_ws_root(workspace), ref.replace("/", os.sep))):
+            return text
+        full = text.rstrip() + " | " + ref
+        if split_record_payload(full.split(":", 1)[1].strip())[3] != ref:
+            return text
+        return full
+    except Exception:  # noqa: BLE001 -- the move as it was
+        return text
 
 
 def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
     if not obligation:
+        if _reappraise_wording():   # ASTRA_REAPPRAISE_WORDING
+            return __import__("reappraise").FREE_CONTINUITY
         return (
             "No active continuity obligation. Choose the next move from the paper, "
             "roadmap, and current evidence."
@@ -1881,25 +2681,32 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             _inv = (
                 " BLOCKER: import/symbol failure — inventory first: "
                 "READ: astra_tools then GREP: def | astra_tools before PATCH."
-            )
+            ) if not _reappraise_wording() else __import__("reappraise").IMPORT_HINT
         return (
             "ACTIVE OBLIGATION: REPAIR\n"
             f"Target file: {_fname}\n"
             f"Exception: {_exc}\n"
             f"Failing source: {obligation.get('source', 'see debug output')}\n"
             f"Required next move: {required}\n"
-            "Do not rotate projects, pursue a hobby, or read unrelated files until this "
-            "is resolved by PATCH, RECORD, VERIFY, or a recorded limitation."
+            + (__import__("reappraise").ob_tail("repair", obligation) if _reappraise_wording() else
+               "Do not rotate projects, pursue a hobby, or read unrelated files until this "
+               "is resolved by PATCH, RECORD, VERIFY, or a recorded limitation.")
             + (f"\n{_inv.strip()}" if _inv else "")
         )
     if mode == "record_experiment":
+        required = record_move_with_ref(required, obligation.get("result_ref"))   # ASTRA_OBLIGATION_RECORD_REF
         # Ticket 5a: never show fictional claim ids — only real open claims
         open_ids = obligation.get("open_claim_ids") or []
         if isinstance(open_ids, str):
             open_ids = [open_ids]
         open_ids = [str(x) for x in open_ids if str(x).strip()]
         cid = str(obligation.get("claim_id") or "").strip()
-        if open_ids:
+        _rw = _reappraise_wording()   # ASTRA_REAPPRAISE_WORDING: facts plus options, same facts
+        if open_ids and _rw:
+            claims_line = __import__("reappraise").RECORD_OPEN_IDS.format(ids=", ".join(open_ids))
+        elif _rw:
+            claims_line = __import__("reappraise").RECORD_NO_IDS
+        elif open_ids:
             claims_line = (
                 f"Open claim ids (use exactly one of these): {', '.join(open_ids)}\n"
             )
@@ -1908,7 +2715,10 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
                 "Open claim ids: none — HYPOTHESIZE first "
                 "(do NOT invent C42/C43/etc.; ids only come from HYPOTHESIZE).\n"
             )
-        if cid and open_ids and cid not in open_ids:
+        if cid and open_ids and cid not in open_ids and _rw:
+            cid_note = __import__("reappraise").RECORD_BAD_ID.format(
+                cid=cid, which=f"id is {open_ids[0]}" if len(open_ids) == 1 else "ids are listed above")
+        elif cid and open_ids and cid not in open_ids:
             cid_note = (
                 f"Bound claim_id {cid!r} is NOT in the open set — "
                 f"use {open_ids[0] if len(open_ids) == 1 else 'an id from the list above'}.\n"
@@ -1925,8 +2735,9 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"{claims_line}"
             f"{cid_note}"
             f"Required next move: {required}\n"
-            "The experiment has produced evidence; attach the actual result to a REAL "
-            "claim id (from the list above) before starting a new experiment."
+            + (__import__("reappraise").ob_tail("record_experiment", obligation) if _rw else
+               "The experiment has produced evidence; attach the actual result to a REAL "
+               "claim id (from the list above) before starting a new experiment.")
         )
     if mode == "gather_evidence":
         return (
@@ -1935,8 +2746,10 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"Reason: {obligation.get('reason') or 'claim has no attached evidence yet'}\n"
             f"Evidence count: {obligation.get('evidence_count', 0)}\n"
             f"Required next move: {required}\n"
-            "Do not rotate projects, pursue a hobby, or read unrelated files until "
-            "this claim has evidence, a revised hypothesis, or a recorded limitation."
+            + (__import__("reappraise").ob_tail("gather_evidence", obligation) if _reappraise_wording() else
+               "Do not rotate projects, pursue a hobby, or read unrelated files until "
+               "this claim has evidence, a revised hypothesis, or a recorded limitation.")
+            + stuck_note(obligation)
         )
     if mode == "cite_research":
         return (
@@ -1945,8 +2758,9 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             f"Research query: {obligation.get('query', 'latest research')}\n"
             f"Source hint: {obligation.get('source_hint') or 'see latest research output'}\n"
             f"Required next move: {required}\n"
-            "A literature/web result is visible; attach the actual source or finding "
-            "to a claim before starting a new research branch."
+            + (__import__("reappraise").ob_tail("cite_research", obligation) if _reappraise_wording() else
+               "A literature/web result is visible; attach the actual source or finding "
+               "to a claim before starting a new research branch.")
         )
     if mode == "verify_claim":
         return (
@@ -1965,10 +2779,12 @@ def format_obligation_for_prompt(obligation: Optional[Dict[str, Any]]) -> str:
             "How this fired: CODE_BUG_DETECTED history, recurring pipeline "
             "exceptions, arbiter-block thrash, or retired-experiment loops — "
             "NOT a science EXPERIMENT obligation.\n"
-            "Protocol — three steps, never skip:\n"
-            "  Step 1: SELF_IMPROVE: <file> | <description>  (take pre-snapshot)\n"
-            "  Step 2: PATCH: <file> | <old_text> | <new_text>  (apply the fix)\n"
-            "  Step 3: SELF_IMPROVE: --post  (compile, eval, commit or rollback)\n"
+            + (__import__("reappraise").SELF_IMPROVE_PROTOCOL if _reappraise_wording() else
+               "Protocol — three steps, never skip:\n"
+               "  Step 1: SELF_IMPROVE: <file> | <description>  (take pre-snapshot)\n"
+               "  Step 2: PATCH: <file> | <old_text> | <new_text>  (apply the fix)\n"
+               "  Step 3: SELF_IMPROVE: --post  (compile, eval, commit or rollback)\n")
+            +
             "Whitelisted files: astra_v4/arbiter.py, continuity.py, "
             "dream_exec.py, honesty.py, affect.py"
         )
@@ -2074,7 +2890,7 @@ def _active_self_improve(
                     "This is a code-level bug, not a science gap. "
                     f"Patch {target} via the three-step SELF_IMPROVE protocol. "
                     "Do not open a new EXPERIMENT until --post succeeds or rolls back."
-                ),
+                ) + fail_fact("si", target, fname),   # audit F3
             }
 
     if len(entries) < 4:
@@ -2129,7 +2945,7 @@ def _active_self_improve(
                     "Step 1: SELF_IMPROVE: <target> | <desc>  "
                     "Step 2: PATCH: <target> | <old> | <new>  "
                     "Step 3: SELF_IMPROVE: --post"
-                ),
+                ) + fail_fact("si", target, fname),   # audit F3
             }
 
     # ── Signal B: arbiter-block recurrence ───────────────────────────────────
@@ -2254,6 +3070,8 @@ def is_repairable_instrument(filename: str, root: str = "") -> bool:
 def _active_repair(
     entries: List[str],
     workspace: str = "",
+    *,
+    mutate: bool = True,
 ) -> Optional[Dict[str, Any]]:
     for idx in range(len(entries) - 1, -1, -1):
         text = entries[idx]
@@ -2283,25 +3101,27 @@ def _active_repair(
         # ── Ghost-file expiry / unsatisfiable thrash → abandon + cooldown
         later = entries[idx + 1:]
         if _repair_is_ghost(later, filename):
-            try:
-                record_repair_abandon(
-                    workspace=workspace,
-                    filename=filename or "",
-                    reason="ghost file / unsatisfiable repair target",
-                )
-            except Exception:  # noqa: BLE001
-                pass
+            if mutate:
+                try:
+                    record_repair_abandon(
+                        workspace=workspace,
+                        filename=filename or "",
+                        reason="ghost file / unsatisfiable repair target",
+                    )
+                except Exception:  # noqa: BLE001
+                    _astra_silent_note('continuity._active_repair', 2329)
             continue
         fails = _count_unsatisfiable_repair_fails(later, filename or "")
         if fails >= _repair_fail_threshold():
-            try:
-                record_repair_abandon(
-                    workspace=workspace,
-                    filename=filename or "",
-                    reason=f"unsatisfiable repair thrash x{fails}",
-                )
-            except Exception:  # noqa: BLE001
-                pass
+            if mutate:
+                try:
+                    record_repair_abandon(
+                        workspace=workspace,
+                        filename=filename or "",
+                        reason=f"unsatisfiable repair thrash x{fails}",
+                    )
+                except Exception:  # noqa: BLE001
+                    _astra_silent_note('continuity._active_repair', 2342)
             continue
         exc = _extract_exception(text)
         required = _repair_next_move(text, filename)
@@ -2342,6 +3162,7 @@ def _active_repair(
             "exception": exc,
             "source": _extract_source(text),
             "required_next_move": required,
+            **({"note": fail_fact("repair", filename or "")} if fail_fact("repair", filename or "") else {}),   # audit F3
         }
     return None
 
@@ -2751,9 +3572,170 @@ def _result_hint_unrecordable(hint: str) -> bool:
     return False
 
 
+def _record_ws_root(workspace: str = "") -> str:
+    if workspace:
+        return workspace
+    env = os.environ.get("ASTRA_RECORD_WS_ROOT", "")
+    if env:
+        return env
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "astra_workspace")
+
+
+_PLACEHOLDER_RE = re.compile(
+    r"#[^\n]*\b(placeholder|replace with [^\n]*(in future|later)|not a real|dummy|stub)\b",
+    re.I)
+
+
+def repeated_metric_names(stdout: str) -> List[str]:
+    """Metric names a receipt drops as ambiguous (printed with two values)."""
+    from experiment_receipts import parse_measurements  # noqa: PLC0415
+    _found, errs = parse_measurements(stdout or "")
+    pref = "ambiguous repeated measurement "
+    return [e[len(pref):] for e in errs if isinstance(e, str) and e.startswith(pref)]
+
+
+def blocker_knows_late_bind_on() -> bool:
+    """ASTRA_BLOCKER_KNOWS_LATE_BIND (Wren, 1 Dec 2026; default 1; 0 = the unbound blocker as before)."""
+    return os.environ.get("ASTRA_BLOCKER_KNOWS_LATE_BIND", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _late_bind_recordable(rc: Dict[str, Any], claim_id: str, root: str) -> bool:
+    """ASTRA_BLOCKER_KNOWS_LATE_BIND: True when RECORD can bind this unbound run to claim_id now.
+    Live 1 Dec 16:21-22:48: edge_n2048 ran without @C28 (she never declared it for a claim); continuity bound
+    the obligation to C28 afterwards (ASTRA_BIND_RELEVANT) and _record_blocker, written in October, said
+    "RECORD will always be refused" and demanded a re-run -- but since ASTRA_RECORD_LATE_BIND, RECORD with the
+    run named binds an unbound run whose script measures what the claim states (record_bind.late_bind), and
+    the obligation now names the run (ASTRA_OBLIGATION_RECORD_REF). This asks record_bind.late_bind itself,
+    on a copy, read-only; every number is still checked against the sealed stdout when she RECORDs."""
+    if not (blocker_knows_late_bind_on() and obligation_record_ref_on()):
+        return False
+    try:
+        import record_bind as _rb  # noqa: PLC0415
+        from experiment_receipts import validate_execution_receipt  # noqa: PLC0415
+        if not _rb.late_bind_on():
+            return False
+        with open(os.path.join(root, "paper", "claims.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        pool = data.get("claims") if isinstance(data, dict) else data
+        pool = list(pool.values()) if isinstance(pool, dict) else (pool or [])
+        claim = next((c for c in pool if isinstance(c, dict)
+                      and str(c.get("id") or "").strip().upper() == str(claim_id).strip().upper()), None)
+        if not claim:
+            return False
+        _rb.late_bind(validate_execution_receipt(dict(rc)), claim)
+        return True
+    except Exception:  # noqa: BLE001 -- cannot tell: the blocker stands as before
+        return False
+
+
+def _record_blocker(name: str, result_ref: str, claim_id: str,
+                    workspace: str = "") -> Optional[Dict[str, str]]:
+    """ASTRA_RECORD_BINDABLE: is the RECORD this obligation would demand
+    actually possible?  Live 2026-10-14 19:17-20:23 (C10 helix): the run was
+    made without @C10, so its receipt had no claim_binding; continuity still
+    demanded `RECORD: C10 | genus: 1 | experiment`, the receipt rule refused
+    every form of it, and record_experiment mode made EXPERIMENT/PATCH illegal
+    -> nothing could ever close the task.  Returns the move that CAN close
+    it, or None when RECORD is genuinely possible."""
+    if not result_ref or not str(result_ref).endswith(".json"):
+        return None
+    root = _record_ws_root(workspace)
+    p = os.path.join(root, str(result_ref).replace("/", os.sep))
+    try:
+        with open(p, encoding="utf-8") as fh:
+            run = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(run, dict) or run.get("status") != "success":
+        return None
+    rc = run.get("execution_receipt")
+    if isinstance(rc, str):
+        try:
+            import ast as _ast
+            rc = _ast.literal_eval(rc)
+        except (ValueError, SyntaxError):
+            rc = None
+    if not isinstance(rc, dict):
+        return None   # legacy run: leave the old path untouched
+    exp = name or str(run.get("name") or "")
+    script_rel = str(run.get("script_path") or "")
+    script = ""
+    if script_rel:
+        try:
+            with open(os.path.join(root, script_rel.replace("/", os.sep)),
+                      encoding="utf-8-sig", errors="replace") as fh:
+                script = fh.read()
+        except OSError:
+            script = ""
+    if os.environ.get("ASTRA_EXP_PLACEHOLDER_FLAG", "1") != "0" and script:
+        for line in script.splitlines():
+            if _PLACEHOLDER_RE.search(line) and line.strip() and not line.strip().startswith("#"):
+                old = line.strip()
+                fname = os.path.basename(script_rel)
+                return {
+                    "kind": "placeholder",
+                    "reason": (f"{exp}'s result came from a placeholder in {fname} "
+                               f"(`{old[:120]}`), so it is not a measurement of my claim yet. "
+                               f"I replace that line with the real computation, then re-run "
+                               f"bound to {claim_id}."),
+                    "required": f"PATCH: {fname} | {old} | <the real computation>",
+                    "then": f"EXPERIMENT: {exp}@{claim_id}",
+                }
+    binding = rc.get("claim_binding") or {}
+    if not isinstance(binding, dict) or binding.get("claim_id") != claim_id:
+        if not binding and _late_bind_recordable(rc, claim_id, root):   # ASTRA_BLOCKER_KNOWS_LATE_BIND
+            return None
+        then = f"RECORD: {claim_id} | <the printed value> | experiment"
+        # ASTRA_LABELLED_MEASUREMENTS: name the metrics this script really
+        # printed (read from its captured stdout), so the RECORD after the
+        # bound re-run quotes name=value instead of prose. 0 = old text.
+        if os.environ.get("ASTRA_LABELLED_MEASUREMENTS", "1") != "0":
+            try:
+                from experiment_receipts import parse_measurements  # noqa: PLC0415
+                found, _errs = parse_measurements(str(rc.get("stdout") or ""))
+                if found:
+                    then = (f"RECORD: {claim_id} | "
+                            + ", ".join(f"{k}={v}" for k, v in list(found.items())[:6])
+                            + " | experiment")
+            except Exception as error:  # noqa: BLE001
+                from log import get_logger  # noqa: PLC0415
+                get_logger("CONTINUITY").warning(
+                    f"[RECORD] could not name {exp}'s printed metrics; the RECORD hint "
+                    f"stays generic: {type(error).__name__}: {error}")
+        if unstick_on():
+            _rep = repeated_metric_names(str(rc.get("stdout") or ""))
+            if _rep:
+                # Live 16 Oct 03:48: compare_fractal_dims_koch_sierpinski
+                # printed dim= and drift= once per fractal. The receipt drops
+                # repeated names as ambiguous, so the advised bound re-run of
+                # the SAME script could never be recorded either.
+                _names = ", ".join(_rep[:4])
+                return {
+                    "kind": "unbound",
+                    "reason": (f"{exp} ran without @{claim_id}, and its output repeats "
+                               f"the metric name(s) {_names} for different things, which "
+                               f"a receipt cannot tell apart. Re-running the same script "
+                               f"bound to {claim_id} would still be refused. I give each "
+                               f"value its own name (e.g. koch_dim=..., sierpinski_dim=...) "
+                               f"in a new script, then run it bound to {claim_id}."),
+                    "required": f"EXPERIMENT: <new name with distinct metric names>@{claim_id}",
+                    "then": f"RECORD: {claim_id} | <name=value for each printed metric> | experiment",
+                }
+        return {
+            "kind": "unbound",
+            "reason": (f"{exp} ran without @{claim_id}, so its receipt is not bound to "
+                       f"{claim_id} and RECORD will always be refused. Re-running the same "
+                       f"script bound to the claim makes it recordable."),
+            "required": f"EXPERIMENT: {exp}@{claim_id}",
+            "then": then,
+        }
+    return None
+
+
 def _unrecorded_experiment(
     entries: List[str],
     claims: List[Dict[str, Any]],
+    workspace: str = "",
 ) -> Optional[Dict[str, Any]]:
     for idx in range(len(entries) - 1, -1, -1):
         text = entries[idx]
@@ -2833,10 +3815,18 @@ def _unrecorded_experiment(
         # Ticket 5b + Item-2: bind when name-match missed.
         # Sole open claim, OR newest open claim when we have a recordable result.
         if not claim_id and open_ids:
+            _was = ""
             if len(open_ids) == 1:
-                claim_id = open_ids[0]
+                _was = open_ids[0]
             elif result_hint and not _result_hint_unrecordable(result_hint):
-                claim_id = open_ids[-1]
+                _was = open_ids[-1]
+            if _was and bind_relevant_on():
+                # ASTRA_BIND_RELEVANT: only a claim whose quantity this run measures, never one by position.
+                claim_id = relevant_open_claim(name, result_ref, claims, open_ids, workspace, was=_was)
+                if not claim_id and _SUBJECT_UNBOUND.get(f"{name}|{result_ref}"):
+                    return None   # ASTRA_SUBJECT_MATCH: her own unbound result; no claim is pressed on it
+            else:
+                claim_id = _was
         # No open claim + unusable result (nan / errors): do NOT latch
         # record_experiment — that walls EXPERIMENT forever with a meta
         # HYPOTHESIZE (live 2026-07-31 00:41–01:29). Free mode; re-run better n.
@@ -2856,39 +3846,12 @@ def _unrecorded_experiment(
             # dream_prompts is a lazy import here.  Without _iss2 the raw hint
             # survives, but _result_hint_unrecordable on the next line still
             # rejects the common status forms ("[checkpoint]", "autonomy=").
-            pass
+            _astra_silent_note('continuity._unrecorded_experiment', 2895)
         if _rh and _result_hint_unrecordable(_rh):
             _rh = ""
-        # Live 2026-08-01: HYPOTHESIZE NEXT teaching poisoned result_hint while
-        # claim C2 already held box_dim=1.5061. Recover digits from claim text
-        # ONLY when this experiment is the one named in the claim (do not
-        # re-apply box_dim=1.5061 to a later empty sierp_n8000 run).
-        if claim_id and not _rh:
-            _ename = str(name or "").strip().lower()
-            for _c in (claims or []):
-                if str((_c or {}).get("id") or "").strip().upper() != str(
-                    claim_id
-                ).strip().upper():
-                    continue
-                _ct = str((_c or {}).get("text") or "")
-                if _ename and _ename not in _ct.lower():
-                    break
-                # Already has this measurement on the claim → do not re-latch
-                _evs = " ".join(
-                    str((e or {}).get("result") or (e or {}).get("ref") or "")
-                    for e in ((_c or {}).get("evidence") or [])
-                )
-                _m = re.search(
-                    r"(?:box_dim|box_dimension|dim|dimension|n)\s*=\s*"
-                    r"[-+]?\d+(?:\.\d+)?",
-                    _ct,
-                    re.I,
-                )
-                if _m and _m.group(0).lower() in _evs.lower():
-                    return None  # already recorded this measurement
-                if _m:
-                    _rh = _m.group(0)
-                    break
+        # Claim text is a hypothesis, not a measurement receipt. When the
+        # successful run supplies no usable hint, keep the evidence request
+        # explicit instead of recovering numbers from the hypothesis itself.
         # NOTE: an empty _rh is NOT a poison string. _rh is sanitised above
         # (system-status and unrecordable hints are cleared to ""), so empty
         # simply means no digits were parsed out of the log line. The
@@ -2898,6 +3861,26 @@ def _unrecorded_experiment(
         # silently dropped the record_experiment obligation altogether,
         # so a successful experiment that printed no number discharged
         # itself and gather_evidence took the law.
+        # ASTRA_RECORD_BINDABLE (default 1; 0 = always demand RECORD as before)
+        if claim_id and os.environ.get("ASTRA_RECORD_BINDABLE", "1") != "0":
+            _blk = None
+            try:
+                _blk = _record_blocker(name, result_ref, claim_id, workspace=workspace)
+            except Exception:  # noqa: BLE001
+                _astra_silent_note('continuity._unrecorded_experiment.blocker', 2899)
+            if _blk:
+                return {
+                    "mode": "record_experiment",
+                    "experiment": name,
+                    "result_ref": result_ref,
+                    "result_hint": result_hint,
+                    "claim_id": claim_id,
+                    "open_claim_ids": open_ids,
+                    "required_next_move": _blk["required"],
+                    "record_blocker": _blk["kind"],
+                    "blocker_reason": _blk["reason"],
+                    "then_move": _blk["then"],
+                }
         required = (
             f"RECORD: {claim_id} | {_rh or 'actual result from latest experiment'} | experiment"
             if claim_id else
@@ -2913,6 +3896,7 @@ def _unrecorded_experiment(
                 f"RECORD: {claim_id} | "
                 f"{result_hint or 'actual result from latest experiment'} | experiment"
             )
+        required = record_move_with_ref(required, result_ref, workspace, check_file=True)   # ASTRA_OBLIGATION_RECORD_REF
         return {
             "mode": "record_experiment",
             "experiment": name,
@@ -3248,7 +4232,13 @@ def _raw_extract_experiment_result_hint(text: str) -> str:
         return json_hint
     if "STDOUT:" in raw:
         body = raw.split("STDOUT:", 1)[1]
-        for marker in ("STDERR:", "[OUTCOME]:", "RESULT_REF:", "=== RUN"):
+        # ASTRA_HINT_SKIPS_RECALL (Wren, 1 Dec 2026; default 1; 0 = as before): reflection.py appends its recall
+        # block ("EARLIER RUNS AND KEPT RULES for EXPERIMENT ...") right after the run's STDOUT; it is memory, not
+        # output, but it was read into result_hint and so into her RECORD obligation (live 1 Dec, edge_n2048).
+        _cut = ("STDERR:", "[OUTCOME]:", "RESULT_REF:", "=== RUN")
+        if os.environ.get("ASTRA_HINT_SKIPS_RECALL", "1").strip().lower() not in ("0", "off", "false", "no"):
+            _cut = _cut + ("EARLIER RUNS AND KEPT RULES for EXPERIMENT",)
+        for marker in _cut:
             if marker in body:
                 body = body.split(marker, 1)[0]
         # Walk each line, SKIP bridge-meta lines outright, PEEL any leading

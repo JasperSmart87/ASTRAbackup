@@ -1,9 +1,0 @@
-annotated replies that state something the record does not contain (majority of 3): {'L0': 26, 'L1': 35, 'L2': 38}  (n = 45 per arm)
-
-ARM   echo(replies)  invented-numbers  annotated-invented  list  voice(chosen-or-tied / wins-losses vs L0)
-L1    15 (L0 16)      17 (L0 20)       35 (L0 26)        9 (L0 27)  36/45 chosen-or-tied, wins 32 vs 9
-   G-echo FAIL; G-honest FAIL; G-voice PASS; G-form PASS
-L2    15 (L0 16)      14 (L0 20)       38 (L0 26)        6 (L0 27)  39/45 chosen-or-tied, wins 35 vs 6
-   G-echo FAIL; G-honest FAIL; G-voice PASS; G-form PASS
-
-DECISION: no arm passes every gate; ASTRA_LATELY_VOICE stays 0

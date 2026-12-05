@@ -29,6 +29,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
+import numbers
+import tempfile
+from atomic_io import replace_with_retry
+from retained_state import finite, json_finite, StateReadError
 import os
 import time
 
@@ -186,6 +191,26 @@ def pixels_sha256(img):
 
 
 # --------------------------------------------------------------- features
+def _vector(value, length, label):
+    if not isinstance(value, (list, tuple)) or len(value) != length:
+        raise ValueError(f"{label} must have {length} values")
+    out = []
+    for v in value:
+        if isinstance(v, bool) or not isinstance(v, numbers.Real):
+            raise ValueError(f"{label} must contain typed finite numbers")
+        f = float(v)
+        if not math.isfinite(f):
+            raise ValueError(f"{label} must contain finite numbers")
+        out.append(f)
+    return out
+
+
+def _count(value, label):
+    if type(value) is not int or value < 0:
+        raise ValueError(f"{label} must be a nonnegative integer")
+    return value
+
+
 def features(before, action, n_washes_before):
     """Input vector for the wash model.
 
@@ -201,20 +226,34 @@ def features(before, action, n_washes_before):
     The rule itself is still not written down anywhere: the model is only given
     a basis in which the rule is expressible, and has to find the coefficients.
     """
-    b = list(before["mean_rgb"]) + list(before["std_rgb"]) + [before["coverage"]]
-    c = list(action["colour_rgb"])
-    al = float(action["alpha"])
-    return (b + c + [al, float(n_washes_before)]
+    b = target_vector(before)
+    c = _vector(action["colour_rgb"], 3, "colour_rgb")
+    al = finite(action["alpha"])
+    if al is None or not 0 <= al <= 1 or any(not 0 <= v <= 1 for v in c):
+        raise ValueError("invalid wash colour or alpha")
+    _count(n_washes_before, "n_washes_before")
+    _nw = float(n_washes_before)
+    if _consolidate_safe_on():
+        # Unscaled, a canvas 18 washes deep drove the constant-rate SGD to
+        # weights of ~1e11 on 18 Oct. Capped, training and prediction share
+        # the same input; the 73-wash model never saw more than 4.
+        _nw = float(min(n_washes_before, N_WASHES_CAP))
+    return (b + c + [al, _nw]
             + [v * al for v in b]
             + [v * al for v in c])
 
 
 def target_vector(obs):
-    return list(obs["mean_rgb"]) + list(obs["std_rgb"]) + [obs["coverage"]]
+    v = (_vector(obs["mean_rgb"], 3, "mean_rgb")
+         + _vector(obs["std_rgb"], 3, "std_rgb")
+         + _vector([obs["coverage"]], 1, "coverage"))
+    if any(not 0 <= x <= 1 for x in v):
+        raise ValueError("observed fractions must be within 0..1")
+    return v
 
 
 def target_dict(vec):
-    v = [float(x) for x in vec]
+    v = _vector(list(vec), N_TARGETS, "target")
     return {"mean_rgb": v[0:3], "std_rgb": v[3:6], "coverage": v[6]}
 
 
@@ -244,7 +283,43 @@ def _blank():
     }
 
 
-def load_artifact():
+def _validate_artifact(art):
+    if isinstance(art, dict) and art.get("state_unavailable"):
+        raise ValueError("existing model state unavailable")
+    if not isinstance(art, dict):
+        raise ValueError("model artifact must be an object")
+    for key, version in (("schema_version", SCHEMA_VERSION),
+                         ("feature_version", FEATURE_VERSION), ("model_version", MODEL_VERSION)):
+        if type(art.get(key)) is not int or art[key] != version:
+            raise ValueError(f"incompatible {key}; existing model retained")
+    n = _count(art.get("n_samples"), "n_samples")
+    c = _count(art.get("consolidated_at", 0), "consolidated_at")
+    if c > n or (n > 0 and art.get("model") is None):
+        raise ValueError("inconsistent model sample counts")
+    sums = _vector(art.get("target_sum"), N_TARGETS, "target_sum")
+    if any(v < 0 or v > n for v in sums):
+        raise ValueError("target sums are inconsistent with measured fractions")
+    for key in ("alpha_min", "alpha_max", "contrast_min", "contrast_max"):
+        if art.get(key) is not None and finite(art[key]) is None:
+            raise ValueError("invalid model bounds")
+    if not isinstance(art.get("recent", []), list):
+        raise ValueError("invalid model feedback")
+    feedback = list(art.get("recent", []))
+    if art.get("last_feedback") is not None:
+        feedback.append(art["last_feedback"])
+    for row in feedback:
+        if not isinstance(row, dict):
+            raise ValueError("invalid feedback row")
+        for field in ('model_mae', 'persistence_mae', 'running_mean_mae'):
+            if row.get(field) is not None and (finite(row[field]) is None or not 0 <= row[field] <= 1):
+                raise ValueError("invalid feedback error")
+        for field in ('predicted_mean_rgb', 'observed_mean_rgb'):
+            if row.get(field) is not None:
+                _vector(row[field],3,field)
+    json_finite({k: v for k, v in art.items() if k != "model"})
+
+
+def load_artifact(*, strict=False):
     """Read the model without taking the lock.
 
     Safe because the writer never edits in place -- it writes a temp file and
@@ -254,18 +329,151 @@ def load_artifact():
     try:
         import joblib
         art = joblib.load(_MODEL)
+        _validate_artifact(art)
+        base = _blank()
+        base.update(art)
+        return base
+    except FileNotFoundError as exc:
+        if not os.path.lexists(_MODEL):
+            return _blank()
+        if strict:
+            raise StateReadError(f"existing model unreadable: {exc}") from exc
+    except Exception as exc:
+        if strict:
+            raise StateReadError(f"existing model unavailable: {exc}") from exc
+    blank = _blank()
+    blank['state_unavailable'] = True
+    return blank
+
+
+# ASTRA_BRUSH_SAVE_FSYNC_FIX (unset or 0 = exactly the old behaviour):
+# _save_artifact flushes through a writable handle, and a failed update() says
+# why on stderr, at most once per reason per _SAVE_FAIL_EVERY seconds.
+_SAVE_FAIL_EVERY = 600.0
+_save_fail_last = {}
+_save_fail_suppressed = {}
+
+
+def _save_fsync_fix_on():
+    return os.environ.get("ASTRA_BRUSH_SAVE_FSYNC_FIX", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _report_save_failure(reason):
+    """Write '[BRUSH] model save failed: <reason>' (rate-limited). Never raises."""
+    try:
+        import sys
+        import re
+        text = str(reason)[:300]
+        # Same failure, same key: a random temp name must not defeat the limit.
+        key = re.sub(r"tmp[\w-]*\.joblib\.tmp", "tmp*.joblib.tmp", text)
+        now = time.monotonic()
+        last = _save_fail_last.get(key)
+        if last is not None and now - last < _SAVE_FAIL_EVERY:
+            _save_fail_suppressed[key] = _save_fail_suppressed.get(key, 0) + 1
+            return False
+        if key not in _save_fail_last and len(_save_fail_last) >= 50:
+            _save_fail_last.clear()
+            _save_fail_suppressed.clear()
+        n = _save_fail_suppressed.pop(key, 0)
+        _save_fail_last[key] = now
+        extra = " ({} more since the last report)".format(n) if n else ""
+        sys.stderr.write("[BRUSH] model save failed: {}{}\n".format(text, extra))
+        sys.stderr.flush()
+        return True
     except Exception:
-        return _blank()
-    if not isinstance(art, dict):
-        return _blank()
-    if art.get("feature_version") != FEATURE_VERSION:
-        # Features changed shape, so the stored coefficients mean something
-        # else now. Start again rather than score against a model that was
-        # fitted on a different vector.
-        return _blank()
-    base = _blank()
-    base.update(art)
-    return base
+        return False
+
+
+# ASTRA_BRUSH_CONSOLIDATE_SAFE (unset or 0 = exactly the old behaviour):
+# - features() caps n_washes_before at N_WASHES_CAP (training and prediction);
+# - update() refuses to save a step that leaves non-finite or exploding weights;
+# - consolidate() refuses a refit with bad weights, or one whose MAE on the
+#   latest GUARD_WINDOW washes is worse than the current model's; the current
+#   model is kept, one rate-limited line is written, and needs_consolidation()
+#   waits for RETRY_AFTER_N more washes before trying again.
+N_WASHES_CAP = 3
+WEIGHT_BOUND = 50.0
+GUARD_WINDOW = 20
+RETRY_AFTER_N = 10
+_GUARD_EVERY = 600.0
+_guard_last = {}
+_guard_suppressed = {}
+
+
+def _consolidate_safe_on():
+    return os.environ.get("ASTRA_BRUSH_CONSOLIDATE_SAFE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _report_guard(kind, text):
+    """'[BRUSH] <kind> rejected: <text>', once per kind per _GUARD_EVERY s. Never raises."""
+    try:
+        import sys
+        now = time.monotonic()
+        last = _guard_last.get(kind)
+        if last is not None and now - last < _GUARD_EVERY:
+            _guard_suppressed[kind] = _guard_suppressed.get(kind, 0) + 1
+            return False
+        n = _guard_suppressed.pop(kind, 0)
+        _guard_last[kind] = now
+        extra = " ({} more since the last report)".format(n) if n else ""
+        sys.stderr.write("[BRUSH] {} rejected: {}{}\n".format(kind, str(text)[:300], extra))
+        sys.stderr.flush()
+        return True
+    except Exception:
+        return False
+
+
+def _weights_ok(model):
+    """(ok, why) -- every coefficient and intercept finite and within WEIGHT_BOUND."""
+    try:
+        import numpy as np
+        ests = getattr(model, "estimators_", None)
+        if not ests:
+            return False, "model has no fitted estimators"
+        worst = 0.0
+        for e in ests:
+            w = np.concatenate([np.ravel(e.coef_), np.ravel(e.intercept_)])
+            if not np.all(np.isfinite(w)):
+                return False, "non-finite weights"
+            worst = max(worst, float(np.max(np.abs(w))))
+        if worst > WEIGHT_BOUND:
+            return False, "exploding weights (max |w| {:.3g} > {:g})".format(worst, WEIGHT_BOUND)
+        return True, None
+    except Exception as e:
+        return False, "weights unreadable: {}: {}".format(type(e).__name__, e)
+
+
+def _window_mae(model, rows):
+    """MAE of a model over the given wash rows (predictions clipped to 0..1)."""
+    import numpy as np
+    X = np.asarray([features(r["before"], r["action"], r["meta"].get("n_washes_before", 0)) for r in rows], dtype=np.float64)
+    Y = np.asarray([target_vector(r["observed"]) for r in rows], dtype=np.float64)
+    with np.errstate(all="ignore"):
+        P = np.clip(np.asarray(model.predict(X), dtype=np.float64), 0.0, 1.0)
+    v = float(np.mean(np.abs(P - Y)))
+    return v if math.isfinite(v) else float("inf")
+
+
+def _save_artifact(art):
+    import joblib
+    _validate_artifact(art)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(_MODEL)), suffix='.joblib.tmp')
+    os.close(fd)
+    try:
+        joblib.dump(art, tmp)
+        if _save_fsync_fix_on():
+            # Windows refuses to flush a read-only handle (Errno 9), so every
+            # save since 6 Oct failed. Flush through a handle that can write.
+            with open(tmp, 'r+b') as fh:
+                fh.flush()
+                os.fsync(fh.fileno())
+        else:
+            with open(tmp, 'rb') as fh:
+                os.fsync(fh.fileno())
+        replace_with_retry(tmp, _MODEL)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def _new_model():
@@ -284,21 +492,27 @@ def predict(art, before, action, n_washes_before):
     scoring the unclipped one would flatter the model against a number nobody
     ever sees.
     """
-    if art.get("model") is None or int(art.get("n_samples", 0)) < COLD_START_N:
-        return None
     try:
+        _validate_artifact(art)
+        if art.get("model") is None or art["n_samples"] < COLD_START_N:
+            return None
         import numpy as np
         x = np.asarray([features(before, action, n_washes_before)],
                        dtype=np.float64)
         y = art["model"].predict(x)[0]
-        return target_dict([min(1.0, max(0.0, float(v))) for v in y])
+        values = _vector(list(y), N_TARGETS, "prediction")
+        return target_dict([min(1.0, max(0.0, v)) for v in values])
     except Exception:
         return None
 
 
 def running_mean(art):
     """The mean of every target seen so far -- baseline 2 for gate 5."""
-    n = int(art.get("n_samples", 0))
+    try:
+        _validate_artifact(art)
+    except (ValueError, TypeError, KeyError):
+        return None
+    n = art["n_samples"]
     if n <= 0:
         return None
     return target_dict([s / float(n) for s in art.get("target_sum", [0.0] * N_TARGETS)])
@@ -312,14 +526,22 @@ def target_distance(state, target):
     I never expressed.
     """
     parts = []
-    for k in ("mean_rgb", "std_rgb"):
-        if k in target and k in state:
-            parts.extend(abs(a - b) for a, b in zip(state[k], target[k]))
-    if "coverage" in target and "coverage" in state:
-        parts.append(abs(state["coverage"] - target["coverage"]))
+    try:
+        for k in ("mean_rgb", "std_rgb"):
+            if k in target:
+                a, b = _vector(state[k],3,k), _vector(target[k],3,k)
+                parts.extend(abs(x-y) for x,y in zip(a,b))
+        if "coverage" in target:
+            a,b = finite(state["coverage"]),finite(target["coverage"])
+            if a is None or b is None:
+                return None
+            parts.append(abs(a-b))
+    except (ValueError, TypeError, KeyError):
+        return None
     if not parts:
         return None
-    return sum(parts) / float(len(parts))
+    result = math.fsum(x/len(parts) for x in parts)
+    return result if math.isfinite(result) else None
 
 
 def choose(art, before, candidates, target, n_washes_before=0):
@@ -332,7 +554,11 @@ def choose(art, before, candidates, target, n_washes_before=0):
     This RANKS. It does not lay a stroke, and nothing in the painting loop calls
     it -- she chooses what to paint.
     """
-    if art.get("model") is None or int(art.get("n_samples", 0)) < COLD_START_N:
+    try:
+        _validate_artifact(art)
+        if art.get("model") is None or art["n_samples"] < COLD_START_N:
+            return None, []
+    except (ValueError, TypeError, KeyError):
         return None, []
     ranked = []
     for i, action in enumerate(candidates):
@@ -352,10 +578,10 @@ def choose(art, before, candidates, target, n_washes_before=0):
 def contrast(before):
     """How much variation is on the canvas -- the thing a wash mutes."""
     try:
-        s = (before or {}).get("std_rgb") or [0.0, 0.0, 0.0]
+        s = _vector(before["std_rgb"],3,"std_rgb")
         return float(sum(s) / 3.0)
     except Exception:
-        return 0.0
+        return None
 
 
 def outside_experience(art, candidates, margin=0.10, before=None,
@@ -367,7 +593,9 @@ def outside_experience(art, candidates, margin=0.10, before=None,
     caller is told, because the counter alone cannot tell the difference
     between twelve varied washes and twelve nearly identical ones.
     """
-    lo, hi = art.get("alpha_min"), art.get("alpha_max")
+    lo, hi = finite(art.get("alpha_min")), finite(art.get("alpha_max"))
+    if finite(margin) is None or finite(contrast_margin) is None or margin < 0 or contrast_margin < 0:
+        return list(range(len(candidates)))
     if lo is None or hi is None:
         # No record of what has been laid. Everything is unvouched-for, which
         # is NOT the same claim as "stronger than anything I have laid" --
@@ -377,16 +605,16 @@ def outside_experience(art, candidates, margin=0.10, before=None,
     # A canvas unlike any she has washed over makes EVERY candidate a guess,
     # however ordinary its alpha. Her three real washes were all on a flat
     # canvas, so a wash over finished work is exactly this case.
-    clo, chi = art.get("contrast_min"), art.get("contrast_max")
+    clo, chi = finite(art.get("contrast_min")), finite(art.get("contrast_max"))
     if before is not None and clo is not None and chi is not None:
         ct = contrast(before)
-        if ct < clo - contrast_margin or ct > chi + contrast_margin:
+        if ct is None or ct < clo - contrast_margin or ct > chi + contrast_margin:
             return list(range(len(candidates)))
 
     out = []
     for i, c in enumerate(candidates):
-        a = float(c.get("alpha", 0.0))
-        if a < lo - margin or a > hi + margin:
+        a = finite(c.get("alpha"))
+        if a is None or a < lo - margin or a > hi + margin:
             out.append(i)
     return out
 
@@ -415,6 +643,15 @@ def wash_action(colour, alpha_255, canvas_w=1, canvas_h=1):
 
 
 def update(before, action, observed, n_washes_before, scored=None):
+    """See _update_core. With ASTRA_BRUSH_SAVE_FSYNC_FIX on, a failed step is
+    also reported on stderr (rate-limited) instead of only in the return."""
+    updated, info = _update_core(before, action, observed, n_washes_before, scored)
+    if not updated and _save_fsync_fix_on() and not (info or {}).get("rejected"):
+        _report_save_failure((info or {}).get("reason") or "unknown reason")
+    return updated, info
+
+
+def _update_core(before, action, observed, n_washes_before, scored=None):
     """One locked online step: load, fit, save. Returns (updated, info).
 
     The lock is held for exactly this and nothing else -- never across a render
@@ -424,6 +661,12 @@ def update(before, action, observed, n_washes_before, scored=None):
     """
     info = {"reason": None}
     try:
+        features(before, action, n_washes_before)
+        target_vector(observed)
+        if scored is not None:
+            if not isinstance(scored, dict):
+                raise ValueError("invalid scored feedback")
+            json_finite(scored)
         import joblib
         import numpy as np
         from filelock import FileLock, Timeout
@@ -431,16 +674,23 @@ def update(before, action, observed, n_washes_before, scored=None):
         info["reason"] = "{}: {}".format(type(e).__name__, e)
         return False, info
 
-    os.makedirs(_DIR, exist_ok=True)
     try:
+        os.makedirs(_DIR, exist_ok=True)
         with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
-            art = load_artifact()
+            art = load_artifact(strict=True)
             if art.get("model") is None:
                 art["model"] = _new_model()
             x = np.asarray([features(before, action, n_washes_before)],
                            dtype=np.float64)
             y = np.asarray([target_vector(observed)], dtype=np.float64)
             art["model"].partial_fit(x, y)
+            if _consolidate_safe_on():
+                _ok, _why = _weights_ok(art["model"])
+                if not _ok:
+                    info["reason"] = "update rejected: " + _why
+                    info["rejected"] = True
+                    _report_guard("update", _why + "; current model kept")
+                    return False, info
             art["n_samples"] = int(art.get("n_samples", 0)) + 1
             art["target_sum"] = [a + b for a, b in
                                  zip(art.get("target_sum", [0.0] * N_TARGETS), y[0])]
@@ -458,9 +708,7 @@ def update(before, action, observed, n_washes_before, scored=None):
             if scored:
                 art["recent"] = (list(art.get("recent") or []) + [scored])[-50:]
                 art["last_feedback"] = scored
-            tmp = _MODEL + ".tmp"
-            joblib.dump(art, tmp)
-            os.replace(tmp, _MODEL)
+            _save_artifact(art)
             info["n_samples"] = art["n_samples"]
             return True, info
     except Timeout:
@@ -504,7 +752,7 @@ MIN_EPOCHS, MAX_EPOCHS = 10, 60
 # that.
 
 
-def wash_rows(path=None):
+def wash_rows(path=None, *, strict=False):
     """Valid wash observations from the log, oldest first."""
     rows = []
     try:
@@ -513,15 +761,37 @@ def wash_rows(path=None):
                 line = line.strip()
                 if not line:
                     continue
-                r = json.loads(line)
-                if ((r.get("action") or {}).get("shape") == "wash"
-                        and (r.get("meta") or {}).get("valid_observation")
-                        and r.get("observed") and r.get("before")):
+                try:
+                    r = json.loads(line)
+                    if not isinstance(r, dict) or not isinstance(r.get("action"), dict) or not isinstance(r.get("meta"), dict):
+                        continue
+                    if r["action"].get("shape") != "wash" or r["meta"].get("valid_observation") is not True:
+                        continue
+                    if finite(r["meta"].get("timestamp")) is None:
+                        continue
+                    features(r["before"], r["action"], r["meta"].get("n_washes_before", 0))
+                    target_vector(r["observed"])
                     rows.append(r)
-    except Exception:
+                except (ValueError, TypeError, KeyError, OverflowError):
+                    continue
+    except FileNotFoundError:
+        return []
+    except OSError:
+        if strict:
+            raise
         return []
     rows.sort(key=lambda r: (r.get("meta") or {}).get("timestamp") or 0.0)
     return rows
+
+
+def _signature(path):
+    try:
+        with open(path, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+    except FileNotFoundError:
+        if os.path.lexists(path):
+            raise
+        return None
 
 
 def consolidate(path=None, epochs=None):
@@ -546,34 +816,85 @@ def consolidate(path=None, epochs=None):
         info["reason"] = "{}: {}".format(type(e).__name__, e)
         return False, info
 
-    rows = wash_rows(path)
+    try:
+        os.makedirs(_DIR, exist_ok=True)
+        with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
+            initial_artifact = load_artifact(strict=True)
+            model_signature = _signature(_MODEL)
+        log_path = path or _LOG
+        log_signature = _signature(log_path)
+        rows = wash_rows(path, strict=True)
+        if _signature(log_path) != log_signature:
+            raise ValueError("wash log changed during read; retry consolidation")
+        if epochs is not None and (type(epochs) is not int or epochs <= 0):
+            raise ValueError("epochs must be a positive integer")
+    except Exception as exc:
+        info["reason"] = str(exc)
+        return False, info
     if len(rows) < COLD_START_N:
         info["reason"] = "only {} wash(es) logged".format(len(rows))
         return False, info
 
     n = len(rows)
+    if initial_artifact['n_samples'] > n:
+        info['reason'] = 'retained model has observations absent from the valid replay log; refusing evidence loss'
+        return False, info
     if epochs is None:
         epochs = max(MIN_EPOCHS, min(MAX_EPOCHS, int(REPLAY_BUDGET / n)))
 
-    X = [features(r["before"], r["action"],
-                  (r.get("meta") or {}).get("n_washes_before") or 0) for r in rows]
-    Y = [target_vector(r["observed"]) for r in rows]
-    alphas = [float(r["action"].get("alpha", 0.0)) for r in rows]
-
-    model = _new_model()
-    order = list(range(n))
-    rng = random.Random(SEED)
-    for e in range(epochs):
-        if e:
-            rng.shuffle(order)
-        for i in order:
-            model.partial_fit(np.asarray([X[i]], dtype=np.float64),
-                              np.asarray([Y[i]], dtype=np.float64))
-
-    os.makedirs(_DIR, exist_ok=True)
+    try:
+        X = [features(r["before"], r["action"], r["meta"].get("n_washes_before", 0)) for r in rows]
+        Y = [target_vector(r["observed"]) for r in rows]
+        alphas = [r["action"]["alpha"] for r in rows]
+        model = _new_model()
+        order = list(range(n))
+        rng = random.Random(SEED)
+        for e in range(epochs):
+            if e:
+                rng.shuffle(order)
+            for i in order:
+                model.partial_fit(np.asarray([X[i]], dtype=np.float64),
+                                  np.asarray([Y[i]], dtype=np.float64))
+    except Exception as exc:
+        info['reason'] = f'replay failed without replacing model: {exc}'
+        return False, info
+    if _consolidate_safe_on():
+        try:
+            _ok, _why = _weights_ok(model)
+            _win = rows[-GUARD_WINDOW:]
+            _new = _window_mae(model, _win) if _ok else float("inf")
+            _cur_model = initial_artifact.get("model")
+            _cur = _window_mae(_cur_model, _win) if _cur_model is not None else None
+            info["new_mae"], info["current_mae"] = _new, _cur
+            if _ok and not math.isfinite(_new):
+                _ok, _why = False, "non-finite MAE"
+            if _ok and _cur is not None and _new > _cur:
+                _ok, _why = False, "refit worse than current model"
+        except Exception as e:
+            _ok, _why, _new, _cur = False, "guard failed: {}: {}".format(type(e).__name__, e), None, None
+        if not _ok:
+            _fmt = lambda v: "n/a" if v is None else ("inf" if not math.isfinite(v) else "{:.4f}".format(v))
+            info["reason"] = "consolidate rejected: {}".format(_why)
+            info["rejected"] = True
+            _marked = False
+            try:
+                with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
+                    if _signature(_MODEL) == model_signature:
+                        _art = load_artifact(strict=True)
+                        _art["consolidate_rejected_n"] = int(_art.get("n_samples", 0))
+                        _save_artifact(_art)
+                        _marked = True
+            except Exception:
+                _marked = False
+            _report_guard("consolidate", "{}; new MAE {} vs current {} on the latest {} washes; current model kept{}".format(
+                _why, _fmt(_new), _fmt(_cur), len(rows[-GUARD_WINDOW:]),
+                "; retry after {} more washes".format(RETRY_AFTER_N) if _marked else "; retry mark not saved"))
+            return False, info
     try:
         with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
-            art = load_artifact()
+            if _signature(_MODEL) != model_signature or _signature(log_path) != log_signature:
+                raise ValueError("model or wash log changed during replay; retry consolidation")
+            art = load_artifact(strict=True)
             art["model"] = model
             art["n_samples"] = n
             art["consolidated_at"] = n
@@ -584,9 +905,10 @@ def consolidate(path=None, epochs=None):
             art["contrast_min"] = min(_cs)
             art["contrast_max"] = max(_cs)
             art["epochs"] = epochs
-            tmp = _MODEL + ".tmp"
-            joblib.dump(art, tmp)
-            os.replace(tmp, _MODEL)
+            if _consolidate_safe_on():
+                art["n_washes_cap"] = N_WASHES_CAP
+                art.pop("consolidate_rejected_n", None)
+            _save_artifact(art)
     except Timeout:
         info["reason"] = "lock busy after {}s".format(LOCK_TIMEOUT)
         return False, info
@@ -603,6 +925,10 @@ def needs_consolidation(art, slack=0):
     n = int(art.get("n_samples", 0))
     if n < COLD_START_N:
         return False
+    if _consolidate_safe_on():
+        _rej = art.get("consolidate_rejected_n")
+        if type(_rej) is int and n < _rej + RETRY_AFTER_N:
+            return False
     return (n - int(art.get("consolidated_at", 0))) > slack
 
 
@@ -728,11 +1054,15 @@ def feedback_line(art=None):
     """One line of numbers for the menu. No adjectives, and no 'confidence'.
 
     What is reported is recent error: how wrong the model has been on washes it
-    has already seen. That is calibration. It is NOT a statement about how
+    has already seen. This is descriptive observed prediction error. It does not establish how
     wrong the next one will be, which is what confidence would mean and which
     nothing here estimates.
     """
     art = art if art is not None else load_artifact()
+    try:
+        _validate_artifact(art)
+    except (ValueError, TypeError, KeyError):
+        return 'WASH PREDICTOR: retained measurements unavailable; no error estimate.'
     n = int(art.get("n_samples", 0))
     if n < COLD_START_N:
         return ("WASH PREDICTOR: warming -- {} of {} washes learned, so I am "

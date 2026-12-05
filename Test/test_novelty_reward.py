@@ -7,6 +7,19 @@ import unittest
 import novelty_reward as nov
 
 
+def receipt_result(command, output):
+    import hashlib
+    from experiment_receipts import build_execution_receipt, ExecutionReport
+    source = b"print(compute_measurement())\n"
+    receipt = build_execution_receipt(source_path="fixture.py", source_bytes=source,
+        source_after_sha256=hashlib.sha256(source).hexdigest(), argv=["python", "fixture.py"],
+        cwd="fixture", returncode=0, stdout=output, stderr="", started_at=1, completed_at=2)
+    result = ExecutionReport("SUCCESS: EXPERIMENT", receipt, command)
+    record = {"command": command, "execution_receipt": receipt,
+              "execution_command_sha256": result.execution_command_sha256}
+    return result, record
+
+
 class KnownResult(unittest.TestCase):
     def test_first_discovery_pays(self):
         self.assertFalse(
@@ -25,11 +38,10 @@ class KnownResult(unittest.TestCase):
         )
 
     def test_reward_clamp_known(self):
-        hist = ["SUCCESS box_dimension=1.5899"]
+        command = "EXPERIMENT: s | print(1.5899)"
+        result, prior = receipt_result(command, "box_dimension=1.5899")
         clamp = nov.reward_clamp_for(
-            "EXPERIMENT: s | print(1.5899)",
-            "SUCCESS: EXPERIMENT 's' ran.\nbox_dimension=1.5899",
-            hist,
+            command, result, [prior],
         )
         self.assertIsNotNone(clamp)
         reason, cap = clamp
@@ -59,9 +71,8 @@ class ExperimentDedupe(unittest.TestCase):
             "EXPERIMENT: dim1 | from astra_tools.fractals import sierpinski, "
             "box_count_dimension\nprint(box_count_dimension(sierpinski(5000)))"
         )
-        hist = [
-            "Step 1 [EXPERIMENT]: " + cmd + " -> SUCCESS: EXPERIMENT_RAN box_dimension=1.58"
-        ]
+        _, prior = receipt_result(cmd, "box_dimension=1.58")
+        hist = [prior]
         msg = nov.should_block_experiment(cmd, hist)
         self.assertIsNotNone(msg)
         self.assertIn("ALREADY MEASURED", msg)

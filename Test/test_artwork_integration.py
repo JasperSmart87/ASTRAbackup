@@ -125,7 +125,7 @@ def test_the_present_carries_the_artwork_reference_for_an_art_question_and_not_o
     system, seen = _run(monkeypatch, 'what do you think of your art?', block)
     blocks = [json.loads(l.split(gp.HEADER, 1)[1]) for l in system.split('\n') if gp.HEADER in l]
     assert blocks and blocks[0]['artworks']['recent_saved'][0]['title'] == 'a red circle'
-    assert 'what the artwork looks like: not inspected this turn (paint look inspects the open canvas)' in blocks[0]['unknowns']
+    assert 'what the artwork looks like: not inspected this turn (paint look, with no canvas open, looks at a saved picture)' in blocks[0]['unknowns']
     assert '"artworks"' in seen['finish'][0]                                          # the continuation carries the same frozen present
     system2, _ = _run(monkeypatch, 'how is your body?', block)
     blocks2 = [json.loads(l.split(gp.HEADER, 1)[1]) for l in system2.split('\n') if gp.HEADER in l]

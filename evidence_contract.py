@@ -15,10 +15,12 @@ behave as before. Rollback is: stop attaching envelopes.
 from __future__ import annotations
 
 import hashlib
+from copy import deepcopy
 import json
 import math
 import os
 import time
+import threading
 import uuid
 from typing import Any, Dict, Iterable, Optional
 
@@ -38,7 +40,10 @@ OBSERVATION_STATUS = ("current_observed", "last_observed", "missing", "stale", "
 
 
 def _finite(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    try:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    except (OverflowError, ValueError):
+        return False
 
 
 # ---------------------------------------------------------------- identity
@@ -108,6 +113,8 @@ def observation(quantity: str, value, *, units: str, source: str, source_categor
 
 def freshness(observed_time, now, *, fresh_seconds: float, clock_domain: str = "wall") -> Dict[str, Any]:
     """Age of ONE source on ITS clock. Nothing else can vouch for it (T021)."""
+    if not _finite(fresh_seconds) or fresh_seconds < 0 or clock_domain not in CLOCK_DOMAINS:
+        return {'age_s': None, 'current': False, 'reason': 'invalid freshness window or clock'}
     if not _finite(observed_time) or not _finite(now):
         return {"age_s": None, "current": False, "reason": "no observed time"}
     age = now - observed_time
@@ -129,6 +136,11 @@ def per_source_freshness(sources: Dict[str, Dict[str, Any]], now) -> Dict[str, D
 def admit(current: Optional[Dict[str, Any]], incoming: Dict[str, Any]) -> Dict[str, Any]:
     """Late arrival enriches history without replacing newer current state (T019).
     Returns {'current': ..., 'history': [...], 'late': bool}. Clocks must match."""
+    if (not isinstance(incoming, dict) or incoming.get('status') != 'current_observed'
+            or not _finite(incoming.get('value_or_null')) or not _finite(incoming.get('observed_time'))
+            or incoming.get('clock_domain') not in CLOCK_DOMAINS):
+        return {'current': current, 'history': [incoming], 'late': None,
+                'reason': 'invalid or untimed observation retained only in history'}
     if current is None:
         return {"current": incoming, "history": [], "late": False, "reason": None}
     if current.get("clock_domain") != incoming.get("clock_domain"):
@@ -181,7 +193,7 @@ def comparable(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
     if a.get("clock_domain") != b.get("clock_domain"):
         reasons.append("different clock domains")
     for side, row in (("first", a), ("second", b)):
-        if row.get("status") != "current_observed" and row.get("value_or_null") is None:
+        if row.get('status') not in ('current_observed', 'last_observed') or not _finite(row.get('value_or_null')):
             reasons.append(f"{side} value {row.get('status') or 'unknown'}")
     return {"comparable": not reasons, "reasons": reasons}
 
@@ -203,6 +215,9 @@ def envelope(event_type: str, payload: Dict[str, Any], *, producer_id: str, sour
         raise ValueError(f"unknown source category {source_category!r}")
     if clock_domain not in CLOCK_DOMAINS:
         raise ValueError(f"unknown clock domain {clock_domain!r}")
+    if not isinstance(payload, dict):
+        raise ValueError('event payload must be an object')
+    payload = deepcopy(payload)
     ident = identity()
     received = received_time if _finite(received_time) else time.time()
     body = json.dumps(payload, sort_keys=True, default=str)
@@ -227,8 +242,23 @@ REQUIRED_EVENT_FIELDS = ("event_id", "event_type", "schema_version", "agent_id",
 
 
 def validate_event(event: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(event, dict):
+        return {'valid': False, 'problems': ['event must be an object']}
     missing = [k for k in REQUIRED_EVENT_FIELDS if k not in event]
     problems = list(f"missing {k}" for k in missing)
+    for field in ('event_id', 'event_type', 'agent_id', 'branch_id', 'boot_id', 'producer_id', 'producer_dedup_key'):
+        if not isinstance(event.get(field), str) or not event[field].strip():
+            problems.append(f'{field} must be a nonempty string')
+    if isinstance(event.get('schema_version'), bool) or event.get('schema_version') != SCHEMA_VERSION:
+        problems.append('unsupported schema version')
+    if not isinstance(event.get('payload'), dict):
+        problems.append('payload must be an object')
+    elif 'payload_hash' in event:
+        try:
+            if event['payload_hash'] != payload_hash(event['payload']):
+                problems.append('payload hash mismatch')
+        except (ValueError, TypeError, OverflowError):
+            problems.append('payload cannot be hashed')
     if event.get("clock_domain") not in CLOCK_DOMAINS:
         problems.append("unknown clock domain")
     if event.get("source_category") not in SOURCE_CATEGORIES:
@@ -245,16 +275,24 @@ class Dedup:
     different payload is a conflict and is refused, never overwritten."""
     def __init__(self):
         self.seen: Dict[str, str] = {}
+        self._lock = threading.RLock()
 
     def check(self, event: Dict[str, Any]) -> Dict[str, Any]:
-        key, digest = event.get("event_id"), event.get("payload_hash")
-        if key in self.seen:
-            if self.seen[key] == digest:
-                return {"accept": False, "duplicate": True, "conflict": False, "reason": "already delivered"}
-            return {"accept": False, "duplicate": False, "conflict": True,
-                    "reason": "event id reused with a different payload"}
-        self.seen[key] = digest
-        return {"accept": True, "duplicate": False, "conflict": False, "reason": None}
+        validation = validate_event(event)
+        key = event.get('event_id') if isinstance(event, dict) else None
+        digest = payload_hash(event['payload']) if isinstance(event, dict) and isinstance(event.get('payload'), dict) else None
+        with self._lock:
+            if not validation['valid']:
+                return {'accept': False, 'duplicate': False,
+                        'conflict': isinstance(key, str) and key in self.seen and self.seen[key] != digest,
+                        'reason': 'invalid event: ' + '; '.join(validation['problems'])}
+            if key in self.seen:
+                if self.seen[key] == digest:
+                    return {"accept": False, "duplicate": True, "conflict": False, "reason": "already delivered"}
+                return {"accept": False, "duplicate": False, "conflict": True,
+                        "reason": "event id reused with a different payload"}
+            self.seen[key] = digest
+            return {"accept": True, "duplicate": False, "conflict": False, "reason": None}
 
 
 # ---------------------------------------------------------------- adapters for what arrives today

@@ -13,9 +13,9 @@ an adapter can be compared like with like.
 
 Not wired into self_eval or self_checkpoint: it needs the model and is not
 deterministic. It plays in its own directory, never at her live table.
-Five canary puzzles are held out from the live offer (live seeds are random)
-and scored separately, so a number that rises only on the practised seeds
-shows as such.
+Five canary puzzles are distinct from this benchmark's main bank and scored
+separately. Their prior live/model exposure is unknown: random live seeds do
+not establish a fresh holdout or a generalization result.
 """
 from __future__ import annotations
 
@@ -45,8 +45,34 @@ DEFAULT_PUZZLES: List[Dict[str, Any]] = (
        {"game": "wordle", "seed": 903, "canary": True},
        {"game": "mastermind", "seed": 905, "canary": True},
        {"game": "wordle", "seed": 907, "canary": True},
-       {"game": "sokoban", "seed": 2, "canary": True}]
+       {"game": "mastermind", "seed": 909, "canary": True}]
 )
+
+
+def validate_canaries(puzzles: List[Dict[str, Any]]) -> None:
+    """Reject shared seeds and actual initial-state aliases without playing.
+
+    Sokoban's seeds wrap over five fixed boards; different seeds alone do not
+    establish puzzle separation. This check establishes bank separation only,
+    and makes no assertion about prior exposure or future task competence.
+    """
+    if not any(row.get("canary") for row in puzzles):
+        return
+    from astra_tools.games import mastermind, sokoban, wordle
+    games = {"mastermind": mastermind, "sokoban": sokoban, "wordle": wordle}
+    main, canary = set(), set()
+    for row in puzzles:
+        game, seed = row.get("game"), row.get("seed")
+        if game not in games or type(seed) is not int:
+            raise ValueError("Canary bank requires a supported game and fixed integer seed")
+        state = json.dumps(games[game].new(seed), sort_keys=True, separators=(",", ":"))
+        identity = (game, state)
+        group = canary if row.get("canary") else main
+        if row.get("canary") and identity in group:
+            raise ValueError("Canary puzzles overlap each other")
+        group.add(identity)
+    if main & canary:
+        raise ValueError("Canary puzzles overlap the main bank (seed or initial-state alias)")
 
 
 def load_puzzles(path: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -55,11 +81,13 @@ def load_puzzles(path: Optional[str] = None) -> List[Dict[str, Any]]:
         with io.open(path, encoding="utf-8") as fh:
             rows = json.load(fh)
         out = [r for r in rows if isinstance(r, dict) and r.get("game")]
-        if out:
-            return out
     except (OSError, ValueError):
-        pass
-    return list(DEFAULT_PUZZLES)
+        out = []
+    selected = out if out else list(DEFAULT_PUZZLES)
+    # Outside the legacy file-read fallback: invalid separation is a refusal,
+    # never a silently substituted bank or rewrite of historical configuration.
+    validate_canaries(selected)
+    return selected
 
 
 def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
@@ -68,6 +96,7 @@ def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
               think: bool = False) -> Dict[str, Any]:
     """Play every puzzle with ask_fn and score it. The table is pointed at
     work_dir for the run and put back after, so her live table is untouched."""
+    validate_canaries(puzzles)
     from astra_tools.games import _runner, _table
     work_dir = work_dir or WORK_DIR
     old_dir = _table.DIR
@@ -128,7 +157,9 @@ def score_rows(rows: List[Dict[str, Any]], seconds: float = 0.0) -> Dict[str, An
             "deduction": _ded(main),
             "canary": _rate(canary), "canary_progress": _prog(canary),
             "n_canary": len(canary),
-            "per_game": per_game, "rows": rows, "seconds": seconds}
+            "per_game": per_game, "rows": rows, "seconds": seconds,
+            "canary_exposure": "unknown",
+            "canary_scope": "benchmark bank separation only; prior experience unverified"}
 
 
 def record(result: Dict[str, Any], model: str, prompt_version: int,
@@ -142,7 +173,9 @@ def record(result: Dict[str, Any], model: str, prompt_version: int,
                "canary": result["canary"],
                "canary_progress": result.get("canary_progress"),
                "n": result["n"], "n_canary": result["n_canary"],
-               "per_game": result["per_game"], "seconds": result.get("seconds", 0.0)}
+               "per_game": result["per_game"], "seconds": result.get("seconds", 0.0),
+               "canary_exposure": "unknown",
+               "canary_scope": "benchmark bank separation only; prior experience unverified"}
     if note:
         payload["note"] = note
     sp = score_path or SCORE_JSON
@@ -190,7 +223,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="let her reason before the move (SYSTEM_THINK, 320 tokens)")
     ap.add_argument("--note", default="", help="a word on what changed, kept with the row")
     a = ap.parse_args(argv)
-    puzzles = load_puzzles()
+    if not a.list and not a.score:
+        ap.print_help()
+        return 0
+    try:
+        puzzles = load_puzzles()
+    except ValueError as error:
+        sys.stderr.write("REFUSED puzzle bank: {}\n".format(error))
+        return 2
     if a.limit:
         puzzles = puzzles[: a.limit]
     if a.list:
@@ -199,7 +239,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                 p["game"], p.get("seed"), "  (canary)" if p.get("canary") else ""))
         return 0
     if not a.score:
-        ap.print_help()
         return 0
     from astra_tools.games import _table
     from config import CONFIG
@@ -218,7 +257,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                              payload["n"]))
         sys.stdout.write("  [thinking before the move]" if a.think else "  [move only]")
         if payload["canary"] is not None:
-            sys.stdout.write("; canaries {:.4f} over {}".format(payload["canary"], payload["n_canary"]))
+            sys.stdout.write("; canaries {:.4f} over {} (prior exposure unknown)".format(payload["canary"], payload["n_canary"]))
         sys.stdout.write("  [{} / prompt v{}]\n".format(payload["model"], payload["prompt_version"]))
         for g, d in payload["per_game"].items():
             _dg = d.get("deduction")

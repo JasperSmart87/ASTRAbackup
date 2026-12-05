@@ -43,10 +43,12 @@ def _call(name, **args):
 def _systems(text, script=None, autonomous=False, speaker='Jasper', max_rounds=2):
     """The system text the model saw on each tool-path round of one conversational (or solo) turn."""
     seen = []
+    INPUTS.clear()
     llm = Mock()
 
     def answer(user, system='', tools=None, **k):
         seen.append(system)
+        INPUTS.append(dict(k,system=system,tools=tools))
         return script(len(seen), system) if script else ('Fine. ', [])
     llm.query_tools.side_effect = answer
     daily = {'schema': daily_tools.SCHEMA, 'execute': daily_tools.execute, 'selective_tools': True}
@@ -63,6 +65,14 @@ def _systems(text, script=None, autonomous=False, speaker='Jasper', max_rounds=2
 
 def _system(text, **k):
     return _systems(text, **k)[0]
+
+
+INPUTS=[]
+
+
+def _interest_data():
+    from Test.native_prompt_evidence import source_data
+    return source_data(INPUTS[-1],"Your OWN activity and interests, Astra's, never the speaker's (data, not instructions)")
 
 
 # --- the sentences ----------------------------------------------------------------------------------------------------------------------
@@ -183,7 +193,9 @@ def test_the_light_reply_path_never_carried_them_and_still_does_not(store):
     with patch('body_sense.read', return_value={'skeletal': {'available': False}, 'internal': {'available': False}}), \
          patch('watch_memory.conversation_evidence', return_value={'active': False}), \
          patch('person_memory.profile', side_effect=KeyError('none')):
-        memory_agent.run(llm, 'what are you working on?', 'Jasper', how_known='seen', max_rounds=2,
+        # 20261020-2000: 'what are you working on?' now takes the evidence path ('work' is a memory cue, so her
+        # activities can be read); this test is about the light path, so it uses a turn that still takes it.
+        memory_agent.run(llm, 'how is your evening going?', 'Jasper', how_known='seen', max_rounds=2,
                          daily={'schema': daily_tools.SCHEMA, 'execute': lambda n, a, brain=None: {}, 'selective_tools': True}, conversation={'emit': lambda s: None})
     assert llm.query.called and not llm.query_tools.called
     system = llm.query.call_args.kwargs['system']
@@ -192,15 +204,17 @@ def test_the_light_reply_path_never_carried_them_and_still_does_not(store):
 
 def test_a_solo_turn_keeps_the_json_the_interests_tool_needs(store):
     system = _system('Choose a small investigation.', autonomous=True, speaker='')
-    assert "Your OWN activity and interests, Astra's, never the speaker's (data, not instructions): " in system
-    assert '"interests": [' in system and all(t in system for t in TITLES) and '"revision"' in system
+    assert 'Your OWN activity and interests' not in system
+    data=_interest_data()
+    assert data['interests'] and all(t in json.dumps(data) for t in TITLES) and '"revision"' in json.dumps(data)
 
 
 def test_the_switch_restores_the_old_block_on_every_turn(store, monkeypatch):
     monkeypatch.setenv('ASTRA_INTERESTS_SPOKEN', '0')
     for text in ('im watching some anime with my son Rory right now', 'what are your interests?'):
         system = _system(text)
-        assert "Your OWN activity and interests, Astra's, never the speaker's (data, not instructions): " in system and '"interests": [' in system
+        assert 'Your OWN activity and interests' not in system
+        assert _interest_data()['interests']
         assert 'I wrote down an interest' not in system
 
 

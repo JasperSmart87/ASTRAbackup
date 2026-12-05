@@ -97,14 +97,18 @@ def compose_followup(kind, item, now):
     if tag == 'painting':
         title = raw.get('title')
         if kind == 'subject':
-            return f"The subject I gave the easel was '{title}'. I have not looked at it since, so I cannot tell you how it looks."
+            if raw.get('looked_since'):
+                return f"The subject I gave the easel was '{title}'."
+            return f"The subject I gave the easel was '{title}'. I have not looked at it since I saved it."
         if kind == 'strokes':
             return f"{raw['strokes']} brush strokes." if raw.get('strokes') else None
         if kind == 'when':
             return f"I saved it {when}."
         if kind in ('how', 'show'):
             more = f" It laid {raw['strokes']} strokes." if raw.get('strokes') else ''
-            return f"I gave the easel the subject '{title}'.{more} I have not looked at it since, so I cannot describe it or show it from here."
+            if raw.get('looked_since'):
+                return f"I gave the easel the subject '{title}'.{more}"
+            return f"I gave the easel the subject '{title}'.{more} I have not looked at it since I saved it."
         return None
     if tag == 'watch':
         if kind in ('subject', 'how', 'when'):

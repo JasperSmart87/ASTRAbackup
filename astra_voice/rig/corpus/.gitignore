@@ -1,0 +1,5 @@
+# These WAVs are the synthetic call's speech (Piper alba, made once by rig/make_corpus.py): test fixtures, not
+# recordings of anyone.  Her repo's .gitignore has `*.wav` (line 15) to keep recordings out; without this
+# override a fresh checkout of astra_voice would be missing all 15 and 50+ tests would fail (found by the
+# hygiene review of 2026-10-05).  A lower .gitignore overrides a higher one, so her file stays untouched.
+!*.wav

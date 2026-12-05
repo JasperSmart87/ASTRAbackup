@@ -21,11 +21,13 @@ already exists calls it.
 from __future__ import annotations
 
 import collections
+import math
 import re
 import threading
 import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional
+from copy import deepcopy
 
 MAX_CANDIDATES = 8
 DEFAULT_TTL_S = 6 * 3600
@@ -34,21 +36,40 @@ OUTCOMES = ('action', 'further_read', 'defer', 'no_action', 'incomplete', 'inter
 _PROMISE = re.compile(r"\b(i will|i'll|let me|i am going to|i'm going to|i can|shall i|would you like me to)\b", re.I)
 
 
+def _finite(value, name):
+    try:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError()
+        return float(value)
+    except (ValueError, OverflowError):
+        raise ValueError(f'{name} must be a finite number') from None
+
+
 class Candidate(dict):
     """A dict with the fields the pack asks for. Provenance is never dropped."""
     def __init__(self, kind: str, ref: str, *, producer: str, policy: str, event_id: Optional[str],
                  eligible_at: float, priority: float = 0.0, ttl_s: Optional[float] = DEFAULT_TTL_S,
-                 title: str = '', is_commitment: bool = False, payload: Optional[Dict[str, Any]] = None):
+                 title: str = '', is_commitment: bool = False, payload: Optional[Dict[str, Any]] = None,
+                 selectable: bool = True):
+        eligible_at = _finite(eligible_at, 'eligible time')
+        priority = _finite(priority, 'priority')
+        if ttl_s is not None:
+            ttl_s = _finite(ttl_s, 'expiry interval')
+            if ttl_s < 0 or not math.isfinite(eligible_at + ttl_s):
+                raise ValueError('expiry interval must be nonnegative and representable')
         super().__init__(candidate_id=f'cand-{uuid.uuid4().hex[:10]}', kind=kind, ref=str(ref), producer=producer,
                          policy=policy, event_id=event_id, eligible_at=float(eligible_at), priority=float(priority),
                          expires_at=(None if is_commitment or ttl_s is None else float(eligible_at) + float(ttl_s)),
-                         title=str(title)[:120], is_commitment=bool(is_commitment), payload=dict(payload or {}),
+                         title=str(title)[:120], is_commitment=bool(is_commitment), payload=deepcopy(dict(payload or {})),
+                         selectable=bool(selectable),
                          offered_times=1, provenance=[{'policy': policy, 'event_id': event_id, 'at': float(eligible_at)}])
 
 
 class Workspace:
     def __init__(self, *, max_candidates: int = MAX_CANDIDATES, clock: Callable[[], float] = time.time):
-        self.max_candidates = int(max_candidates)
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates < 1:
+            raise ValueError('candidate bound must be a positive integer')
+        self.max_candidates = max_candidates
         self.clock = clock
         self._lock = threading.RLock()
         self.candidates: Dict[str, Candidate] = {}          # key: kind:ref
@@ -68,13 +89,13 @@ class Workspace:
                 old['provenance'].append({'policy': cand['policy'], 'event_id': cand['event_id'], 'at': cand['eligible_at']})
                 old['priority'] = max(old['priority'], cand['priority'])
                 return {'accepted': True, 'merged': True, 'candidate_id': old['candidate_id']}
-            if len([c for c in self.candidates.values() if not c['is_commitment']]) >= self.max_candidates and not cand['is_commitment']:
+            if cand.get('selectable', True) and len([c for c in self.candidates.values() if not c['is_commitment'] and c.get('selectable', True)]) >= self.max_candidates and not cand['is_commitment']:
                 # bounded: the oldest ordinary candidate with the lowest priority gives way, with a reason
-                victim = min((c for c in self.candidates.values() if not c['is_commitment']),
-                             key=lambda c: (c['priority'], -c['eligible_at']))
+                victim = min((c for c in self.candidates.values() if not c['is_commitment'] and c.get('selectable', True)),
+                             key=lambda c: (c['priority'], c['eligible_at']))
                 self.candidates.pop(f"{victim['kind']}:{victim['ref']}")
                 self.last_selection.setdefault('evicted', []).append({'candidate_id': victim['candidate_id'], 'reason': 'bound reached; lowest priority, oldest'})
-            self.candidates[key] = cand
+            self.candidates[key] = deepcopy(cand)
             return {'accepted': True, 'merged': False, 'candidate_id': cand['candidate_id']}
 
     def expire(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
@@ -95,7 +116,7 @@ class Workspace:
         now = self.clock() if now is None else now
         expired = self.expire(now)
         with self._lock:
-            pool = list(self.candidates.values())
+            pool = [c for c in self.candidates.values() if c.get('selectable', True)]
             if not pool:
                 self.last_selection = {'at': now, 'focal': None, 'expired': expired, 'others': []}
                 return None
@@ -139,9 +160,9 @@ class Workspace:
 
     def status(self) -> Dict[str, Any]:
         with self._lock:
-            return {'candidates': [dict(c) for c in self.candidates.values()], 'last_selection': dict(self.last_selection),
+            return deepcopy({'candidates': [dict(c) for c in self.candidates.values()], 'last_selection': dict(self.last_selection),
                     'last_broadcast': dict(self.last_broadcast), 'consumers': sorted(self.consumers),
-                    'recent_cycles': list(self.cycles)[-5:]}
+                    'recent_cycles': list(self.cycles)[-5:]})
 
 
 class CycleBudget:
@@ -188,6 +209,9 @@ def outcome_from_receipts(receipts: List[Dict[str, Any]], *, interrupted: bool =
     if interrupted:
         return {'outcome': 'interrupted', 'reason': 'a person spoke; saved work retained'}
     if 'finish_task' in names:
+        unverified = [name(r) for r in receipts if r.get('success') is not True]
+        if unverified:
+            return {'outcome': 'incomplete', 'reason': 'failed or unverified tool receipts remain', 'unverified': unverified}
         acted = [n for n in names if n not in ('finish_task', 'select_tools', 'read_activity', 'read_body', 'search', 'search_actions', 'read_notebook')]
         return ({'outcome': 'action', 'actions': acted} if acted else
                 {'outcome': 'no_action', 'reason': 'native finish with no action; valid and not retried'})
@@ -197,6 +221,8 @@ def outcome_from_receipts(receipts: List[Dict[str, Any]], *, interrupted: bool =
     if names and names[-1] == 'solo_decision':
         return {'outcome': 'incomplete', 'reason': 'no action or stop decision after one neutral repair', 'repairs': 1}
     if names and all(n in ('select_tools', 'read_activity', 'read_body', 'search', 'search_actions', 'read_notebook') for n in names):
+        if any(r.get('success') is not True for r in receipts):
+            return {'outcome': 'incomplete', 'reason': 'failed or unverified read receipts remain'}
         return {'outcome': 'further_read', 'reads': len(names)}
     return {'outcome': 'incomplete', 'reason': 'the cycle ended without a native decision'}
 

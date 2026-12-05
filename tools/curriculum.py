@@ -34,7 +34,11 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
+import tempfile
+import threading
+from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -54,6 +58,69 @@ DIFFICULTY_HI = float(os.environ.get("ASTRA_CURRICULUM_HI", "0.70"))
 KILL_TASKS = int(os.environ.get("ASTRA_CURRICULUM_KILL_N", "200"))
 
 Checker = Callable[[Dict[str, Any]], Tuple[bool, str]]
+_STATE_LOCK = threading.RLock()
+_SANDBOX_CHECKERS = {
+    'tools/curriculum_sandbox/si_import_hint.py': 'si_sandbox_import',
+    'tools/curriculum_sandbox/si_placeholder_clean.py': 'si_sandbox_placeholder',
+    'tools/curriculum_sandbox/si_rate_tag.py': 'si_sandbox_rate',
+}
+
+
+class CurriculumUnavailable(RuntimeError):
+    """Retained curriculum state cannot be safely read or persisted."""
+
+
+def _transaction(fn):
+    @wraps(fn)
+    def locked(*args, **kwargs):
+        with _STATE_LOCK:
+            return fn(*args, **kwargs)
+    return locked
+
+
+def _sandbox_target(target: str) -> Path:
+    relative = str(target or '').replace('\\', '/').strip()
+    if relative not in _SANDBOX_CHECKERS:
+        raise CurriculumUnavailable('curriculum target is outside authored sandbox scope')
+    root = PROJECT.resolve()
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        raise CurriculumUnavailable('curriculum sandbox resolves outside project')
+    return path
+
+
+def _read_state(path: Path, missing: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding='utf-8-sig'))
+    except FileNotFoundError:
+        return missing
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise CurriculumUnavailable(f'{path.name} unavailable: {type(exc).__name__}') from exc
+
+
+def _write_state(path: Path, value: Any) -> None:
+    temporary = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
+                                         prefix='.curriculum-', delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except (OSError, TypeError, ValueError) as exc:
+        raise CurriculumUnavailable(f'{path.name} save unavailable: {type(exc).__name__}') from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def _load_approved() -> list[Any]:
+    data = _read_state(APPROVED_WL, [])
+    if not isinstance(data, list) or any(not isinstance(row, (dict, str)) for row in data):
+        raise CurriculumUnavailable('approved scope must contain a list')
+    return data
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -484,6 +551,7 @@ def _mutate_payloads(template: Dict[str, Any]) -> List[Dict[str, Any]]:
     return uniq
 
 
+@_transaction
 def seed_tasks(*, force: bool = False) -> Dict[str, Any]:
     """Build/refresh curriculum_tasks.json from templates + lesson hits."""
     lessons = _read_lessons()
@@ -592,34 +660,21 @@ def _unique_once(path: Path, old_text: str) -> bool:
 
 
 def _verify_si_fix(target: str, old: str, new: str, checker: str) -> Tuple[bool, str]:
-    """Solvability: after one replace, checker would pass (simulate on temp)."""
-    path = PROJECT / target.replace("\\", "/")
+    """Hold until an isolated behavioral verifier exists; never borrow source.
+
+    A temporary copy alone does not contain arbitrary Python side effects.
+    No target is written/imported and no checker is run by this verifier.
+    """
+    path = _sandbox_target(target)
+    if _SANDBOX_CHECKERS.get(target) != checker:
+        return False, 'sandbox checker does not match authored target'
     why = _patch_path_state(path, old)
     if why:
         return False, why
-    body = path.read_text(encoding="utf-8", errors="replace")
-    fixed = body.replace(old, new, 1)
-    # write temp sibling and point checker via file swap? use importlib on temp
-    import tempfile
-    import shutil
-    bak = body
-    try:
-        path.write_text(fixed, encoding="utf-8")
-        # clear cached modules
-        import sys
-        for key in list(sys.modules):
-            if "curriculum_sandbox" in key:
-                del sys.modules[key]
-        ok, detail = run_checker({"checker": checker, "payload": {}})
-        return ok, detail
-    finally:
-        path.write_text(bak, encoding="utf-8")
-        import sys
-        for key in list(sys.modules):
-            if "curriculum_sandbox" in key:
-                del sys.modules[key]
+    return False, 'isolated behavioral verifier unavailable; target source untouched'
 
 
+@_transaction
 def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
     """Seed SI-actionable sandbox tasks (currently failing, uniquely patchable)."""
     lessons = _read_lessons()
@@ -640,8 +695,6 @@ def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
             continue
         hits = _lesson_hits(tmpl, lessons)
         path = PROJECT / tmpl["target_file"]
-        # current state should FAIL (hard / need fix)
-        cur_ok, cur_detail = run_checker({"checker": tmpl["checker"], "payload": {}})
         sol_ok, sol_detail = _verify_si_fix(
             tmpl["target_file"], tmpl["old_text"], tmpl["new_text"], tmpl["checker"]
         )
@@ -649,14 +702,19 @@ def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
             rejected += 1
             by_id[tid] = {
                 "id": tid,
-                "status": "rejected_unsolvable",
+                "status": ("held_unverified" if "verifier unavailable" in sol_detail
+                           else "rejected_unsolvable"),
                 "solvable": False,
+                "verification_status": ("unavailable" if "verifier unavailable" in sol_detail
+                                        else "anchor_refused"),
                 "si_actionable": True,
                 "detail": sol_detail,
                 "checker": tmpl["checker"],
                 "target_file": tmpl["target_file"],
             }
             continue
+        # A real behavioral proof is required before invoking the native checker.
+        cur_ok, cur_detail = run_checker({"checker": tmpl["checker"], "payload": {}})
         if not _unique_once(path, tmpl["old_text"]):
             rejected += 1
             continue
@@ -737,35 +795,38 @@ def _demote_stale_si_tasks(
 
 
 def _load_si_queue() -> List[Dict[str, Any]]:
-    if not QUEUE_PATH.is_file():
-        return []
-    try:
-        data = json.loads(QUEUE_PATH.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except (OSError, json.JSONDecodeError):
-        return []
+    data = _read_state(QUEUE_PATH, [])
+    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+        raise CurriculumUnavailable('SI queue must contain task objects')
+    return data
 
 
 def _save_si_queue(tasks: List[Dict[str, Any]]) -> None:
-    QUEUE_PATH.write_text(
-        json.dumps(tasks, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    _write_state(QUEUE_PATH, tasks)
 
 
 def _ensure_sandbox_whitelisted(target: str) -> None:
-    """Add sandbox path to approved_whitelist so SI election is legal."""
-    try:
-        data = []
-        if APPROVED_WL.is_file():
-            data = json.loads(APPROVED_WL.read_text(encoding="utf-8"))
-        if not isinstance(data, list):
-            data = []
+    """Permit only the three authored sandbox targets, preserving retained scope."""
+    _sandbox_target(target)
+    with _STATE_LOCK:
+        data = _load_approved()
         names = {
             (e.get("file") if isinstance(e, dict) else str(e))
             for e in data
         }
         if target in names:
+            return
+        # fix175 self-edit gate (default on): a machine-added whitelist entry becomes a proposal to Jasper.
+        if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+            try:
+                _r = str(PROJECT.resolve())
+                if _r not in sys.path:
+                    sys.path.insert(0, _r)
+                import self_edit_gate as _seg  # noqa: PLC0415
+                _seg.propose_whitelist(_r, target, "curriculum sandbox target (X1 SI training)",
+                                       "curriculum.emit_si_queue")
+            except Exception as _sge:  # noqa: BLE001
+                print(f"[curriculum] self-edit gate proposal failed ({_sge}); whitelist unchanged", file=sys.stderr)
             return
         data.append({
             "file": target,
@@ -775,15 +836,7 @@ def _ensure_sandbox_whitelisted(target: str) -> None:
             "revalidate": True,
             "note": "X1 SI sandbox — low blast, curriculum training",
         })
-        APPROVED_WL.write_text(
-            json.dumps(data, indent=2) + "\n", encoding="utf-8"
-        )
-    except Exception:
-        # Failing to widen approved_whitelist.json leaves the sandbox path
-        # NOT whitelisted, which is the safe direction: the SI election for
-        # this curriculum task is simply refused as illegal rather than
-        # running unapproved. Queue emission continues for the other tasks.
-        pass
+        _write_state(APPROVED_WL, data)
 
 
 def _queue_open_keys(tasks: List[Dict[str, Any]]) -> set:
@@ -808,6 +861,22 @@ def emit_si_queue(
     only_hard_fails: bool = True,
     min_attempts: int = 0,
 ) -> Dict[str, Any]:
+    """Hold unavailable state before seeding, source checks or scope changes."""
+    with _STATE_LOCK:
+        try:
+            load_tasks()
+            _load_si_queue()
+            _load_approved()
+            return _emit_si_queue_locked(max_items=max_items,
+                                        only_hard_fails=only_hard_fails,
+                                        min_attempts=min_attempts)
+        except CurriculumUnavailable as exc:
+            return {"appended": 0, "items": [], "available": False,
+                    "held": True, "error": str(exc), "queue_path": str(QUEUE_PATH)}
+
+
+def _emit_si_queue_locked(*, max_items: int, only_hard_fails: bool,
+                          min_attempts: int) -> Dict[str, Any]:
     """Emit SI-actionable hard curriculum fails into self_improve_queue.json.
 
     Selection (for meaningful data):
@@ -916,22 +985,22 @@ def emit_si_queue(
 
 
 def load_tasks() -> List[Dict[str, Any]]:
-    if not TASKS_PATH.is_file():
-        return []
-    try:
-        data = json.loads(TASKS_PATH.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return data
-        return list(data.get("tasks") or [])
-    except (OSError, json.JSONDecodeError):
-        return []
+    data = _read_state(TASKS_PATH, [])
+    tasks = data.get('tasks') if isinstance(data, dict) else data
+    if not isinstance(tasks, list) or any(not isinstance(row, dict) for row in tasks):
+        raise CurriculumUnavailable('curriculum tasks must contain task objects')
+    for task in tasks:
+        if task.get('si_actionable'):
+            target = str(task.get('target_file') or '')
+            _sandbox_target(target)
+            if task.get('checker') != _SANDBOX_CHECKERS[target]:
+                raise CurriculumUnavailable('persisted sandbox checker/target mismatch')
+    return tasks
 
 
+@_transaction
 def save_tasks(tasks: List[Dict[str, Any]]) -> None:
-    TASKS_PATH.write_text(
-        json.dumps({"version": 1, "tasks": tasks}, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    _write_state(TASKS_PATH, {'version': 1, 'tasks': tasks})
 
 
 def run_checker(task: Dict[str, Any]) -> Tuple[bool, str]:
@@ -957,6 +1026,7 @@ def _append_attempt(row: Dict[str, Any]) -> None:
         pass
 
 
+@_transaction
 def record_attempt(task_id: str, *, passed: bool, detail: str = "", role: str = "solver") -> None:
     tasks = load_tasks()
     for t in tasks:
@@ -1171,6 +1241,9 @@ def main() -> int:
         return 0
     if args.emit_queue:
         summary = emit_si_queue(max_items=args.max_emit or MAX_SI_EMIT)
+        if summary.get("available") is False:
+            print(json.dumps(summary, ensure_ascii=False))
+            return 3
         if args.json:
             print(json.dumps(summary, indent=2))
         else:

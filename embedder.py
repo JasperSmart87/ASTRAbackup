@@ -139,6 +139,33 @@ class LocalEmbedder:
     # ---------------------------------------------------------------- chroma API
     def __call__(self, input):
         """`input` is a list of strings (chromadb >=0.5 calls it `input`)."""
+        if os.environ.get("ASTRA_ONE_EMBED_PER_TURN", "0").strip() == "1":
+            return self._call_turn_cached(input)
+        return self._call_uncached(input)
+
+    def _call_turn_cached(self, input):
+        """ASTRA_ONE_EMBED_PER_TURN (latency_pkg, Wren, 4 Nov 2026): one embedding of one exact query text per turn.
+        Only a single text, only once the real model is chosen, keyed on mode, model and the exact text; a hash
+        fallback is never kept. Outside a turn, or any other call: exactly the call below."""
+        texts = list(input) if input is not None else []
+        if len(texts) != 1 or not isinstance(texts[0], str) or self._mode not in ("local", "lmstudio"):
+            return self._call_uncached(texts if input is not None else input)
+        import turn_cache  # noqa: PLC0415
+        key = (self._mode, str(self._embedding_model or ""), os.environ.get("ASTRA_EMBED_LOCAL_MODEL", ""),
+               os.environ.get("ASTRA_EMBED_LOCAL_DEVICE", ""), id(self._local_model), id(self._client), texts[0])
+        hit = turn_cache.embed_get(key)
+        if hit is not None:
+            return [hit]
+        out = self._call_uncached(texts)
+        try:
+            if (self._mode == key[0] and isinstance(out, list) and len(out) == 1
+                    and list(out[0]) != _hash_embedding(texts[0])):
+                turn_cache.embed_put(key, list(out[0]))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _call_uncached(self, input):
         texts = list(input) if input is not None else []
         if not texts:
             return []

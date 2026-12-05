@@ -149,25 +149,33 @@ def _load() -> Dict[str, Any]:
             # have already had it, so an answered one can never come back
             # around as though it were new.
             d.setdefault("settled", [])
+            if any(not isinstance(d[k], list) for k in ("items", "settled", "drawn_seen")):
+                raise ValueError("existing friction book has invalid list fields")
             return d
+        raise ValueError("existing friction book is not an object")
     except FileNotFoundError:
-        pass
+        return _blank()
     except Exception as e:  # noqa: BLE001
-        log.warning(f"[FRICTION] my file will not parse ({e}) -- I carry on "
-                    f"with nothing rather than overwrite it.")
-    return _blank()
+        log.warning(f"[FRICTION] my existing book is unavailable ({e}) -- "
+                    "I hold new work and preserve the file.")
+        raise
 
 
-def _save(d: Dict[str, Any]) -> None:
+def _save(d: Dict[str, Any]) -> bool:
+    """Acknowledge True only after the complete replacement has succeeded."""
     try:
         from atomic_io import replace_with_retry
         p = _path()
         tmp = p + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
         replace_with_retry(tmp, p)
+        return True
     except Exception as e:  # noqa: BLE001
         log.warning(f"[FRICTION] I could not write my file: {e}")
+        return False
 
 
 def _new_item(a_text: str, a_cite: str, b_text: str, b_cite: str,
@@ -273,7 +281,10 @@ def _intake_file(p: str, source: str, who: str) -> int:
                      + (f" ||| {it['b']['text'][:110]}" if it["b"]["text"]
                         else " (I must name its tension myself)"))
         if added:
-            _save(d)
+            if not _save(d):
+                # The authored inbox remains the durable copy until the book
+                # accepts it. A later attempt can retry exactly this work.
+                return 0
             try:
                 with open(p, "w", encoding="utf-8") as fh:
                     fh.write("")

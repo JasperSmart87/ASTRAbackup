@@ -91,7 +91,10 @@ def test_the_record_has_the_shape_the_history_needs(tmp_path):
     assert len(rows) == 2 and rows[0]["model"] == "ministral-3-3b"
 
 
-def test_the_fixed_list_holds_and_the_canaries_are_marked():
+def test_the_fixed_list_holds_and_the_canaries_are_marked(tmp_path, monkeypatch):
+    # The source fallback bank is the contract; saved historical banks are data
+    # and can carry old overlap, which the new dedicated fixtures refuse.
+    monkeypatch.setattr(bench, "PUZZLES_JSON", str(tmp_path / "absent-bank.json"))
     puzzles = bench.load_puzzles()
     assert len(puzzles) == 30
     assert sum(1 for p in puzzles if p.get("canary")) == 5
@@ -100,7 +103,8 @@ def test_the_fixed_list_holds_and_the_canaries_are_marked():
     assert bench.load_puzzles("no-such-file.json") == bench.DEFAULT_PUZZLES
 
 
-def test_list_and_help_need_no_model(capsys):
+def test_list_and_help_need_no_model(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(bench, "PUZZLES_JSON", str(tmp_path / "absent-bank.json"))
     assert bench.main(["--list", "--limit", "3"]) == 0
     out = capsys.readouterr().out
     assert out.count("seed") == 3 and "mastermind" in out

@@ -292,6 +292,68 @@
                            border: 0; border-radius: 0; }
     body.mode-rail #vessel-canvas { width: 100vw !important; height: 100vh !important;
                                     border: 0; border-radius: 0; display: block; }
+
+    /* ASTRA_UI_PLUS_MENU (default off). Rules apply only after the script
+       adds .ui-plus-on, so a switch-off page is visually unchanged. */
+    body.ui-plus-on #vessel-plus { position: relative; z-index: 60; }
+    .ui-plus { position: relative; display: inline-flex; align-items: center; }
+    .ui-plus-btn {
+      width: 36px; min-width: 36px; min-height: 36px; padding: 0;
+      border-radius: 999px; font-size: 22px; line-height: 1; font-weight: 500;
+      letter-spacing: 0; text-transform: none;
+    }
+    .ui-plus-btn.open, .ui-plus-btn[aria-expanded="true"] {
+      color: #080a0e; background: var(--accent); border-color: transparent;
+    }
+    .ui-plus-btn:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .ui-plus-menu {
+      position: absolute; right: 0; top: calc(100% + 8px); left: auto;
+      z-index: 70;
+      width: min(360px, calc(100vw - 24px));
+      max-height: min(70vh, 520px);
+      overflow: auto;
+      padding: 12px;
+      background: rgba(12, 16, 24, 0.96);
+      border: 1px solid var(--border, rgba(180,200,230,0.2));
+      border-radius: 12px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.55);
+    }
+    .ui-plus-menu[hidden] { display: none !important; }
+    .ui-plus-heading {
+      margin: 0 0 6px; font: 600 10px/1.2 var(--font, system-ui, sans-serif);
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #9aa4b2);
+    }
+    .ui-plus-section + .ui-plus-section, .ui-plus-dev { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border, rgba(180,200,230,0.2)); }
+    .ui-plus-items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    body.ui-plus-on #model-panel {
+      position: static; inset: auto; display: flex !important;
+      pointer-events: auto; width: 100%;
+    }
+    body.ui-plus-on #hint {
+      position: static; inset: auto; margin: 0; padding: 4px 0;
+      font-size: 11px; color: var(--muted, #9aa4b2);
+    }
+    body.ui-plus-on #vessel-debug {
+      position: static; inset: auto; display: block; margin-top: 8px;
+      max-height: 240px; overflow: auto;
+    }
+    body.ui-plus-on #vessel-daily-label {
+      position: static !important; left: auto !important; bottom: auto !important;
+      padding: 2px 8px !important; font-size: 11px !important;
+      background: transparent !important; color: var(--muted, #9aa4b2) !important;
+      z-index: auto !important;
+    }
+    .ui-plus-dev summary {
+      cursor: pointer; font: 600 10px/1.2 var(--font, system-ui, sans-serif);
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #9aa4b2);
+      list-style: display; padding: 2px 0;
+    }
+    .ui-plus-dev summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    body.mode-rail.ui-plus-on #vessel-plus,
+    body.mode-overlay.ui-plus-on #vessel-plus,
+    body.mode-companion.ui-plus-on #vessel-plus { display: none !important; }
   </style>
   <script type="importmap">
   {
@@ -393,8 +455,9 @@
 Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull her · double-click floor to walk · ?debug=1 diagnostics</div>
   </div>
   <script src="/static/js/astra_mood.js"></script>
-  <script type="module" src="/static/js/astra_vessel_glb.mjs?v=vrm11"></script>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs?v=vrm28"></script>
   <script type="module" src="/static/js/astra_vessel_chat.mjs?v=chat4"></script>
+  <script src="/static/js/astra_ui_plus_menu.js?v=ui1" defer></script>
 
   <!-- Keyboard control (WCAG 2.1.1).
        "Double-click the floor to walk" was the only way to direct her, which is
@@ -449,6 +512,10 @@ Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull 
     var interactStrip = document.getElementById("interact-strip");
     var current = document.getElementById("pose-current");
     var built = false;
+    window.addEventListener("astra-contact", function (event) {
+      var contact = event.detail || {};
+      current.textContent = contact.felt || (contact.error ? "Touch could not be recorded" : "Touch did not reach her body");
+    });
 
     function mark(strip, value, attr) {
       strip.querySelectorAll("button").forEach(function (b) {

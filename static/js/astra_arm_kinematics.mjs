@@ -22,6 +22,8 @@
 import * as THREE from "three";
 import { naturalElbowFlex } from "/static/js/astra_hand_kinematics.mjs";
 import { twoBoneIK } from "/static/js/astra_ik.mjs";
+import { settings } from "/static/js/astra_settings.mjs?v=eh2";
+import { chestContactWorld } from "/static/js/astra_chest_surface.mjs?v=eh1";
 
 const D = Math.PI / 180;
 const _vA = new THREE.Vector3();
@@ -451,12 +453,14 @@ GESTURE_ARM_RECIPES.shy = {
     upper: { swing: 0.25, roll: -0.3, twist: 0.4, rollSigned: true },
     elbow: 1.9,
     aimHandOffset: { target: { x: 0.02, y: 0.185, z: 0.16 }, pole: { x: 0.3, y: -0.5, z: -0.05 } },
+    aimHandOn: { region: "underBust" },
     wrist: { swing: 0.2, roll: 0.2, twist: 0.2 },
   },
   right: {
     upper: { swing: 0.25, roll: 0.3, twist: -0.4, rollSigned: true },
     elbow: 1.9,
     aimHandOffset: { target: { x: -0.02, y: 0.155, z: 0.16 }, pole: { x: -0.3, y: -0.5, z: -0.05 } },
+    aimHandOn: { region: "underBust" },
     wrist: { swing: 0.2, roll: -0.2, twist: -0.2 },
   },
 };
@@ -988,6 +992,21 @@ GESTURE_ARM_RECIPES.fistBump = {
 
 
 
+/* THINK IS A PLACE ON THIS CHEST (2026-11-10). The library Euler
+ * ("hand to chin") was tuned on the original rest. On a stature-scaled
+ * Blender VRM (~0.83) with different rests and bust bones, the same angles
+ * put the right hand through the opposite upper chest. The hold is kept as
+ * a hand-on-chest; the target is the measured surface, not a metre offset. */
+GESTURE_ARM_RECIPES.think = {
+  left: LEFT_HANG,
+  right: {
+    upper: { swing: 0.3, roll: 0.25, twist: -0.35, rollSigned: true },
+    elbow: 1.65,
+    aimHandOn: { region: "upperChest" },
+    wrist: { swing: -0.2, roll: -0.15, twist: -0.2 },
+  },
+};
+
 export const GESTURE_POSE_IDS = new Set(Object.keys(GESTURE_ARM_RECIPES));
 
 /**
@@ -1081,6 +1100,10 @@ export function aimHandToCharOffset(rig, side, targetOff, poleOff, weight = 1) {
 
   anchor.getWorldPosition(_vChin);
   _vDes.set(targetOff.x || 0, targetOff.y || 0, targetOff.z || 0);
+  if (settings.eye_hand_fix && rig.root) {
+    const sc = rig.root.getWorldScale(_vSh).x;
+    if (sc > 1e-4) _vDes.multiplyScalar(sc);
+  }
   _vDes.applyQuaternion(_qRoot);
   _vChin.add(_vDes);
 
@@ -1144,9 +1167,10 @@ export function armLength(rig, side) {
  */
 export function reachToPoint(rig, side, worldPoint, opts = {}) {
   const out = { ok: false, reached: false, shortfall: 0, error: 0, reach: 0, distance: 0 };
-  if (!rig || !rig.bones || !worldPoint) return out;
+  if (!rig || !rig.bones || !worldPoint
+      || ![worldPoint.x, worldPoint.y, worldPoint.z].every(Number.isFinite)) return out;
   const weight = typeof opts.weight === "number" ? opts.weight : 1;
-  if (weight < 1e-3) return out;
+  if (!Number.isFinite(weight) || weight < 1e-3 || weight > 1) return out;
   const arm = rig.bones[side + "Arm"];
   const forearm = rig.bones[side + "ForeArm"];
   const hand = rig.bones[side + "Hand"];
@@ -1155,11 +1179,12 @@ export function reachToPoint(rig, side, worldPoint, opts = {}) {
   arm.updateWorldMatrix(true, false);
   arm.getWorldPosition(_vSh);
   const reach = armLength(rig, side);
-  if (reach <= 1e-4) return out;
+  if (!Number.isFinite(reach) || reach <= 1e-4) return out;
   // Never let the elbow lock straight. A fully extended arm is at the edge of
   // its range, reads as a lunge, and is where the soft-elbow rest correction
   // fights hardest.
   const margin = typeof opts.margin === "number" ? opts.margin : 0.97;
+  if (!Number.isFinite(margin) || margin <= 0 || margin > 1) return out;
   const envelope = reach * margin;
 
   _vReachTgt.copy(worldPoint);
@@ -1198,7 +1223,7 @@ export function reachToPoint(rig, side, worldPoint, opts = {}) {
     hand.updateWorldMatrix(true, false);
     hand.getWorldPosition(_vHa);
     out.error = +_vHa.distanceTo(_vReachTgt).toFixed(4);
-    out.reached = out.shortfall <= 1e-4;
+    out.reached = out.shortfall <= 1e-4 && Number.isFinite(out.error) && out.error < 0.04;
   }
   return out;
 }
@@ -1391,8 +1416,17 @@ export function applyArmRecipe(rig, side, recipe, weight = 1) {
      * how a pose whose whole meaning is where the hands rest -- shy, hands
      * at the sternum -- gets authored as geometry instead of Euler guesswork
      * that lands the forearms in the breasts. */
-    const a = recipe.aimHandOffset;
-    aimHandToCharOffset(rig, side, a.target || {}, a.pole || {}, w);
+    if (recipe.aimHandOn && settings.eye_hand_fix) {
+      const p = chestContactWorld(rig, side, recipe.aimHandOn.region || "underBust");
+      if (p) reachToPoint(rig, side, p, { weight: w, margin: 0.08 });
+      else {
+        const a = recipe.aimHandOffset || {};
+        if (a && (a.target || a.pole)) aimHandToCharOffset(rig, side, a.target || {}, a.pole || {}, w);
+      }
+    } else {
+      const a = recipe.aimHandOffset;
+      aimHandToCharOffset(rig, side, a.target || {}, a.pole || {}, w);
+    }
   }
   if (recipe.wrist && rig.bones[pre + "Hand"]) {
     const wr = recipe.wrist;

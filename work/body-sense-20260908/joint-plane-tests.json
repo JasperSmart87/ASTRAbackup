@@ -1,6 +1,0 @@
-{
-  "passed": true,
-  "midline_positive": 1e-8,
-  "midline_negative": -1e-8,
-  "known_abduction": 0.5235987755982988
-}

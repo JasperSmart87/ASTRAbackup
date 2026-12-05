@@ -15,6 +15,7 @@ engineer roadmap block.
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import os
 import re
 import time
@@ -211,6 +212,10 @@ _SYSTEM_STATUS_MARKERS = (
     "composite=",
     "graded=",
 )
+# ASTRA_EXP_TRUE_FACTS (round 19; only "1"): exp_true_facts lines start with "[exp fact] " and are facts about her
+# runs, never her measured output. Off: the tuple above is unchanged.
+if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+    _SYSTEM_STATUS_MARKERS = _SYSTEM_STATUS_MARKERS + ("[exp fact]",)
 
 
 def split_measured_vs_system_output(out: str) -> tuple:
@@ -305,15 +310,32 @@ def format_last_action_ground_truth(
             cmd = left.strip()
         out = right.strip()
     if not st:
-        up = (out or entry).upper()
-        if "KNOWN_RESULT" in up or "ALREADY MEASURED" in up or "ALREADY RAN" in up:
-            st = "clamped/known_result"
-        elif up.lstrip().startswith("ERROR") or "FAILED" in up or "TRACEBACK" in up:
+        result = out or entry
+        up = result.upper()
+        # The final executor receipt outranks echoed tool prose and earlier
+        # chain successes. Absence of a valid receipt is not a successful one.
+        # "neutral": ASTRA_STATUS_PLAIN_FACT's receipt for an unchanged status check (none exist with it at 0).
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success|neutral);",
+            result,
+        )
+        chain_statuses = re.findall(
+            r"(?m)^\s*→\s*(SUCCESS|ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", up)
+        if "[OUTCOME]:" in result:
+            # ASTRA_STATUS_PLAIN_FACT: a "neutral" receipt (written only with that switch on) reads STATUS: neutral.
+            st = ({"success": "ok", "neutral": "neutral"}.get(receipts[-1], "failed")) if receipts else "observed"
+        elif "[CHAIN HALTED" in up or re.search(r"\[CHAIN[^\]]*FAILURE\]", up):
             st = "failed"
-        elif "SUCCESS" in up or "EXPERIMENT_RAN" in up:
-            st = "ok"
+        elif chain_statuses:
+            st = "ok" if all(value == "SUCCESS" for value in chain_statuses) else "failed"
+        elif "KNOWN_RESULT" in up or "ALREADY MEASURED" in up or "ALREADY RAN" in up:
+            st = "clamped/known_result"
         elif "TIMEOUT" in up or "TIMED OUT" in up:
             st = "failed/timeout"
+        elif re.match(r"^(?:ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", up.lstrip()) or "TRACEBACK" in up:
+            st = "failed"
+        elif re.match(r"^(?:SUCCESS|PASS)\s*[:.]", up.lstrip()) or re.match(r"^EXPERIMENT_RAN\b", up.lstrip()):
+            st = "ok"
         else:
             st = "observed"
     if len(out) > max_out:
@@ -331,8 +353,11 @@ def format_last_action_ground_truth(
     )
 
 
-def format_open_claims_ledger(claims, limit: int = 24) -> str:
-    """Real open claims with ids — never fictional C42 examples."""
+def format_open_claims_ledger(claims, limit: int = 24, active_ids=()) -> str:
+    """Real open claims with ids — never fictional C42 examples.
+
+    ASTRA_CLAIMS_INCLUDE_ACTIVE (Jasper, 24 Oct 2026 07:12 BST; 0 = as before): an open claim named in
+    active_ids (her active project's claim_id) is listed even when it falls after the first `limit`."""
     open_cs = [
         c for c in (claims or [])
         if str(c.get("status") or "") in ("hypothesis", "uncertain")
@@ -346,17 +371,51 @@ def format_open_claims_ledger(claims, limit: int = 24) -> str:
     lines = [
         "OPEN CLAIMS LEDGER — use ONLY these ids for RECORD/VERIFY/CITE:",
     ]
-    for c in open_cs[:limit]:
+    shown = open_cs[:limit]
+    if active_ids and __import__("her_way").on("ASTRA_CLAIMS_INCLUDE_ACTIVE"):
+        shown = shown + [c for c in open_cs[limit:] if str(c.get("id") or "") in {str(a) for a in active_ids}]
+    _texts = [" ".join(str(c.get("text") or "").split()) for c in shown]
+    _says = __import__("cut_note").on()  # ASTRA_VERDICT_SAYS_CUT (0 = text[:117] + "..." as before)
+    _legend, _each = _claim_cut_plan(sum(len(t) > 120 for t in _texts) if _says else 0)
+    lines[0] += _legend
+    for c, text in zip(shown, _texts):
         cid = str(c.get("id") or "?")
-        text = " ".join(str(c.get("text") or "").split())
         if len(text) > 120:
-            text = text[:117] + "..."
+            text = text[:117] + "..." if not _says else _claim_cut(text, _each, _legend)
         st = str(c.get("status") or "hypothesis")
         lines.append(f"  {cid} [{st}]: {text}")
     lines.append(
         "RECORD format: RECORD: <id from list above> | <one-line result> | experiment"
     )
     return "\n".join(lines)
+
+
+# ASTRA_NOTES_FOR_JASPER_REAL (Jasper, 24 Oct 2026 07:12 BST; 0 = as before): her notes for Jasper from
+# notes_to_jasper.txt (the file whisper.py and timeline.ask_cmd write), verbatim, each labelled as hers.
+# Lines the code itself wrote into that file are not her words and are not shown as hers:
+_NOTE_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
+_NOT_HER_NOTE = (
+    re.compile(r"^I took (?:the offer|I) up(?: on it)?\. Charter revision \d+ -- "),  # dream.py charter-look frame
+    re.compile(r"^\[SELF-EDIT\] "),                                                   # self_edit_lifecycle.append_note
+    re.compile(r"\(blocked on: self-edit autonomy is paused until you reset it\)$"),   # self_edit_lifecycle notify ask
+)
+
+
+def notes_for_jasper(path: str) -> str:
+    """ASTRA_NOTES_FOR_JASPER_REAL: one line per note of hers, oldest first; "" when the file holds none."""
+    if not os.path.exists(path):
+        return ""
+    hers = __import__("her_way").hers
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            m = _NOTE_LINE.match(raw.rstrip("\n"))
+            if not m or any(p.search(m.group(2)) for p in _NOT_HER_NOTE):
+                continue
+            ts = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+            src = "question to Jasper" if m.group(2).startswith("[ASK q:") else "note to Jasper"
+            out.append("- " + hers(src, ts, m.group(2)))
+    return "\n".join(out)
 
 
 def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
@@ -406,8 +465,10 @@ def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
             "import numpy as np; from astra_tools.betti_calculator import compute_betti; "
             "t=np.linspace(0,2*np.pi,200,endpoint=False); "
             "c=np.c_[np.cos(t),np.sin(t)]+0.08*np.random.default_rng(1).normal(size=(200,2)); "
-            "print(compute_betti(c)) — PREDICTION to risk: still {0:1,1:1}. "
-            "If Betti-1 vanishes or Betti-0 grows, the clean-circle claim fails under noise."
+            "print(compute_betti(c)) — this reports persistence diagrams and feature counts. "
+            "Before comparing Betti values, choose and report a filtration_scale justified "
+            "by the clean-circle experiment, then compare clean and noisy observations "
+            "at that same scale. State a falsifiable prediction for that comparison."
         )
     if not has_koch:
         falsifiable.append(
@@ -583,6 +644,10 @@ EXPECTED OUTCOME: [what would change if my move works; for experiments: what wou
 FINAL COMMAND: [one legal verb command]
 Do not invent verbs. Do not re-derive constants already in OUTPUT. Prefer CLAIM FRONTIER when stuck.
 """
+# ASTRA_PLAIN_FACT_TEXT (her-choice-runs item 7; 0 = as before): SELF_IMPROVE: file | bug is the command that
+# takes the snapshot (THE ARC, Step 1), so the clause saying it needs a session first was code-invented.
+if __import__("choice_runs").on("ASTRA_PLAIN_FACT_TEXT"):
+    _ARCHITECT_TEMPLATE = _ARCHITECT_TEMPLATE.replace(" | concrete bug (only when a real SI session exists)", " | concrete bug")
 
 
 def humans_needed_veto(question):
@@ -832,6 +897,167 @@ def build_si_architect_prompt(
     )
 
 
+# ASTRA_PROMPT_SHOW_ONCE (Jasper, 24 Oct 2026 07:12 BST; 0 = as before): text the prompt already shows in full is
+# not shown again; a later mention keeps only its id (a claim) or a pointer to the verdict line. Prompt only:
+# nothing in her records changes.
+_VERDICT_HEAD = "GROUND-TRUTH VERDICT OF YOUR LAST STEP: "
+_VERDICT_END = "\n(This verdict is computed, not remembered"
+_VERDICT_REF = "(same as the GROUND-TRUTH VERDICT above)"
+
+
+def _show_once_verdict(text: str) -> str:
+    """Later exact copies of the verdict (the whole receipt, or its summary after "): ") become a pointer.
+    A copy counts only when it starts a line or follows ": ", and ends its line."""
+    a = text.find(_VERDICT_HEAD)
+    b = text.find(_VERDICT_END, a) if a != -1 else -1
+    if b == -1:
+        return text
+    verdict = text[a + len(_VERDICT_HEAD):b]
+    pieces = [verdict] + ([verdict.split("): ", 1)[1]] if "): " in verdict else [])
+    head, rest = text[:b], text[b:]
+    for piece in pieces:
+        if piece.strip():
+            rest = re.sub(r"(?m)(?:^|(?<=: ))" + re.escape(piece) + r"(?=\n|\Z)", lambda _m: _VERDICT_REF, rest)
+    return head + rest
+
+
+_CLAIM_LINE_ID = re.compile(r"^(\s*(?:[-\u2022]\s+)?)(\S+)\s+([\[(][^\])\n]*[\])]):?\s+")
+_CLAIM_LINE_PAPER = re.compile(r"^(- \(([a-z]+)\))\s+")
+
+
+def _shown_part(segment: str, text: str) -> int:
+    """Length of the claim text this segment shows: a prefix of it ending at the line end, "..." or " — "."""
+    n = 0
+    for x, y in zip(segment, text):
+        if x != y:
+            break
+        n += 1
+    after = segment[n:]
+    return n if n and (after == "" or after.startswith("...") or after.startswith(" \u2014 ")) else 0
+
+
+# ASTRA_VERDICT_SAYS_CUT (Wren, 24 Oct 2026; cut_both.py; 0 = text[:117] + "..." as before). A claim longer than
+# 120 keeps its head and its tail around a marker that says how much is gone. When several are cut, the header names
+# the place once (this legend) and each cut claim gives up its share of the legend's length, so the block is no
+# longer than before; else each marker names claims.json itself.
+_CLAIMS_LEGEND = " (…[+Nc] = N more chars of that claim in paper/claims.json)"
+_CLAIMS_HEAD = "OPEN CLAIMS LEDGER — use ONLY these ids for RECORD/VERIFY/CITE:"
+
+
+def _claim_cut_plan(ncut: int):
+    """(legend for the header, room for each cut claim) when ncut claims are cut."""
+    if ncut and ncut * len(" claims.json") > len(_CLAIMS_LEGEND):
+        return _CLAIMS_LEGEND, 120 - -(-len(_CLAIMS_LEGEND) // ncut)
+    return "", 120
+
+
+def _claim_cut(text: str, each: int, legend: str) -> str:
+    return __import__("cut_both").fit(text, each, "paper/claims.json", "claims.json", legend=bool(legend))
+
+
+def _cut_shown_head(segment: str, text: str):
+    """ASTRA_VERDICT_SAYS_CUT: the head length when segment is a cut_both cut of this claim text (its pieces
+    between markers appear in order, the first one starts the text, the last one ends it), else None."""
+    cb = __import__("cut_both")
+    if not cb.MARK_RE.search(segment):
+        return None
+    pieces = [p.strip() for p in cb.MARK_RE.split(segment)]
+    if not text.startswith(pieces[0]) or not pieces[0]:
+        return None
+    at = len(pieces[0])
+    for p in pieces[1:]:
+        if p:
+            j = text.find(p, at)
+            if j < 0:
+                return None
+            at = j + len(p)
+    if pieces[-1] and at != len(text):
+        return None
+    return len(pieces[0])
+
+
+def _show_once_claims(text: str, claims) -> str:
+    """A claim's text shown again after it was shown in full (or as long) earlier keeps only its id."""
+    full = {}
+    for c in claims or []:
+        if str(c.get("status") or "") in ("hypothesis", "uncertain") and c.get("id"):
+            full[str(c["id"])] = " ".join(str(c.get("text") or "").split())
+    if not full:
+        return text
+    shown = {}
+    lines = text.split("\n")
+    _cut_said = __import__("cut_note").on()
+    _cut_kept, _cut_seen, _cut_block = [], set(), -1
+    for i, ln in enumerate(lines):
+        if ln.startswith(_CLAIMS_HEAD):
+            _cut_block = i
+        m = _CLAIM_LINE_ID.match(ln)
+        if m and m.group(2) in full and _cut_said:
+            head = _cut_shown_head(ln[m.end():], full[m.group(2)])
+            if head is not None:  # ASTRA_VERDICT_SAYS_CUT: a head-and-tail cut of this claim; it goes only
+                cid = m.group(2)  # exactly when its old cut (117 chars) would have gone: shown as long above
+                if shown.get(cid, 0) >= min(len(full[cid]), 117) or cid in _cut_seen:
+                    lines[i] = ln[:m.end()].rstrip().rstrip(":")  # (a cut above stands for the old 117 above)
+                else:
+                    shown[cid] = max(shown.get(cid, 0), head)
+                    _cut_seen.add(cid)
+                    _cut_kept.append((_cut_block, i, ln[:m.end()], cid))
+                continue
+        if m and m.group(2) in full:
+            cands = [(m.group(2), _shown_part(ln[m.end():], full[m.group(2)]))]
+            keep = ln[:m.end()].rstrip()
+            keep = keep[:-1] if keep.endswith(":") else keep
+        else:
+            m = _CLAIM_LINE_PAPER.match(ln)
+            if not m:
+                continue
+            seg = ln[m.end():]
+            cands = [(cid, _shown_part(seg, t)) for cid, t in full.items()]
+            best = max((n for _, n in cands), default=0)
+            cands = [(cid, n) for cid, n in cands if n == best and n]
+            if len(cands) != 1:
+                continue
+            keep = m.group(1) + " " + cands[0][0]
+        cid, n = cands[0]
+        if not n:
+            continue
+        if shown.get(cid, 0) >= n:
+            after = ln[m.end() + n:]
+            after = after[3:] if after.startswith("...") else after
+            lines[i] = keep + after
+        else:
+            shown[cid] = n
+    if _cut_said and any(ln.startswith(_CLAIMS_HEAD) for ln in lines):
+        # the cut claims that stay share the legend among themselves (a claim that went gave its room back)
+        # (each ledger block on its own: its header carries the legend only for its own cut claims)
+        for b, ln in enumerate(lines):
+            if not ln.startswith(_CLAIMS_HEAD):
+                continue
+            mine = [k for k in _cut_kept if k[0] == b]
+            legend, each = _claim_cut_plan(len(mine))
+            for _b, i, keep, cid in mine:
+                lines[i] = keep + _claim_cut(full[cid], each, legend)
+            if ln.startswith(_CLAIMS_HEAD + _CLAIMS_LEGEND):
+                lines[b] = _CLAIMS_HEAD + legend + ln[len(_CLAIMS_HEAD + _CLAIMS_LEGEND):]
+    return "\n".join(lines)
+
+
+# ASTRA_JASPER_NOTE_PLAIN (Wren, staged 25 Oct 2026; default 0 = as before, 1 = on). Live: every architect prompt
+# logged since 24 Oct 12:02 (199 of them) carried "=== A NOTE FROM JASPER ===" followed by the bare word "None".
+# dream.py keeps self.user_override at the sentinel string "None" (set in __init__, reset after each use) and no
+# code anywhere ever sets it to a real note, so the section showed the sentinel itself. With this on, an empty
+# note says so in plain words; a real note is shown exactly as given.
+_NO_NOTE = ("", "none", "null")
+
+
+def plain_jasper_note(text, empty: str = "No note from Jasper.") -> str:
+    if os.environ.get("ASTRA_JASPER_NOTE_PLAIN", "0").strip().lower() not in ("1", "on", "true", "yes"):
+        return text
+    if text is None or str(text).strip().lower() in _NO_NOTE:
+        return empty
+    return text
+
+
 def build_architect_prompt(
     *,
     ego: str,
@@ -862,8 +1088,11 @@ def build_architect_prompt(
     open_claims_ledger: str = "",
     claim_frontier_hint: str = "",
     working_example_block: str = "",
+    show_once_claims=None,  # ASTRA_PROMPT_SHOW_ONCE: the claims whose texts are shown once
 ) -> str:
     """Render the research-scientist cognitive matrix from per-cycle state.
+
+    show_once_claims: ASTRA_PROMPT_SHOW_ONCE -- her claims; a claim text already shown is not repeated.
 
     self_portrait_line: MIRROR organ output — a one-line observational self-description
     from mirror.self_portrait(). Empty by default; passed in only once the trait
@@ -912,6 +1141,9 @@ def build_architect_prompt(
     except Exception:
         _lar_budget = 1800
     _lar_budget = max(600, min(_lar_budget, 4500))
+    _show_once = __import__("her_way").on("ASTRA_PROMPT_SHOW_ONCE")
+    if _show_once:  # before the cap, so the cap keeps more of the block's own text
+        last_action_result = _show_once_verdict(last_action_result)
     last_action_result = _cap(last_action_result, _lar_budget, "last_action_result")
     workspace_files = _cap(workspace_files, 3500, "workspace_files")
     meta_cognitive_block = _cap(meta_cognitive_block, 3000, "meta_cognitive")
@@ -927,6 +1159,7 @@ def build_architect_prompt(
     system_weakness_block = _cap(system_weakness_block, 1500, "weakness")
     outcome_block = _cap(outcome_block, 1200, "outcome")
 
+    user_voice = plain_jasper_note(user_voice)   # ASTRA_JASPER_NOTE_PLAIN
     _rendered = _ARCHITECT_TEMPLATE.format(
         ego=ego,
         self_portrait_line=self_portrait_line,
@@ -968,6 +1201,12 @@ def build_architect_prompt(
     # ONCE -- injected right after IDENTITY on my first prompt after waking --
     # then archived to notes_archive/. Write a note before any restart that
     # changes my world, so I wake oriented instead of merely resumed.
+    # ASTRA_WAKE_RECALL (continuity P5, 17 Oct; default 0 = exactly as before): with no note
+    # left by hand, a "since I last slept" block from my own timeline is shown once per waking
+    # in the same slot. The automatic unclean-end note (sleep_ledger) is replaced by it; a note
+    # Jasper writes still wins and is shown exactly as before.
+    _wr_on = os.environ.get("ASTRA_WAKE_RECALL", "0").strip() == "1"
+    _wr_note = None
     try:
         # ASTRA_CONTINUITY_NOTE_PATH overrides the default location (testability:
         # this mount forbids deletes, so tests point the channel at a tmpdir).
@@ -982,12 +1221,14 @@ def build_architect_prompt(
         if _note_path and os.path.isfile(_note_path):
             with open(_note_path, encoding="utf-8", errors="replace") as _nf:
                 _note_text = _nf.read().strip()
+            if _wr_on:
+                _wr_note = _note_text
             _arch_dir = os.path.join(os.path.dirname(_note_path), "notes_archive")
             os.makedirs(_arch_dir, exist_ok=True)
             os.replace(_note_path, os.path.join(
                 _arch_dir,
                 "continuity_note_" + time.strftime("%Y%m%d_%H%M%S") + ".txt"))
-            if _note_text:
+            if _note_text and not (_wr_on and _wake_note_is_automatic(_note_text)):
                 _note_block = (
                     "\n=== CONTINUITY NOTE (left for me while I rested) ===\n"
                     + _cap(_note_text, 2000, "continuity_note")
@@ -1001,9 +1242,51 @@ def build_architect_prompt(
                 else:
                     _rendered = _note_block + _rendered
     except Exception:
+        _astra_silent_note('dream_prompts.build_architect_prompt', 1021)
         pass  # a broken note must never break cognition
 
+    if _wr_on and (not _wr_note or _wake_note_is_automatic(_wr_note)):
+        try:
+            _rendered = _wake_recall_insert(_rendered)
+        except Exception:
+            _astra_silent_note('dream_prompts.wake_recall', 1030)
+
+    if _show_once:  # ASTRA_PROMPT_SHOW_ONCE: repeats across blocks
+        _rendered = _show_once_claims(_show_once_verdict(_rendered), show_once_claims)
     return _rendered
+
+
+_WAKE_SHOWN: set = set()
+
+
+def _wake_note_is_automatic(text: str) -> bool:
+    """ASTRA_WAKE_RECALL: the boilerplate sleep_ledger leaves after an unclean end, not a note by hand."""
+    try:
+        import sleep_ledger  # noqa: PLC0415
+        return " ".join(str(text).split()) == " ".join(sleep_ledger._CRASH_WAKE_NOTE.split())
+    except Exception:
+        return False
+
+
+def _wake_recall_insert(rendered: str) -> str:
+    """ASTRA_WAKE_RECALL: once per waking (boot id), before WHAT YOU ARE, like the note."""
+    try:
+        import evidence_contract as _ec  # noqa: PLC0415
+        boot = str(_ec.BOOT_ID)
+    except Exception:
+        boot = f"pid:{os.getpid()}"
+    if boot in _WAKE_SHOWN:
+        return rendered
+    import timeline  # noqa: PLC0415
+    text = timeline.wake_block()
+    _WAKE_SHOWN.add(boot)
+    if not text:
+        return rendered
+    block = "\n=== ON WAKING (shown once) ===\n" + text + "\n"
+    anchor = "\n=== WHAT YOU ARE ==="
+    if anchor in rendered:
+        return rendered.replace(anchor, block + anchor, 1)
+    return block + rendered
 
 
 __all__ = ["build_architect_prompt", "build_si_architect_prompt",

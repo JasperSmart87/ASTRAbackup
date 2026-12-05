@@ -27,6 +27,8 @@ def test_the_schema_says_what_each_action_needs():
     props = spec['parameters']['properties']
     for name in ('reflection', 'revision', 'evaluation', 'evidence_steps', 'activity_id'):
         assert props[name].get('description'), name
+    # 20261020-2000: needs ASTRA_INTERESTS_EVIDENCE_WORDING=1 -- the split schema text had dropped the update_activity
+    # naming (and read_body command, which interests.py accepts). Unchanged assertion: the schema must say it.
     assert 'update_activity' in props['evidence_steps']['description'] and 'game, paint, discord, calculate' in props['evidence_steps']['description']
     assert props['reflection']['type'] == 'string' and props['evidence_steps']['type'] == 'array' and props['evaluation']['maximum'] == 2     # the types did not move
     assert spec['parameters']['required'] == ['action']
@@ -38,12 +40,20 @@ def _review(item, **kw):
     return interests.tool('review', **args)
 
 
-def test_a_review_or_set_state_without_a_reflection_says_it_needs_one_and_a_propose_does_not():
+def test_a_review_or_set_state_without_a_reflection_says_it_needs_one_and_a_propose_does_not(monkeypatch):
+    # 20261020-2000: with ASTRA_INTERESTS_SPLIT (default on, 2026-10-07 audit) the missing field is named first,
+    # with every needed field and an example; the older sentence is what the switch off gives. Both pinned.
     item = interests.tool('propose', title='Patterns', question='Which repeat?')
+    with pytest.raises(ValueError, match='review is missing reflection. review needs identity, revision, reflection, evidence_steps'):
+        _review(item)
+    with pytest.raises(ValueError, match='set_state is missing reflection'):
+        interests.tool('set_state', identity=item['id'], revision=1, state='active')
+    monkeypatch.setenv('ASTRA_INTERESTS_SPLIT', '0')
     with pytest.raises(ValueError, match='review needs a reflection: what the evidence showed, in your own words'):
         _review(item)
     with pytest.raises(ValueError, match='set_state needs a reflection'):
         interests.tool('set_state', identity=item['id'], revision=1, state='active')
+    monkeypatch.delenv('ASTRA_INTERESTS_SPLIT')
     assert interests.tool('propose', title='Shapes')['state'] == 'tentative'                        # a propose needs none
     assert _review(item, reflection='The calculation returned 12.')['observed_reviews'] == 1
 

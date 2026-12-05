@@ -32,14 +32,13 @@ def note(actions: Optional[List[Dict[str, Any]]] = None,
          things: Optional[List[Dict[str, Any]]] = None) -> None:
     """Store what the vessel declared and what is currently in sight."""
     now = time.time()
-    if isinstance(actions, list) and actions:
+    if isinstance(actions, list):
         acts = []
         for a in actions:
             if isinstance(a, dict) and a.get("name") and a.get("op"):
                 acts.append(a)
-        if acts:
-            _STATE["actions"] = acts
-            _STATE["at"] = now
+        _STATE["actions"] = acts
+        _STATE["at"] = now
     if isinstance(things, list):
         ids = []
         keep = []
@@ -87,7 +86,7 @@ def _check_param(name: str, spec: Dict[str, Any], raw: str) -> Tuple[Any, str]:
             return raw, ""
         return None, f"{name} must be one of {', '.join(vals)}; got {raw!r}"
     if kind == "thing_id":
-        if _sight_fresh() and _STATE["thing_ids"] and raw not in _STATE["thing_ids"]:
+        if _sight_fresh() and raw not in _STATE["thing_ids"]:
             return None, (f"I cannot see {raw!r}; in sight: "
                           + (", ".join(_STATE["thing_ids"]) or "nothing"))
         return raw, ""

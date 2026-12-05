@@ -132,11 +132,12 @@ def paintings(now, root=_ROOT, limit=3):
         if word:
             what += f"; afterward I said {word!r}"
         strokes = w.get('strokes')
+        kept, since = bool(w.get('look_kept')), bool(w.get('looked_since'))     # brush_journal says whether a look at this file is kept / made after saving (existence flags: no model-written text is read here)
         facts = (f"The easel's record of that painting: the subject I named was {str(w.get('title') or '').strip(chr(34) + ' ')!r}; "
                  f"{strokes if strokes else 'an unrecorded number of'} brush strokes, chosen by the model and laid by the brush tool; saved "
-                 f"{_when(saved, now)}. Nothing here says what it looks like; it has not been looked at.")
+                 f"{_when(saved, now)}. Nothing here says what it looks like" + ("." if kept else "; no look at the saved file is kept."))
         out.append({'what': what, 'at': _when(saved, now), 'ts': saved, 'source': 'easel receipt', 'tag': 'painting',
-                    'raw': {'title': str(w.get('title') or '').strip(chr(34) + ' '), 'word': word, 'facts': facts,
+                    'raw': {'title': str(w.get('title') or '').strip(chr(34) + ' '), 'word': word, 'facts': facts, 'look_kept': kept, 'looked_since': since,
                             'strokes': int(strokes) if str(strokes).isdigit() else None}})
     return out
 

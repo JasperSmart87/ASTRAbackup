@@ -9,7 +9,9 @@ from command_model import preflight_command
 from artificer import Artificer
 
 
-def test_semicolon_for_refused_at_preflight():
+def test_semicolon_for_refused_at_preflight(monkeypatch):
+    # The refusal is today's default. With ASTRA_EXP_AUTO_REPAIR=1 the same body is repaired instead (tests/test_round164.py).
+    monkeypatch.delenv("ASTRA_EXP_AUTO_REPAIR", raising=False)
     r = preflight_command(
         "EXPERIMENT: scale | results = []; for n in (1,2): print(n)",
         workspace="astra_workspace",

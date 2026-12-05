@@ -1,474 +1,0 @@
-
-==== overnight launch 20260802_101106 ====
-[10:11:32] INFO  [APP] [APP] Local-only neural link | repeng=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b | architect=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b | vision=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2-vl-2b
-[10:11:32] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
-[10:11:32] INFO  [APP] [sleep_ledger] wake recorded (prev_end=unclean).
-[10:11:32] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
-
-========================================
-  INITIALIZING ASTRA CORE - v3-Omega
-========================================
-  [BUILD] LLMClient ...
-[10:11:32] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b) | remote fallback http://localhost:1234/v1 (model id: qwen2.5-coder-7b-instruct...)
-  [BUILD] StateManager ...
-  [BUILD] Vessel (ChromaDB) ...
-[10:11:33] INFO  [VESSEL] Short-term memory hydrated.
-  [BUILD] AffectManager ...
-  [BUILD] AstraEyes ...
-  [BUILD] Artificer ...
-[10:11:33] INFO  [ARTIFICER] Sandbox ready at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace
-  [BUILD] Coder (coding cortex) ...
-  [BUILD] InterlocutorTrust ...
-  [BUILD] TrustGate ...
-  [BUILD] FrontierGroup ...
-  [BUILD] Persona ...
-  [BUILD] Jurist ...
-  [BUILD] BackgroundReasoner ...
-[10:11:33] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
-  [BUILD] Brain ...
-  [BUILD] Subconscious (dream.py) ...
-[10:11:33] INFO  [EFFICACY] renormalized saturated arms to max_evidence=12.
-[10:11:34] INFO  [CRITIC] [CRITIC] loaded 107 cells across 42 contexts (441 lifetime resolutions).
-[10:11:34] INFO  [EFFICACY] policy warm-started from v2 heuristics.
-[10:11:34] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
-[10:11:34] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001D17E031090> loom=<loom.Loom object at 0x000001D17E033490> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001D17E0334C0>
-  [BUILD] Omega core ...
-  [BUILD] Loom ...
-  [BUILD] CounterfactualDreamer ...
-  [BUILD] Curator (lesson-writer) ...
-  [BUILD] Coping strategies ...
-[10:11:34] INFO  [COPING] Coping strategies loaded (18 on file).
-  [BUILD] Whisper (note-channel to Jasper) ...
-  [BUILD] Compass (value gate) ...
-[10:11:34] INFO  [COMPASS] Compass loaded (7 wants on file).
-  [BUILD] Omega-bridge activate ...
-[10:11:34] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
-[10:11:34] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
-
-============================================================
-  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
-============================================================
-  [BUILD] ComfyUI visual cortex ...
-[10:11:34] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=a09d7a57...)
-[10:11:36] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-  [BUILD] AstraMouth (Piper) ...
-  [BUILD] AstraEars (Whisper) ...
-[EARS]: Initializing Whisper (base) on cpu...
-  [BUILD] Participant ...
-
-======================
-  ASTRA CORE READY
-======================
-[10:11:39] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
-[10:11:39] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
-[10:11:39] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
-
-============================================================
-  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
-============================================================
-[10:11:39] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=ac794a95...)
-[10:11:41] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-[10:11:41] INFO  [APP] Audio sensorium online - listening.
-
-====================================================
-  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
-====================================================
- * Serving Flask app 'app'
- * Debug mode: off
-[10:12:03] INFO  [DREAM] Subconscious cycle initiated
-[10:12:03] INFO  [EFFICACY] choose[0|steady|low|nominal] -> BREAK_LOOP (theta~0.69)
-[10:12:19] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b ...
-Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:03<18:05,  3.21s/it]Loading weights:   1%|          | 2/339 [00:06<17:35,  3.13s/it]Loading weights:   1%|          | 4/339 [00:07<08:11,  1.47s/it]Loading weights:   1%|▏         | 5/339 [00:07<06:19,  1.14s/it]Loading weights:   2%|▏         | 6/339 [00:08<05:04,  1.09it/s]Loading weights:   4%|▎         | 12/339 [00:08<01:29,  3.67it/s]Loading weights:   5%|▍         | 16/339 [00:09<01:19,  4.04it/s]Loading weights:   5%|▌         | 18/339 [00:09<01:31,  3.50it/s]Loading weights:   7%|▋         | 24/339 [00:10<00:50,  6.30it/s]Loading weights:   8%|▊         | 28/339 [00:10<00:43,  7.21it/s]Loading weights:   9%|▉         | 30/339 [00:11<00:55,  5.55it/s]Loading weights:  11%|█         | 36/339 [00:11<00:33,  9.11it/s]Loading weights:  12%|█▏        | 40/339 [00:11<00:30,  9.81it/s]Loading weights:  12%|█▏        | 42/339 [00:12<00:41,  7.18it/s]Loading weights:  14%|█▍        | 48/339 [00:12<00:26, 11.11it/s]Loading weights:  15%|█▌        | 52/339 [00:12<00:25, 11.22it/s]Loading weights:  16%|█▌        | 54/339 [00:13<00:37,  7.58it/s]Loading weights:  18%|█▊        | 60/339 [00:13<00:24, 11.45it/s]Loading weights:  19%|█▉        | 64/339 [00:13<00:23, 11.83it/s]Loading weights:  19%|█▉        | 66/339 [00:14<00:33,  8.08it/s]Loading weights:  21%|██        | 72/339 [00:14<00:21, 12.21it/s]Loading weights:  22%|██▏       | 76/339 [00:15<00:21, 12.00it/s]Loading weights:  23%|██▎       | 78/339 [00:16<00:41,  6.36it/s]Loading weights:  25%|██▍       | 84/339 [00:16<00:25, 10.01it/s]Loading weights:  26%|██▌       | 88/339 [00:16<00:23, 10.58it/s]Loading weights:  27%|██▋       | 91/339 [00:17<00:29,  8.29it/s]Loading weights:  28%|██▊       | 94/339 [00:17<00:24,  9.97it/s]Loading weights:  29%|██▉       | 100/339 [00:17<00:20, 11.47it/s]Loading weights:  30%|███       | 102/339 [00:18<00:29,  8.09it/s]Loading weights:  32%|███▏      | 108/339 [00:18<00:19, 12.10it/s]Loading weights:  33%|███▎      | 112/339 [00:18<00:18, 12.16it/s]Loading weights:  34%|███▎      | 114/339 [00:19<00:26,  8.35it/s]Loading weights:  35%|███▌      | 120/339 [00:19<00:17, 12.63it/s]Loading weights:  37%|███▋      | 124/339 [00:19<00:17, 12.44it/s]Loading weights:  37%|███▋      | 126/339 [00:20<00:25,  8.33it/s]Loading weights:  39%|███▉      | 132/339 [00:20<00:16, 12.81it/s]Loading weights:  40%|████      | 136/339 [00:20<00:15, 12.89it/s]Loading weights:  41%|████      | 139/339 [00:21<00:21,  9.09it/s]Loading weights:  42%|████▏     | 144/339 [00:21<00:15, 12.46it/s]Loading weights:  44%|████▎     | 148/339 [00:21<00:15, 12.61it/s]Loading weights:  44%|████▍     | 150/339 [00:22<00:22,  8.47it/s]Loading weights:  46%|████▌     | 156/339 [00:22<00:14, 12.92it/s]Loading weights:  47%|████▋     | 160/339 [00:23<00:14, 12.78it/s]Loading weights:  48%|████▊     | 163/339 [00:23<00:19,  8.99it/s]Loading weights:  50%|████▉     | 168/339 [00:23<00:13, 12.59it/s]Loading weights:  51%|█████     | 172/339 [00:24<00:13, 12.33it/s]Loading weights:  52%|█████▏    | 175/339 [00:24<00:18,  8.90it/s]Loading weights:  53%|█████▎    | 180/339 [00:24<00:13, 12.08it/s]Loading weights:  54%|█████▍    | 184/339 [00:25<00:13, 11.69it/s]Loading weights:  55%|█████▍    | 186/339 [00:25<00:19,  7.98it/s]Loading weights:  57%|█████▋    | 192/339 [00:26<00:11, 12.30it/s]Loading weights:  58%|█████▊    | 196/339 [00:26<00:11, 12.14it/s]Loading weights:  58%|█████▊    | 198/339 [00:27<00:17,  7.99it/s]Loading weights:  60%|██████    | 204/339 [00:27<00:11, 12.20it/s]Loading weights:  61%|██████▏   | 208/339 [00:27<00:11, 11.72it/s]Loading weights:  62%|██████▏   | 210/339 [00:28<00:16,  7.95it/s]Loading weights:  64%|██████▎   | 216/339 [00:28<00:10, 11.99it/s]Loading weights:  65%|██████▍   | 220/339 [00:28<00:09, 11.99it/s]Loading weights:  65%|██████▌   | 222/339 [00:29<00:14,  8.29it/s]Loading weights:  67%|██████▋   | 228/339 [00:29<00:08, 12.75it/s]Loading weights:  68%|██████▊   | 232/339 [00:29<00:08, 12.80it/s]Loading weights:  69%|██████▉   | 235/339 [00:30<00:11,  9.31it/s]Loading weights:  71%|███████   | 240/339 [00:30<00:07, 12.73it/s]Loading weights:  72%|███████▏  | 244/339 [00:30<00:07, 12.80it/s]Loading weights:  73%|███████▎  | 246/339 [00:31<00:11,  8.44it/s]Loading weights:  74%|███████▍  | 252/339 [00:31<00:06, 12.74it/s]Loading weights:  76%|███████▌  | 256/339 [00:31<00:06, 12.90it/s]Loading weights:  76%|███████▌  | 258/339 [00:32<00:09,  8.29it/s]Loading weights:  78%|███████▊  | 264/339 [00:32<00:06, 12.47it/s]Loading weights:  79%|███████▉  | 268/339 [00:33<00:05, 12.09it/s]Loading weights:  80%|███████▉  | 270/339 [00:33<00:09,  7.38it/s]Loading weights:  81%|████████▏ | 276/339 [00:33<00:05, 11.47it/s]Loading weights:  83%|████████▎ | 280/339 [00:34<00:04, 11.93it/s]Loading weights:  83%|████████▎ | 283/339 [00:34<00:06,  8.43it/s]Loading weights:  85%|████████▍ | 288/339 [00:35<00:04, 11.47it/s]Loading weights:  86%|████████▌ | 292/339 [00:35<00:04, 11.62it/s]Loading weights:  87%|████████▋ | 294/339 [00:36<00:05,  7.58it/s]Loading weights:  88%|████████▊ | 300/339 [00:36<00:03, 11.78it/s]Loading weights:  90%|████████▉ | 304/339 [00:36<00:02, 11.71it/s]Loading weights:  91%|█████████ | 307/339 [00:37<00:03,  8.39it/s]Loading weights:  92%|█████████▏| 312/339 [00:37<00:02, 11.50it/s]Loading weights:  93%|█████████▎| 316/339 [00:37<00:01, 11.62it/s]Loading weights:  94%|█████████▍| 318/339 [00:38<00:02,  8.02it/s]Loading weights:  96%|█████████▌| 324/339 [00:38<00:01, 12.43it/s]Loading weights:  97%|█████████▋| 328/339 [00:38<00:00, 12.49it/s]Loading weights:  98%|█████████▊| 331/339 [00:39<00:00,  9.10it/s]Loading weights:  99%|█████████▊| 334/339 [00:39<00:00, 10.92it/s]Loading weights: 100%|██████████| 339/339 [00:39<00:00,  8.55it/s]
-[10:13:04] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] attaching TRUSTED architect adapter: adapters\architect_7b\command_emission_20260801_123426 (basename match)
-[10:13:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) - she writes commands with her own gate-verified experience.
-[10:13:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
-[10:13:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.55G total=8.59G
-[transformers] The attention mask is not set and cannot be inferred from input because pad token is same as eos token. As a consequence, you may observe unexpected behavior. Please pass your input's `attention_mask` to obtain reliable results.
-[10:13:14] INFO  [ORACLE] forecast[cyc-1785661923.640515] conf=0.95 :: The box-count dimension of a Mandelbrot set will increase as max_iter 
-[10:13:14] INFO  [REPENG] [REPENG] ASTRA_REPENG_MODEL_PATH='C:\\Users\\Jaspe\\.grok\\worktrees\\astra-virgin-start-final-astra-virgin\\astra\\models\\qwen2.5-1.5b'
-[10:13:14] INFO  [REPENG] [REPENG] Found model at: C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b
-[10:13:14] INFO  [REPENG] [REPENG] model_type='qwen2', 28 layers; steering layers 5-25 (21 total).
-[10:13:14] INFO  [REPENG] [REPENG] Importing transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM ...
-[10:13:14] INFO  [REPENG] [REPENG] Qwen2ForCausalLM resolved: <class 'transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM'>
-[10:13:14] INFO  [REPENG] [REPENG] Loading tokenizer ...
-[10:13:15] INFO  [REPENG] [REPENG] Loading model on cpu (may take 30-90s on CPU, longer for larger models) ...
-[10:13:15] INFO  [REPENG] [REPENG] Using dtype=torch.float32 for device=cpu.
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<08:37,  1.54s/it]Loading weights:  54%|█████▍    | 183/338 [00:01<00:01, 147.37it/s]Loading weights:  74%|███████▎  | 249/338 [00:02<00:00, 95.64it/s] Loading weights:  85%|████████▌ | 288/338 [00:03<00:00, 88.96it/s]Loading weights:  93%|█████████▎| 314/338 [00:03<00:00, 87.68it/s]Loading weights:  99%|█████████▉| 334/338 [00:03<00:00, 91.68it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 86.83it/s]
-[10:13:20] INFO  [REPENG] [REPENG] torch CPU threads: 8
-[10:13:20] INFO  [REPENG] [REPENG] Attaching TRUSTED adapter: adapters\command_emission_20260727_234557 (basename match)
-[10:13:24] INFO  [REPENG] [REPENG] Adapter merged into live weights (command_emission_20260727_234557). She wakes changed -- by her own gate-verified experience.
-[10:13:24] INFO  [REPENG] [REPENG] Model loaded on cpu. Layer 2 activation steering ONLINE.
-[10:13:24] INFO  [STEERING] [STEERING] Layer 2 (RepE activation steering) ONLINE.
-[10:13:24] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:13:26] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:13:26] INFO  [DREAM] [REGROUND] active project passes computability: 'How does the box-count dimension of a Mandelbrot sample change as max_'
-[10:13:58] INFO  [DREAM] [DREAM] last_action_result in prompt (662 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n(This verdict is computed, not remembered -- trust'
-[10:15:00] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(10000, max_iter=80); dim=box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:15:00] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:15:00] INFO  [V4] [NOVELTY] applying forced novel EXPERIMENT: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(10000, ma
-[10:15:00] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.16 conf=0.75 (source=cell, n=15)
-[10:15:00] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[10:15:00] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[10:15:00] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal|nov=1 expected=0.57 conf=0.82 (source=cell, n=23)
-[10:15:00] INFO  [ARTIFICER] PATH RESOLVE | requested=paper/experiments/exp_box_dim_scaling.py | safe=paper/experiments/exp_box_dim_scaling.py | full=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\experiments\exp_box_dim_scaling.py
-[10:15:01] INFO  [ARTIFICER] Document written: paper/experiments/exp_box_dim_scaling.py
-[10:15:19] INFO  [ORACLE] surprise=0.22 valence=+0.45 regime=flow
-[10:15:19] INFO  [V4] [V4] foresight calibration: 449/570 calls right (acc=0.79)
-[10:15:19] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|nominal|nov=1: expected=0.57 actual=0.30 ADVANTAGE=-0.27 (conf was 0.82)
-[10:15:19] INFO  [EFFICACY] update[0|steady|low|nominal] BREAK_LOOP reward=0.30 ADV=-0.27 clipped=-0.25 (+a0.00/+b0.25) -> Beta(1.34,1.75)
-[10:15:25] INFO  [DREAM] Subconscious cycle initiated
-[10:15:25] INFO  [EFFICACY] choose[1|steady|low|flow] -> BREAK_LOOP (theta~0.97)
-[10:15:31] INFO  [ORACLE] forecast[cyc-1785662125.903042] conf=0.95 :: The box-count dimension of a Mandelbrot set will increase as max_iter 
-[10:15:31] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:15:31] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:15:57] INFO  [DREAM] [DREAM] last_action_result in prompt (338 chars): 'COMMAND: EXPERIMENT: box_dimension_scaling\nSTATUS: ok\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\nSTDOUT:\nbox_dim=1.7323\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n=== RUN paper/ex'
-[10:16:58] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(20000, max_iter=80); d=box_count_dimension(pts); print(f"box_dim={d:.4f}")
-[10:16:58] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:16:58] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|flow expected=0.16 conf=0.50 (source=cell, n=5)
-[10:16:58] INFO  [V4] [V4] next-step handoff TAKE: EXPERIMENT -> RECORD: C5 | box_dim=1.7323 | experiment
-[10:16:58] INFO  [V4] [V4] deferred pre-empted command for next cycle: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(200
-[10:16:58] INFO  [V4] [NOVELTY] reseeded force after RECORD/VERIFY take: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot
-[10:16:58] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[10:16:58] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=RECORD -- only the LAST command of a chain is graded this cycle.
-[10:16:58] INFO  [CRITIC] [CRITIC] predict RECORD@1|steady|low|flow expected=0.72 conf=0.44 (source=cell, n=4)
-<All keys matched successfully>
-[10:17:04] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
-[transformers] Detected the usage of `get_extended_attention_mask`: This function is deprecated and will be removed in v5.12.0. Please use the new API in `transformers.masking_utils`
-[10:17:07] INFO  [DREAM] [ROADMAP] weak topic match (score=3 < 5) - not auto-ticking: [ ] Step 1: WRITE koch_curve.py - from astra_tools.fractals import koch_curve; p
-[10:17:11] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[10:17:11] INFO  [CRITIC] [CRITIC] resolve RECORD@1|steady|low|flow: expected=0.72 actual=0.70 ADVANTAGE=-0.02 (conf was 0.44)
-[10:17:11] INFO  [EFFICACY] update[1|steady|low|flow] BREAK_LOOP reward=0.70 ADV=-0.02 clipped=-0.02 (+a0.00/+b0.02) -> Beta(11.15,1.00)
-[10:17:11] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.02 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:17:11] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.02 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:17:16] INFO  [DREAM] Subconscious cycle initiated
-[10:17:16] INFO  [EFFICACY] choose[1|stalled|low|nominal] -> BREAK_LOOP (theta~0.97)
-[10:17:21] INFO  [ORACLE] forecast[cyc-1785662236.728852] conf=0.95 :: The box-count dimension of a Mandelbrot set will increase as max_iter 
-[10:17:22] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:17:22] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 1/3): EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot
-[10:17:47] INFO  [DREAM] [DREAM] last_action_result in prompt (1218 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n\n--- DEFERRED COMMAND (handoff pre-empted this; re'
-[10:18:48] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(20000, max_iter=80); d=box_count_dimension(pts); print(f"box_dim={d:.4f}")
-[10:18:48] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:18:48] INFO  [V4] [V4] deferred handoff command consumed by re-issue
-[10:18:48] INFO  [V4] [NOVELTY] applying forced novel EXPERIMENT: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(200
-[10:18:48] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|stalled|low|nominal expected=0.25 conf=0.88 (source=cell, n=37)
-[10:18:48] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[10:18:48] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[10:18:48] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|stalled|low|nominal|nov=1 expected=0.51 conf=0.76 (source=cell, n=16)
-[10:18:48] INFO  [ARTIFICER] PATH RESOLVE | requested=paper/experiments/exp_box_dimension_scaling.py | safe=paper/experiments/exp_box_dimension_scaling.py | full=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\experiments\exp_box_dimension_scaling.py
-[10:18:48] INFO  [ARTIFICER] Document written: paper/experiments/exp_box_dimension_scaling.py
-[10:18:52] INFO  [DREAM] [ROADMAP] weak topic match (score=3 < 5) - not auto-ticking: [ ] Step 1: WRITE koch_curve.py - from astra_tools.fractals import koch_curve; p
-[10:18:56] INFO  [ORACLE] surprise=0.35 valence=+0.55 regime=nominal
-[10:18:58] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|stalled|low|nominal|nov=1: expected=0.51 actual=0.66 ADVANTAGE=+0.16 (conf was 0.76)
-[10:18:58] INFO  [EFFICACY] update[1|stalled|low|nominal] BREAK_LOOP reward=0.66 ADV=+0.16 clipped=+0.16 (+a0.16/+b0.00) -> Beta(11.17,1.00)
-[10:18:58] INFO  [BRIDGE] [corpus] harvested arc 1f1c4c02 (adv=0.15586500000000003, cmd='EXPERIMENT: box_dimension_scaling | from astra_too').
-[10:19:03] INFO  [DREAM] Subconscious cycle initiated
-[10:19:03] INFO  [EFFICACY] choose[0|steady|low|nominal] -> BREAK_LOOP (theta~0.79)
-[10:19:08] INFO  [ORACLE] forecast[cyc-1785662343.823426] conf=0.95 :: The box-count dimension of a Mandelbrot set will increase as max_iter 
-[10:19:09] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:19:34] INFO  [DREAM] [DREAM] last_action_result in prompt (350 chars): 'COMMAND: EXPERIMENT: box_dimension_scaling\nSTATUS: ok\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\nSTDOUT:\nbox_dim=1.7725\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n=== RUN paper/ex'
-[10:20:33] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0,0),(1,1),(2,2),(3,3)]; d=box_count_dimension(pts); print(f"box_dim={d:.4f}")
-[10:20:33] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:20:33] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.16 conf=0.75 (source=cell, n=15)
-[10:20:33] INFO  [V4] [V4] next-step handoff TAKE: EXPERIMENT -> RECORD: C5 | box_dim=1.7725 | experiment
-[10:20:33] INFO  [V4] [V4] deferred pre-empted command for next cycle: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0,0),(1,1),(2,2),(3,3)]; d=box
-[10:20:33] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[10:20:33] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=RECORD -- only the LAST command of a chain is graded this cycle.
-[10:20:33] INFO  [CRITIC] [CRITIC] predict RECORD@0|steady|low|nominal expected=0.60 conf=0.69 (source=cell, n=11)
-[10:20:34] INFO  [DREAM] [ROADMAP] weak topic match (score=3 < 5) - not auto-ticking: [ ] Step 1: WRITE koch_curve.py - from astra_tools.fractals import koch_curve; p
-[10:20:38] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[10:20:38] INFO  [CRITIC] [CRITIC] resolve RECORD@0|steady|low|nominal: expected=0.60 actual=0.70 ADVANTAGE=+0.10 (conf was 0.69)
-[10:20:38] INFO  [EFFICACY] update[0|steady|low|nominal] BREAK_LOOP reward=0.70 ADV=+0.10 clipped=+0.10 (+a0.10/+b0.00) -> Beta(1.42,1.71)
-[10:20:48] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[10:20:48] INFO  [LOOM] [LOOM] theme signal GATED: |advantage|=0.10 < 0.15 -- expected cycles teach nothing (Phase 3).
-[10:20:48] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->PARSE].
-[10:20:49] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->RECORD].
-[10:20:49] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[10:20:53] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[10:20:53] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.10 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:20:53] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.10 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:20:58] INFO  [DREAM] Subconscious cycle initiated
-[10:20:58] INFO  [EFFICACY] choose[0|steady|low|nominal] -> CONCEIVE_NEW (theta~0.93)
-[10:21:03] INFO  [ORACLE] forecast[cyc-1785662458.811565] conf=0.95 :: The box-count dimension of a Mandelbrot set will increase as max_iter 
-[10:21:03] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:21:04] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:21:04] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 1/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0,0),(1,1)
-[10:21:29] INFO  [DREAM] [DREAM] last_action_result in prompt (1166 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n\n--- DEFERRED COMMAND (handoff pre-empted this; re'
-[10:22:36] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(10000, max_iter=80); dim=box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:22:36] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:22:36] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.16 conf=0.75 (source=cell, n=15)
-[10:22:36] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:22:41] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[10:22:41] INFO  [V4] [CRITIC] ground truth clamped 0.69 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:22:41] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|nominal: expected=0.16 actual=0.05 ADVANTAGE=-0.11 (conf was 0.75)
-[10:22:41] INFO  [V4] [V4] reward clamped 0.69 -> 0.05 (already_measured outcome this cycle)
-[10:22:41] INFO  [EFFICACY] update[0|steady|low|nominal] CONCEIVE_NEW reward=0.05 ADV=-0.11 clipped=-0.11 (+a0.00/+b0.11) -> Beta(1.51,1.59)
-[10:22:41] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.11 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:22:41] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.11 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:22:47] INFO  [DREAM] Subconscious cycle initiated
-[10:22:47] INFO  [EFFICACY] choose[0|steady|low|nominal] -> APPLY_LESSON (theta~0.84)
-[10:22:51] INFO  [ORACLE] forecast[cyc-1785662567.018248] conf=0.95 :: The box-count dimension of a Mandelbrot sample will increase as max_it
-[10:22:52] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:22:52] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 2/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0,0),(1,1)
-[10:23:17] INFO  [DREAM] [DREAM] last_action_result in prompt (1621 chars): "GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY RAN] 'box_dimension_scaling' ran and its result is already recorded. To continue, EXPERIMENT on a different system (use a NEW name "
-[10:24:18] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, mandelbrot; pts=mandelbrot(20000, max_iter=80); dim=box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:24:18] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:24:18] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.15 conf=0.76 (source=cell, n=16)
-[10:24:19] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:24:22] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=confused
-[10:24:22] INFO  [V4] [CRITIC] ground truth clamped 0.30 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:24:22] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|nominal: expected=0.15 actual=0.05 ADVANTAGE=-0.10 (conf was 0.76)
-[10:24:22] INFO  [V4] [V4] reward clamped 0.30 -> 0.05 (already_measured outcome this cycle)
-[10:24:22] INFO  [EFFICACY] update[0|steady|low|nominal] APPLY_LESSON reward=0.05 ADV=-0.10 clipped=-0.10 (+a0.00/+b0.10) -> Beta(1.32,1.33)
-[10:24:22] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.10 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:24:22] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.10 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:24:30] INFO  [DREAM] Subconscious cycle initiated
-[10:24:30] INFO  [EFFICACY] choose[1|steady|low|confused] -> EXPLORE (theta~0.98)
-[10:24:32] INFO  [EFFICACY] update[0|stalled|low|confused] BUILD_TOOL reward=0.57 -> Beta(2.36,1.92)
-[10:24:32] INFO  [COUNTERFACTUAL] counterfactual: 'BUILD_TOOL' imagined reward 0.80 (applied 0.57).
-[10:24:40] INFO  [EFFICACY] update[0|stalled|low|confused] DOCUMENT reward=0.50 -> Beta(2.16,2.12)
-[10:24:40] INFO  [COUNTERFACTUAL] counterfactual: 'DOCUMENT' imagined reward 0.50 (applied 0.50).
-[10:24:40] INFO  [BRIDGE] Counterfactual: rehearsed 2 alternative(s).
-[10:24:41] INFO  [ORACLE] forecast[cyc-1785662670.772910] conf=0.95 :: The box-count dimension of a Mandelbrot sample will increase as max_it
-[10:24:41] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:24:41] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 3/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0,0),(1,1)
-[10:25:06] INFO  [DREAM] [DREAM] last_action_result in prompt (1621 chars): "GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY RAN] 'box_dimension_scaling' ran and its result is already recorded. To continue, EXPERIMENT on a different system (use a NEW name "
-[10:26:25] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import box_count_dimension; pts=[(0.5,0.5), (0.5,0.6), (0.6,0.5), (0.6,0.6)]; d=box_count_dimension(pts); print(f"box_dim={d:.4f}")
-[10:26:25] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:26:25] INFO  [V4] [V4] deferred handoff command consumed by re-issue
-[10:26:25] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|confused expected=0.14 conf=0.58 (source=cell, n=7)
-[10:26:25] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:26:29] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=confused
-[10:26:29] INFO  [V4] [CRITIC] ground truth clamped 0.30 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:26:29] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|steady|low|confused: expected=0.14 actual=0.05 ADVANTAGE=-0.09 (conf was 0.58)
-[10:26:29] INFO  [V4] [V4] reward clamped 0.30 -> 0.05 (already_measured outcome this cycle)
-[10:26:29] INFO  [EFFICACY] update[1|steady|low|confused] EXPLORE reward=0.05 ADV=-0.09 clipped=-0.09 (+a0.00/+b0.09) -> Beta(11.11,1.00)
-[10:26:29] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.09 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:26:29] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.09 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:26:34] INFO  [DREAM] Subconscious cycle initiated
-[10:26:34] INFO  [EFFICACY] choose[1|steady|low|confused] -> EXPLORE (theta~0.94)
-[10:26:40] INFO  [ORACLE] forecast[cyc-1785662794.469777] conf=0.95 :: The box-count dimension of a Mandelbrot sample will increase as max_it
-[10:26:40] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:26:40] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:27:05] INFO  [DREAM] [DREAM] last_action_result in prompt (1105 chars): "GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY RAN] 'box_dim_scaling' ran and its result is already recorded. To continue, EXPERIMENT on a different system (use a NEW name and ch"
-[10:29:57] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import box_count_dimension, sierpinski; pts=sierpinski(8000); dim=box_count_dimension(pts); print(f'dimension={dim:.4f}')
-[10:29:57] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:29:57] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|confused expected=0.13 conf=0.62 (source=cell, n=8)
-[10:29:57] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:30:00] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=stalled
-[10:30:00] INFO  [V4] [CRITIC] ground truth clamped 0.30 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:30:00] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|steady|low|confused: expected=0.13 actual=0.05 ADVANTAGE=-0.08 (conf was 0.62)
-[10:30:00] INFO  [V4] [V4] reward clamped 0.30 -> 0.05 (already_measured outcome this cycle)
-[10:30:00] INFO  [EFFICACY] update[1|steady|low|confused] EXPLORE reward=0.05 ADV=-0.08 clipped=-0.08 (+a0.00/+b0.08) -> Beta(10.60,1.07)
-[10:30:03] INFO  [BRIDGE] [VALUE] reflection: no durable value this inquiry (NONE).
-
-============================================================
-  PROJECT ROTATED: archived 'How does the box-count dimension of a Mandelbrot' (inquiry thrashing -- recent cycles were dominated by aborts, saturated/duplicate hypotheses and errors with no new evidence; concluding so she can start something she can actually compute); new project will synthesise next cycle.
-============================================================
-[10:30:16] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[10:30:16] INFO  [LOOM] [LOOM] theme signal GATED: |advantage|=0.08 < 0.15 -- expected cycles teach nothing (Phase 3).
-[10:30:16] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[10:30:17] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[10:30:17] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.08 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:30:17] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.08 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:30:22] INFO  [DREAM] Subconscious cycle initiated
-[10:30:22] INFO  [EFFICACY] choose[0|steady|low|stalled] -> BUILD_TOOL (theta~0.94)
-[10:30:25] INFO  [ORACLE] forecast[cyc-1785663022.446608] conf=1.00 :: The next Architect command will issue successfully.
-[10:30:25] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:30:25] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[10:30:25] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[10:30:32] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='How does the Betti number of a Sierpinski triangle change as the itera' -> pass
-[10:31:05] INFO  [DREAM] Roadmap scaffolded at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\roadmap.txt
-[10:31:30] INFO  [DREAM] [DREAM] last_action_result in prompt (205 chars): 'COMMAND: (none)\nSTATUS: n/a\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\n(no measurable stdout)\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\nNone (Project just started)'
-[10:32:19] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:32:19] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:32:19] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|stalled expected=0.05 conf=0.62 (source=cell, n=8)
-[10:32:19] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:32:23] INFO  [ORACLE] surprise=0.32 valence=+0.53 regime=stalled
-[10:32:23] INFO  [V4] [CRITIC] ground truth clamped 0.72 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:32:23] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|stalled: expected=0.05 actual=0.05 ADVANTAGE=+0.00 (conf was 0.62)
-[10:32:23] INFO  [CRITIC] [CRITIC] calibration: MAE=0.154 vs constant-mean baseline 0.209 over 450 resolutions (BEATING baseline)
-[10:32:23] INFO  [V4] [V4] reward clamped 0.72 -> 0.05 (already_measured outcome this cycle)
-[10:32:23] INFO  [EFFICACY] update[0|steady|low|stalled] BUILD_TOOL reward=0.05 ADV=+0.00 clipped=+0.00 (+a0.00/+b0.00) -> Beta(1.28,1.23)
-[10:32:23] INFO  [V4] [V4] project rotated - cleared committed next_step latch
-[10:32:23] INFO  [V4] [V4] project rotated - cleared 2 session experiment name records (kept 50 measured signature(s)).
-[10:32:23] INFO  [V4] [V4] project rotated - kept 2 tool fact(s) across rotation.
-[10:32:23] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:32:23] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:32:28] INFO  [DREAM] Subconscious cycle initiated
-[10:32:28] INFO  [EFFICACY] choose[0|steady|low|stalled] -> BUILD_TOOL (theta~0.71)
-[10:32:34] INFO  [ORACLE] forecast[cyc-1785663148.651636] conf=1.00 :: I will issue a new EXPERIMENT that measures the Betti number of a Sier
-[10:32:34] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:32:34] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:33:00] INFO  [DREAM] [DREAM] last_action_result in prompt (1105 chars): "GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY RAN] 'box_dim_scaling' ran and its result is already recorded. To continue, EXPERIMENT on a different system (use a NEW name and ch"
-[10:34:12] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:34:12] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:34:12] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|stalled expected=0.05 conf=0.64 (source=cell, n=9)
-[10:34:12] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:34:16] INFO  [ORACLE] surprise=0.36 valence=+0.55 regime=stalled
-[10:34:16] INFO  [V4] [CRITIC] ground truth clamped 0.31 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:34:16] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|stalled: expected=0.05 actual=0.05 ADVANTAGE=+0.00 (conf was 0.64)
-[10:34:16] INFO  [V4] [V4] reward clamped 0.31 -> 0.05 (already_measured outcome this cycle)
-[10:34:16] INFO  [EFFICACY] update[0|steady|low|stalled] BUILD_TOOL reward=0.05 ADV=+0.00 clipped=+0.00 (+a0.00/+b0.00) -> Beta(1.27,1.22)
-[10:34:16] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:34:16] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:34:21] INFO  [DREAM] Subconscious cycle initiated
-[10:34:21] INFO  [EFFICACY] choose[1|stalled|low|stalled] -> DOCUMENT (theta~0.97)
-[10:34:26] INFO  [ORACLE] forecast[cyc-1785663261.487319] conf=1.00 :: The command will fail because it attempts to rename a previously measu
-[10:34:27] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:34:52] INFO  [DREAM] [DREAM] last_action_result in prompt (1154 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY MEASURED] this is the same tool and params as `sierp_n40000`, which already ran (sig=0dbb3abe52458a68). Renaming does not make it a'
-[10:36:02] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:36:02] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:36:02] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|stalled|low|stalled expected=0.05 conf=0.38 (source=cell, n=3)
-[10:36:02] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:36:05] INFO  [ORACLE] surprise=0.84 valence=+0.89 regime=stalled
-[10:36:05] INFO  [V4] [V4] foresight calibration: 458/580 calls right (acc=0.79)
-[10:36:05] INFO  [V4] [CRITIC] ground truth clamped 0.14 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:36:05] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|stalled|low|stalled: expected=0.05 actual=0.05 ADVANTAGE=+0.00 (conf was 0.38)
-[10:36:05] INFO  [V4] [V4] reward clamped 0.14 -> 0.05 (already_measured outcome this cycle)
-[10:36:05] INFO  [EFFICACY] update[1|stalled|low|stalled] DOCUMENT reward=0.05 ADV=+0.00 clipped=+0.00 (+a0.00/+b0.00) -> Beta(1.00,1.21)
-[10:36:06] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:36:06] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:36:11] INFO  [DREAM] Subconscious cycle initiated
-[10:36:11] INFO  [EFFICACY] choose[1|stalled|low|stalled] -> EXPLORE (theta~0.89)
-[10:36:15] INFO  [ORACLE] forecast[cyc-1785663371.273907] conf=1.00 :: The command will fail because it attempts to rename a previously measu
-[10:36:15] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:36:40] INFO  [DREAM] [DREAM] last_action_result in prompt (1154 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY MEASURED] this is the same tool and params as `sierp_n40000`, which already ran (sig=0dbb3abe52458a68). Renaming does not make it a'
-[10:37:52] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:37:52] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[10:37:52] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|stalled|low|stalled expected=0.05 conf=0.44 (source=cell, n=4)
-[10:37:52] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[10:37:52] WARN  [DREAM] Loop detected. Escalating last error (not wiping history).
-[10:37:55] INFO  [ORACLE] surprise=0.36 valence=-0.55 regime=stalled
-[10:37:55] INFO  [V4] [CRITIC] ground truth clamped 0.30 -> 0.05 (already_measured outcome; critic learns the honest number).
-[10:37:55] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|stalled|low|stalled: expected=0.05 actual=0.05 ADVANTAGE=+0.00 (conf was 0.44)
-[10:37:55] INFO  [V4] [V4] reward clamped 0.30 -> 0.05 (already_measured outcome this cycle)
-[10:37:55] INFO  [EFFICACY] update[1|stalled|low|stalled] EXPLORE reward=0.05 ADV=+0.00 clipped=+0.00 (+a0.00/+b0.00) -> Beta(1.00,1.00)
-[10:38:09] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[10:38:09] INFO  [LOOM] [LOOM] theme signal GATED: |advantage|=0.00 < 0.15 -- expected cycles teach nothing (Phase 3).
-[10:38:09] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[10:38:10] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[10:38:10] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[10:38:10] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.00 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[10:38:18] INFO  [DREAM] Subconscious cycle initiated
-[10:38:18] INFO  [EFFICACY] choose[1|stalled|low|stalled] -> BREAK_LOOP (theta~0.98)
-[10:38:21] INFO  [EFFICACY] update[0|stalled|low|stalled] BUILD_TOOL reward=0.60 -> Beta(1.60,1.40)
-[10:38:21] INFO  [COUNTERFACTUAL] counterfactual: 'BUILD_TOOL' imagined reward 0.90 (applied 0.60).
-[10:38:28] INFO  [EFFICACY] update[0|stalled|low|stalled] DOCUMENT reward=0.55 -> Beta(1.55,1.45)
-[10:38:28] INFO  [COUNTERFACTUAL] counterfactual: 'DOCUMENT' imagined reward 0.70 (applied 0.55).
-[10:38:28] INFO  [BRIDGE] Counterfactual: rehearsed 2 alternative(s).
-[10:38:29] INFO  [ORACLE] forecast[cyc-1785663498.939711] conf=0.95 :: The Betti number of a Sierpinski triangle will increase as the iterati
-[10:38:29] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[10:38:29] INFO  [V4] [V4] obligation streak capped - one free breath (hobby roll allowed this consultation).
-[10:38:29] INFO  [DREAM] Astra's mind is wandering. Searching for a new spontaneous fascination...
-[10:38:31] INFO  [DREAM] Spontaneous interest developed: Betti number evolution with Sierpinski iterations
-[10:38:35] INFO  [DREAM] Astra asked herself: 'What is the relationship between the number of Sierpinski iterations and the 2nd Betti number of the resulting fractal, and how does this relate to the dimension of the space it occupies?'
-[10:38:35] INFO  [ARTIFICER] Scrawling the web for: 'What is the relationship between the number of Sierpinski iterations and the 2nd Betti number of the resulting fractal, and how does this relate to the dimension of the space it occupies?'...
-[10:38:44] INFO  [DREAM] Insight gained: The 2nd Betti number of a Sierpinski triangle increases as the number of iterations increases, reflecting the growing complexity and connectivity of the fractal. This increase in Betti number is consistent with the box-counting dimension of the Sierpinski triangle approaching 2, indicating that the fractal occupies a space of dimension close to 2.
-[10:38:47] INFO  [ORACLE] surprise=0.86 valence=-0.90 regime=stalled
-[10:38:47] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[10:38:47] INFO  [EFFICACY] update[1|stalled|low|stalled] BREAK_LOOP reward=0.29 -> Beta(1.48,1.71)
-[10:38:47] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[10:38:52] INFO  [DREAM] Subconscious cycle initiated
-[10:38:52] INFO  [EFFICACY] choose[1|stalled|low|stalled] -> CONCEIVE_NEW (theta~1.00)
-[10:38:58] INFO  [ORACLE] forecast[cyc-1785663532.497061] conf=0.95 :: The Betti number of a Sierpinski triangle will increase as the iterati
-[10:38:58] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[10:39:23] INFO  [DREAM] [DREAM] last_action_result in prompt (1507 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: OBSERVED (not-success; step unchanged): [ALREADY MEASURED] this is the same tool and params as `sierp_n40000`, which already ran (sig=0dbb3abe52458a68). Renaming does not make it a'
-[10:39:23] INFO  [DREAM] [DREAM] loop_pin_error: '[ALREADY MEASURED] this is the same tool and params as `sierp_n40000`, which already ran (sig=0dbb3abe52458a68). Renaming does not make it a new measurement. Vary a REAL parameter (point count, generator, shape) or move '
-[10:39:24] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] generate failed (RuntimeError: CUDA error: out of memory
-CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
-For debugging consider passing CUDA_LAUNCH_BLOCKING=1
-Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
-) - fallback.
-[10:39:24] WARN  [ARCHITECT_LOCAL] Traceback (most recent call last):
-  File "C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\local_architect.py", line 342, in generate
-    out = self._model.generate(input_ids=ids, **gen_kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\peft\peft_model.py", line 2122, in generate
-    outputs = self.base_model.generate(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\utils\_contextlib.py", line 116, in decorate_context
-    return func(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 2584, in generate
-    result = decoding_method(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 2784, in _sample
-    outputs = self._prefill(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 3830, in _prefill
-    return self(**model_inputs, return_dict=True)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\generic.py", line 907, in wrapper
-    output = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 462, in forward
-    outputs: BaseModelOutputWithPast = self.model(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\generic.py", line 1036, in wrapper
-    output = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\output_capturing.py", line 252, in wrapper
-    outputs = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 399, in forward
-    hidden_states = decoder_layer(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\modeling_layers.py", line 93, in __call__
-    return super().__call__(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 302, in forward
-    hidden_states = residual + hidden_states
-RuntimeError: CUDA error: out of memory
-CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
-For debugging consider passing CUDA_LAUNCH_BLOCKING=1
-Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
-
-
-[10:39:24] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] CUDA fault - unloading architect for clean reload (check: repeng must not share GPU with 7B).
-[10:39:25] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.
-[10:39:25] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[10:39:25] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-[CACHED - local model miss] FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dim={dim:.4f}")
-[10:39:25] WARN  [DREAM] Astra failed to output a COMMAND tag.
-[10:39:25] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[10:39:25] INFO  [ORACLE] surprise=0.70 valence=-0.79 regime=stalled
-[10:39:25] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[10:39:25] INFO  [EFFICACY] update[1|stalled|low|stalled] CONCEIVE_NEW reward=0.20 -> Beta(1.20,1.80)
-[10:39:25] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[10:39:25] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[10:39:27] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (1/5).
-[10:39:27] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[10:39:27] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.001): '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:39:27] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:39:28] INFO  [VESSEL] Consolidated 597 memories (19 archived a stage); let 0 fully-faded go.
-[10:39:28] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.
-[10:39:58] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (2/5).
-[10:39:58] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[10:39:58] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.001): '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:39:58] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:39:58] INFO  [VESSEL] Consolidated 597 memories (19 archived a stage); let 0 fully-faded go.
-[10:39:58] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.
-[10:40:28] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (3/5).
-[10:40:28] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[10:40:28] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.001): '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:40:28] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:40:29] INFO  [VESSEL] Consolidated 591 memories (67 archived a stage); let 6 fully-faded go.
-[10:40:29] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.
-[10:40:59] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (4/5).
-[10:40:59] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[10:40:59] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.001): '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:40:59] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.03, score=0.02, '
-[10:40:59] INFO  [VESSEL] Consolidated 591 memories (193 archived a stage); let 0 fully-faded go.
-[10:40:59] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.

@@ -137,6 +137,7 @@ def test_reasoning_tokens_count_against_the_answer_allowance():
     plan = local_architect.plan_budget(7000, 512, reasoning_tokens=1024, marker_tokens=8, working=8192, margin=256, max_in=8192)
     assert plan['asked'] == 512 + 1024 + 8
     assert plan['allowed_out'] == 8192 - 7000 - 256 < plan['asked']
+    assert plan['refused'] and plan['answer_out'] is None  # No final answer fits after reasoning.
     plan = local_architect.plan_budget(6000, 512, reasoning_tokens=1024, marker_tokens=8, working=8192, margin=256, max_in=8192)
     assert plan['allowed_out'] == plan['asked']   # room 1936 covers the whole ask
 

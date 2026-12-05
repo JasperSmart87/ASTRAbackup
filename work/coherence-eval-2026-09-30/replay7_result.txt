@@ -1,9 +1,0 @@
-corpus: 1376 distinct texts (388 raw generations, 621 delivered replies in the harness, 367 journal replies)
-
-A1 alphanumeric stream unchanged: 1376 of 1376 (needs all)
-A4 texts without a dash unchanged: 595 of 595 (needs all)
-A5 no punctuation artefact created: 1376 of 1376 (needs all)
-A2 streamed text is a prefix of the final text, differential: 0 new violations with the dash rewrite on (8 with it on, 8 with it off, in 1081 texts: all 781 with a dash and 300 others; needs 0 new)
-A3 texts with an em dash before: 781; still with an em dash after: 25 (3.2%; needs <= 10%)
-
-PART A: PASS

@@ -78,11 +78,17 @@ def test_native_grouped_coordinates_paint_the_requested_line(sandbox):
         assert pixels.getpixel((10, 80)) == (255, 255, 255)
 
 
-def test_native_open_cannot_replace_unfinished_work(sandbox):
+def test_native_open_cannot_replace_unfinished_work(sandbox, monkeypatch):
+    # 20261020-2000: ASTRA_PAINT_OPEN_IDEMPOTENT (default 1, 2026-10-07 tools audit) reports the open canvas
+    # instead of raising; either way the unfinished work must not be replaced. Both forms pinned.
     import daily_tools
     _open_canvas()
     daily_tools.execute('paint', {'command': 'stroke', 'args': ['dot', '48', '48', '20', 'navy']})
     before = brush._load()
+    out = daily_tools.execute('paint', {'command': 'open', 'args': ['96', '96', 'Another canvas']})
+    assert out.get('already_open') is True and 'already open' in out['text']
+    assert brush._load() == before
+    monkeypatch.setenv('ASTRA_PAINT_OPEN_IDEMPOTENT', '0')
     with pytest.raises(ValueError, match='already open'):
         daily_tools.execute('paint', {'command': 'open', 'args': ['96', '96', 'Another canvas']})
     assert brush._load() == before
@@ -661,7 +667,7 @@ def test_consider_hands_back_a_command_and_lays_nothing(sandbox):
 def test_consider_refuses_a_colour_it_does_not_have(sandbox):
     _open_canvas()
     _marks_then_washes()
-    assert "do not have a colour" in brush.cmd_consider(["moonsilver"])
+    assert "no colour called" in brush.cmd_consider(["moonsilver"])
 
 
 def test_consider_says_when_it_replayed(sandbox):
@@ -865,7 +871,7 @@ def test_a_refused_stroke_is_recorded_as_something_that_did_not_happen(sandbox):
     """
     _open_canvas()
     out = brush.cmd_stroke(["dot", "40", "40", "9", "moonsilver"])
-    assert "do not have a colour" in out
+    assert "no colour called" in out
 
     log = _read_log(sandbox)
     assert len(log) == 1, "a refusal left no trace"
@@ -886,7 +892,7 @@ def test_a_refusal_trains_nothing_and_is_skipped_by_every_reader(sandbox):
     out = brush.cmd_stroke(["wash", "notacolour", "40"])
     # Assert the premise: the refusal must actually have happened, or this
     # test passes by doing nothing.
-    assert "do not have a colour" in out, out[:120]
+    assert "no colour called" in out, out[:120]
     assert len(_read_log(sandbox)) == n_log + 1, "the refusal was not recorded"
     assert bp.load_artifact()["n_samples"] == before, "it trained on a non-event"
 
@@ -1206,7 +1212,7 @@ def test_a_refusal_says_what_would_have_worked(sandbox):
 
     with pytest.raises(Exception) as e:
         brush._parse_stroke(["wash", "golden", "150"])
-    assert "gold" in str(e.value) and "Did I mean" in str(e.value)
+    assert "gold" in str(e.value) and "Close names" in str(e.value)
 
     with pytest.raises(Exception) as e:
         brush._parse_stroke(["dot", "10", "10", "5", "peach"])
@@ -1347,3 +1353,32 @@ def test_a_bracket_attached_to_the_colour_is_a_separate_argument(sandbox):
     out = brush.cmd_stroke(["wash", "lightgray[140]"])
     assert "laid down" in out, out
     assert [x["colour"] for x in brush._load()["strokes"]] == ["olive", "lightgray"]
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf"])
+@pytest.mark.parametrize("stroke", [
+    ["dot", "BAD", "30", "6", "teal"],
+    ["circle", "30", "30", "BAD", "teal"],
+    ["line", "1", "2", "BAD", "40", "teal"],
+    ["curve", "1", "2", "3", "BAD", "5", "6", "teal"],
+    ["rect", "1", "2", "BAD", "40", "teal"],
+    ["poly", "BAD,1", "20,20", "30,1", "teal"],
+    ["poly", "BAD", "1", "20", "20", "30", "1", "teal"],
+])
+def test_nonfinite_geometry_is_refused_before_canvas_or_learning(sandbox, monkeypatch, bad, stroke):
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "6", "teal"])
+    before_state = (sandbox / "canvas.json").read_bytes()
+    before_png = (sandbox / "canvas.png").read_bytes()
+    before_samples = bp.load_artifact()["n_samples"]
+    capture = __import__("unittest.mock", fromlist=["Mock"]).Mock(
+        side_effect=AssertionError("invalid geometry reached measurement"))
+    monkeypatch.setattr(brush, "_sm_capture", capture)
+    args = [value.replace("BAD", bad) for value in stroke]
+    out = brush.cmd_stroke(args)
+    assert "finite numbers" in out and "laid down" not in out
+    assert (sandbox / "canvas.json").read_bytes() == before_state
+    assert (sandbox / "canvas.png").read_bytes() == before_png
+    assert bp.load_artifact()["n_samples"] == before_samples
+    assert _read_log(sandbox)[-1]["happened"] is False
+    capture.assert_not_called()

@@ -1,0 +1,20 @@
+{
+  "source": "logs/world.sqlite3 body_actions (read-only copy) and logs/astra.log, copied 27 Oct 2026; times below are epoch seconds, log text is BST (UTC+1, before the 25 Oct clock change)",
+  "settle_row": {"event_id": "a892aedb-824f-438d-8a2d-03c375837ccf:34510", "at": 1792857963.695, "source": "body_automatic",
+                 "publisher_id": "a892aedb-824f-438d-8a2d-03c375837ccf", "action": "settle", "reason": "body urge",
+                 "target": "", "command_id": "", "outcome": "went to bed"},
+  "settle_rows_total": 14,
+  "log": [
+    "2026-10-24 17:06:04 [DREAM] [MOVE] I wanted to be touched. I did point. Then: the urge changed: 'to be touched' -> 'to sleep'.",
+    "2026-10-24 17:06:15 [APP] [APP] she went to bed -- a night is open; it ends when her tiredness does",
+    "2026-10-24 18:20:41 [APP] [SHUTDOWN] complete; exiting 0."
+  ],
+  "pressure_note": "No sleepPressure reading for 17:06 survives (body_log.jsonl on hand starts 25 Oct). The settle urge fires when rest pressure (sleepPressure x 1.4) plus a timing wobble of up to 0.06 reaches URGE_AT 0.72 and rest is the strongest appetite, so it was at least about 0.471 (0.514 without the wobble); the dream logged 0.782 at 18:47:15 BST after the restart.",
+  "dream_elected": [
+    {"nap_line": "2026-10-24 19:18:37 [DREAM] [MOVE] a nap: the supervisor will wake me in 1h30m.",
+     "pressure_line": "2026-10-24 19:18:37 [DREAM] [MOVE] my sleep pressure is 0.789 against the 0.78 where my body takes the decision out of my hands -- so the hour-since-waking gate stands aside and this one is still mine to make.",
+     "exit_line": "2026-10-24 19:20:15   ASTRA chose sleep -- exiting 42; the supervisor will wake me."},
+    {"exit_line": "2026-10-24 21:49:36   ASTRA chose sleep -- exiting 42; the supervisor will wake me."},
+    {"exit_line": "2026-10-25 07:16:13   ASTRA chose sleep -- exiting 42; the supervisor will wake me."}
+  ]
+}

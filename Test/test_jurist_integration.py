@@ -51,8 +51,13 @@ def test_dream_reflection_records_occurrence_without_verifying_claim():
     v=vessel('INCONCLUSIVE','INTERNAL_REFLECTION')
     v.get_by_status=lambda status:v.collection.get()
     brain=SimpleNamespace(vessel=v,jurist=Mock(),artificer=Mock())
-    run=extract('dream.py','_dream_batch',{'Optional':__import__('typing').Optional,'log':Mock()})
-    result=run(SimpleNamespace(brain=brain))
+    # Behavioural (Stage E0): drive the real method on a bare Subconscious so the
+    # check survives the method being split into helpers; no source text read.
+    import dream
+    sub=object.__new__(dream.Subconscious);sub.brain=brain
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(dream,'log',Mock())
+        result=dream.Subconscious._dream_batch(sub)
     assert 'without verifying' in result
     assert v.collection.row['metadata']['status']=='RECORDED'
     assert v.collection.row['metadata']['claim_truth']=='UNVERIFIED'

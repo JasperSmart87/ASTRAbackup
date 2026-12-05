@@ -1232,6 +1232,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d) return;
+          try{ import("/static/js/astra_build_reload.mjs").then(function(m){ m.consider(d,{ownGen:m.PAGE_BUILD_GEN}); }).catch(function(){}); }catch(e){}
           var m = d.mood || {};
           setMood({
             valence: m.valence,

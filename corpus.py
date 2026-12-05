@@ -1,20 +1,18 @@
 """
 corpus.py -- Phase 5.0 arc corpus harvester (the data curator).
 
-Persists (context -> verified-correct command) pairs that today evaporate into
-run logs. Only arcs the already-calibrated critic certifies -- verdict-confirmed,
-advantage >= ASTRA_CORPUS_ADV_MIN, and a non-failure outcome -- become training
-pairs. The healed `damaged -> final_command` pairs are the SFT gold for the
-command-emission skill Run 42 proved unreachable by prompting.
+Persists candidate (context -> successfully executed command) pairs. Critic
+advantage describes execution-policy surprise, not scientific truth or completed
+user goals. Experiment candidates require a source-bound native execution receipt.
+Every saved arc explicitly retains unverified claim status; these candidates are
+not the reviewed dataset used by the current adaptive-learning trainer.
 
 Pure JSONL, atomic append (Run 44 rule), inspectable, deletable. This module only
 SAVES data; training is P5.2. Deleting training_corpus.jsonl does not affect
 ASTRA's behavior.
 
-Invariant (Run 39/40): curation is the emergent-misalignment firewall. Reward
-hacks are already filtered UPSTREAM (Run 71 template guard, Phase 3 advantage
-gates) so vacuous/hacked arcs never reach here; this module additionally refuses
-anything not verdict-confirmed and high-advantage. Kill-switch:
+Success and a high execution advantage are admission filters, not certification
+that the generated program measures its proposed claim. Kill-switch:
 ASTRA_CORPUS_HARVEST=0.
 """
 from __future__ import annotations
@@ -22,14 +20,18 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
+import re
 import tempfile
+import threading
 import time
 import uuid
 from typing import Any, Dict, Optional
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = logging.getLogger("corpus")
+_WRITE_LOCK = threading.RLock()
 
 # Outcomes that mean the arc did NOT accomplish anything -- never harvest these,
 # even if some upstream miscredit assigned positive advantage. verdict==confirmed
@@ -111,7 +113,8 @@ def _corpus_path() -> str:
 
 def _adv_min() -> float:
     try:
-        return float(_cfg("ASTRA_CORPUS_ADV_MIN", "0.15"))
+        value = float(_cfg("ASTRA_CORPUS_ADV_MIN", "0.15"))
+        return value if math.isfinite(value) else 0.15
     except (TypeError, ValueError):
         return 0.15
 
@@ -122,8 +125,7 @@ def _enabled() -> bool:
 
 def _is_num(x: Any) -> bool:
     try:
-        float(x)
-        return True
+        return not isinstance(x, bool) and math.isfinite(float(x))
     except (TypeError, ValueError):
         return False
 
@@ -134,6 +136,29 @@ def _dedup_key(context: str, final_command: str) -> str:
     h.update(b"\x00")
     h.update((final_command or "").strip().encode("utf-8", "replace"))
     return h.hexdigest()
+
+
+def command_digest(final_command: str) -> str:
+    """Bind a native receipt capture to the exact dispatched command."""
+    return hashlib.sha256(str(final_command or "").strip().encode("utf-8")).hexdigest()
+
+
+def _experiment_provenance(final_command: str, receipt: Any,
+                           receipt_command_sha256: str) -> Optional[Dict[str, Any]]:
+    """Verify execution provenance, never infer claim truth from measurements."""
+    if receipt_command_sha256 != command_digest(final_command):
+        return None
+    try:
+        from experiment_receipts import validate_execution_receipt
+        verified = validate_execution_receipt(receipt)
+    except (ImportError, TypeError, ValueError):
+        return None
+    if verified.get("returncode") != 0:
+        return None
+    return {"verification": "execution_receipt", "command_sha256": receipt_command_sha256,
+            "run_id": verified["run_id"], "source_sha256": verified["source"]["sha256"],
+            "receipt_sha256": verified["receipt_sha256"],
+            "measurements": verified["measurements"], "receipt": verified}
 
 
 def _existing_keys(path: str) -> set:
@@ -154,27 +179,46 @@ def _existing_keys(path: str) -> set:
                 if k:
                     keys.add(k)
     except OSError as _e:
-        log.warning(f"[corpus] dedup read suppressed: {_e}")
+        # Dedup is a read-modify-write precondition, not an optional hint.
+        # harvest_arc catches this error without touching existing records.
+        raise
     return keys
 
 
 def is_curated(outcome: Any, advantage: Any, verdict: Any,
                adv_min: Optional[float] = None) -> bool:
-    """The curation filter -- the critic's judgment made explicit. Keep an arc
-    only if it is verdict-confirmed, cleared the advantage bar, and its outcome
-    is not a known failure class."""
+    """Execution-policy filter; success does not confirm scientific claims.
+
+    Accept the historical caller token ``confirmed`` as an execution request;
+    persisted records normalize it to ``execution_succeeded`` with claims unverified.
+    """
     if adv_min is None:
         adv_min = _adv_min()
+    if isinstance(advantage, bool):
+        return False
     try:
         adv = float(advantage)
+        threshold = float(adv_min)
     except (TypeError, ValueError):
         return False
-    if str(verdict).strip().lower() != "confirmed":
+    if str(verdict).strip().lower() not in {"confirmed", "execution_succeeded"}:
         return False
-    if adv < adv_min:
+    if not math.isfinite(adv) or not math.isfinite(threshold) or adv < threshold:
         return False
-    oc = str(outcome or "").strip().upper().replace(" ", "_")
-    if oc in FAILURE_OUTCOMES:
+    # Omega passes either a direct result or dream.py's exact history envelope:
+    # Step N [VERB]: command-summary -> result. Success mentioned in arbitrary
+    # prose/commands is not a successful outcome. Preserve this real producer.
+    oc = str(outcome or "").strip().upper()
+    if oc.startswith('STEP '):
+        match = re.match(r'^STEP \d+ \[[^\]\r\n]+\]: [^\r\n]*? -> (.*)$', oc, re.S)
+        if not match:
+            return False
+        oc = match[1].strip()
+    oc = re.sub(r'^\[[A-Z0-9_]+\]\s*:?[ \t]*', '', oc)
+    if not re.match(r'^SUCCESS(?=$|[\s:.\[])', oc):
+        return False
+    if any(marker in oc for marker in ('[CHAIN HALTED', '-> ERROR:', '→ ERROR:',
+            '-> FAILED', '→ FAILED', 'TEST → FAIL', 'TRACEBACK (MOST RECENT CALL LAST)')):
         return False
     return True
 
@@ -182,29 +226,28 @@ def is_curated(outcome: Any, advantage: Any, verdict: Any,
 def _atomic_append(path: str, line: str) -> None:
     """Read-existing + write-all-to-temp + os.replace. O(n) per write, but the
     corpus is small and crash-safety beats speed (Run 44 atomic-write rule)."""
-    existing = ""
-    if os.path.isfile(path):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as fh:
+    with _WRITE_LOCK:
+        existing = b""
+        if os.path.isfile(path):
+            # An unreadable prior corpus must never become an empty corpus.
+            # Preserve bytes of even malformed historical rows losslessly.
+            with open(path, 'rb') as fh:
                 existing = fh.read()
-        except OSError as _e:
-            log.warning(f"[corpus] read-before-append suppressed: {_e}")
-            existing = ""
-    if existing and not existing.endswith("\n"):
-        existing += "\n"
-    data = existing + line + "\n"
-    d = os.path.dirname(os.path.abspath(path)) or "."
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".corpus_", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(data)
-        _durable_replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+        if existing and not existing.endswith(b"\n"):
+            existing += b"\n"
+        data = existing + line.encode('utf-8') + b"\n"
+        d = os.path.dirname(os.path.abspath(path)) or "."
+        fd, tmp = tempfile.mkstemp(dir=d, prefix=".corpus_", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            _durable_replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
 
 
 def harvest_arc(*, context: str, final_command: str, outcome: str,
@@ -212,6 +255,8 @@ def harvest_arc(*, context: str, final_command: str, outcome: str,
                 state: Optional[Dict[str, Any]] = None,
                 damaged: Optional[str] = None, reward: Any = None,
                 healed_by: str = "none", tags: Any = None,
+                execution_receipt: Optional[Dict[str, Any]] = None,
+                receipt_command_sha256: str = "",
                 path: Optional[str] = None) -> Optional[str]:
     """Persist ONE curated arc. Returns the record's arc_id if written, else None
     (disabled, empty, filtered, or duplicate). NEVER raises -- harvesting must
@@ -225,10 +270,24 @@ def harvest_arc(*, context: str, final_command: str, outcome: str,
             return None
         if not is_productive_command(final_command):
             return None
+        if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+            import evidence_link as _et
+            if _et.context_is_placeholder(context):
+                return None
+            if isinstance(state, dict) and _et.context_is_placeholder(str(state.get("situation") or "")):
+                state = {key: value for key, value in state.items() if key != "situation"}
+        if reward is not None and not _is_num(reward):
+            return None
+        provenance = {"verification": "executor_result",
+                      "command_sha256": command_digest(final_command),
+                      "outcome_sha256": hashlib.sha256(str(outcome or "").encode("utf-8")).hexdigest(),
+                      "measurements": {}, "run_id": None, "source_sha256": None}
+        if _command_verb(final_command) == "EXPERIMENT":
+            provenance = _experiment_provenance(final_command, execution_receipt, receipt_command_sha256)
+            if provenance is None:
+                return None
         p = path or _corpus_path()
         key = _dedup_key(context, final_command)
-        if key in _existing_keys(p):
-            return None
         arc_id = str(uuid.uuid4())
         rec = {
             "ts": round(time.time(), 3),
@@ -238,15 +297,24 @@ def harvest_arc(*, context: str, final_command: str, outcome: str,
             "context": (context or "").strip(),
             "damaged": (damaged.strip() if isinstance(damaged, str) and damaged.strip() else None),
             "final_command": (final_command or "").strip(),
-            "outcome": str(outcome or "").strip().upper(),
+            "outcome": str(outcome or "").strip(),
             "reward": (float(reward) if _is_num(reward) else None),
             "advantage": float(advantage),
-            "verdict": "confirmed",
+            "verdict": "execution_succeeded",
+            "candidate_kind": "execution_policy",
+            "claim_status": "unverified",
+            "provenance": provenance,
             "healed_by": str(healed_by or "none"),
             "tags": list(tags) if tags else [],
             "dedup": key,
         }
-        _atomic_append(p, json.dumps(rec, ensure_ascii=False))
+        # Serialize dedup and append together. This coordinates writers in
+        # this process; independent processes require external ownership.
+        line = json.dumps(rec, ensure_ascii=False, allow_nan=False)
+        with _WRITE_LOCK:
+            if key in _existing_keys(p):
+                return None
+            _atomic_append(p, line)
         return arc_id
     except Exception as _e:  # noqa: BLE001 - never crash the loop over data capture
         log.warning(f"[corpus] harvest suppressed: {_e}")

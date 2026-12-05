@@ -99,17 +99,29 @@ def test_the_fallback_synthesis_uses_one_grounded_present_and_journals_it(fallba
     assert snap['path'] == 'brain_synthesis' and snap['subject']['body_readings'] == gp.BODY_SUBJECT
     assert snap['subject']['speaker'] == {'name': 'Jasper', 'how_known': 'seen', 'body': 'not measured by any evidence here'}
     assert snap['body']['sampled_at'] == NOW - 1.5 and snap['body']['freshness'] == 'current'
-    assert snap['body']['effort'] == {'value': 0.0, 'status': 'reported'} and snap['body']['fatigue']['status'] == 'no channel reported'
+    assert snap['body']['effort'] == _effort(0.0, 'at ease') and snap['body']['fatigue'] == gp.FATIGUE_FRESH   # ASTRA_FATIGUE_EMPTY_IS_FRESH
     assert snap['requests_this_turn'] == 'none on record for this turn'
     assert "the speaker's body: not measured" in snap['unknowns'] and 'current energy reserve: not reported' in snap['unknowns']
     # the model call was made with the assembled system text carrying that block, once
     assert fallback.brain.llm.query.call_count == 1
     k = fallback.brain.llm.query.call_args.kwargs
     assert k['system'].startswith('SYNTHESIS SYSTEM') and len(_blocks(k['system'])) == 1 and k['max_tokens'] == 512
-    # journaled beside the turn, as the delegated turn
+    # journaled beside the turn, as the delegated turn. ASTRA_PRESENT_LOCAL_TIMES (2026-10-08, default on): the
+    # prompt carries the model's view of that same snapshot (recorded epochs as local clock text); the journal keeps
+    # the raw values.
     row = rows[0]
-    assert row['response'] == 'Delegated to other tools.' and row['present'] == [snap]
+    assert row['response'] == 'Delegated to other tools.' and [gp.prompt_view(p) for p in row['present']] == [snap]
     assert row['present'][0]['path'] == 'brain_synthesis'
+    if gp._local_times_on():
+        assert isinstance(row['present'][0]['at'], float) and isinstance(snap['at'], str)
+
+
+def test_with_local_times_off_the_prompt_block_is_the_journaled_snapshot(fallback, monkeypatch):
+    monkeypatch.setenv('ASTRA_GROUNDED_PRESENT', '1')
+    monkeypatch.setenv('ASTRA_PRESENT_LOCAL_TIMES', '0')
+    rows = fallback.drive()
+    blocks = _blocks(fallback.captured['body_block'])
+    assert len(blocks) == 1 and rows[0]['present'] == blocks
 
 
 def test_a_later_body_change_does_not_alter_the_journaled_fallback_snapshot(fallback, monkeypatch):
@@ -119,10 +131,10 @@ def test_a_later_body_change_does_not_alter_the_journaled_fallback_snapshot(fall
     fallback.body['packet'] = packet(effort=0.9, age=0.2)                     # the live packet moves on
     fallback.body['packet']['skeletal']['load']['effort'] = 0.95
     again = next(t for t in fallback.journal.recent(5) if t['id'] == rows[0]['id'])
-    assert again['present'][0] == first and first['body']['effort']['value'] == 0.0
+    assert again['present'][0] == first and first['body']['effort'] == _effort(0.0, 'at ease')
     # a new turn gets its own snapshot with the new reading; the earlier row is untouched
     rows2 = fallback.drive(text='Development check: and now?')
-    assert rows2[0]['id'] != rows[0]['id'] and rows2[0]['present'][0]['body']['effort']['value'] == 0.95
+    assert rows2[0]['id'] != rows[0]['id'] and rows2[0]['present'][0]['body']['effort'] == _effort(0.95, 'straining')
     assert next(t for t in rows2 if t['id'] == rows[0]['id'])['present'][0] == first
 
 
@@ -145,3 +157,28 @@ def test_the_complete_fallback_input_fits_with_its_output_and_margin(fallback, m
     assert complete + k['max_tokens'] + margin < token_account.WORKING, complete
     block = token_account.estimate(gp.render(_blocks(k['system'])[0]))
     assert block < 900, block
+
+
+# ASTRA_BODY_WORDS (batch 20261013-2310-bodyroom): with the switch on, the present says levels in words and keeps
+# the exact value for read_body; with it 0, the decimals as before. Each expectation names both forms exactly.
+def _words_on():
+    import os  # noqa: PLC0415
+    return os.environ.get('ASTRA_BODY_WORDS', '1') != '0'
+
+
+def _effort(value, words):
+    return ({'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value'} if _words_on()
+            else {'value': value, 'status': 'reported'})
+
+
+def _energy_ok(reading, value, words):
+    if _words_on():
+        return reading == {'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value',
+                           'meaning': 'available simulated reserve'}
+    return reading['value'] == value and reading['status'] == 'reported'
+
+
+def _fatigue(channels, highest, words):
+    if _words_on():
+        return {'status': 'reported', 'channels': channels, 'most_tired': words, 'exact': 'read_body gives the exact values'}
+    return {'status': 'reported', 'channels': channels, 'highest': highest}

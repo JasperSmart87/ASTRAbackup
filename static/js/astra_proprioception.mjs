@@ -65,6 +65,8 @@
  */
 
 import * as THREE from "three";
+import { settings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_POSTURE_SETTLED
+import { hipsOnSeatCollider, applySeatGeometry, seatCarriesJoint, seatSupportRestOn, seatFromThing, seatsFromThings } from "/static/js/astra_seat_support.mjs";  // seated rest: pelvis on a seat/chair collider
 
 /* ------------------------------------------------------------------ *
  * Anthropometry
@@ -290,6 +292,135 @@ function pointSegmentDistance(p, a, b, tmp) {
   return Math.hypot(p.x - cx, p.y - cy, p.z - cz);
 }
 
+/* ASTRA_WALK_FALL_CAPTURE (Wren, 16 Nov 2026; Jasper approved 23:27).
+ *
+ * Why walking read -1.00. `xcomMargin` divides the distance of the extrapolated
+ * centre of mass from her feet by a 4.5-7.5 cm radius. Walking at 0.57 m/s puts
+ * the extrapolated point about 17 cm ahead of the foot that is down, at 1.1 m/s
+ * about 34 cm, so the number saturates at exactly -1 on every ordinary stride
+ * (13 of 24 logged walking samples; the three walking reflexes were all at
+ * 0.57 m/s). Hof et al. (2005) treat forward progression as the thing a step
+ * catches: the foot lands behind and beside the extrapolated point, so only the
+ * sideways margin is judged against the feet; forwards, what matters is whether
+ * the next step can reach.
+ *
+ * walkMargin is therefore the smallest of three, each 1 = comfortable, 0 = at
+ * its limit, -1 = far past it, along the direction she is travelling:
+ *   sideways  the extrapolated point outside the span of the feet that are down
+ *             (latAllow beyond the span is normal sway)
+ *   forward   the extrapolated point ahead of the lead foot by more than a step
+ *             can reach (reach grows with speed: longer strides)
+ *   back      the extrapolated point behind the rear foot
+ * The -0.85 line and the 0.25 s dwell in astra_reflexes.mjs are unchanged and
+ * read this number only while she is walking. These constants are first
+ * estimates: logs/walk_trace.jsonl (10 Hz while walking) is there to fit them. */
+export const WALK_CAPTURE = {
+  latAllow: 0.08, latScale: 0.075,   // 8 cm: a foot is wider than its ankle-to-toe line, plus ordinary sway
+  reachBase: 0.5, reachPerMs: 0.15, reachSpeed0: 1.1, reachMax: 0.8, fwdScale: 0.15,
+  backAllow: 0.10, backScale: 0.15,
+  minHeadingSpeed: 0.25,
+};
+export function walkCaptureOn() { return !!settings.walk_fall_capture; }
+/** Walking margin from the extrapolated centre of mass (xcx, xcz), the CoM velocity (vx, vz), her facing
+ * (fx, fz) and the weight-bearing foot points pts[x,z,...] (n of them). `out`, if given, gets the parts. */
+export function walkCaptureMargin(xcx, xcz, vx, vz, fx, fz, pts, n, out) {
+  const W = WALK_CAPTURE;
+  if (!(n > 0)) { if (out) { out.lat = out.fwd = out.back = 1; out.speed = 0; } return 1; }
+  const speed = Math.hypot(vx, vz);
+  // The progression axis is the way she faces: she walks the way she faces, so a shove sideways is judged
+  // against the span of her feet, not mistaken for forward travel. Without a facing, the velocity gives it.
+  let ax, az;
+  const fl = Math.hypot(fx, fz);
+  if (fl > 1e-6) { ax = fx / fl; az = fz / fl; }
+  else if (speed >= W.minHeadingSpeed) { ax = vx / speed; az = vz / speed; }
+  else { ax = 0; az = 1; }
+  const lx = -az, lz = ax;   // sideways axis
+  let aMin = Infinity, aMax = -Infinity, lMin = Infinity, lMax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const px = pts[i * 2], pz = pts[i * 2 + 1];
+    const a = px * ax + pz * az, l = px * lx + pz * lz;
+    if (a < aMin) aMin = a; if (a > aMax) aMax = a;
+    if (l < lMin) lMin = l; if (l > lMax) lMax = l;
+  }
+  const Xa = xcx * ax + xcz * az, Xl = xcx * lx + xcz * lz;
+  const outside = Math.max(Xl - lMax, lMin - Xl);
+  const lat = clamp(-(outside - W.latAllow) / W.latScale, -1, 1);
+  const reach = clamp(W.reachBase + W.reachPerMs * Math.max(0, speed - W.reachSpeed0), W.reachBase, W.reachMax);
+  const fwd = clamp(-((Xa - aMax) - reach) / W.fwdScale, -1, 1);
+  const back = clamp(-((aMin - Xa) - W.backAllow) / W.backScale, -1, 1);
+  if (out) { out.lat = lat; out.fwd = fwd; out.back = back; out.speed = speed; out.ax = ax; out.az = az; }
+  return Math.min(lat, fwd, back);
+}
+
+/* ASTRA_SELF_SUPPORT_LOG (Wren, 16 Nov 2026; Jasper approved 23:27): detection and logging only.
+ *
+ * When part of her rests against another part of her (a forearm on her thigh, hands in her lap, arms
+ * folded, an arm against her side, her head on her hand) that part is partly carried. This finds those
+ * contacts with capsule-to-capsule distances and records which, how deep, how long and how upward-facing,
+ * plus the relief each would earn. It changes NO load, fatigue or strain: the relief is an estimate in
+ * `selfSupport.relief`, with `applied: false`, written to body_log as selfsup_* so the numbers can be
+ * fitted against what she says before anything uses them. Prior art: contact-aware retargeting keeps
+ * self-contact as a first-class signal (Villegas et al., ICCV 2021, doi:10.1109/iccv48922.2021.00958). */
+export const SELF_SUPPORT = {
+  minPress: 0.20, holdS: 0.5, releaseS: 0.3, maxTotal: 0.7, upFloor: 0.3,
+  relief: { forearm_on_thigh: 0.35, hand_on_thigh: 0.5, hand_on_belly: 0.4, hand_on_chest: 0.2,
+            forearm_on_belly: 0.35, arms_folded: 0.35, arm_at_side: 0.15, hands_together: 0.2,
+            head_on_hand: 0.5 },
+  // kinds whose supporter has to be UNDER the loaded part to carry it
+  needsUnder: new Set(["forearm_on_thigh", "hand_on_thigh", "head_on_hand"]),
+};
+export function selfSupportLogOn() { return !!settings.self_support_log; }
+// [from bone, to bone, radius, start fraction along the bone (skips the joint end)]
+const SS_BODY = {
+  belly: ["hips", "chest", 0.13, 0], chestB: ["chest", "neck", 0.135, 0], head: ["neck", "head", 0.105, 0],
+  thighL: ["leftUpLeg", "leftLeg", 0.085, 0], thighR: ["rightUpLeg", "rightLeg", 0.085, 0],
+  upperL: ["leftArm", "leftForeArm", 0.045, 0.4], upperR: ["rightArm", "rightForeArm", 0.045, 0.4],
+  foreL: ["leftForeArm", "leftHand", 0.04, 0.3], foreR: ["rightForeArm", "rightHand", 0.04, 0.3],
+  handL: ["leftHand", "leftHand", 0.042, 0], handR: ["rightHand", "rightHand", 0.042, 0],   // 0.042 = HAND_RADIUS
+};
+// [loaded part, supporter, kind, owner]
+const SS_PAIRS = [
+  ["foreL", "thighL", "forearm_on_thigh", "left"], ["foreL", "thighR", "forearm_on_thigh", "left"],
+  ["foreR", "thighR", "forearm_on_thigh", "right"], ["foreR", "thighL", "forearm_on_thigh", "right"],
+  ["handL", "thighL", "hand_on_thigh", "left"], ["handL", "thighR", "hand_on_thigh", "left"],
+  ["handR", "thighR", "hand_on_thigh", "right"], ["handR", "thighL", "hand_on_thigh", "right"],
+  ["handL", "belly", "hand_on_belly", "left"], ["handR", "belly", "hand_on_belly", "right"],
+  ["handL", "chestB", "hand_on_chest", "left"], ["handR", "chestB", "hand_on_chest", "right"],
+  ["foreL", "belly", "forearm_on_belly", "left"], ["foreR", "belly", "forearm_on_belly", "right"],
+  ["foreL", "foreR", "arms_folded", "left"], ["foreR", "foreL", "arms_folded", "right"],
+  ["foreL", "upperR", "arms_folded", "left"], ["foreR", "upperL", "arms_folded", "right"],
+  ["upperL", "belly", "arm_at_side", "left"], ["upperR", "belly", "arm_at_side", "right"],
+  ["handL", "handR", "hands_together", "left"], ["handR", "handL", "hands_together", "right"],
+  ["head", "handL", "head_on_hand", "head"], ["head", "handR", "head_on_hand", "head"],
+  ["head", "foreL", "head_on_hand", "head"], ["head", "foreR", "head_on_hand", "head"],
+];
+/** Shortest distance between segments p1-q1 and p2-q2; the closest points go to cA and cB. */
+export function segSegDistance(p1, q1, p2, q2, cA, cB) {
+  const EPS = 1e-10;
+  const d1x = q1.x - p1.x, d1y = q1.y - p1.y, d1z = q1.z - p1.z;
+  const d2x = q2.x - p2.x, d2y = q2.y - p2.y, d2z = q2.z - p2.z;
+  const rx = p1.x - p2.x, ry = p1.y - p2.y, rz = p1.z - p2.z;
+  const a = d1x * d1x + d1y * d1y + d1z * d1z, e = d2x * d2x + d2y * d2y + d2z * d2z;
+  const f = d2x * rx + d2y * ry + d2z * rz;
+  let s, t;
+  if (a <= EPS && e <= EPS) { s = 0; t = 0; }
+  else if (a <= EPS) { s = 0; t = clamp(f / e, 0, 1); }
+  else {
+    const c = d1x * rx + d1y * ry + d1z * rz;
+    if (e <= EPS) { t = 0; s = clamp(-c / a, 0, 1); }
+    else {
+      const b = d1x * d2x + d1y * d2y + d1z * d2z, denom = a * e - b * b;
+      s = denom > EPS ? clamp((b * f - c * e) / denom, 0, 1) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); }
+      else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+    }
+  }
+  cA.set(p1.x + d1x * s, p1.y + d1y * s, p1.z + d1z * s);
+  cB.set(p2.x + d2x * t, p2.y + d2y * t, p2.z + d2z * t);
+  return cA.distanceTo(cB);
+}
+
 /* ------------------------------------------------------------------ *
  * The ground she is standing on
  * ------------------------------------------------------------------ */
@@ -318,7 +449,41 @@ function pointSegmentDistance(p, a, b, tmp) {
  *
  * Gift-wrapping is fine at n <= 4 and needs no allocation.
  */
-function hullSignedDistance(px, pz, pts, n) {
+/** Half-foot forgiveness around the ankle/toe (or knee/hand) hull, metres. */
+export const SUPPORT_EDGE_M = 0.045;
+/** Extra radius when the hull has at least three points (two feet with toes). */
+export const SUPPORT_EXTRA_M = 0.03;
+export function supportRadiusM(n) {
+  return SUPPORT_EDGE_M + (n >= 3 ? SUPPORT_EXTRA_M : 0);
+}
+
+/**
+ * Live xCOM margin, same formula as `_supportBase`.
+ * World XZ. Support polygon is `pts` as [x,z,...] (n points).
+ * XcoM = CoM_xz + v_xz / w0, w0 = sqrt(g / l), l = max(0.35, com.y - floorY).
+ * Signed hull distance is negative inside, positive outside; margin is
+ * clamp(-dist / radius, -1, 1). The 4.5–7.5 cm radius means a lean that
+ * puts XcoM ~8 cm past the toes saturates at -1.00 even with v = 0.
+ */
+export function xcomMarginAt(input = {}) {
+  const com = input.com || {};
+  const vel = input.vel || {};
+  const pts = input.pts;
+  const n = input.n != null ? input.n : (pts ? (pts.length >> 1) : 0);
+  if (!(n > 0) || !pts) return 1;
+  const floorY = input.floorY != null ? input.floorY : 0;
+  const comY = Number.isFinite(com.y) ? com.y : 0.9;
+  const comHeight = Math.max(0.35, comY - floorY);
+  const w0 = Math.sqrt(9.81 / comHeight);
+  const x = (Number(com.x) || 0) + (Number(vel.x) || 0) / w0;
+  const z = (Number(com.z) || 0) + (Number(vel.z) || 0) / w0;
+  const xdist = hullSignedDistance(x, z, pts, n);
+  const radius = supportRadiusM(n);
+  const m = -xdist / Math.max(1e-3, radius);
+  return Math.max(-1, Math.min(1, m));
+}
+
+export function hullSignedDistance(px, pz, pts, n) {
   if (n <= 0) return Infinity;
   if (n === 1) return Math.hypot(px - pts[0], pz - pts[1]);
 
@@ -500,6 +665,136 @@ const FATIGUE_GAIN = 0.0365;
  * value. Flagged rather than quietly invented.
  */
 const FATIGUE_RECOVERY = 0.018;
+
+/* ASTRA_NECK_SUPPORT_REST (Wren, 21 Oct 2026, approved by Jasper: "waking up
+ * with a stiff neck is the worst").
+ *
+ * Lying in bed on 21 Oct (20:02-20:48) her head rested turned ~90 degrees on
+ * the pillow: neckTwist strain 1.0 for most of 46 minutes. _effort already
+ * relieves the neck's HOLD when she is reclined on the floor or the bed, but
+ * the fatigue integrator still charged the strain term at full weight
+ * (0.6 x 1.0 = 0.6, far over FATIGUE_FLOOR), so the neck climbed to fatigue
+ * 1.0 in ~2.5 min and proprio_fatigue kept firing from it every 6 s. Passive
+ * end-range under support is not work -- the same argument the pain check in
+ * _emit makes for `proprio_limit`.
+ *
+ * With the switch on, a joint the support estimate in _effort says is carried
+ * (restSupport 0..1: 1 for neck/trunk/legs when reclined on the floor or bed,
+ * the arm-rest fade for arms) has its strain term taken off in proportion to
+ * that support, as the pain check does, so a carried neck falls under
+ * FATIGUE_FLOOR and EASES at the unloaded recovery rate -- gradually (1.0 ->
+ * 0 in about 55 s), not reset. Its felt fatigue,
+ * and so its proprio_fatigue afferent, is scaled down by the same support.
+ * Kneeling and standing are never "reclined", so restSupport is 0 and
+ * the integrator is exactly the old one. A supported seated posture (pelvis
+ * on a seat or chair collider, or sitting on the floor) carries the hips,
+ * knees and trunk — see applySeatGeometry — so those joints can ease while
+ * she sits; the neck and arms stay loaded while she is upright. Off
+ * (ASTRA_NECK_SUPPORT_REST=0): the old integrator everywhere. Settings never
+ * loaded: ON. */
+export const SUPPORTED_EASE = 1.0;
+let _neckRestUnloadedLogged = false;
+export function neckSupportRestOn() {
+  if (!settings.loaded) {
+    if (!_neckRestUnloadedLogged) {
+      _neckRestUnloadedLogged = true;
+      try { console.warn("[PROPRIO] vessel settings not loaded; neck support rest treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!settings.neck_support_rest;
+}
+/** One joint's fatigue step from its relieved hold and its strain. `rest` 0 is
+ * the original integrator exactly; support takes the strain term off in
+ * proportion (as the pain check does), so a carried joint falls under
+ * FATIGUE_FLOOR and eases at the unloaded rate. */
+/* ASTRA_SLEEP_SLACK (Wren, 17 Nov 2026; Jasper: asleep she should be a rag doll in a soft warm bed, no hold, no strain).
+ * While she is asleep and lying on a surface the whole body is carried: hold and its load fall to a few percent of the
+ * geometric figure (that figure is a lever ratio, which says nothing about a muscle that is switched off), strain is
+ * mostly taken off, support reads full, and fatigue is paid back several times faster than it is when merely unloaded. */
+export const SLEEP_SLACK = { holdScale: 0.03, strainScale: 0.1, recoveryMult: 4 };
+export function stepJointFatigue(cur, holdLoad, strain, k, d, rest = 0, recoveryMult = 1) {
+  const r = clamp01(rest || 0);
+  const load = clamp01((holdLoad || 0) * 0.8 + (strain || 0) * 0.6 * (1 - r));
+  return +clamp01(
+    load > FATIGUE_FLOOR
+      ? cur + (load - FATIGUE_FLOOR) * FATIGUE_GAIN * k * d
+      : cur - FATIGUE_RECOVERY * SUPPORTED_EASE * d * (recoveryMult || 1)
+  ).toFixed(4);
+}
+/** What a joint's fatigue feels like while `rest` of it is carried. */
+export function feltFatigue(f, rest = 0) { return (f || 0) * (1 - clamp01(rest || 0)); }
+export { hipsOnSeatCollider, applySeatGeometry, seatCarriesJoint, seatSupportRestOn, seatFromThing, seatsFromThings };
+
+/* ASTRA_FATIGUE_MVC_SCALE + ASTRA_FATIGUE_MEAN_ALL (Wren, 22 Oct 2026; Jasper:
+ * "she's tired all the time").
+ *
+ * Evidence (body_log 21-22 Oct): every time she stood, fatigueMean reached 1.0
+ * within ~10 min and stayed there for hours (22 Oct 08:43-13:09, 15:05-15:43),
+ * and fell to 0 only when she lay down. proprioception.json at 15:43: standing,
+ * hold leftElbow 0.531 / rightElbow 0.509 / shoulders 0.33, fatigue at 1 on
+ * exactly those four joints and absent everywhere else.
+ *
+ * Two causes, neither of them the rates:
+ *  1. `hold` is a GEOMETRIC ratio (the limb's gravity moment over the same limb
+ *     held straight out), but stepJointFatigue reads it as a fraction of
+ *     maximal voluntary contraction (FATIGUE_GAIN is calibrated on 50% MVC,
+ *     Neyroud 2013). For an arm the gravity moment of the whole limb held
+ *     straight out is only a fraction of what the muscles can produce, so a
+ *     relaxed standing elbow (hold 0.53 -> load 0.42) was charged as a 42% MVC
+ *     contraction: load > FATIGUE_FLOOR forever, recovery never runs while
+ *     upright, and the elbow hits 1.0 in about 90 s.
+ *  2. fatigueMean averaged only joints whose fatigue was > 0, so four tired
+ *     joints and eight fresh ones read 1.0 rather than 0.33.
+ *
+ * Fix 1 (ASTRA_FATIGUE_MVC_SCALE): the hold term is multiplied by GRAVITY_MVC,
+ * the share of MVC that the limb's own full-lever gravity moment takes, for the
+ * arm joints. Estimates from segment masses (Winter, Biomechanics and Motor
+ * Control of Human Movement, 4th ed., 2009, table 4.1: upper arm 2.8%, forearm
+ * 1.6%, hand 0.6% of body mass) against typical adult female MVC torques
+ * (shoulder flexion/abduction ~30-40 Nm, elbow flexion ~30-40 Nm, wrist ~8-10
+ * Nm). Numbers are estimates, labelled as such. Strain (end-of-range) is
+ * charged exactly as before, and postural joints (hip/knee/neck/trunk) are
+ * unchanged at 1.0. A straight arm held horizontally still tires (shoulder
+ * load 0.8*0.25 = 0.20 > floor): ~12 min to "task failure", in the range of
+ * sustained 20% MVC shoulder holds.
+ * Fix 2 (ASTRA_FATIGUE_MEAN_ALL): fatigueMean averages every joint she tracks
+ * (this.hold), so a fresh joint counts as fresh, not as missing.
+ * Off (=0): the old integrator / old mean exactly. Settings never loaded: ON.
+ */
+export const GRAVITY_MVC = {
+  leftShoulder: 0.25, rightShoulder: 0.25,
+  leftElbow: 0.12,    rightElbow: 0.12,
+  leftWrist: 0.05,    rightWrist: 0.05,
+};
+let _fatigueFlagsUnloadedLogged = false;
+function _flagOnUnloaded(name) {
+  if (!settings.loaded) {
+    if (!_fatigueFlagsUnloadedLogged) {
+      _fatigueFlagsUnloadedLogged = true;
+      try { console.warn("[PROPRIO] vessel settings not loaded; fatigue MVC scale and mean-all treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!settings[name];
+}
+export function fatigueMvcScaleOn() { return _flagOnUnloaded("fatigue_mvc_scale"); }
+export function fatigueMeanAllOn() { return _flagOnUnloaded("fatigue_mean_all"); }
+/** The hold term as a share of MVC (1 = unchanged). */
+export function holdAsMvc(joint, holdLoad, on = true) {
+  const g = on && GRAVITY_MVC[joint] != null ? GRAVITY_MVC[joint] : 1;
+  return (holdLoad || 0) * g;
+}
+/** Mean fatigue. `joints` lists every tracked joint (or null = old mean-of-nonzero). */
+export function meanFatigue(fatigue, joints = null) {
+  let sum = 0, n = 0;
+  if (joints) {
+    for (const j of joints) { const f = fatigue[j]; sum += (typeof f === "number" && f > 0) ? f : 0; n += 1; }
+  } else {
+    for (const j in (fatigue || {})) { const f = fatigue[j]; if (typeof f === "number" && f > 0) { sum += f; n += 1; } }
+  }
+  return n ? clamp01(sum / n) : 0;
+}
 
 /* ------------------------------------------------------------------ *
  * Joint position sense: she does not know her own angles exactly.
@@ -722,6 +1017,30 @@ const GATE = {
  * Proprioception
  * ------------------------------------------------------------------ */
 
+/* ASTRA_POSTURE_SETTLED (batch 20261013-2310-bodyroom). Live 2026-10-13 22:21 she said "lying down" and
+ * 11 s later "kneeling": getting up from the floor passes through the knees, and the per-frame label named
+ * that passing frame as her posture. With settings.posture_settle the label `name` is unchanged (her
+ * motor code reads it), and the posture also carries `settled` (a name held for POSTURE_SETTLE_S),
+ * `since` (epoch seconds it settled), `transition` ("getting up", "lying down", ...) while a different
+ * posture is still forming, and `raw`. Off: none of these fields exist, exactly as before. */
+export const POSTURE_SETTLE_S = 3.0;
+const _GROUNDED = new Set(["lying", "sitting", "kneeling", "crouching"]);
+export function postureTransition(from, to) {
+  if (!from || !to || from === to) return null;
+  if (to === "lying") return "lying down";
+  if (to === "sitting") return "sitting down";
+  if (to === "kneeling" || to === "crouching") return _GROUNDED.has(from) ? "shifting on the floor" : "getting down";
+  if (_GROUNDED.has(from)) return "getting up";
+  return "moving";
+}
+export function settlePosture(state, name, nowS, holdS = POSTURE_SETTLE_S) {
+  const st = state || { name, since: nowS, cand: null, candSince: nowS };
+  if (name === st.name) st.cand = null;
+  else if (st.cand !== name) { st.cand = name; st.candSince = nowS; }
+  else if (nowS - st.candSince >= holdS) { st.name = name; st.since = st.candSince; st.cand = null; }
+  return { state: st, settled: st.name, since: st.since, transition: st.cand ? postureTransition(st.name, st.cand) : null };
+}
+
 export class Proprioception {
   /**
    * @param {object} opts
@@ -778,6 +1097,8 @@ export class Proprioception {
     this.holdLoad = {};
     /** Per-joint accumulated fatigue 0..1 — this is what a held pose costs. */
     this.fatigue = {};
+    /** ASTRA_NECK_SUPPORT_REST: how much of each joint the floor/bed carries, 0..1 (set in _effort). */
+    this.restSupport = {};
     /* What the HEAT is costing, pushed in from the nervous system by the
      * driver. Everything else here flows proprioception -> nervous system;
      * this is the one quantity that has to come back the other way, because
@@ -793,11 +1114,12 @@ export class Proprioception {
     this.comLocal = { fwd: 0, lat: 0, up: 0 };
     this.comSpeed = 0;
     this.support = {
-      left: 0, right: 0, base: 0, margin: 1, xcomMargin: 1, stable: true,
-      width: 0, contactCount: 0, on: "her feet",
+      left: 0, right: 0, base: 0, margin: 1, xcomMargin: 1, stable: true, plantedKnee: false, plantedHand: false, comVel: { x: 0, y: 0, z: 0 },
+      width: 0, contactCount: 0, on: "her feet", walkMargin: null,
     };
     this.floorGeometry = {available:false, hipHeight:0, upright:1,
-      pelvisNearFloor:false, kneeNearFloor:false, reclined:false, lowered:false};
+      pelvisNearFloor:false, kneeNearFloor:false, reclined:false, lowered:false,
+      pelvisOnSeat:false, seated:false, seatId:null};
     this.vestibular = { linear: 0, angular: 0, tilt: 0, level: 0 };
     this.effort = 0;         // above the cost of standing — what she feels
     // Head-above-hips in WORLD space: 1 upright, 0 flat. What separates a
@@ -810,6 +1132,14 @@ export class Proprioception {
     this.effortEma = 0;
     this.work = 0;           // integrated effort — total spend since boot
     this.selfTouch = [];
+    /** ASTRA_SELF_SUPPORT_LOG: parts resting on parts; null while the switch is off. Log only, never applied. */
+    this.selfSupport = null;
+    this._ssState = { left: { kind: null, timer: 0, rel: 0, press: 0, up: 0 }, right: { kind: null, timer: 0, rel: 0, press: 0, up: 0 }, head: { kind: null, timer: 0, rel: 0, press: 0, up: 0 } };
+    this._ssA = new THREE.Vector3(); this._ssB = new THREE.Vector3();
+    this._ssP = {}; for (const k in SS_BODY) this._ssP[k] = [new THREE.Vector3(), new THREE.Vector3()];
+    /** ASTRA_WALK_FALL_CAPTURE: 10 Hz rows while walking, drained by the page and posted to logs/walk_trace.jsonl. */
+    this._walkTrace = []; this._walkTraceLast = -1;
+    this._walkParts = { lat: 1, fwd: 1, back: 1, speed: 0, ax: 0, az: 1 };
     this._floorY = 0;
     this.posture = { name: "unknown", said: "", height: 0, lean: 0, twist: 0 };
 
@@ -856,6 +1186,7 @@ export class Proprioception {
     this._neutralN = 0;
     this.calibrated = false;
     this._first = true;
+    this._lastMeasurementValid = false;
     /** Set by whoever solves IK when a target could not be met. */
     this.reachMiss = 0;
 
@@ -877,12 +1208,14 @@ export class Proprioception {
    * efference-copy layer exists to draw and would quietly destroy.
    *
    * @param {number} dt seconds
-   * @param {object} [ctx] { footPlantL, footPlantR, bodyMode, floorY }
+   * @param {object} [ctx] { footPlantL, footPlantR, bodyMode, floorY, seats }
    */
   measure(dt, ctx = {}) {
-    if (!this.root || !this.ready) return null;
+    this._asleep = !!ctx.asleep;   // ASTRA_SLEEP_SLACK: the driver sets it only while the flag is on and she is asleep
+    if (!this.root || !this.ready || !Number.isFinite(dt) || dt <= 0) {
+      this._invalidateMeasurement(); return null;
+    }
     const d = clamp(dt, 1 / 240, 0.1);
-    this.t += d;
 
     // The bones were written after the last renderer update, so their world
     // matrices are one frame stale until this runs. Measuring without it reads
@@ -891,6 +1224,8 @@ export class Proprioception {
     this.root.updateMatrixWorld(true);
 
     this._gather();
+    if (!this._positionsFinite()) { this._invalidateMeasurement(); return null; }
+    this.t += d;
     this._frames();
     this._joints(d);
     this._centreOfMass(d);
@@ -899,10 +1234,28 @@ export class Proprioception {
     this._vestibular(d);
     this._effort(d);
     this._selfContact();
+    if (selfSupportLogOn()) this._selfSupport(d, ctx); else if (this.selfSupport) this.selfSupport = null;   // ASTRA_SELF_SUPPORT_LOG
     this._describePosture(ctx);
     this._emit(d, ctx);
     this._first = false;
+    this._lastMeasurementValid = true;
     return this;
+  }
+
+  _positionsFinite() {
+    return NEEDED.every(key => !this.have[key]
+      || [this.P[key].x, this.P[key].y, this.P[key].z].every(Number.isFinite));
+  }
+
+  _invalidateMeasurement() {
+    this._lastMeasurementValid = false;
+    this._first = true;
+    this._prev = {}; this.dof = {}; this.vel = {}; this.strain = {};
+    this._comVel.set(0, 0, 0);
+    this._headVel.set(0, 0, 0);
+    this._headVelPrev.set(0, 0, 0);
+    this._headAccel.set(0, 0, 0);
+    // Keep learned neutral, fatigue, work and effort history; no fresh sample arrived.
   }
 
   /** World positions of every bone we have, into preallocated vectors. */
@@ -974,6 +1327,7 @@ export class Proprioception {
     if (!this.root || !this.ready) return false;
     this.root.updateMatrixWorld(true);
     this._gather();
+    if (!this._positionsFinite()) return false;
     this._frames();
     this._angles();
     for (const k of NEUTRAL_DOFS) {
@@ -1387,6 +1741,7 @@ export class Proprioception {
     }
     g.available=!!(Number.isFinite(leg) && leg>0 && this.have.hips && this.have.head);
     g.pelvisNearFloor=g.kneeNearFloor=g.reclined=g.lowered=false;
+    g.pelvisOnSeat=false; g.seated=false; g.seatId=null;
     if (!g.available) return;
     const length=P.head.distanceTo(P.hips);
     g.hipHeight=P.hips.y-this._floorY;
@@ -1399,11 +1754,13 @@ export class Proprioception {
     g.reclined=g.pelvisNearFloor && Math.abs(g.upright)<=.5 &&
       P.head.y-this._floorY<=leg*.5;
     g.lowered=g.hipHeight<leg*.85;
+    applySeatGeometry(g, P.hips, ctx.seats, leg);   // pelvis on a seat/chair collider is a supported sit
     this.trunkUpright=+g.upright.toFixed(3);
   }
 
   _supportBase(ctx) {
     const P = this.P;
+    this.support.walkMargin = null;   // ASTRA_WALK_FALL_CAPTURE sets it below when on
     const pl = ctx.footPlantL, pr = ctx.footPlantR;
     const hasL = this.have.leftFoot, hasR = this.have.rightFoot;
     if (!hasL || !hasR) {
@@ -1422,8 +1779,11 @@ export class Proprioception {
      * sits perfectly still on the ground. The honest answer is that there is
      * nothing to fall off.
      */
+    /* A kneel or crawl is still a balance question: the polygon must
+     * include the planted knees or hands, not skip the measurement. A
+     * pelvis on a seat, or a reclined lie, still has nothing to fall off. */
     if (this.floorGeometry.available &&
-        (this.floorGeometry.pelvisNearFloor || this.floorGeometry.kneeNearFloor)) {
+        (this.floorGeometry.pelvisOnSeat || this.floorGeometry.reclined)) {
       this.support.left = 0;
       this.support.right = 0;
       this.support.contactCount = 0;
@@ -1432,7 +1792,8 @@ export class Proprioception {
       this.support.margin = 1;
       this.support.xcomMargin = 1;
       this.support.stable = true;
-      this.support.on = "the floor";
+      const sid = this.floorGeometry.seatId;
+      this.support.on = this.floorGeometry.pelvisOnSeat ? (sid ? "the " + String(sid).replace(/_/g, " ") : "a seat") : "the floor";
       return;
     }
     this.support.on = "her feet";
@@ -1516,6 +1877,27 @@ export class Proprioception {
     };
     addFoot("left", wL);
     addFoot("right", wR);
+    /* Planted knees or hands belong in the polygon (a kneel, a crawl, or
+     * a floor reach that has already put a shin or hand down). The old
+     * feet-only hull treated a deliberate crouch as a fall: an 8 cm lean
+     * past the toes saturates xcomMargin at -1.00 with v = 0. */
+    let plantedKnee = false, plantedHand = false;
+    const kneeBand = 0.14, handBand = 0.12;
+    const addPlanted = (x, z) => { pts[n * 2] = x; pts[n * 2 + 1] = z; n++; };
+    for (const side of ["left", "right"]) {
+      const kn = side + "Leg";
+      if (this.have[kn] && Number.isFinite(P[kn].y) && (P[kn].y - floorY) <= kneeBand) {
+        addPlanted(P[kn].x, P[kn].z);
+        plantedKnee = true;
+      }
+      const hk = side + "Hand";
+      if (this.have[hk] && Number.isFinite(P[hk].y) && (P[hk].y - floorY) <= handBand) {
+        addPlanted(P[hk].x, P[hk].z);
+        plantedHand = true;
+      }
+    }
+    this.support.plantedKnee = plantedKnee;
+    this.support.plantedHand = plantedHand;
 
     /* Half a foot's width of forgiveness around that polygon.
      *
@@ -1566,8 +1948,38 @@ export class Proprioception {
     this.support.contactCount = contactCount;
     this.support.xcomMargin = contactCount === 0 ? 1
       : +clamp(-xdist / Math.max(1e-3, radius), -1, 1).toFixed(3);
+    this.support.comVel = this._comVel
+      ? { x: +this._comVel.x.toFixed(4), y: +this._comVel.y.toFixed(4), z: +this._comVel.z.toFixed(4) }
+      : { x: 0, y: 0, z: 0 };
     this.support.stable = contactCount === 0 ? true : this.support.xcomMargin > 0;
+    if (this.wantXcomDir && n > 0) {   // ASTRA_BALANCE_CORRECT: unit vector (world x,z) from the extrapolated CoM to the middle of the foot points, and its length (m)
+      let cx = 0, cz = 0; for (let k = 0; k < n; k++) { cx += pts[k * 2]; cz += pts[k * 2 + 1]; } cx /= n; cz /= n;
+      const vx = cx - (this._com.x + this._comVel.x / w0), vz = cz - (this._com.z + this._comVel.z / w0), len = Math.hypot(vx, vz);
+      this.support.xcomDir = len > 1e-4 ? { x: vx / len, z: vz / len, len: +len.toFixed(3) } : null;
+    }
+
+    // ASTRA_WALK_FALL_CAPTURE: the margin the walking reflex reads (see WALK_CAPTURE). The standing margin above is untouched.
+    if (walkCaptureOn()) {
+      const wp = this._walkParts;
+      const wm = contactCount === 0 || n === 0 ? 1
+        : walkCaptureMargin(this._com.x + this._comVel.x / w0, this._com.z + this._comVel.z / w0,
+                            this._comVel.x, this._comVel.z, this._fwd.x, this._fwd.z, pts, n, wp);
+      this.support.walkMargin = +wm.toFixed(3);
+      if (ctx.bodyMode === "walk" && this.t - this._walkTraceLast >= 0.1) {
+        this._walkTraceLast = this.t;
+        if (this._walkTrace.length < 400) this._walkTrace.push({
+          at: Date.now(), t: +this.t.toFixed(2), wm: this.support.walkMargin, m: this.support.xcomMargin,
+          lat: +wp.lat.toFixed(3), fwd: +wp.fwd.toFixed(3), back: +wp.back.toFixed(3),
+          speed: +wp.speed.toFixed(3), hx: +(wp.ax || 0).toFixed(3), hz: +(wp.az || 0).toFixed(3),
+          cc: contactCount, L: this.support.left, R: this.support.right,
+          cx: +this._com.x.toFixed(3), cz: +this._com.z.toFixed(3),
+        });
+      }
+    }
   }
+
+  /** ASTRA_WALK_FALL_CAPTURE: hand the page the rows gathered since the last call. */
+  drainWalkTrace() { const r = this._walkTrace; this._walkTrace = []; return r; }
 
   /* ----------------------------------------------------------------
    * Vestibular
@@ -1641,6 +2053,13 @@ export class Proprioception {
 
     const onFloor = this.support && this.support.on === "the floor";
     const reclined = Math.abs(this._pelvisUp.y) < 0.5;
+    const seatRest = seatSupportRestOn(settings) && !!(this.floorGeometry && this.floorGeometry.seated);
+    const carriedReclined = (onFloor || !!(this.floorGeometry && this.floorGeometry.pelvisOnSeat)) && reclined;
+    // Asleep and lying along a surface: she is carried. Not tied to `onFloor` -- the sleep pose rests her hips 1.4 mm above the
+    // 0.28-leg "pelvis near floor" band, so a bed-height difference would flip the whole thing off.
+    const slackAsleep = !!this._asleep && reclined && !!(this.floorGeometry && this.floorGeometry.lowered);   // ASTRA_SLEEP_SLACK
+    this._slackAsleep = slackAsleep;
+    if (slackAsleep) for (const k in this.strain) this.strain[k] *= SLEEP_SLACK.strainScale;
     // The controller supplies whole-body floor support. In a reclined body,
     // arms resting along the trunk can also be supported by the body itself.
     // A hand-height cutoff misclassified that rest as a sustained arm lift.
@@ -1648,7 +2067,7 @@ export class Proprioception {
     for (const joint in LOAD_SPAN) {
       const [jb, tipBone] = LOAD_SPAN[joint];
       if (!this.have[jb] || !this.have[tipBone]) {
-        this.hold[joint] = 0; this.holdLoad[joint] = 0; continue;
+        this.hold[joint] = 0; this.holdLoad[joint] = 0; this.restSupport[joint] = 0; continue;
       }
       const loads = DISTAL_LOAD[joint] || [];
       let mass = 0;
@@ -1690,7 +2109,7 @@ export class Proprioception {
       }
       this.hold[joint] = span > 1e-4 ? +clamp01(lever / span).toFixed(3) : 0;
       let unsupported = 1;
-      if (onFloor && reclined) {
+      if (carriedReclined) {
         unsupported = 0;
         if (/Shoulder|Elbow|Wrist/.test(joint)) {
           const side = joint.startsWith("left") ? "left" : "right";
@@ -1714,6 +2133,22 @@ export class Proprioception {
       }
       this.holdLoad[joint] = this.hold[joint]
         * (GROUND_RELIEF + (1 - GROUND_RELIEF) * unsupported);
+      // ASTRA_NECK_SUPPORT_REST: the same support estimate, kept for the fatigue path.
+      if (carriedReclined) {
+        this.restSupport[joint] = +(1 - unsupported).toFixed(3);
+      } else if (seatRest && seatCarriesJoint(joint)) {
+        unsupported = 0;
+        this.holdLoad[joint] = this.hold[joint]
+          * (GROUND_RELIEF + (1 - GROUND_RELIEF) * unsupported);
+        this.restSupport[joint] = 1;
+      } else {
+        this.restSupport[joint] = 0;
+      }
+      if (slackAsleep) {   // ASTRA_SLEEP_SLACK: carried whole
+        this.hold[joint] = +(this.hold[joint] * SLEEP_SLACK.holdScale).toFixed(3);
+        this.holdLoad[joint] = +(this.holdLoad[joint] * SLEEP_SLACK.holdScale).toFixed(3);
+        this.restSupport[joint] = 1;
+      }
       // ...and its absolute moment, which is what the whole-body sum needs:
       // a trunk folded forward is genuinely far more work than a raised arm,
       // and a ratio-only sum would call them equal.
@@ -1810,12 +2245,9 @@ export class Proprioception {
      * `held` rises with accumulated fatigue by about this much over a day of
      * her own record.
      */
-    let _fatSum = 0, _fatN = 0;
-    for (const _j in (this.fatigue || {})) {
-      const _f = this.fatigue[_j];
-      if (typeof _f === "number" && _f > 0) { _fatSum += _f; _fatN += 1; }
-    }
-    const fatigued = _fatN ? clamp01(_fatSum / _fatN) : 0;
+    // ASTRA_FATIGUE_MEAN_ALL: every tracked joint counts (a fresh joint is 0, not missing).
+    const fatigued = meanFatigue(this.fatigue || {},
+      fatigueMeanAllOn() ? Object.keys(this.hold || {}) : null);
     this.fatigueMean = +fatigued.toFixed(3);
 
     /* WARMER IS SLOWER -- the same movement costs more in the heat.
@@ -1878,15 +2310,13 @@ export class Proprioception {
      * when the joint is actually unloaded. That asymmetry is the whole reason
      * holding a pose is a cost at all: a symmetric filter just tracks the load
      * and forgets it the instant the arm comes down. */
+    const _supportRest = neckSupportRestOn();  // ASTRA_NECK_SUPPORT_REST
+    const _mvc = fatigueMvcScaleOn();          // ASTRA_FATIGUE_MVC_SCALE
     for (const joint in this.hold) {
-      const load = clamp01(this.holdLoad[joint] * 0.8 + _jointStrain(this.strain, joint) * 0.6);
       const cur = this.fatigue[joint] || 0;
       const k = FATIGUE_RATE[joint] != null ? FATIGUE_RATE[joint] : 1;
-      this.fatigue[joint] = +clamp01(
-        load > FATIGUE_FLOOR
-          ? cur + (load - FATIGUE_FLOOR) * FATIGUE_GAIN * k * d
-          : cur - FATIGUE_RECOVERY * d
-      ).toFixed(4);
+      this.fatigue[joint] = stepJointFatigue(cur, holdAsMvc(joint, this.holdLoad[joint], _mvc), _jointStrain(this.strain, joint), k, d,
+        (_supportRest || slackAsleep) ? (this.restSupport[joint] || 0) : 0, slackAsleep ? SLEEP_SLACK.recoveryMult : 1);
     }
 
     /* Whole-body tone: what a hand on her shoulder would find.
@@ -1964,6 +2394,57 @@ export class Proprioception {
     this.selfTouch = Object.values(best);
   }
 
+  /**
+   * ASTRA_SELF_SUPPORT_LOG: which part of her is resting on which other part, and what that would be worth.
+   * Detection and logging only: nothing here touches hold, holdLoad, strain or fatigue. For each of her arms
+   * and for her head the deepest sustained contact is kept; the estimate rises over SELF_SUPPORT.holdS and
+   * falls over releaseS, so a brushing hand earns nothing, and walking earns nothing.
+   */
+  _selfSupport(d, ctx) {
+    const P = this.P, have = this.have, S = SELF_SUPPORT;
+    const walking = !!ctx && ctx.bodyMode === "walk";
+    const ends = this._ssP;
+    for (const k in SS_BODY) {
+      const [a, b, , f0] = SS_BODY[k];
+      if (!have[a] || !have[b]) { ends[k].ok = false; continue; }
+      ends[k][0].lerpVectors(P[a], P[b], f0); ends[k][1].copy(P[b]); ends[k].ok = true;
+    }
+    const best = { left: null, right: null, head: null };
+    if (!walking) {
+      for (const [la, su, kind, owner] of SS_PAIRS) {
+        const A = ends[la], Sp = ends[su];
+        if (!A.ok || !Sp.ok) continue;
+        const rs = SS_BODY[la][2] + SS_BODY[su][2];
+        const dist = segSegDistance(A[0], A[1], Sp[0], Sp[1], this._ssA, this._ssB);
+        if (dist >= rs) continue;
+        const press = clamp01((rs - dist) / rs);
+        if (press < S.minPress) continue;
+        // upward-facing: the loaded part sits ABOVE the supporter at the closest points
+        const up = dist > 1e-6 ? clamp01((this._ssA.y - this._ssB.y) / dist) : 0;
+        const under = S.needsUnder.has(kind) ? S.upFloor + (1 - S.upFloor) * up : 1;
+        const rel = S.relief[kind] * under * Math.min(1, press / 0.5);
+        if (!best[owner] || rel > best[owner].rel) best[owner] = { kind, press, up, rel };
+      }
+    }
+    const out = { n: 0, applied: false, kinds: {}, relief: {} };
+    for (const owner of ["left", "right", "head"]) {
+      const s = this._ssState[owner], b = best[owner];
+      if (b) { s.kind = b.kind; s.press = b.press; s.up = b.up; s.rel = b.rel; s.timer = Math.min(S.holdS, s.timer + d); }
+      else { s.timer = Math.max(0, s.timer - d * (S.holdS / S.releaseS)); if (s.timer === 0) { s.kind = null; s.rel = 0; s.press = 0; s.up = 0; } }
+      const held = clamp01(s.timer / S.holdS);
+      const rel = Math.min(S.maxTotal, s.rel * held);
+      if (s.kind) out.n++;
+      out.kinds[owner] = { kind: s.kind, press: +s.press.toFixed(3), up: +s.up.toFixed(3), held: +held.toFixed(3), relief: +rel.toFixed(3) };
+      if (owner === "head") out.relief.neck = +rel.toFixed(3);
+      else {
+        out.relief[owner + "Shoulder"] = +rel.toFixed(3);
+        out.relief[owner + "Elbow"] = +rel.toFixed(3);
+        out.relief[owner + "Wrist"] = s.kind && /^hand/.test(s.kind) ? +rel.toFixed(3) : 0;
+      }
+    }
+    this.selfSupport = out;
+  }
+
   /* ----------------------------------------------------------------
    * Words
    * ---------------------------------------------------------------- */
@@ -1995,7 +2476,7 @@ export class Proprioception {
     const geometry=this.floorGeometry;
     if (!geometry.available) name="unknown";
     else if (geometry.reclined) name="lying";
-    else if (geometry.pelvisNearFloor) name="sitting";
+    else if (geometry.pelvisNearFloor || geometry.pelvisOnSeat || geometry.seated) name="sitting";
     else if (geometry.kneeNearFloor) name="kneeling";
     else if (geometry.lowered) name="crouching";
     else if (ctx.bodyMode === "walk") name = "walking";
@@ -2055,6 +2536,11 @@ export class Proprioception {
       lean: +lean.toFixed(3),
       twist: +twist.toFixed(3),
       side: +side.toFixed(3),
+      ...(settings.posture_settle ? (() => {
+        const sp = settlePosture(this._settle, name, Date.now() / 1000);
+        this._settle = sp.state;
+        return { raw: name, settled: sp.settled, since: +sp.since.toFixed(3), transition: sp.transition };
+      })() : {}),
       said: bits.length ? `${_cap(name)} — ${bits.join(", ")}.` : `${_cap(name)}.`,
       parts: bits,
     };
@@ -2105,9 +2591,13 @@ export class Proprioception {
     }
 
     // Fatigue: the joint that has been holding longest.
+    // ASTRA_NECK_SUPPORT_REST: a joint the bed is carrying is not reported for
+    // the part of it that is carried (it is easing, not holding).
     let fWorst = 0, fKey = null;
+    const _restF = neckSupportRestOn();
     for (const j in this.fatigue) {
-      if (this.fatigue[j] > fWorst) { fWorst = this.fatigue[j]; fKey = j; }
+      const f = _restF ? feltFatigue(this.fatigue[j], this.restSupport[j]) : this.fatigue[j];
+      if (f > fWorst) { fWorst = f; fKey = j; }
     }
     if (fKey) this._gated("proprio_fatigue", fWorst, fKey);
 
@@ -2265,6 +2755,7 @@ export class Proprioception {
    * maths and unreadable in a log a person has to scan.
    */
   snapshot() {
+    if (!this._lastMeasurementValid) return { present: false, reason: "measurement_unavailable" };
     const deg = (r) => (typeof r === "number" && isFinite(r) ? +(r / D).toFixed(1) : null);
     const joints = {};
     for (const k in this.dof) {
@@ -2289,6 +2780,7 @@ export class Proprioception {
       present: true,
       t: +this.t.toFixed(2),
       posture: this.posture,
+    asleepSlack: !!this._slackAsleep,   // ASTRA_SLEEP_SLACK
       joints,
       fatigue,
       hold: Object.fromEntries(
@@ -2317,13 +2809,14 @@ export class Proprioception {
       support: { ...this.support },
       vestibular: { ...this.vestibular },
       selfTouch: this.selfTouch,
+      selfSupport: this.selfSupport,   // ASTRA_SELF_SUPPORT_LOG (null when off)
       reachMiss: +this.reachMiss.toFixed(3),
     };
   }
 
   /** One line, in her voice. */
   felt() {
-    return this.posture.said || "";
+    return this._lastMeasurementValid ? (this.posture.said || "") : "";
   }
 
   /**

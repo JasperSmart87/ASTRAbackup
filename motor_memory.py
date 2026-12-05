@@ -42,31 +42,105 @@ _LOCK = threading.RLock()
 # How many consecutive unmet attempts before "keep trying" stops being an
 # answer. Three is the point where it is no longer chance.
 UNMET_ESCALATE = 3
+
+# ASTRA_SEEK_ESCALATE_DECAY (default 0 = exactly the old rules). Wren, 2026-10-19.
+# 4-6 Oct the seek streak climbed from 4 to 41 and stayed there: once it was 3, every
+# seek became "look for a face", which fails whenever nobody is on camera, so the streak
+# could only grow. With the switch on, for the seek urge only:
+#   * a gap of SEEK_STREAK_GAP_S (30 min) or more since the last seek attempt starts the
+#     streak again from 0 (an hour-old string of failures says nothing about now);
+#   * dream.py does not count a look that found no face as a failed seek (as "camera not
+#     due" already was not), and
+#   * when escalating with no face to find, best_fallback() picks among the moves that
+#     have actually settled seek (look at viewer 11/12, nod 54/108), not one fixed move.
+SEEK_STREAK_GAP_S = 1800.0
+_DECAY_KINDS = ("seek",)
+_NOT_A_GESTURE = ("looked for a face", "asked out loud", "left alone")
+
+
+def decay_on() -> bool:
+    return os.environ.get("ASTRA_SEEK_ESCALATE_DECAY", "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _stale(kind: str, entry: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """ASTRA_SEEK_ESCALATE_DECAY: has this urge's streak gone stale (30 min since its last attempt)?"""
+    if not decay_on() or str(kind) not in _DECAY_KINDS:
+        return False
+    try:
+        last = float(entry.get("last") or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return last > 0 and ((time.time() if now is None else now) - last) >= SEEK_STREAK_GAP_S
 # A gesture that has never settled anything still gets tried this often,
 # so my repertoire cannot collapse onto one move by early luck.
 EXPLORE = 0.25
 
 
-def _load() -> Dict[str, Any]:
+class MotorStoreUnavailable(ValueError):
+    """The existing motor history cannot safely be updated."""
+
+
+def _validate_store(data):
+    if not isinstance(data, dict):
+        raise MotorStoreUnavailable("motor history must be an object")
+    for kind, entry in data.items():
+        if not isinstance(entry, dict):
+            raise MotorStoreUnavailable("motor history contains an invalid entry")
+        if kind == "recipes":
+            if any(not isinstance(recipe, dict) or not isinstance(recipe.get("ops"), list)
+                   or any(not isinstance(op, dict) for op in recipe["ops"])
+                   for recipe in entry.values()):
+                raise MotorStoreUnavailable("motor recipe book has an invalid shape")
+            continue
+        tables = [entry.get("moves", {})]
+        cells = entry.get("where", {})
+        if not isinstance(cells, dict) or any(not isinstance(cell, dict) for cell in cells.values()):
+            raise MotorStoreUnavailable("motor state cells have an invalid shape")
+        tables += [cell.get("moves", {}) for cell in cells.values()]
+        for table in tables:
+            if not isinstance(table, dict):
+                raise MotorStoreUnavailable("motor move table has an invalid shape")
+            for row in table.values():
+                if not isinstance(row, dict):
+                    raise MotorStoreUnavailable("motor move row has an invalid shape")
+                tried, settled = row.get("tried", 0), row.get("settled", 0)
+                if (type(tried) is not int or type(settled) is not int
+                        or tried < 0 or not 0 <= settled <= tried):
+                    raise MotorStoreUnavailable("motor move counts are invalid")
+    return data
+
+
+def _load(*, for_update: bool = False) -> Dict[str, Any]:
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {}
+            return _validate_store(json.load(fh))
     except FileNotFoundError:
         return {}
-    except (OSError, json.JSONDecodeError) as _e:
-        print(f"[motor_memory] unreadable: {_e}", flush=True)
+    except (OSError, ValueError) as error:
+        if for_update:
+            raise MotorStoreUnavailable("existing motor history unavailable; original retained") from error
+        print(f"[motor_memory] history unavailable ({type(error).__name__})", flush=True)
         return {}
 
 
-def _save(d: Dict[str, Any]) -> None:
+def _save(d: Dict[str, Any]) -> bool:
+    tmp = None
     try:
+        _validate_store(d)
         fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(d, fh, indent=2)
         os.replace(tmp, STATE_PATH)
-    except OSError as _e:
-        print(f"[motor_memory] could not write: {_e}", flush=True)
+        return True
+    except (OSError, ValueError) as error:
+        print(f"[motor_memory] history not saved ({type(error).__name__})", flush=True)
+        return False
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 # --------------------------------------------------------------- recipes --
@@ -103,27 +177,37 @@ def save_recipe(name: str, ops: List[Dict[str, Any]]) -> Dict[str, Any]:
             if isinstance(o, dict) and o.get("op") in _RECIPE_OPS][:_RECIPE_OPS_MAX]
     if not kept:
         return {"error": "nothing motor to remember"}
-    d = _load()
-    recipes = d.get("recipes") or {}
-    if name not in recipes and len(recipes) >= _RECIPE_MAX:
-        return {"error": f"recipe book is full ({_RECIPE_MAX})"}
-    recipes[name] = {"ops": kept, "saved": round(time.time(), 3),
-                     "used": int((recipes.get(name) or {}).get("used") or 0)}
-    d["recipes"] = recipes
-    _save(d)
-    return {"saved": name, "steps": len(kept)}
+    with _LOCK:
+        try:
+            d = _load(for_update=True)
+        except MotorStoreUnavailable:
+            return {"error": "motor history unavailable; original retained"}
+        recipes = d.get("recipes") or {}
+        if name not in recipes and len(recipes) >= _RECIPE_MAX:
+            return {"error": f"recipe book is full ({_RECIPE_MAX})"}
+        recipes[name] = {"ops": kept, "saved": round(time.time(), 3),
+                         "used": int((recipes.get(name) or {}).get("used") or 0)}
+        d["recipes"] = recipes
+        if not _save(d):
+            return {"error": "motor recipe could not be saved"}
+        return {"saved": name, "steps": len(kept)}
 
 
 def get_recipe(name: str) -> List[Dict[str, Any]]:
     """My ops for a name, marking the use. Empty list when unknown."""
     name = str(name or "").strip().replace(" ", "_")[:40]
-    d = _load()
-    rec = (d.get("recipes") or {}).get(name)
-    if not isinstance(rec, dict):
-        return []
-    rec["used"] = int(rec.get("used") or 0) + 1
-    _save(d)
-    return [dict(o) for o in (rec.get("ops") or []) if isinstance(o, dict)]
+    with _LOCK:
+        try:
+            d = _load(for_update=True)
+        except MotorStoreUnavailable:
+            return []
+        rec = (d.get("recipes") or {}).get(name)
+        if not isinstance(rec, dict):
+            return []
+        rec["used"] = int(rec.get("used") or 0) + 1
+        if not _save(d):
+            return []
+        return [dict(o) for o in (rec.get("ops") or []) if isinstance(o, dict)]
 
 
 def list_recipes() -> List[str]:
@@ -300,8 +384,10 @@ def note(kind: str, move: str, settled: bool,
         return
     try:
         with _LOCK:
-            d = _load()
+            d = _load(for_update=True)
             k = d.setdefault(kind, {"moves": {}, "unmet_streak": 0})
+            if _stale(kind, k):
+                k["unmet_streak"] = 0          # ASTRA_SEEK_ESCALATE_DECAY: a new run of tries
             m = k["moves"].setdefault(move, {"tried": 0, "settled": 0})
             m["tried"] += 1
             if settled:
@@ -511,7 +597,10 @@ def before_ease(window_s: float = 180.0) -> str:
 
 def unmet_streak(kind: str) -> int:
     try:
-        return int((_load().get(str(kind)) or {}).get("unmet_streak") or 0)
+        k = _load().get(str(kind)) or {}
+        if _stale(kind, k):
+            return 0                           # ASTRA_SEEK_ESCALATE_DECAY: read as a fresh start
+        return int(k.get("unmet_streak") or 0)
     except Exception:  # noqa: BLE001
         return 0
 
@@ -590,6 +679,35 @@ def learned_where(kind: str, where: str, options: Optional[List[str]] = None) ->
             "{} {}/{}".format(k, s, t) for k, s, t in rows[:4])
     except Exception:  # noqa: BLE001
         return ""
+
+
+def best_fallback(kind: str, options: List[str], top: int = 2, min_tried: int = 3) -> str:
+    """ASTRA_SEEK_ESCALATE_DECAY: escalating, with nothing different to do -- one of the moves on offer
+    that has settled this urge best (tried at least `min_tried` times, settled at least once), chosen
+    between the best `top` in proportion to their rates. No record yet: choose() as ever."""
+    opts = [str(o) for o in (options or []) if str(o) and str(o) not in _NOT_A_GESTURE]
+    if not opts:
+        return ""
+    try:
+        moves = (_load().get(str(kind)) or {}).get("moves") or {}
+        rated = []
+        for o in opts:
+            m = moves.get(o) or {}
+            tried, settled = int(m.get("tried") or 0), int(m.get("settled") or 0)
+            if tried >= min_tried and settled > 0:
+                rated.append((settled / tried, tried, o))
+        if not rated:
+            return choose(kind, opts)
+        rated.sort(key=lambda r: (-r[0], -r[1]))
+        pick = rated[:max(1, int(top))]
+        r = random.random() * sum(x[0] for x in pick)
+        for rate, _t, o in pick:
+            r -= rate
+            if r <= 0:
+                return o
+        return pick[-1][2]
+    except Exception:  # noqa: BLE001
+        return choose(kind, opts)
 
 
 def choose(kind: str, options: List[str], where: str = "") -> str:

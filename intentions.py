@@ -20,8 +20,10 @@ fresh evidence is seen. A full goal set asks for review; it never deletes.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -53,14 +55,24 @@ class IntentionError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _finite(value):
+    try:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    except (ValueError, OverflowError):
+        return False
+
+
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS goals (goal_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS intentions (intention_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS opportunities (opportunity_id TEXT PRIMARY KEY, created_at REAL, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS boots (boot_id TEXT PRIMARY KEY, at REAL)')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 
@@ -106,20 +118,28 @@ def adopt(goal_id: str, *, decision_id: str, by: str = 'native', activate: bool 
     now = time.time() if now is None else now
     if not decision_id:
         raise IntentionError('adoption needs the id of the decision that adopted it')
-    cap = capacity(now)
     with _LOCK, closing(_connect()) as db:
+        db.execute('BEGIN IMMEDIATE')
+        cap = {'active': db.execute("SELECT count(*) FROM goals WHERE status='active'").fetchone()[0],
+               'waiting': db.execute("SELECT count(*) FROM goals WHERE status IN ('adopted','waiting')").fetchone()[0],
+               'max_active': MAX_ACTIVE, 'max_waiting': MAX_WAITING}
+        cap['review_required'] = cap['active'] >= MAX_ACTIVE or cap['waiting'] >= MAX_WAITING
         row = db.execute('SELECT data FROM goals WHERE goal_id=?', (goal_id,)).fetchone()
         if not row:
             raise IntentionError('no such goal')
         goal = json.loads(row['data'])
         target = 'active' if activate else 'waiting'
-        if (target == 'active' and cap['active'] >= MAX_ACTIVE) or (target == 'waiting' and cap['waiting'] >= MAX_WAITING):
+        occupancy_statuses = ('active',) if target == 'active' else ('adopted', 'waiting')
+        occupied = cap[target] - int(goal.get('status') in occupancy_statuses)
+        if occupied >= (MAX_ACTIVE if target == 'active' else MAX_WAITING):
+            db.rollback()
             return {**goal, 'review_required': True, 'capacity': cap,
                     'note': 'the goal set is full; nothing was adopted or deleted. Review, suspend or abandon a goal first.'}
         goal.update(adoption_status='adopted', adoption_decision_id=str(decision_id)[:80], adopted_by=by,
                     native_authored=(by == 'native'), status=target, revision=goal['revision'] + 1)
         goal['history'].append({'at': now, 'status': target, 'decision_id': decision_id, 'by': by})
         db.execute('UPDATE goals SET status=?, data=? WHERE goal_id=?', (target, json.dumps(goal), goal_id))
+        db.commit()
     _ledger('goal', {'id': goal_id, 'status': target, 'decision_id': decision_id, 'by': by, 'revision': goal['revision']})
     return dict(goal)
 
@@ -129,16 +149,25 @@ def set_goal_status(goal_id: str, status: str, *, reason: str, evidence_ids: Opt
     if status not in GOAL_STATUS:
         raise IntentionError(f'unknown status {status!r}')
     with _LOCK, closing(_connect()) as db:
+        db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT data FROM goals WHERE goal_id=?', (goal_id,)).fetchone()
         if not row:
             raise IntentionError('no such goal')
         goal = json.loads(row['data'])
+        if status in ('active', 'waiting', 'adopted'):
+            if goal.get('adoption_status') != 'adopted' or not goal.get('adoption_decision_id'):
+                raise IntentionError('activation requires an adopted goal and its decision receipt')
+            statuses = ('active',) if status == 'active' else ('adopted', 'waiting')
+            occupied = sum(db.execute('SELECT count(*) FROM goals WHERE status=? AND goal_id<>?', (s, goal_id)).fetchone()[0] for s in statuses)
+            if occupied >= (MAX_ACTIVE if status == 'active' else MAX_WAITING):
+                raise IntentionError('the goal set is full; review or suspend a goal first')
         if status == 'completed' and not evidence_ids:
             raise IntentionError('completion requires declared evidence')
         goal.update(status=status, revision=goal['revision'] + 1)
         goal['evidence_ids'] = list(dict.fromkeys(goal['evidence_ids'] + list(evidence_ids or [])))
         goal['history'].append({'at': now, 'status': status, 'reason': str(reason)[:200], 'evidence_ids': list(evidence_ids or [])})
         db.execute('UPDATE goals SET status=?, data=? WHERE goal_id=?', (status, json.dumps(goal), goal_id))
+        db.commit()
     _ledger('goal', {'id': goal_id, 'status': status, 'reason': reason, 'revision': goal['revision']})
     return dict(goal)
 
@@ -254,7 +283,9 @@ def verify_prerequisites(intention_id: str, *, facts: Dict[str, Any], now: Optio
         boot_at = facts.get('boot_at', 0)
         for p in it['prerequisites']:
             fact = facts.get(p['check'])
-            fresh = isinstance(fact, dict) and fact.get('observed_time') is not None and fact['observed_time'] >= boot_at
+            stamp = fact.get('observed_time') if isinstance(fact, dict) else None
+            fresh = (_finite(stamp) and _finite(boot_at) and _finite(now)
+                     and boot_at <= stamp <= now)
             p['verified'] = bool(fresh and fact.get('value') is True)
             p['verified_at'] = now if p['verified'] else None
             p['reason'] = None if p['verified'] else ('no fresh evidence since boot' if not fresh else 'evidence says no')
@@ -277,6 +308,8 @@ def revise(intention_id: str, *, reason: str, trigger: Optional[Dict[str, Any]] 
         if trigger is not None:
             it['trigger'] = validate_trigger(trigger)
             it['consumed_trigger_ids'] = []
+            it.pop('pending_trigger_id', None)
+            it.pop('reviewed_trigger_ids', None)
         if prerequisites is not None:
             for p in prerequisites:
                 if p not in PREREQ_CHECKS:
@@ -357,17 +390,26 @@ def evaluate(*, now: Optional[float] = None, facts: Optional[Dict[str, Any]] = N
                 _save_intention(db, it)
                 raised.append(_opportunity(db, it, kind='review', trigger_id=f"expiry:{int(it['review_or_expiry'])}", now=now))
                 continue
-            hit = _trigger_hits(it, now=now, facts=facts, events=events)
+            # A one-shot condition already observed during prerequisite review
+            # stays held by exact evidence id, even if its event is not repeated.
+            hit = it.get('pending_trigger_id') or _trigger_hits(it, now=now, facts=facts, events=events)
             if not hit or hit in it['consumed_trigger_ids']:
                 continue
             unverified = [p['check'] for p in it['prerequisites'] if not p['verified']]
             if unverified:
                 # The trigger is real, but the plan's premises are unverified since restart:
-                # raise the opportunity as a prerequisite review, and still consume the trigger.
+                # raise one prerequisite review, without spending the condition.
                 kind = 'prerequisite_review'
+                if it['trigger'].get('once', True):
+                    it['pending_trigger_id'] = hit
+                reviewed = it.setdefault('reviewed_trigger_ids', [])
+                if hit in reviewed:
+                    continue
+                reviewed.append(hit)
             else:
                 kind = 'delegated_execute' if it['allowed_action_class'] == 'delegated_execute' else 'native_decision'
-            it['consumed_trigger_ids'].append(hit)
+                it['consumed_trigger_ids'].append(hit)
+                it.pop('pending_trigger_id', None)
             if it['trigger'].get('once', True) and kind != 'prerequisite_review':
                 it['status'] = 'fired'
                 it['history'].append({'at': now, 'status': 'fired', 'trigger_id': hit})

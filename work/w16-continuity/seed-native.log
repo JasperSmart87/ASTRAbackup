@@ -1,2 +1,0 @@
-[17:30:51] INFO  [LLM] Neural interface bound to http://localhost:1234/v1 (model: mistralai/ministral-3-3b...)
-{"phase": "seed", "elapsed_s": 10.9139404296875, "activities": 1, "report": "C:\\Astra\\ASTRA-main\\work\\w16-continuity\\seed-native.json"}

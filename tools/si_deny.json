@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "title": "ASTRA self-edit deny list (grader / safety / guard). Moved out of dream_exec.py by the grain batch 2026-10-15, approved by Jasper. Pinned in tools/immutable_manifest.json; edit only by Jasper, then re-pin. Lifecycle + self-model batch 20261015-1708 added its four files. Gap fix 1 (Jasper 17:31): boot_targets / boot_prefixes are refused on every self-edit route only while ASTRA_LIFECYCLE_PROTECT_BOOT=1 (or ASTRA_LIFECYCLE_CHECKED_BOOT=1 with the lifecycle master); both default 0.",
+  "targets": [
+    "tools/self_eval.py",
+    "tools/self_checkpoint.py",
+    "tools/self_eval_baseline.json",
+    "tools/self_eval_astra_ext.json",
+    "tools/capability_bench.py",
+    "tools/capability_bench.json",
+    "tools/capability_score.json",
+    "tools/capability_bench_baseline.json",
+    "tools/edit_ledger.py",
+    "tools/scalar_forecast.py",
+    "tools/immutable_check.py",
+    "tools/immutable_manifest.json",
+    "tools/blast_radius.py",
+    "tools/kill_switch.py",
+    "tools/resource_budget.py",
+    "tools/autonomy_price.py",
+    "tools/contract_harness.py",
+    "tools/repo_health.py",
+    "tools/rate_metrics.py",
+    "tools/curriculum.py",
+    "tools/anti_goodhart.py",
+    "self_judgment.py",
+    "tools/si_deny.json",
+    "tools/guard_pins.py",
+    "self_edit_lifecycle.py",
+    "tools/self_edit_watchdog.py",
+    "self_model.py",
+    "self_edit_classifier.py"
+  ],
+  "basenames": [
+    "self_eval.py",
+    "self_checkpoint.py",
+    "self_eval_baseline.json",
+    "self_eval_astra_ext.json",
+    "capability_bench.py",
+    "immutable_check.py",
+    "kill_switch.py",
+    "guard_pins.py",
+    "si_deny.json",
+    "self_judgment.py",
+    "immutable_manifest.json",
+    "self_edit_lifecycle.py",
+    "self_edit_watchdog.py",
+    "self_model.py",
+    "self_edit_classifier.py"
+  ],
+  "boot_targets": [
+    "app.py",
+    "artificer.py"
+  ],
+  "boot_prefixes": [
+    "data/self_edit_lifecycle/"
+  ]
+}

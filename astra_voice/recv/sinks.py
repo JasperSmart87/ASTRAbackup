@@ -1,0 +1,304 @@
+# -*- coding: utf-8 -*-
+#
+# Vendored from discord-ext-voice-recv @ ac04ea7b0941112e83767cf1c1469b408fa06748 (MIT; see
+# LICENSE and NOTICE in this folder).  LOCAL CHANGES: only AudioSink, MultiAudioSink and
+# BasicSink are kept (WaveSink, FFmpegSink, PCMVolumeTransformer, the filters and
+# SilenceGeneratorSink need audioop/wave/subprocess/silence.py and are not used); CallbackSink
+# is new and hands the sink the user id from the guard instead of a discord.Member (the member
+# cache may not hold a user we only know from voice-ws, and the old router dropped such frames).
+
+from __future__ import annotations
+
+import abc
+import inspect
+import logging
+import threading
+
+from .opus import VoiceData
+
+import discord
+
+from discord.utils import MISSING, SequenceProxy
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Callable, Optional, Any, Sequence, Tuple, Generator, Dict, List
+
+    from .rtp import RTCPPacket
+    from .voice_client import VoiceRecvClient
+    from .aliases import MemberOrUser as User
+
+    BasicSinkWriteCB = Callable[[Optional[User], VoiceData], Any]
+    BasicSinkWriteRTCPCB = Callable[[RTCPPacket], Any]
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    'AudioSink',
+    'MultiAudioSink',
+    'BasicSink',
+    'CallbackSink',
+]
+
+
+# TODO: use this in more places
+class VoiceRecvException(discord.DiscordException):
+    """Generic exception for voice recv related errors"""
+
+    def __init__(self, message: str):
+        self.message: str = message
+
+
+class SinkMeta(abc.ABCMeta):
+    __sink_listeners__: List[Tuple[str, str]]
+
+    def __new__(cls, name: str, bases: Tuple[type, ...], attrs: Dict[str, Any], **kwargs):
+        listeners: Dict[str, Any] = {}
+        new_cls = super().__new__(cls, name, bases, attrs, **kwargs)
+
+        for base in reversed(new_cls.__mro__):
+            for elem, value in base.__dict__.items():
+                # If it exists in a subclass, delete the higher level one
+                if elem in listeners:
+                    del listeners[elem]
+
+                is_static_method = isinstance(value, staticmethod)
+                if is_static_method:
+                    value = value.__func__
+
+                if not hasattr(value, '__sink_listener__'):
+                    continue
+
+                listeners[elem] = value
+
+        listener_list = []
+        for listener in listeners.values():
+            for listener_name in listener.__sink_listener_names__:
+                listener_list.append((listener_name, listener.__name__))
+
+        new_cls.__sink_listeners__ = listener_list
+        return new_cls
+
+
+class SinkABC(metaclass=SinkMeta):
+    __sink_listeners__: List[Tuple[str, str]]
+
+    @property
+    @abc.abstractmethod
+    def root(self) -> AudioSink:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def parent(self) -> Optional[AudioSink]:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def child(self) -> Optional[AudioSink]:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def children(self) -> Sequence[AudioSink]:
+        raise NotImplementedError
+
+    @property
+    @abc.abstractmethod
+    def voice_client(self) -> Optional[VoiceRecvClient]:
+        raise NotImplementedError
+
+    # handling opus vs pcm is not strictly mutually exclusive
+    # a sink could handle both but idk about that pattern
+    @abc.abstractmethod
+    def wants_opus(self) -> bool:
+        """If sink handles opus data"""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def write(self, user: Optional[User], data: VoiceData):
+        """Callback for when the sink receives data"""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def cleanup(self):
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def _register_child(self, child: AudioSink) -> None:
+        raise NotImplementedError
+
+
+class AudioSink(SinkABC):
+    _voice_client: Optional[VoiceRecvClient]
+    _parent: Optional[AudioSink] = None
+    _child: Optional[AudioSink] = None
+
+    def __init__(self, destination: Optional[AudioSink] = None, /):
+        if destination is not None:
+            self._register_child(destination)
+        else:
+            self._child = None
+
+    def __del__(self):
+        self.cleanup()
+
+    def _register_child(self, child: AudioSink) -> None:
+        if child in self.root.walk_children():
+            raise RuntimeError('Sink is already registered.')
+
+        self._child = child
+        child._parent = self
+
+    @property
+    def root(self) -> AudioSink:
+        if self.parent is None:
+            return self
+
+        return self.parent.root
+
+    @property
+    def parent(self) -> Optional[AudioSink]:
+        return self._parent
+
+    @property
+    def child(self) -> Optional[AudioSink]:
+        return self._child
+
+    @property
+    def children(self) -> Sequence[AudioSink]:
+        return [self._child] if self._child else []
+
+    @property
+    def voice_client(self) -> Optional[VoiceRecvClient]:
+        """Guaranteed to not be None inside write()"""
+
+        if self.parent is not None:
+            return self.parent.voice_client
+        else:
+            return self._voice_client
+
+    @property
+    def client(self) -> Optional[discord.Client]:
+        """Guaranteed to not be None inside write()"""
+        return self.voice_client and self.voice_client.client
+
+    def walk_children(self, *, with_self: bool = False) -> Generator[AudioSink, None, None]:
+        """Returns a generator of all the children of this sink, recursively, depth first."""
+
+        if with_self:
+            yield self
+
+        for child in self.children:
+            yield child
+            yield from child.walk_children()
+
+    @classmethod
+    def listener(cls, name: str = MISSING):
+        """Marks a function as an event listener."""
+
+        if name is not MISSING and not isinstance(name, str):
+            raise TypeError(f'AudioSink.listener expected str but received {type(name).__name__} instead.')
+
+        def decorator(func):
+            actual = func
+
+            if isinstance(actual, staticmethod):
+                actual = actual.__func__
+
+            if inspect.iscoroutinefunction(actual):
+                raise TypeError('Listener function must not be a coroutine function.')
+
+            actual.__sink_listener__ = True
+            to_assign = name or actual.__name__
+
+            try:
+                actual.__sink_listener_names__.append(to_assign)
+            except AttributeError:
+                actual.__sink_listener_names__ = [to_assign]
+
+            return func
+
+        return decorator
+
+
+class MultiAudioSink(AudioSink):
+    def __init__(self, destinations: Sequence[AudioSink], /):
+        # Intentionally not calling super().__init__ here
+        if destinations is not None:
+            for dest in destinations:
+                self._register_child(dest)
+
+        self._children: List[AudioSink] = list(destinations)
+
+    def _register_child(self, child: AudioSink) -> None:
+        if child in self.root.walk_children():
+            raise RuntimeError('Sink is already registered.')
+
+        child._parent = self
+
+    @property
+    def child(self) -> Optional[AudioSink]:
+        return self._children[0] if self._children else None
+
+    @property
+    def children(self) -> Sequence[AudioSink]:
+        return SequenceProxy(self._children)
+
+    # TODO: add functions to add/remove children?
+
+
+class BasicSink(AudioSink):
+    """Simple callback based sink."""
+
+    def __init__(
+        self,
+        event: BasicSinkWriteCB,
+        *,
+        rtcp_event: Optional[BasicSinkWriteRTCPCB] = None,
+        decode: bool = True,
+    ):
+        super().__init__()
+
+        self.cb = event
+        self.cb_rtcp = rtcp_event
+        self.decode = decode
+
+    def wants_opus(self) -> bool:
+        return not self.decode
+
+    def write(self, user: Optional[User], data: VoiceData) -> None:
+        self.cb(user, data)
+
+    @AudioSink.listener()
+    def on_rtcp_packet(self, packet: RTCPPacket, guild: discord.Guild) -> None:
+        self.cb_rtcp(packet) if self.cb_rtcp else None
+
+    def cleanup(self) -> None:
+        pass
+
+
+class CallbackSink(AudioSink):
+    """Calls `on_pcm(user_id, data)` for every decoded 20 ms frame (router thread).
+
+    `data` is a VoiceData: .pcm is 3840 bytes of 48 kHz stereo s16le, .user_id is the int the
+    DAVE guard decrypted for, .substituted is True when the frame is a concealed decrypt
+    failure, .silence is True for the Opus silence frame.  The callback must be quick and must
+    not raise (the router thread logs and counts an exception, then carries on).
+    """
+
+    def __init__(self, on_pcm: 'Callable[[int, VoiceData], Any]'):
+        super().__init__()
+        self._on_pcm = on_pcm
+
+    def wants_opus(self) -> bool:
+        return False
+
+    def write(self, user: 'Optional[User]', data: VoiceData) -> None:
+        if data.user_id is None:
+            return
+        self._on_pcm(data.user_id, data)
+
+    def cleanup(self) -> None:
+        pass

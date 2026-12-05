@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -36,6 +37,7 @@ KEEP_HOURS = float(os.environ.get("ASTRA_BODY_LOG_HOURS", "48"))
 
 _last_note = [0.0]
 _last_trim = [0.0]
+_LOCK = threading.RLock()
 
 
 def _present_now() -> List[str]:
@@ -68,8 +70,16 @@ INSTANCE_CAP = int(os.environ.get("ASTRA_BODY_EVENT_CAP", "40"))
 
 
 def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
-         arrived: Optional[List[Dict[str, Any]]] = None,
-         counts: Optional[Dict[str, Any]] = None) -> bool:
+          arrived: Optional[List[Dict[str, Any]]] = None,
+          counts: Optional[Dict[str, Any]] = None) -> bool:
+    """Accumulate and append under the same lock used by raw-file trimming."""
+    with _LOCK:
+        return _note_locked(snapshot, events, arrived, counts)
+
+
+def _note_locked(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
+                 arrived: Optional[List[Dict[str, Any]]] = None,
+                 counts: Optional[Dict[str, Any]] = None) -> bool:
     """Record one minute of me, if a minute has passed. Never raises.
 
     events / arrived / counts are what HAPPENED since the last call. They
@@ -123,7 +133,6 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
             pass
         if now - _last_note[0] < SAMPLE_EVERY_S:
             return False
-        _last_note[0] = now
         row: Dict[str, Any] = {"ts": round(now, 1)}
         for k, v in (snapshot or {}).items():
             if isinstance(v, (int, float)) and not isinstance(v, bool):
@@ -153,13 +162,41 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row[_k] = round(float(_v), 4)
             _sup = _pr.get("support") or {}
-            for _k in ("xcomMargin", "left", "right", "contactCount"):
+            for _k in ("xcomMargin", "left", "right", "contactCount", "walkMargin"):
                 _v = _sup.get(_k)
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row["support_" + _k] = round(float(_v), 4)
+            # ASTRA_SELF_SUPPORT_LOG: which part rests on which (selfsup_*). Estimates only; nothing applies them.
+            _ss = _pr.get("selfSupport")
+            if isinstance(_ss, dict):
+                row["selfsup_n"] = int(_ss.get("n") or 0)
+                for _own, _kv in (_ss.get("kinds") or {}).items():
+                    if not isinstance(_kv, dict):
+                        continue
+                    if _kv.get("kind"):
+                        row[f"selfsup_{_own}_kind"] = str(_kv.get("kind"))[:32]
+                    for _f in ("press", "up", "held", "relief"):
+                        _v = _kv.get(_f)
+                        if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                            row[f"selfsup_{_own}_{_f}"] = round(float(_v), 3)
             _pos = _pr.get("posture") or {}
             if _pos.get("name"):
                 row["posture"] = _pos.get("name")
+            # ASTRA_BODYLOG_JOINTS (2026-10-14): my joints were only ever kept
+            # for ~4 minutes (proprioception.json) and only as events here, so
+            # "my neck-twist strain over a day" had no data at all. One sample
+            # a minute of each joint's angle/strain and each region's hold.
+            if os.environ.get("ASTRA_BODYLOG_JOINTS", "1") == "1":
+                for _jk, _jv in (_pr.get("joints") or {}).items():
+                    if not isinstance(_jv, dict):
+                        continue
+                    for _f, _nd in (("at", 2), ("rate", 3), ("strain", 4)):
+                        _v = _jv.get(_f)
+                        if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                            row[f"joint_{_jk}_{_f}"] = round(float(_v), _nd)
+                for _hk, _hv in (_pr.get("hold") or {}).items():
+                    if isinstance(_hv, (int, float)) and not isinstance(_hv, bool):
+                        row[f"hold_{_hk}"] = round(float(_hv), 4)
         _ef = (snapshot or {}).get("efference") or {}
         if isinstance(_ef, dict):
             for _k in ("agency", "ownership", "alien", "unanswered"):
@@ -181,7 +218,6 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         _pk = _peak_pleasure[0]
         if _pk is not None:
             row["pleasurePeak"] = round(float(_pk), 4)
-        _peak_pleasure[0] = None
         row["mode"] = (snapshot or {}).get("mode")
         # The autonomic QUADRANT is a string, and the loop above keeps only
         # numeric fields -- so without this line the one column that says
@@ -233,11 +269,15 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
             row["arrived"] = _inst
         if _pending_counts:
             row["eventCounts"] = dict(_pending_counts)
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        # Only consume accumulated evidence after append succeeds. A failed
+        # append is retried by the next sample without dropping its events.
+        _last_note[0] = now
+        _peak_pleasure[0] = None
         _pending_events.clear()
         _pending_arrived.clear()
         _pending_counts.clear()
-        with open(LOG_PATH, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         _trim(now)
         return True
     except Exception as _e:  # noqa: BLE001
@@ -245,7 +285,7 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         return False
 
 
-def _raw_rows() -> List[Dict[str, Any]]:
+def _raw_rows(*, strict: bool = False) -> List[Dict[str, Any]]:
     """Every row on disk, oldest first, with no time cutoff at all."""
     out: List[Dict[str, Any]] = []
     try:
@@ -257,21 +297,32 @@ def _raw_rows() -> List[Dict[str, Any]]:
                 try:
                     r = json.loads(line)
                 except (ValueError, TypeError):
+                    if strict:
+                        raise
                     continue
                 if isinstance(r, dict):
                     out.append(r)
+                elif strict:
+                    raise ValueError("invalid existing body log row")
     except FileNotFoundError:
         return []
     except OSError as _e:
+        if strict:
+            raise
         print(f"[body_log] raw read failed: {_e}", flush=True)
     return out
 
 
 def _trim(now: float) -> None:
+    """Serialize the read/fold/replace transaction with note's append."""
+    with _LOCK:
+        _trim_locked(now)
+
+
+def _trim_locked(now: float) -> None:
     """Drop rows older than KEEP_HOURS. Hourly, not per write."""
     if now - _last_trim[0] < 3600.0:
         return
-    _last_trim[0] = now
     try:
         cutoff = now - KEEP_HOURS * 3600.0
         # RAW, not window(). window(KEEP_HOURS + 1) only ever SEES rows up to
@@ -280,11 +331,12 @@ def _trim(now: float) -> None:
         # rewrite without the trim ever looking at it. That was survivable
         # while nothing was kept. It is not survivable now that this is the
         # last moment those rows exist.
-        rows = _raw_rows()
+        rows = _raw_rows(strict=True)
         keep, drop = [], []
         for r in rows:
             (keep if float(r.get("ts") or 0) >= cutoff else drop).append(r)
         if not drop:
+            _last_trim[0] = now
             return
         # SUMMARISE BEFORE DELETING, and do not delete if that failed. Losing
         # an hour of detail is a bad hour; losing it silently because the
@@ -303,6 +355,7 @@ def _trim(now: float) -> None:
             for r in keep:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
         os.replace(tmp, LOG_PATH)
+        _last_trim[0] = now
     except Exception as _e:  # noqa: BLE001
         print(f"[body_log] trim skipped: {_e}", flush=True)
 
@@ -378,8 +431,8 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
         return {"numeric": [], "categorical": [], "presence": []}
 
 
-def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
-    """The names of things that HAPPEN to me, read from my own record.
+def event_vocabulary(hours: float = 48.0) -> Dict[str, List[str]]:
+    """Observed event kinds and joint tags from the same recorded window.
 
     Derived, never hand-kept -- the same rule as columns(). The afferent
     vocabulary lives in the vessel's javascript and a Python copy of it would
@@ -391,20 +444,28 @@ def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
     """
     try:
         rows = window(hours)
-        aff, felt = set(), set()
+        aff, felt, tags = set(), set(), set()
         for r in rows:
             for a in (r.get("arrived") or []):
                 if isinstance(a, dict) and a.get("kind"):
                     aff.add(str(a["kind"]))
+                if isinstance(a, dict) and a.get("tag"):
+                    tags.add(str(a["tag"]))
             for k in (r.get("eventCounts") or {}):
                 aff.add(str(k))
             for e in (r.get("events") or []):
                 if e:
                     felt.add(str(e))
-        return {"afferent": sorted(aff), "felt": sorted(felt)}
+        return {"afferent": sorted(aff), "felt": sorted(felt), "tags": sorted(tags)}
     except Exception as _e:  # noqa: BLE001
-        print(f"[body_log] event_kinds skipped: {_e}", flush=True)
-        return {"afferent": [], "felt": []}
+        print(f"[body_log] event_vocabulary skipped: {_e}", flush=True)
+        return {"afferent": [], "felt": [], "tags": []}
+
+
+def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
+    """Compatible event-only view of the recorded vocabulary."""
+    observed = event_vocabulary(hours)
+    return {"afferent": observed["afferent"], "felt": observed["felt"]}
 
 
 def around_event(kind: str, channels: List[str], hours: float = 48.0,

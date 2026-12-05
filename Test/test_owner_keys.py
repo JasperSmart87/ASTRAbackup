@@ -9,6 +9,7 @@ import pytest
 import memory_agent
 import recent_dialogue as rd
 import turn_journal
+from Test.native_prompt_evidence import application_context
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ def _loop(monkeypatch, prompt, speaker='Jasper'):
                          daily={'schema': daily_tools.SCHEMA, 'execute': lambda *a, **k: {}, 'selective_tools': True},
                          conversation={'emit': lambda s: None})
     system = llm.query_tools.call_args.kwargs['system']
-    ctx = json.loads(system.split('Application context (data): ', 1)[1].split('\n', 1)[0])
+    ctx = application_context(llm.query_tools.call_args.kwargs)
     return ctx, system, seen, llm
 
 

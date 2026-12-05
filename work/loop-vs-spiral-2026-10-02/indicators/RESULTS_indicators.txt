@@ -1,7 +1,0 @@
-baseline gist cosine of random reply pairs: median 0.03 p95 0.21
-
-period | solo n | I1 started/closed | I1 solo native_stop | I2 notebook-changed, step-unchanged | I3a fail repeats prev | I3b shown re-failed | I3c within-turn repeats | I3d foreseeable refusals | I4 recompute | I5 repeat replies flagged | I5 genuine ack
-P1 09-07..14 | 23 | 5/0 | 0/23 | 9/16 | NA | NA | 0/0 | NA | NA | 2/3 | 0/3
-P2 09-15..22 | 0 | 0/0 | NA | NA | NA | NA | 0/0 | NA | NA | NA | NA
-P3 09-23..30 | 269 | 2/0 | 11/269 | 58/104 | 51/82 | 20/35 | 58/160 | 2/2 | 89/158 | 9/13 | 0/13
-P4 10-01..02 | 2 | 0/0 | 0/2 | 0/1 | 0/1 | 0/2 | 1/5 | 3/3 | NA | 3/3 | 0/3

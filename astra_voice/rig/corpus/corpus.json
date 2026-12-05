@@ -1,0 +1,129 @@
+{
+ "about": "Synthetic speech for the astra_voice test rig. Mono 22050 Hz int16, trimmed below -50 dBFS, active RMS -23 dBFS. Regenerate with python -m astra_voice.rig.make_corpus.",
+ "voice": "en_GB-alba-medium (Piper, the voice Astra speaks with)",
+ "model_file": "en_GB-alba-medium.onnx",
+ "model_size_bytes": 63201294,
+ "synthesis": "piper-tts default SynthesisConfig",
+ "items": [
+  {
+   "id": "s01",
+   "text": "Astra, what did you make of the film?",
+   "to": "astra",
+   "role": "human",
+   "duration_s": 1.756,
+   "sha1": "0caa91fd82ed7ae4f3a34700f53bccdfac234546"
+  },
+  {
+   "id": "s02",
+   "text": "Honestly, I thought the ending was a bit rushed.",
+   "to": "room",
+   "role": "human",
+   "duration_s": 2.764,
+   "sha1": "738c4c66b29f17735477d1381ac42e96881e8d0f"
+  },
+  {
+   "id": "s03",
+   "text": "Morgan, did you manage to get the tickets for Friday?",
+   "to": "morgan",
+   "role": "human",
+   "duration_s": 2.634,
+   "sha1": "8de327c7d856317a1fec0e65242836d9f383746d"
+  },
+  {
+   "id": "s04",
+   "text": "Yes, I booked them this morning, so we are all set.",
+   "to": "reply",
+   "role": "human",
+   "duration_s": 2.854,
+   "sha1": "c5c16ff234b8b001a983065e5ca975538701cab1"
+  },
+  {
+   "id": "s05",
+   "text": "Can you hear me all right on your end?",
+   "to": "room",
+   "role": "human",
+   "duration_s": 2.015,
+   "sha1": "aa8746eab05d87b2441392697915aa0800fff369"
+  },
+  {
+   "id": "s06",
+   "text": "Astra, could you remind us what time the match starts?",
+   "to": "astra",
+   "role": "human",
+   "duration_s": 2.704,
+   "sha1": "e14dd91a7150cc77f1cb3f4f028f0c1b43d2da12"
+  },
+  {
+   "id": "s07",
+   "text": "I think it starts at half past seven, but let me check.",
+   "to": "reply",
+   "role": "human",
+   "duration_s": 3.233,
+   "sha1": "3c3ced5cb8face9d6601053bbd5042902a0777b5"
+  },
+  {
+   "id": "s08",
+   "text": "That is a really good point, I had not thought about it like that.",
+   "to": "reply",
+   "role": "human",
+   "duration_s": 2.933,
+   "sha1": "b0ca23265d8ea23bca48ceced499b4edffed640d"
+  },
+  {
+   "id": "s09",
+   "text": "We could meet at the station and walk down together.",
+   "to": "room",
+   "role": "human",
+   "duration_s": 2.644,
+   "sha1": "b790bb6dde031aef35e166a0fadd95a14a1a421e"
+  },
+  {
+   "id": "s10",
+   "text": "Hey Astra, nice to meet you.",
+   "to": "astra",
+   "role": "human",
+   "duration_s": 1.696,
+   "sha1": "0d2e05bff5b363b6df4f70a6c57acae9f46713dd"
+  },
+  {
+   "id": "s11",
+   "text": "Yes.",
+   "to": "reply",
+   "role": "human",
+   "duration_s": 0.429,
+   "sha1": "89fabf1c3a5af9597424aa432d8d173c442ed522"
+  },
+  {
+   "id": "s12",
+   "text": "No, not really.",
+   "to": "reply",
+   "role": "human",
+   "duration_s": 1.207,
+   "sha1": "676606385db0a955bbee8413c63f91bd963aefce"
+  },
+  {
+   "id": "h01",
+   "text": "I liked the ending best, though it did feel a little quick.",
+   "to": "reply",
+   "role": "her",
+   "duration_s": 3.173,
+   "sha1": "4aa37d64512a761983d71561f5c81967726a24db"
+  },
+  {
+   "id": "h02",
+   "text": "It starts at half past seven tonight.",
+   "to": "reply",
+   "role": "her",
+   "duration_s": 2.155,
+   "sha1": "a3d27f6b6df78fad77b889dcc914501757a377e8"
+  },
+  {
+   "id": "h03",
+   "text": "Hello, I am Astra. It is nice to meet you both.",
+   "to": "room",
+   "role": "her",
+   "duration_s": 3.213,
+   "sha1": "12e13093eb49a8d7920f37cb1afa0b2f0ad84576"
+  }
+ ]
+}

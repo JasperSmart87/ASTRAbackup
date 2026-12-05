@@ -47,7 +47,94 @@ def window_pid(hwnd):
     return pid.value
 
 
-def selected_process(hwnd):
+# watch_audio_pid_pkg (ASTRA_WATCH_AUDIO_PID_FIX, only "1"). Store-app windows (Media Player,
+# Photos ...) are owned by ApplicationFrameHost.exe, which never plays the app's sound; the app's
+# own process owns the CoreWindow child of that frame.  Off: none of this is called.
+FRAME_HOSTS = ('applicationframehost.exe',)
+SILENT_S = float(os.environ.get('ASTRA_WATCH_AUDIO_SILENT_S', '16') or 16)
+
+
+def pid_fix_on():
+    return os.environ.get('ASTRA_WATCH_AUDIO_PID_FIX', '0') == '1'
+
+
+def hosted_pids(hwnd, root):
+    """Processes, other than the frame host, that own child windows of this window (CoreWindow first)."""
+    from ctypes import wintypes
+    user = ctypes.WinDLL('user32', use_last_error=True)
+    visit_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.EnumChildWindows.argtypes = [wintypes.HWND, visit_type, wintypes.LPARAM]
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    core, other = [], []
+    def visit(child, _param):
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(child, ctypes.byref(pid))
+        if pid.value and pid.value != root and pid.value not in core and pid.value not in other:
+            name = ctypes.create_unicode_buffer(256)
+            user.GetClassNameW(child, name, 256)
+            (core if name.value == 'Windows.UI.Core.CoreWindow' else other).append(pid.value)
+        return True
+    callback = visit_type(visit)
+    user.EnumChildWindows(wintypes.HWND(int(hwnd)), callback, 0)
+    return core + other
+
+
+def audio_candidates(root, root_name, hosted, parents, active):
+    """Ordered (tree_pid, capture_pid) pairs. A frame host's own tree is used only when it hosts nothing."""
+    frame = str(root_name).lower() in FRAME_HOSTS
+    roots = [p for p in hosted if p != root] if frame else []
+    if not roots:
+        roots = [root]
+    out = []
+    for tree in roots:
+        pair = (tree, audio_target(tree, parents, active))
+        if pair not in out:
+            out.append(pair)
+    return frame, out
+
+
+def _tree_snapshot():
+    import psutil
+    import comtypes
+    from pycaw.pycaw import AudioUtilities
+    parents = {p.info['pid']:p.info['ppid'] for p in psutil.process_iter(['pid', 'ppid'])}
+    comtypes.CoInitialize()
+    try:
+        active = [s.ProcessId for s in AudioUtilities.GetAllSessions() if s.State == 1]
+    finally:
+        comtypes.CoUninitialize()
+    return parents, active
+
+
+def _proc(pid):
+    import psutil
+    return psutil.Process(pid)
+
+
+def _selected_candidate(hwnd, candidate):
+    root = window_pid(hwnd)
+    parents, active = _tree_snapshot()
+    name = _proc(root).name()
+    hosted = hosted_pids(hwnd, root) if str(name).lower() in FRAME_HOSTS else []
+    frame, options = audio_candidates(root, name, hosted, parents, active)
+    if candidate >= len(options):
+        raise OSError('No further audio process for the selected window.')
+    tree, target = options[candidate]
+    process = _proc(target)
+    if target != tree and tree not in [p.pid for p in process.parents()]:
+        raise OSError('The selected audio process changed.')
+    own_tree = audio_target(tree, parents, [os.getpid()]) == os.getpid()
+    return {'root_pid':root, 'pid':target, 'process_name':process.name(),
+            'created':process.create_time(), 'excludes_astra':not own_tree,
+            'tree_pid':tree, 'candidate':candidate, 'candidates':len(options),
+            'frame_hosted':frame, 'window_process':name}
+
+
+def selected_process(hwnd, candidate=None):
+    if candidate is not None:
+        return _selected_candidate(hwnd, candidate)
     import psutil
     import comtypes
     from pycaw.pycaw import AudioUtilities
@@ -89,9 +176,12 @@ def helper_path():
 class ProcessAudioStream:
     rate, channels = 48000, 2
 
-    def __init__(self, hwnd, stopped=None):
+    def __init__(self, hwnd, stopped=None, candidate=None):
         self.hwnd = int(hwnd)
-        self.source = selected_process(hwnd)
+        self.candidate, self.silent, self.heard_at, self.silence_limit = candidate, False, time.monotonic(), 0
+        self.source = selected_process(hwnd) if candidate is None else selected_process(hwnd, candidate)
+        if candidate is not None and (self.source['candidate']+1 < self.source['candidates'] or self.source['frame_hosted']):
+            self.silence_limit = SILENT_S
         self.pending = queue.Queue(maxsize=64)
         self.closed = threading.Event()
         self.stopped = stopped or threading.Event()
@@ -138,10 +228,13 @@ class ProcessAudioStream:
             raise ValueError('Application audio uses 1024-frame blocks.')
         while not self.closed.is_set() and not self.stopped.is_set():
             if time.monotonic()-self.checked_at > 3:
-                current = selected_process(self.hwnd)
+                current = selected_process(self.hwnd) if self.candidate is None else selected_process(self.hwnd, self.candidate)
                 self.checked_at = time.monotonic()
                 if any(current[k] != self.source[k] for k in ('root_pid', 'pid', 'created')):
                     raise OSError('Selected application audio changed; reconnecting.')
+            if self.silence_limit and time.monotonic()-self.heard_at > self.silence_limit:
+                self.silent = True
+                raise OSError(f'Selected application audio was digital silence for {self.silence_limit:g} s.')
             try:
                 block = self.pending.get(timeout=.25)
             except queue.Empty:
@@ -151,6 +244,8 @@ class ProcessAudioStream:
             if block is None:
                 detail = self.process.stderr.read(1200).decode(errors='replace')
                 raise OSError(detail or 'Application audio capture ended.')
+            if self.silence_limit and block.strip(b'\x00'):
+                self.heard_at = time.monotonic()
             return block
         raise OSError('Application audio capture stopped.')
 

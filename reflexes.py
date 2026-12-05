@@ -15,6 +15,7 @@ import json
 import os
 import threading
 import time
+from retained_state import read_json, write_json, path_lock, StateReadError
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(_HERE, "reflexes.json")
@@ -28,22 +29,34 @@ _SEEDS = {
 }
 
 
-def _load() -> dict:
+def _validate(d: dict) -> None:
+    if not isinstance(d, dict):
+        raise ValueError("phrasebook must be an object")
+    for entry in d.values():
+        if not isinstance(entry, dict):
+            raise ValueError("invalid phrase entry")
+        for field in ("seed", "current"):
+            if field in entry and not isinstance(entry[field], str):
+                raise ValueError("invalid phrase")
+        revisions = entry.get("revisions", [])
+        if not isinstance(revisions, list) or any(
+                not isinstance(r, dict) or not isinstance(r.get("text"), str)
+                for r in revisions):
+            raise ValueError("invalid revision history")
+
+
+def _load(*, strict=False) -> dict:
     try:
-        d = json.load(io.open(PATH, encoding="utf-8-sig"))
-        if isinstance(d, dict):
-            return d
-    except Exception:  # noqa: BLE001
-        pass
-    return {}
+        return read_json(PATH, {}, _validate)
+    except StateReadError:
+        if strict:
+            raise
+        return {}
 
 
 def _save(d: dict) -> None:
     with _LOCK:
-        tmp = PATH + ".tmp"
-        io.open(tmp, "w", encoding="utf-8", newline="\n").write(
-            json.dumps(d, indent=1, ensure_ascii=False))
-        os.replace(tmp, PATH)
+        write_json(PATH, d, _validate)
 
 
 def get(name: str, **fmt) -> str:
@@ -60,21 +73,25 @@ def get(name: str, **fmt) -> str:
 
 def revise(name: str, text: str, reason: str = "") -> bool:
     """Her pen. Append-only; placeholders like {kind} must survive."""
-    text = str(text or "").strip()
+    text = str(text or "").strip()[:200]
     if not text or name not in _SEEDS:
         return False
     if "{kind}" in _SEEDS[name] and "{kind}" not in text:
         return False
-    with _LOCK:
-        d = _load()
-        e = d.get(name) or {"seed": _SEEDS[name], "revisions": []}
-        e.setdefault("seed", _SEEDS[name])
-        e.setdefault("revisions", []).append(
-            {"text": text[:200], "reason": str(reason or "")[:200],
-             "at": time.time()})
-        e["current"] = text[:200]
-        d[name] = e
-        _save(d)
+    try:
+        with _LOCK, path_lock(PATH):
+            d = _load(strict=True)
+            e = d.get(name) or {"seed": _SEEDS[name], "revisions": []}
+            e.setdefault("seed", _SEEDS[name])
+            e.setdefault("revisions", []).append(
+                {"text": text, "reason": str(reason or "")[:200],
+                 "at": time.time()})
+            e["current"] = text
+            d[name] = e
+            _save(d)
+    except (OSError, ValueError) as exc:
+        print(f"[reflexes] revision not saved: {exc}", flush=True)
+        return False
     return True
 
 

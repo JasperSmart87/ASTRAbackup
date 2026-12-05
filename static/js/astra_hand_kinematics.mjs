@@ -35,6 +35,8 @@
  *   Wrist extends slightly when fingers flex (tenodesis-like readability).
  */
 
+import { normalizedBonesOn } from "/static/js/astra_vrm_humanoid.mjs";
+
 const FINGER_CHAIN = {
   thumb: ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"],
   index: ["IndexProximal", "IndexIntermediate", "IndexDistal"],
@@ -208,8 +210,16 @@ function humanBones(vrm, name) {
   try {
     const raw = vrm.humanoid.getRawBoneNode?.(name);
     const norm = vrm.humanoid.getNormalizedBoneNode?.(name);
-    if (raw) out.push(raw);
-    if (norm && norm !== raw) out.push(norm);
+    // Switch on: write the normalised node only. Sync copies it onto the
+    // raw skinned bone. Writing raw here too zeros a Blender rest (thumbs
+    // ~127 deg) and races the copy. Off: both, as today.
+    if (normalizedBonesOn()) {
+      if (norm) out.push(norm);
+      else if (raw) out.push(raw);
+    } else {
+      if (raw) out.push(raw);
+      if (norm && norm !== raw) out.push(norm);
+    }
   } catch (_) { /* */ }
   return out;
 }
@@ -385,9 +395,9 @@ export function handSummary(vrm) {
   for (const side of ["left", "right"]) {
     for (const chain of Object.values(FINGER_CHAIN)) {
       for (const part of chain) {
-        const b = humanBone(vrm, side + part);
+        const b = humanBones(vrm, side + part)[0];
         out[side][part] = b
-          ? +b.rotation.x.toFixed(3)
+          ? +b.rotation[FINGER_CURL_AXIS].toFixed(3)
           : null;
       }
     }

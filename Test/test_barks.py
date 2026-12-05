@@ -231,10 +231,10 @@ def test_the_painting_and_video_answers_say_what_the_record_holds_and_nothing_ab
     t0 = NOW - 6 * HOUR
     paint = {'tag': 'painting', 'ts': t0, 'raw': {'title': 'Whimsical starry night', 'strokes': 60}}
     assert barks.compose_followup('subject', paint, NOW) == ("The subject I gave the easel was 'Whimsical starry night'. "
-                                                           "I have not looked at it since, so I cannot tell you how it looks.")
+                                                           "I have not looked at it since I saved it.")
     assert barks.compose_followup('strokes', paint, NOW) == '60 brush strokes.'
     assert barks.compose_followup('show', paint, NOW) == ("I gave the easel the subject 'Whimsical starry night'. It laid 60 strokes. "
-                                                        "I have not looked at it since, so I cannot describe it or show it from here.")
+                                                        "I have not looked at it since I saved it.")
     assert barks.compose_followup('first', paint, NOW) is None
     video = {'tag': 'watch', 'ts': t0, 'raw': {'title': 'Ara has something to say'}}
     assert barks.compose_followup('subject', video, NOW) == "All I have of that video is its title, 'Ara has something to say'."

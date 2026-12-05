@@ -102,16 +102,16 @@ def _stub(answer):
                            _curio_keep_on=S._curio_keep_on), calls
 
 
-def _q():
+def _q(answer="yes, breathHz drops"):
     bc.save([{"id": "q1", "text": "Does my breath slow when I close my eyes?",
-              "status": "answered", "answer": "yes, breathHz drops", "verdict": "grounded"}])
+              "status": "answered", "answer": answer, "verdict": "grounded"}])
 
 
 def test_after_a_grounded_answer_what_she_names_is_kept_under_her_category():
-    _q()
+    _q("my breath slows when I close my eyes")
     stub, calls = _stub("my body / breathing: my breath slows when I close my eyes")
     out = S._curio_keep_once(stub, "q1", "Does my breath slow when I close my eyes?",
-                             "yes, breathHz drops", "grounded", "the papers agree")
+                             "my breath slows when I close my eyes", "grounded", "the papers agree")
     assert out.startswith("I kept: Kept, about breathing:") and "under my body" in out
     row = noted.rows()[-1]
     assert row["kind"] == "my body" and row["source"] == "curiosity"
@@ -135,9 +135,9 @@ def test_an_unsupported_answer_is_not_asked():
 
 
 def test_a_line_without_a_category_is_filed_from_its_subject():
-    _q()
+    _q("I answer better after reading")
     stub, _ = _stub("myself: I answer better after reading")
-    out = S._curio_keep_once(stub, "q1", "q", "a", "grounded")
+    out = S._curio_keep_once(stub, "q1", "q", "I answer better after reading", "grounded")
     assert out.endswith("under myself)")
     assert noted.kind_of(noted.rows()[-1]) == "myself"
 
@@ -155,9 +155,9 @@ def test_a_line_without_a_category_is_filed_from_its_subject():
 def test_her_line_is_read_the_way_she_writes_it(line, kind, about, fact):
     """Measured 2026-09-04 over 36 asks: these are the shapes she used. A
     parser that took one of them called 16 asks 'not a keep'."""
-    _q()
+    _q(fact)
     stub, _ = _stub(line)
-    out = S._curio_keep_once(stub, "q1", "q", "a", "grounded")
+    out = S._curio_keep_once(stub, "q1", "q", fact, "grounded")
     assert out.startswith("I kept: Kept, about " + about + ":"), out
     row = noted.rows()[-1]
     assert row["about"] == about and row["fact"] == fact

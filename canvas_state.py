@@ -154,15 +154,16 @@ def actions_of(st):
     from astra_tools import brush as _b
     n = len((st or {}).get("strokes") or [])
     room = _b.MAX_STROKES - n
+    _open = bool(getattr(_b, "open_canvas_on", lambda: False)())   # ASTRA_PAINT_OPEN_CANVAS: no stroke cap
     acts = []
-    if room > 0:
+    if _open or room > 0:
         acts.extend(["line", "curve", "dot", "circle", "rect", "poly"])
         # The guard is part of what is genuinely available, not a footnote.
         washes, fresh = _b._wash_tally(st)
         if not (washes >= 3 and fresh > 0):
             acts.append("wash")
     acts.extend(["look", "consider", "undo", "save", "abandon"])
-    return {"strokes_left": max(0, room), "available": acts}
+    return {"strokes_left": None if _open else max(0, room), "available": acts}
 
 
 # ------------------------------------------------------------ uncertainty

@@ -66,9 +66,9 @@ def test_several_consumers_show_state_effects_from_focal_evidence():
 
 # T064 native no-action
 def test_finish_with_no_action_is_a_valid_outcome_and_not_retried():
-    out = ws.outcome_from_receipts([{'call': {'name': 'read_activity'}}, {'arguments': {'action': 'finish_task'}, 'success': True}])
+    out = ws.outcome_from_receipts([{'call': {'name': 'read_activity'}, 'success': True}, {'arguments': {'action': 'finish_task'}, 'success': True}])
     assert out['outcome'] == 'no_action' and 'not retried' in out['reason']
-    acted = ws.outcome_from_receipts([{'call': {'name': 'update_activity'}}, {'arguments': {'action': 'finish_task'}}])
+    acted = ws.outcome_from_receipts([{'call': {'name': 'update_activity'}, 'success': True}, {'arguments': {'action': 'finish_task'}, 'success': True}])
     assert acted == {'outcome': 'action', 'actions': ['update_activity']}
 
 
@@ -108,7 +108,7 @@ def test_longer_work_keeps_progress_and_open_questions_without_a_false_done():
     assert c['done'] is False and c['status'] == 'paused_with_questions'
     assert ws.continuation(progress=['x'], outstanding=[], native_finished=True)['status'] == 'done'
     assert ws.continuation(progress=['x'], outstanding=[], native_finished=False)['status'] == 'in_progress'
-    assert ws.outcome_from_receipts([{'call': {'name': 'read_activity'}}, {'call': {'name': 'read_body'}}])['outcome'] == 'further_read'
+    assert ws.outcome_from_receipts([{'call': {'name': 'read_activity'}, 'success': True}, {'call': {'name': 'read_body'}, 'success': True}])['outcome'] == 'further_read'
 
 
 def test_the_free_time_check_puts_one_item_in_focus_and_records_the_cycle(tmp_path, monkeypatch):

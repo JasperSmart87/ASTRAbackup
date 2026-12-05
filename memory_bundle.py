@@ -12,6 +12,12 @@ from typing import Any, Dict, List
 
 
 def build_memory_bundle(vessel: Any, state: Any, query: str, *, limit: int = 3) -> str:
+    try:   # fix177 ASTRA_RETRIEVAL_BUDGET: relevance + recency + importance on a per-turn cap; any error = old path
+        import retrieval_budget as _rb  # noqa: PLC0415
+        if _rb.on():
+            return _rb.build_bundle(vessel, state, query, limit=limit)
+    except Exception:  # noqa: BLE001
+        pass
     project = _safe(lambda: state.load_project(), {})
     verified = _safe(lambda: vessel.get_context_box(query, status_filter="TRUE", limit=limit), "")
     recent = _safe(lambda: vessel.get_recent_buffer(limit=limit), "")

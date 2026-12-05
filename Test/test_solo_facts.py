@@ -4,6 +4,7 @@ her last quiet turns grouped with counts and ages, and what her receipts say abo
 A review of the first version (2026-10-02, 36 candidate findings, 28 confirmed) found that its fixtures invented the receipt shape: a failing receipt is written by memory_agent as
 {'call': {'name', 'arguments': '<JSON string>'}, 'error', 'success': False}, with no top-level 'arguments', so the call was never shown and distinct calls were merged and called identical. The fixtures below
 use the shape her journal really holds (one legacy shape is kept apart); each confirmed behaviour is pinned."""
+import os
 import json
 import tempfile
 import time
@@ -177,10 +178,31 @@ class FactTests(unittest.TestCase):
         turn_journal.checkpoint(identity, receipts, response='', completed=True, end_reason=end_reason)
 
     def _quiet_prompt(self, value, now):
-        with patch.dict('os.environ', {'ASTRA_SOLO_FACTS': value}), patch('body_sense.read', return_value={}), \
+        env = {} if value is None else {'ASTRA_SOLO_FACTS': value}      # None: the variable is unset, so the default decides
+        with patch.dict('os.environ', env), patch('body_sense.read', return_value={}), \
              patch.object(daily_agenda.memory_agent, 'run', return_value=('', [])) as run:
+            if value is None:
+                os.environ.pop('ASTRA_SOLO_FACTS', None)
             self.assertIsNotNone(daily_agenda.step(Mock(), now=now))
             return run.call_args.args[1]
+
+    def test_the_facts_are_off_by_default_and_only_the_value_1_turns_them_on(self):
+        for value, expected in ((None, False), ('0', False), ('', False), ('true', False), ('1', True)):
+            env = {} if value is None else {'ASTRA_SOLO_FACTS': value}
+            with patch.dict('os.environ', env):
+                if value is None:
+                    os.environ.pop('ASTRA_SOLO_FACTS', None)
+                self.assertEqual(solo_facts.enabled(), expected, value)
+
+    def test_with_the_variable_unset_the_quiet_prompt_is_the_pre_facts_prompt(self):
+        self._notebook(['look', 'look'])
+        prompts = {}
+        for step, value in enumerate((None, '0')):                      # the agenda is not due twice at one instant: the second call is later
+            turn_journal.PATH.unlink(missing_ok=True)
+            prompts[value] = self._quiet_prompt(value, 1000 + 600 * 3 + 100 + 99999 + 10000 * step)
+        self.assertEqual(prompts[None], prompts['0'])
+        self.assertNotIn('last_saved', prompts[None])
+        self.assertNotIn('saves_with_this_next_step', prompts[None])
 
     def test_the_quiet_prompt_carries_the_facts_and_the_switch_removes_them(self):
         item = self._notebook(['look', 'look'])
@@ -205,7 +227,7 @@ class FactTests(unittest.TestCase):
             self.assertEqual((prompt.count(new), prompt.count(old)), (1, 0) if value == '1' else (0, 1), value)
             if value == '1':
                 self.assertIn('sqrt(2)', prompt.split(new, 1)[1])                                                  # the call, as made, which the old block never showed
-                self.assertLess(prompt.index(new), prompt.index('Saved interests'))                            # before the interests listing, so a cut tail lands there
+                self.assertLess(prompt.index(new), prompt.index('Saved interests' if 'Saved interests' in prompt else 'saved interests are in my explore folder'))   # ASTRA_PURPOSE_SOLO_PROMPT: the listing loads with my explore folder                            # before the interests listing, so a cut tail lands there
 
     def test_a_finished_activitys_outcome_is_listed_once_in_the_discovery_context(self):
         with patch('activities.time.time', return_value=1000):

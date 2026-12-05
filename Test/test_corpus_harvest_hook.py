@@ -35,6 +35,8 @@ def _bridge(advantage, cmd, ctx="ARCHITECT: fix the import"):
     b.omega = _Omega(advantage)
     b._last_arc_command = cmd
     b._last_arc_context = ctx
+    b._last_arc_result = "SUCCESS: fixture execution returned"
+    b._last_arc_emitted = cmd
     return b
 
 
@@ -53,17 +55,18 @@ class HarvestHook(unittest.TestCase):
             os.environ.pop(k, None)
 
     def test_certified_arc_is_harvested(self):
-        b = _bridge(0.25, "EXPERIMENT: x | from astra_tools.fractals import sierpinski\nprint(1)")
+        b = _bridge(0.25, "FORGE: x.py | from astra_tools.fractals import sierpinski\nprint(1)")
         b._harvest_corpus_arc(_Handle(), "SUCCESS: clusters=1", _State())
         self.assertEqual(corpus.count_records(self.path), 1)
         with open(self.path, encoding="utf-8") as fh:
             rec = json.loads(fh.readline())
         self.assertEqual(rec["mode"], "repair")
-        self.assertEqual(rec["verdict"], "confirmed")
+        self.assertEqual(rec["verdict"], "execution_succeeded")
+        self.assertEqual(rec["claim_status"], "unverified")
         self.assertIn("situation", rec["state"])
 
     def test_one_shot_reset_prevents_restale(self):
-        b = _bridge(0.25, "EXPERIMENT: x | print(1)")
+        b = _bridge(0.25, "FORGE: x.py | print(1)")
         b._harvest_corpus_arc(_Handle(), "SUCCESS: ok", _State())
         self.assertEqual(b._last_arc_command, "")   # cleared
         # a following cycle that ran NO command must not re-harvest
@@ -72,6 +75,7 @@ class HarvestHook(unittest.TestCase):
 
     def test_failure_outcome_not_harvested(self):
         b = _bridge(0.9, "PATCH: x | ALL | print(1)")
+        b._last_arc_result = "ABORTED BY PREFLIGHT: bad"
         b._harvest_corpus_arc(_Handle(), "ABORTED BY PREFLIGHT: bad", _State())
         self.assertEqual(corpus.count_records(self.path), 0)
 

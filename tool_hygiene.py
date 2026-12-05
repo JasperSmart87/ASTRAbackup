@@ -7,6 +7,7 @@ checks are importable and unit-testable on their own.
 from __future__ import annotations
 
 import ast
+import re
 
 # Well-known library aliases. If a tool's body LOADS one of these but the file
 # never imports/defines it, the module imports fine yet NameErrors the moment a
@@ -144,8 +145,106 @@ def tool_toplevel_side_effect_error(content, filename="this instrument"):
     )
 
 
+_STUB_MARK = re.compile(
+    r"#[^\n]*(?:placeholder|dummy output|replace with (?:the )?actual|"
+    r"not (?:yet )?implemented|implement (?:the )?(?:actual|real))", re.I)
+_ZERO_ARRAY = {"zeros", "empty", "array", "asarray", "ones"}
+
+
+def _stub_shape(node, src_lines):
+    """Why this def is a placeholder, or None. Read from its AST and its own
+    comment lines only."""
+    body = list(node.body)
+    if (body and isinstance(body[0], ast.Expr)
+            and isinstance(getattr(body[0], "value", None), ast.Constant)
+            and isinstance(body[0].value.value, str)):
+        body = body[1:]
+    if not body:
+        return "is only a docstring"
+
+    def _nothing(st):
+        if isinstance(st, ast.Pass):
+            return True
+        if isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant) \
+                and st.value.value is Ellipsis:
+            return True
+        if isinstance(st, ast.Raise) and st.exc is not None:
+            ex = st.exc.func if isinstance(st.exc, ast.Call) else st.exc
+            return isinstance(ex, ast.Name) and ex.id == "NotImplementedError"
+        return False
+    if all(_nothing(st) for st in body):
+        return "does nothing (pass / ... / raise NotImplementedError)"
+    if len(body) == 1 and isinstance(body[0], ast.Return):
+        v = body[0].value
+        if v is None or (isinstance(v, ast.Constant) and v.value is None):
+            return "only returns None"
+        if isinstance(v, (ast.List, ast.Tuple, ast.Set)) and not v.elts:
+            return "only returns an empty container"
+        if isinstance(v, ast.Dict) and not v.keys:
+            return "only returns an empty container"
+        if isinstance(v, ast.Call):
+            fn = v.func.attr if isinstance(v.func, ast.Attribute) else getattr(v.func, "id", "")
+            if fn in _ZERO_ARRAY and v.args:
+                a0 = v.args[0]
+                first = a0.elts[0] if isinstance(a0, (ast.Tuple, ast.List)) and a0.elts else a0
+                if isinstance(a0, (ast.List, ast.Tuple)) and not a0.elts:
+                    return f"only returns an empty array ({fn} of [])"
+                if isinstance(first, ast.Constant) and first.value == 0:
+                    return f"only returns a zero-length array ({ast.unparse(v)})"
+    seg = "\n".join(src_lines[node.lineno - 1:node.end_lineno])
+    m = _STUB_MARK.search(seg)
+    if m:
+        return f"is marked unfinished by its own comment {m.group(0).strip()[:80]!r}"
+    return None
+
+
+def tool_stub_def_error(content, prev=None, filename="this instrument"):
+    """ASTRA_TOOL_STUB_GUARD (default 1; 0 = no check). Live 2026-10-15
+    00:37: a FORGE merged `generate_menger_sponge` whose body was
+    `return np.zeros((0, 3))  # Temporary placeholder` into menger_sponge.py.
+    Its selftest exited 0, so the gate accepted it, the six sponge_*.npy files
+    were written with 0 points, and the forge counted as a real result.
+    Only defs this write ADDS or CHANGES (against prev) are judged, so an old
+    unfinished def never blocks an unrelated forge. Error string or None."""
+    import os as _os
+    if _os.environ.get("ASTRA_TOOL_STUB_GUARD", "1") == "0":
+        return None
+    try:
+        tree = ast.parse(content or "")
+    except SyntaxError:
+        return None
+    old = {}
+    if prev:
+        try:
+            for n in ast.parse(prev).body:
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    old[n.name] = ast.dump(n, include_attributes=False)
+        except SyntaxError:
+            old = {}
+    lines = (content or "").splitlines()
+    bad = []
+    for n in tree.body:
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) or n.name.startswith("_"):
+            continue
+        if old.get(n.name) == ast.dump(n, include_attributes=False):
+            continue
+        why = _stub_shape(n, lines)
+        if why:
+            bad.append(f"{n.name}() at line {n.lineno} {why}")
+    if not bad:
+        return None
+    return (f"ERROR: this write to the INSTRUMENT {filename} would install "
+            f"unfinished code: {'; '.join(bad)}. Every experiment calling it would "
+            f"get no real result. Not written; the tool is unchanged. Write the real "
+            f"computation in that def and FORGE again.")
+
+
 def tool_hygiene_errors(content, filename="this instrument"):
     """Run all instrument gates; return first error string or None."""
+    # ASTRA_FORGE_MODULE_RUNS (her-choice-runs item 2b; 0 = as before): no guess about top-level calls. The real
+    # selftest (artificer._guarded_tool_write runs the written file) decides, with the real error if it fails.
+    if __import__("choice_runs").on("ASTRA_FORGE_MODULE_RUNS"):
+        return tool_ghost_lib_error(content, filename)
     return (
         tool_ghost_lib_error(content, filename)
         or tool_toplevel_side_effect_error(content, filename)

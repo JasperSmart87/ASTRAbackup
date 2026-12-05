@@ -37,6 +37,78 @@ import pytest
 # Her state is not ours to write
 # ==================================================================================
 
+# Her self-improvement measurements, for subprocesses too. test_golden_path runs tools/self_checkpoint.py in a child process, and a module attribute
+# swapped here does not exist there: with 'rate_metrics' and 'anti_goodhart' pointed at her tools/ folder every run of that test appended
+# arcs and transfer rows to her real files (all 907 arcs she had on 2026-10-03 were test runs). The tools read these variables when they are
+# imported, so they are set here, at conftest import, before any test module or child process imports them; only filled in when unset.
+def _isolate_self_improvement_files():
+    import atexit
+    import os as _os
+    import shutil as _shutil
+    import tempfile as _tempfile
+    for _var in ("ASTRA_RATE_METRICS_DIR", "ASTRA_ANTI_GOODHART_DIR", "ASTRA_CAPABILITY_SCORE_DIR"):
+        if not _os.environ.get(_var, "").strip():
+            _d = _tempfile.mkdtemp(prefix="astra_si_state_")
+            _os.environ[_var] = _d
+            atexit.register(_shutil.rmtree, _d, True)
+
+
+_isolate_self_improvement_files()
+
+
+# Inspiration stage A/B (22 Oct 2026): the window, the topic store and the preoccupation rest/restore files sit beside her
+# own state. Any test that reaches paint_intent / daily_agenda / dream / preoccupations would otherwise write them.
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_inspiration_state(tmp_path_factory):
+    d = tmp_path_factory.mktemp("inspiration_state")
+    saved = []
+    try:
+        import inspiration as _insp
+        import inspiration_topics as _top
+        for mod, attr, name in ((_insp, "OFFERED", "offered.json"), (_insp, "READS", "reads.jsonl"),
+                                (_insp, "PEOPLE_SHOWN", "people_shown.json"), (_top, "STATE", "topics.json")):
+            saved.append((mod, attr, getattr(mod, attr)))
+            setattr(mod, attr, str(d / name))
+    except Exception:
+        pass
+    # stage C (22 Oct 2026): the park book and its restore notes, and the body-question ledger with its restore notes
+    for mod_name, attr, name in (("activities", "PARK_PATH", "activity_park.json"),
+                                 ("inspiration_steps", "RESTORE_PATH", "activity_park_restore.jsonl"),
+                                 ("body_curiosity", "STATE_PATH", "body_questions.json"),
+                                 ("solo_choice", "FOCUS_LOG", "satiation_focus.jsonl"),   # stage A focus log
+                                 ("solo_choice", "STATE", "satiation.json"),
+                                 # reappraisal R1 (22 Oct 2026): fade state and the shown/answer record
+                                 ("reappraise", "STATE_PATH", "reappraise_state.json"),
+                                 ("reappraise", "LOG_PATH", "reappraise.jsonl"),
+                                 # B1 (23 Oct 2026): pool-2 offer marks, her kept titles and the answer log, the prompt log
+                                 ("inspiration", "OFFERED2", "offered2.json"),
+                                 ("her_answer", "TITLES", "her_titles.jsonl"),
+                                 ("her_answer", "LOG", "her_answers.jsonl"),
+                                 ("prompt_log", "DIR", "prompts"),
+                                 # audit package (23 Oct 2026): C1 pending re-asks, C3 faults, B2/D1 shown-on-change marks
+                                 ("her_way", "PENDING", "her_way_pending.json"),
+                                 ("her_way", "FAULTS", "her_way_faults.jsonl"),
+                                 ("her_way", "SHOWN", "her_way_shown.json")):
+        try:
+            mod = __import__(mod_name)
+            if hasattr(mod, attr):
+                saved.append((mod, attr, getattr(mod, attr)))
+                setattr(mod, attr, type(getattr(mod, attr))(d / name))
+        except Exception:
+            pass
+    try:
+        import preoccupations as _pre
+        for attr, name in (("SHOWN_PATH", "pre_shown.json"), ("RESTORE_PATH", "pre_restore.jsonl")):
+            if hasattr(_pre, attr):
+                saved.append((_pre, attr, getattr(_pre, attr)))
+                setattr(_pre, attr, type(getattr(_pre, attr))(d / name))
+    except Exception:
+        pass
+    yield d
+    for mod, attr, val in saved:
+        setattr(mod, attr, val)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_edit_ledger(tmp_path_factory):
     """No test may append to her real tools/edit_ledger.jsonl.
@@ -115,11 +187,26 @@ def _isolate_her_state(tmp_path_factory):
     import pathlib
 
     swapped = []
+    # (2026-10-03) The self-improvement measurements and her halt flag lived in tools/ and
+    # had no row below, so nothing swapped them: 770 of the 907 arcs in
+    # tools/rate_metrics.jsonl were test fixtures, cycle_cost_sec read 4,430,542, and
+    # test_kill_switch deleted whatever flag was there. They have rows now (tools/ is on
+    # sys.path through pytest.ini's pythonpath).
     # Every writer of her state resolves its path as a module constant, so all
     # of this is test configuration -- no runtime module is changed. (An
     # earlier version of this comment said four of them built paths inline and
     # could not be isolated; those were the READ sites.)
     for mod_name, attr, fname in (
+            # her self-improvement measurements (rate metrics feed the Architect's
+            # prompt; the overlay and the anti-Goodhart history feed its gates) and
+            # her halt flag: a test may trip and clear a flag, never HERS
+            ("rate_metrics", "LOG_PATH", "rate_metrics.jsonl"),
+            ("rate_metrics", "STATE_PATH", "rate_metrics_state.json"),
+            ("capability_bench", "SCORE_JSON", "capability_score.json"),
+            ("anti_goodhart", "HISTORY_PATH", "anti_goodhart_history.jsonl"),
+            ("anti_goodhart", "STATE_PATH", "anti_goodhart_state.json"),
+            ("anti_goodhart", "LAST_AUDIT_PATH", "anti_goodhart_last_audit.json"),
+            ("kill_switch", "FLAG_FILE", ".kill_switch"),
             ("tone", "PATH", "tone_memory.json"),
             ("memory_catalog", "PATH", "memory_catalog.sqlite3"),
             ("activities", "PATH", "activities.sqlite3"),
@@ -144,6 +231,9 @@ def _isolate_her_state(tmp_path_factory):
             ("body_log", "LOG_PATH", "body_log.jsonl"),
             ("interoception", "ANTICIPATION_PATH", "body_anticipation.jsonl"),
             ("interoception", "STATE_PATH", "interoception.json"),
+            ("qualia", "STATE_PATH", "qualia.json"),
+            ("proprioception", "STATE_PATH", "proprioception.json"),
+            ("body_continuity", "STATE_PATH", "body_carry.json"),
             # her people book and her noted book (A2, 2026-09-02): tests
             # keep facts about people she has never met otherwise
             ("people", "STATE_PATH", "people.json"),
@@ -178,6 +268,67 @@ def _isolate_her_state(tmp_path_factory):
     finally:
         for mod, attr, old in swapped:
             setattr(mod, attr, old)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_scalar_forecast(tmp_path_factory):
+    """No test may write her prediction log or her scalar forecast state.
+
+    Subconscious._log_prediction and _get_prediction_accuracy_block pass EXPLICIT paths
+    under <root>/tools to scalar_forecast, so swapping the module's own path constants
+    (the table above) does not reach them, and every in-process dream cycle a test drives
+    (test_golden_path's scripted cycles) added rows to her real tools/prediction_log.jsonl
+    and moved tools/scalar_forecast_state.json: the running Brier and patch-survival means
+    that her Architect's accuracy block reads (found by review, 2026-10-03). The four
+    functions are wrapped so that an argument naming her REAL file is replaced by a temp
+    file; a test that passes its own path is left alone. dream.py imports them inside the
+    methods, so it picks the wrappers up.
+    """
+    import inspect
+    import os
+    import pathlib
+    try:
+        import scalar_forecast as sf
+    except Exception:  # noqa: BLE001 -- a broken import is reported by the tests that need it
+        yield
+        return
+    tools = pathlib.Path(__file__).resolve().parent / "tools"
+    tmp = tmp_path_factory.mktemp("scalar_forecast")
+    pairs = [(tools / "prediction_log.jsonl", tmp / "prediction_log.jsonl"),
+             (tools / "scalar_forecast_state.json", tmp / "scalar_forecast_state.json")]
+    norm = lambda p: os.path.normcase(os.path.abspath(str(p)))
+    mapping = {norm(real): temp for real, temp in pairs}
+
+    def wrap(fn):
+        sig = inspect.signature(fn)
+
+        def inner(*a, **k):
+            try:
+                bound = sig.bind_partial(*a, **k)
+            except TypeError:
+                return fn(*a, **k)
+            for name in ("log_path", "state_path", "path"):
+                v = bound.arguments.get(name)
+                if v is not None and norm(v) in mapping:
+                    bound.arguments[name] = mapping[norm(v)]
+            return fn(*bound.args, **bound.kwargs)
+        inner.__wrapped__ = fn
+        return inner
+
+    names = [n for n in ("log_cycle", "accuracy_block", "load_state", "save_state") if hasattr(sf, n)]
+    originals = {n: getattr(sf, n) for n in names}
+    consts = [(c, getattr(sf, c)) for c in ("LOG_PATH", "STATE_PATH") if hasattr(sf, c)]
+    for n in names:
+        setattr(sf, n, wrap(originals[n]))
+    for c, old in consts:
+        setattr(sf, c, mapping.get(norm(old), old))
+    try:
+        yield
+    finally:
+        for n, fn in originals.items():
+            setattr(sf, n, fn)
+        for c, old in consts:
+            setattr(sf, c, old)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -451,3 +602,40 @@ def pytest_configure(config):
     """Register markers. 'slow' is also in pytest.ini; re-registering is a no-op."""
     config.addinivalue_line("markers", "integration: marks tests as integration tests")
     config.addinivalue_line("markers", "performance: marks tests that measure performance")
+
+
+# audit package (23 Oct 2026): her_way's pending re-asks, faults, shown-on-change marks and told facts start empty
+# in every test, so one test's unanswered question is never the next test's first ask.
+@pytest.fixture(autouse=True)
+def _fresh_her_way_state(tmp_path, monkeypatch):
+    try:
+        import her_way as _hw
+    except Exception:
+        yield
+        return
+    for attr, name in (("PENDING", "her_way_pending.json"), ("FAULTS", "her_way_faults.jsonl"),
+                       ("SHOWN", "her_way_shown.json")):
+        if hasattr(_hw, attr):
+            monkeypatch.setattr(_hw, attr, str(tmp_path / name))
+    if hasattr(_hw, "_TOLD"):
+        monkeypatch.setattr(_hw, "_TOLD", [])
+    yield
+
+
+# audit package (23 Oct 2026): these tests assert the behaviour from before a decision of 23 Oct (a dash rewrite, a
+# round bound, an obligation order, ...). They still run, with that one decision's switch at 0, so they check that
+# rollback.ps1 -SwitchesOnly gives the old behaviour back. The new behaviour is tested in Test/test_audit_pkg.py.
+try:
+    import json as _json, os as _os
+    _AUDIT_PINNED = _json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "Test",
+                                                  "audit_pinned_old.json"), encoding="utf-8"))
+except Exception:
+    _AUDIT_PINNED = {}
+
+
+@pytest.fixture(autouse=True)
+def _audit_old_behaviour_tests(request, monkeypatch):
+    sw = _AUDIT_PINNED.get(request.node.nodeid)
+    if sw:
+        monkeypatch.setenv(sw, "0")
+    yield

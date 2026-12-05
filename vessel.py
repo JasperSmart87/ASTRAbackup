@@ -36,6 +36,8 @@ import threading
 import time
 import json
 import uuid
+import sqlite3
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from chroma_runtime import create_client, ChromaEmbeddingAdapter
@@ -157,31 +159,97 @@ class Vessel:
         )
         self._working_records = self._working_records[: self.max_working_capacity]
 
-    def _hydrate_working_memory(self) -> None:
-        """On startup, pull the most recent memories so Astra never wakes amnesiac."""
+    def _recent_catalog_records(self) -> List[Dict[str, Any]]:
+        """Read a small current window without rebuilding the preserved catalog.
+
+        The existing source/current index bounds source selection. SQLite sorts
+        its scalar dates; Python never loads all archived text. Event times and
+        import times are distinct: unknown events follow known events, and use
+        indexed_at only to order other unknown records.
+        """
+        import memory_catalog
+        path = Path(memory_catalog.PATH)
+        if not path.is_file():
+            return []
+        capacity = max(1, int(self.max_working_capacity))
+        connection = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=3)
         try:
-            results = self.collection.get()
-            docs = results.get("documents") if results else None
-            if docs:
-                combined = list(zip(results['ids'], docs, results["metadatas"]))
-                repaired = []
-                for identity, document, metadata in combined:
-                    metadata = dict(metadata or {})
-                    if (metadata.get('type') == 'INTERNAL_REFLECTION' and metadata.get('status') == 'TRUE'
-                            and metadata.get('summary') == 'Subjective internal reflection.'
-                            and not metadata.get('jurist_history')):
-                        self.record_reflection(identity)
-                        metadata = self.collection.get(ids=[identity])['metadatas'][0]
-                    repaired.append((identity, document, metadata))
-                combined = repaired
-                combined.sort(key=lambda x: (x[2] or {}).get("timestamp", 0), reverse=True)
-                with self._lock:
-                    self.working_memory = [d for _, d, _ in combined[: self.max_working_capacity]]
-                    self._working_records = [{'id':i,'document':d,'metadata':dict(m or {})}
-                                             for i,d,m in combined[:self.max_working_capacity]]
-                log.info("Short-term memory hydrated.")
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Could not hydrate working memory: {e}")
+            rows = connection.execute(
+                "SELECT locator,text,payload,occurred_at FROM memories "
+                "WHERE source=? AND current<>0 "
+                "ORDER BY occurred_at DESC,indexed_at DESC,id LIMIT ?",
+                ('vessel', capacity)).fetchall()
+        finally:
+            connection.close()
+        records = []
+        for identity, document, payload, occurred in rows:
+            try:
+                metadata = json.loads(payload)
+                if not isinstance(metadata, dict):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            records.append({'id': identity, 'document': document, 'metadata': metadata})
+        return records
+
+    def _hydrate_working_memory(self) -> None:
+        """Hydrate the bounded recent window; keep the entire archive searchable."""
+        records = []
+        try:
+            records = self._recent_catalog_records()
+        except Exception as error:
+            log.warn(f"Recent catalog window unavailable; bounded vector fallback: {error}")
+        try:
+            if self.collection is not None:
+                if records:
+                    # The catalog chooses recent IDs, while the vector store may
+                    # hold newer adjudications than the catalog's last snapshot.
+                    results = self.collection.get(ids=[record['id'] for record in records])
+                else:
+                    results = self.collection.get(limit=max(1, int(self.max_working_capacity)))
+                    log.info("Hydrating bounded vector window; archive recency unavailable.")
+                canonical = {}
+                for identity, document, metadata in zip(results.get('ids') or [],
+                                                        results.get('documents') or [],
+                                                        results.get('metadatas') or []):
+                    canonical[identity] = {'id': identity, 'document': document,
+                                           'metadata': dict(metadata or {})}
+                if records:
+                    records = [canonical.get(record['id'], record) for record in records]
+                else:
+                    records = list(canonical.values())[:self.max_working_capacity]
+        except Exception as error:
+            log.warn(f"Vector startup window unavailable; preserved catalog retained: {error}")
+        repaired = []
+        for record in records[:self.max_working_capacity]:
+            identity = record['id']
+            metadata = dict(record['metadata'])
+            if (metadata.get('type') == 'INTERNAL_REFLECTION' and metadata.get('status') == 'TRUE'
+                    and metadata.get('summary') == 'Subjective internal reflection.'
+                    and not metadata.get('jurist_history')):
+                try:
+                    if self.collection is not None and self.record_reflection(identity):
+                        selected = self.collection.get(ids=[identity])
+                        metadata = dict(selected['metadatas'][0] or {})
+                    else:
+                        # A legacy reflection is not verified knowledge merely
+                        # because vector storage is unavailable. Keep its raw
+                        # prior verdict in this working view; no archive rewrite.
+                        metadata.setdefault('reflection_prior_status', metadata.get('status'))
+                        metadata.setdefault('reflection_prior_summary', metadata.get('summary'))
+                        metadata.update(status='RECORDED', claim_truth='UNVERIFIED',
+                                        reflection_recorded=True)
+                except Exception as error:
+                    log.warn(f"Selected reflection correction deferred for {identity}: {error}")
+                    metadata.setdefault('reflection_prior_status', metadata.get('status'))
+                    metadata.setdefault('reflection_prior_summary', metadata.get('summary'))
+                    metadata.update(status='RECORDED', claim_truth='UNVERIFIED',
+                                    reflection_recorded=True)
+            repaired.append({**record, 'metadata': metadata})
+        with self._lock:
+            self._working_records = repaired
+            self.working_memory = [record['document'] for record in repaired]
+        log.info(f"Short-term memory hydrated from {len(repaired)} bounded records.")
 
     # ------------------------------------------------------------- read path
     def get_context_box(self, query: str, status_filter: str = "TRUE", limit: int = 5) -> str:
@@ -505,13 +573,22 @@ class Vessel:
         """Keep disproven memories as historical evidence; never delete them."""
         log.debug("FALSE memories retained. Recall filters control their use.")
 
-    def consolidate(self) -> str:
+    def consolidate(self, rounds: int = 1) -> str:
         """
         Sleep-like consolidation. Salience fades. Residency can go cold.
         Nothing is deleted for fading. Asked or reminded, retrieval still
         finds it and _reinforce climbs it back to ACTIVE.
+
+        rounds (ASTRA_COOL_CYCLES consolidation pacing): apply `rounds`
+        consolidation steps in ONE read and ONE write -- the same salience and
+        residency result as calling consolidate() that many times in a row,
+        for the cost of one. rounds=1 (the default) is the original path.
         """
         try:
+            try:
+                rounds = max(1, int(rounds))
+            except (TypeError, ValueError):
+                rounds = 1
             results = self.collection.get(limit=5000)
             ids = results.get("ids") if results else None
             if not ids:
@@ -525,6 +602,26 @@ class Vessel:
             demoted = 0
             for mem_id, meta in zip(ids, metas):
                 meta = dict(meta or {})
+                if rounds > 1:
+                    # The owed rounds first, each exactly as a separate
+                    # consolidate() would apply it; the last round is the
+                    # original code below.
+                    for _owed in range(rounds - 1):
+                        _s = meta.get("salience", self.cfg.salience_initial) - decay
+                        if _s >= floor:
+                            meta["salience"] = _s
+                            meta["residency"] = _RESIDENCY_ACTIVE
+                            continue
+                        meta["salience"] = floor
+                        try:
+                            _ci = _RESIDENCY_LADDER.index(meta.get("residency", _RESIDENCY_ACTIVE))
+                        except ValueError:
+                            _ci = 0
+                        if _ci >= len(_RESIDENCY_LADDER) - 1:
+                            meta["residency"] = _RESIDENCY_COLD
+                        else:
+                            meta["residency"] = _RESIDENCY_LADDER[_ci + 1]
+                            demoted += 1
                 sal = meta.get("salience", self.cfg.salience_initial) - decay
                 status = meta.get("status", "TRUE")
                 residency = meta.get("residency", _RESIDENCY_ACTIVE)
@@ -567,6 +664,8 @@ class Vessel:
                 replay = ""
             msg = (f"Consolidated {len(update_ids)} memories "
                    f"({demoted} archived a stage); none forgotten.")
+            if rounds > 1:
+                msg = msg + f" ({rounds} rounds in one pass)"
             if replay:
                 msg = msg + " " + replay
             log.info(msg)

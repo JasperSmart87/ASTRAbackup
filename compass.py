@@ -45,6 +45,17 @@ from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race:
 
 log = get_logger("COMPASS")
 
+# A want whose gate-question names truth or honesty is her ethical core: remove_want
+# refuses it and add_want's overflow must never evict it. Words are compared after
+# stripping punctuation: the old test split on whitespace, so "am I being honest?"
+# (the token is "honest?") was not protected.
+_PROTECTED_WORDS = frozenset({"truth", "honest", "honesty"})
+
+
+def _is_protected(want: dict) -> bool:
+    gate = str((want or {}).get("gate") or "").lower()
+    return bool(set(re.findall(r"[a-z]+", gate)) & _PROTECTED_WORDS)
+
 
 # Seed wants, paired with their gate-questions. Jasper's catch: if the prompt
 # only shows the want and a vague "extend the same", I'll recite the value
@@ -186,8 +197,20 @@ class Compass:
 
             self._wants.append({"want": want, "gate": gate})
             if len(self._wants) > self.max_wants:
-                dropped = self._wants.pop(0)
-                log.info(f"Compass full; oldest want dropped: '{dropped['want'][:60]}'")
+                # Drop the oldest want that is not protected. The seed wants sit at the
+                # front of the list and two of them carry the truth gate, so popping
+                # index 0 evicted her honesty want (the 19th add at the default cap of 24:
+                # the 18th evicts the first seed, the 19th the next, which is the 'told
+                # honestly' want) -- the very one remove_want refuses to remove. The new want
+                # is never the one dropped.
+                victim = next((i for i, w in enumerate(self._wants[:-1]) if not _is_protected(w)), None)
+                if victim is None:
+                    self._wants.pop()
+                    return ("WANT NOT ADDED: every want I hold is part of the protected core "
+                            "(truth and honesty), which I cannot remove myself, so there is no "
+                            "room. Jasper can make room by editing compass_wants.json.")
+                dropped = self._wants.pop(victim)
+                log.info(f"Compass full; oldest unprotected want dropped: '{dropped['want'][:60]}'")
             self._save()
 
         try:
@@ -224,8 +247,6 @@ class Compass:
         if not text:
             return "ERROR: WANT --remove requires non-empty text."
 
-        _PROTECTED = {"truth", "honest", "honesty"}
-
         tokens_q = self._tokens(text)
         with self._lock:
             best_idx, best_sim = -1, 0.0
@@ -239,8 +260,7 @@ class Compass:
                         f"\"{text[:80]}\". Check spelling or list wants with READ: compass_wants.json.")
 
             target = self._wants[best_idx]
-            gate_words = set(target.get("gate", "").lower().split())
-            if gate_words & _PROTECTED:
+            if _is_protected(target):
                 return (f"WANT --remove REFUSED: the want \"{target['want'][:80]}\" "
                         f"contains honesty/truth language in its gate and is part of "
                         f"the protected ethical core. It cannot be removed via self-modification.")
@@ -249,6 +269,19 @@ class Compass:
             self._save()
 
         log.info(f"Compass - want removed (sim={best_sim:.2f}): {removed['want'][:80]}")
+        # W06 mirror, the other way: the goal that add_want() mirrored for this
+        # want is set abandoned (intentions.set_goal_status), so the goal store
+        # no longer counts a want she has dropped as one she is pursuing.
+        if os.environ.get("ASTRA_GOAL_STATUS_MIRROR", "1") != "0":
+            try:
+                import intentions as _intentions
+                _text = str(removed['want'])[:300]
+                for _g in _intentions.goals():
+                    if _g.get('desired_outcome') == _text and _g.get('status') not in ('completed', 'abandoned', 'invalidated'):
+                        _intentions.set_goal_status(_g['goal_id'], 'abandoned', reason='want removed from my compass')
+                        log.info(f"[GOALS] goal {_g['goal_id']} set abandoned: its want was removed")
+            except Exception as _ge:  # noqa: BLE001
+                log.warn(f"[GOALS] removed want's goal not updated in the goal store: {type(_ge).__name__}: {_ge}")
         return (f"SUCCESS: Want removed (similarity={best_sim:.2f}): "
                 f"\"{removed['want'][:80]}\"")
 
@@ -265,6 +298,15 @@ class Compass:
         if not wants:
             return "  (compass is empty — no wants currently named.)"
 
+        if __import__("choice_runs").on("ASTRA_PLAIN_FACT_TEXT"):
+            # her-choice-runs item 7: Jasper's rule in his words, labelled as his; the wants and their questions as
+            # listed. The code-written self-test order ("ask myself ... choose differently") is gone.
+            lines = ['Jasper\'s rule: "If you want to receive X, you must be willing to extend X."',
+                     "Wants in the compass (compass_wants.json) and the question each one asks:", ""]
+            for w in wants:
+                lines.append(f"  ◆ {w['gate']}")
+                lines.append(f"      (want: {w['want']})")
+            return "\n".join(lines)
         lines = [
             "The rule beneath every value here is:",
             '  "If I want to receive X, I must be willing to extend X right now."',

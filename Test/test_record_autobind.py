@@ -55,15 +55,14 @@ class ResolveRecordTarget(unittest.TestCase):
         self.assertIsNotNone(c)
         self.assertIn("Sierpinski", c["text"])
 
-    def test_ghost_id_binds_newest_open_when_no_text_signal(self):
+    def test_ghost_id_without_text_signal_stays_unbound(self):
         p = self._paper([
             "Circle Betti numbers are {0:1, 1:1}",
             "Sierpinski box-count dimension is near 1.585",
         ])
-        # Ticket 10 strengthen: C44 + empty evidence still banks on newest open
+        # A missing target and absent evidence cannot identify a scientific claim.
         c = p.resolve_record_target("C44", "")
-        self.assertIsNotNone(c)
-        self.assertEqual(c["id"], p.open_questions()[-1]["id"])
+        self.assertIsNone(c)
 
     def test_ghost_id_with_evidence_prefers_text_match(self):
         p = self._paper([

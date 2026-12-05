@@ -31,6 +31,13 @@ from pathlib import Path
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _fix175_gate_off(monkeypatch):
+    """fix175: this file tests the legacy write path itself; the self-edit gate (ASTRA_SELF_EDIT_GATE,
+    default on) holds these writes for Jasper and is covered by tests/test_fix175.py."""
+    monkeypatch.setenv("ASTRA_SELF_EDIT_GATE", "0")
+
+
 
 def _repo_root():
     """Repo root, regardless of where this test file lives.
@@ -51,12 +58,41 @@ HERE = _repo_root()
 while not os.path.exists(os.path.join(HERE, "pytest.ini")) and os.path.dirname(HERE) != HERE:
     HERE = os.path.dirname(HERE)
 
+_FIXTURE_ROOT = None
+
+
+@pytest.fixture(autouse=True)
+def _source_fixture_only(tmp_path, monkeypatch):
+    """Policy unit tests compile and read only their own temporary source."""
+    global _FIXTURE_ROOT
+    before_path = list(sys.path)
+    before_modules = set(sys.modules)
+    _FIXTURE_ROOT = tmp_path
+    (tmp_path / "tools").mkdir(exist_ok=True)
+    for name in ("continuity.py", "coping.py", "outcome.py", "brain.py"):
+        (tmp_path / name).write_text("def fixture_value():\n    return 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    yield
+    _FIXTURE_ROOT = None
+    sys.path[:] = before_path
+    for name in set(sys.modules) - before_modules:
+        file = getattr(sys.modules.get(name), "__file__", None)
+        if file and Path(file).is_relative_to(tmp_path):
+            sys.modules.pop(name, None)
+
 
 def _load_self_checkpoint():
     p = os.path.join(HERE, "tools", "self_checkpoint.py")
     spec = importlib.util.spec_from_file_location("self_checkpoint_under_test", p)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
+    if _FIXTURE_ROOT is not None:
+        m.PROJECT = _FIXTURE_ROOT
+        m.__file__ = str(_FIXTURE_ROOT / "tools/self_checkpoint.py")
+        m.SNAP_FILE = _FIXTURE_ROOT / "tools/.self_mod_snapshot.json"
+        m.HISTORY_FILE = _FIXTURE_ROOT / "tools/self_mod_history.json"
+        m._capability_score = lambda *a, **k: None
+        m._rate_close = lambda *a, **k: None
     return m
 
 
@@ -202,10 +238,13 @@ def test_post_refuses_to_judge_blind(tmp_path):
     # cmd_post with a blind eval: no commit, no rollback, session left open.
     sc = _load_self_checkpoint()
     snap = tmp_path / ".self_mod_snapshot.json"
+    source = sc._capture_source("continuity.py", False)
+    (tmp_path / "continuity.py").write_text("def fixture_value():\n    return 2\n")
+    source["owned_sha256"] = sc._bytes_sha((tmp_path / "continuity.py").read_bytes())
     snap.write_text(json.dumps({
         "description": "d", "target_file": "continuity.py",
         "pre_score": 0.0, "pre_commit": "abc", "use_git": True,
-        "timestamp": "2026-07-12T13:56:56"}), encoding="utf-8")
+        "timestamp": "2026-07-12T13:56:56", "source_snapshot": source}), encoding="utf-8")
     sc.SNAP_FILE = snap
     sc._compile_all = lambda: (True, [])
     sc._run_eval = lambda: {"score": 0.0, "passed": 0, "total": 0, "error": "boom"}
@@ -231,12 +270,27 @@ def test_post_refuses_to_judge_blind(tmp_path):
 
 
 def test_pre_refuses_to_open_blind_session(tmp_path):
+    import shutil, subprocess
+    # A real preflight requires a valid repository and all six pinned sources.
+    # Only this temporary fixture is staged/committed, never the main checkout.
+    manifest = json.loads((Path(HERE) / "tools/immutable_manifest.json").read_text())
+    for pin in manifest["pins"]:
+        destination = tmp_path / pin["file"]
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(HERE) / pin["file"], destination)
+    (tmp_path / "tools/immutable_manifest.json").write_text(json.dumps(manifest))
+    for args in (["init", "--quiet"], ["config", "user.name", "Blind gate fixture"],
+                 ["config", "user.email", "fixture@example.invalid"],
+                 ["add", "--", "continuity.py", *[p["file"] for p in manifest["pins"]]],
+                 ["commit", "--quiet", "-m", "isolated blind gate baseline"]):
+        result = subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
     sc = _load_self_checkpoint()
     snap = tmp_path / ".self_mod_snapshot.json"
     sc.SNAP_FILE = snap
     sc._compile_all = lambda: (True, [])
     sc._run_eval = lambda: {"score": 0.0, "passed": 0, "total": 0}
-    sc._git_available = lambda: True
+    sc._git_available = lambda: False
     calls = []
     sc._git = lambda *a: calls.append(a) or (0, "")
     rc = sc.cmd_pre("d", "continuity.py")
@@ -249,15 +303,190 @@ def test_post_with_real_scores_still_judges(tmp_path):
     # Regression guard for the guard: a REAL eval still flows to the verdict.
     sc = _load_self_checkpoint()
     snap = tmp_path / ".self_mod_snapshot.json"
+    source = sc._capture_source("continuity.py", False)
+    (tmp_path / "continuity.py").write_text("def fixture_value():\n    return 2\n")
+    source["owned_sha256"] = sc._bytes_sha((tmp_path / "continuity.py").read_bytes())
     snap.write_text(json.dumps({
         "description": "d", "target_file": "continuity.py",
         "pre_score": 1.0, "pre_commit": "abc", "use_git": False,
-        "timestamp": "2026-07-12T13:56:56"}), encoding="utf-8")
+        "timestamp": "2026-07-12T13:56:56", "source_snapshot": source}), encoding="utf-8")
     sc.SNAP_FILE = snap
     sc._compile_all = lambda: (True, [])
     sc._run_eval = lambda: {"score": 0.5, "passed": 100, "total": 200}
+    # Not hers to write: the real _capability_score runs the capability battery and
+    # overwrites tools/capability_score.json, and the real _rate_close appends an arc
+    # (this snapshot is dated 2026-07-12, so its 'duration' was 7.18e6 s) to
+    # tools/rate_metrics.jsonl. 770 such rows were in her file on 2026-10-03.
+    sc._capability_score = lambda *a, **k: None
+    sc._rate_close = lambda *a, **k: None
     rolled = []
-    sc._rollback_to = lambda ref, use_git=True: rolled.append(ref)
+    sc._rollback_to = lambda ref, use_git=True: rolled.append(ref) or True
     rc = sc.cmd_post()
     assert rc == 1, "a real regression must still roll back"
     assert rolled == ["abc"]
+
+
+@pytest.mark.parametrize("marker", ["ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL"])
+@pytest.mark.parametrize("action", [["--pre", "nested"], ["--post"], ["--rollback"]])
+def test_nested_checkpoint_cli_preserves_outer_session(tmp_path, marker, action):
+    """Run the actual CLI with an outer snapshot: no state/Git work is allowed."""
+    import subprocess
+
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    for rel, content in {
+        "tools/.self_mod_snapshot.json": b'{"outer": "must survive unchanged"}',
+        "tools/self_mod_history.json": b'[{"real": "history"}]',
+        "tools/self_improve_queue.json": b'[{"real": "task"}]',
+        "source.py": b"x = 1\n",
+    }.items():
+        (tmp_path / rel).write_bytes(content)
+    before = {p.relative_to(tmp_path).as_posix(): p.read_bytes()
+              for p in tmp_path.rglob("*") if p.is_file()}
+    env = dict(os.environ)
+    env.pop("ASTRA_IN_FAST_EVAL", None)
+    env.pop("ASTRA_IN_SELF_EVAL", None)
+    env[marker] = "1"
+    env["PYTEST_CURRENT_TEST"] = "nested-fixture (call)"
+    result = subprocess.run(
+        [sys.executable, str(Path(HERE) / "tools/self_checkpoint.py"), *action],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=20,
+    )
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "UNKNOWN" in result.stdout
+    assert "Caller: nested-fixture" in result.stdout
+    after = {p.relative_to(tmp_path).as_posix(): p.read_bytes()
+             for p in tmp_path.rglob("*") if p.is_file()}
+    assert after == before, "an evaluator child must not touch its enclosing arc"
+    assert not (tmp_path / ".git").exists()
+
+
+@pytest.mark.parametrize("marker", ["ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL"])
+def test_nested_run_eval_is_unavailable_without_spawning(monkeypatch, marker):
+    sc = _load_self_checkpoint()
+    monkeypatch.setenv(marker, "1")
+    def forbidden(*args, **kwargs):
+        pytest.fail("nested grader must not launch another evaluation")
+    monkeypatch.setattr(sc.subprocess, "run", forbidden)
+    result = sc._run_eval()
+    assert sc._eval_unavailable(result)
+    assert "UNKNOWN" in result["error"]
+
+
+def test_fast_human_and_informational_children_inherit_context(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from tools import self_eval
+
+    monkeypatch.setattr(self_eval, "SUITE", {"human": ["human.py"], "owned": ["owned.py"]})
+    monkeypatch.setattr(self_eval, "HUMAN_FAST_GROUPS", ["human"])
+    monkeypatch.setattr(self_eval, "ASTRA_OWNED_GROUPS", ["owned"])
+    monkeypatch.setattr(self_eval, "_load_astra_extensions", lambda: {})
+    monkeypatch.setattr(self_eval, "_resolve_test_paths", lambda files: (files, []))
+    monkeypatch.setattr(self_eval, "_capability_overlay", lambda: None)
+    monkeypatch.setenv("ASTRA_IN_SELF_EVAL", "1")
+    calls = []
+    def fake_runner(args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(returncode=0, stdout="2 passed in 0.01s", stderr="")
+    monkeypatch.setattr(self_eval.subprocess, "run", fake_runner)
+    result = self_eval.evaluate_fast(tmp_path)
+    assert len(calls) == 2
+    assert result["total"] == 2, "informational tests must not enter graded totals"
+    assert result["astra_total"] == 2
+    for _, kwargs in calls:
+        assert kwargs["env"]["ASTRA_IN_FAST_EVAL"] == "1"
+        assert kwargs["env"]["ASTRA_IN_SELF_EVAL"] == "1"
+
+
+@pytest.mark.parametrize("marker", ["ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL"])
+def test_evaluator_cannot_advance_apprentice_state(monkeypatch, tmp_path, marker):
+    import dream_exec
+    from dream_exec import ChainExecutorMixin
+
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    snapshot = tools / ".self_mod_snapshot.json"
+    snapshot.write_text(json.dumps({
+        "task_id": "outer", "banner_ignored": 99, "author": "human",
+        "target_file": "source.py", "task_old_text": "x = 1",
+        "task_instruction": "Replace it with exactly this line: x = 2",
+    }), encoding="utf-8")
+    (tmp_path / "source.py").write_text("x = 2\n", encoding="utf-8")
+    original = snapshot.read_bytes()
+    executor = ChainExecutorMixin.__new__(ChainExecutorMixin)
+    executor._root = str(tmp_path)
+    def forbidden(*args, **kwargs):
+        pytest.fail("an evaluator must not even reconcile or tick the outer apprentice arc")
+    executor._si_reconcile_inflight = forbidden
+    executor._atomic_write_text = forbidden
+    executor._execute_architect_command = forbidden
+    monkeypatch.setattr(dream_exec, "open", forbidden, raising=False)
+    monkeypatch.setenv(marker, "1")
+    assert executor._maybe_autocomplete_apprentice("PATCH: source.py | x | y") is None
+    assert snapshot.read_bytes() == original
+    assert sorted(p.name for p in tools.iterdir()) == [snapshot.name]
+
+
+def test_status_reports_unknown_for_unavailable_eval(monkeypatch, capsys):
+    sc = _load_self_checkpoint()
+    monkeypatch.setattr(sc, "_run_eval", lambda: {"score": 0, "total": 0, "error": "nested"})
+    assert sc.cmd_status() == 3
+    output = capsys.readouterr().out
+    assert "UNKNOWN" in output
+    assert "Score:" not in output
+
+
+@pytest.mark.parametrize("marker", ["ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL"])
+def test_nested_executor_self_improve_refuses_before_snapshot_reconcile(monkeypatch, tmp_path, marker):
+    from dream_exec import ChainExecutorMixin
+    executor = ChainExecutorMixin.__new__(ChainExecutorMixin)
+    executor._root = str(tmp_path)
+    def forbidden(*args, **kwargs):
+        pytest.fail("nested SELF_IMPROVE must not read or alter the outer snapshot")
+    executor._si_reconcile_inflight = forbidden
+    executor._atomic_write_text = forbidden
+    monkeypatch.setenv(marker, "1")
+    for action in ("--post", "--rollback", "--status", "continuity.py | nested"):
+        result = executor._execute_architect_command("SELF_IMPROVE: " + action)
+        assert result.startswith("BLOCKED_EVAL_UNAVAILABLE"), result
+
+
+def test_failed_auto_abandon_retains_snapshot_and_queue(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import dream_exec
+    tools = tmp_path / "tools"
+    (tools / "self_checkpoint.py").write_text("# fixture compiler must never execute\n")
+    snapshot = tools / ".self_mod_snapshot.json"
+    queue = tools / "self_improve_queue.json"
+    snap = {"description": "real fixture", "target_file": "continuity.py", "task_id": "one"}
+    snapshot.write_text(json.dumps(snap))
+    queue.write_text('[{"id":"one","status":"pending"}]')
+    before = (snapshot.read_bytes(), queue.read_bytes())
+    executor = dream_exec.ChainExecutorMixin.__new__(dream_exec.ChainExecutorMixin)
+    executor._root = str(tmp_path)
+    monkeypatch.setattr(dream_exec, "_run_checkpoint", lambda *args:
+                        SimpleNamespace(returncode=3, stdout="UNKNOWN ownership", stderr=""))
+    result = executor._si_auto_abandon_stuck(snap, "fixture refusal")
+    assert result.startswith("BLOCKED_EVAL_UNAVAILABLE")
+    assert (snapshot.read_bytes(), queue.read_bytes()) == before
+
+
+@pytest.mark.parametrize("code,label", [(4, "BLOCKED_NOOP"), (5, "BLOCKED_DUPLICATE"), (9, "BLOCKED_CONTRACT")])
+def test_held_post_receipt_is_not_reported_as_rollback(monkeypatch, tmp_path, code, label):
+    from types import SimpleNamespace
+    import dream_exec
+    from unittest.mock import MagicMock
+    monkeypatch.delenv("ASTRA_IN_FAST_EVAL", raising=False)
+    monkeypatch.delenv("ASTRA_IN_SELF_EVAL", raising=False)
+    (tmp_path / "tools/self_checkpoint.py").write_text("# isolated fixture\n")
+    executor = dream_exec.ChainExecutorMixin.__new__(dream_exec.ChainExecutorMixin)
+    executor._root = str(tmp_path)
+    executor.brain = MagicMock()
+    executor._si_reconcile_inflight = lambda: ({"target_file": "continuity.py"}, "")
+    executor._si_note_zero_byte_fail = MagicMock()
+    monkeypatch.setattr(dream_exec, "_run_checkpoint", lambda *args:
+                        SimpleNamespace(returncode=code, stdout="held fixture", stderr=""))
+    result = executor._execute_architect_command("SELF_IMPROVE: --post")
+    assert result.startswith(label), result
+    assert "ROLLED_BACK" not in result
+    executor._si_note_zero_byte_fail.assert_not_called()

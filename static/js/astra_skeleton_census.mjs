@@ -143,27 +143,39 @@ export function auditSkeleton(driver) {
   let total = 0;
   const rig = driver && driver.rig && driver.rig.bones;
   const K = driver && driver.constructor;
-  const hasFinger = (name) =>
+  const hasHumanoidBone = (name) =>
     driver && driver.vrm && driver.vrm.humanoid
-    && !!driver.vrm.humanoid.getRawBoneNode(name);
-  const rigHas = (target) => {
+    && !!(driver.vrm.humanoid.getRawBoneNode?.(name)
+      || driver.vrm.humanoid.getNormalizedBoneNode?.(name));
+  const targetsFor = (target) => {
     if (target.includes("{")) {
-      // pattern like left/right{Index,...}Proximal -- expand BEFORE any
-      // splitting on "/" (the first audit run split the pattern apart and
-      // reported three phantom gaps; the audit caught its own bug).
       const m = target.match(/^left\/right\{(.+)\}(\w+)$/);
-      if (!m) return false;
-      for (const digit of m[1].split(","))
-        for (const side of ["left", "right"])
-          if (!hasFinger(side + digit.trim() + m[2])) return false;
-      return true;
+      if (!m) return [];
+      return m[1].split(",").flatMap(digit =>
+        ["left", "right"].map(side => side + digit.trim() + m[2]));
     }
-    for (const part of target.split("/")) {
-      const t = part.trim();
-      if (t === "hips" || t === "neck" || t === "head"
-        || t === "neck/head") continue;   // owned elsewhere but must exist
+    return target.split("/").map(part => part.trim());
+  };
+  const rangeValid = range => Array.isArray(range) && range.length >= 2
+    && Number.isFinite(range[0]) && Number.isFinite(range[1]) && range[0] <= range[1];
+  const limitValid = (row, table) => {
+    if (!row || typeof row !== "object") return false;
+    if (table === "BALL_LIMITS") {
+      return rangeValid(row.twist) && Array.isArray(row.axis)
+        && row.axis.length === 3 && row.axis.every(Number.isFinite)
+        && row.axis.some(value => value !== 0)
+        && (row.quad === null || (row.quad && ["nn", "np", "pn", "pp"].every(
+          key => Number.isFinite(row.quad[key]) && row.quad[key] >= 0)));
+    }
+    const ranges = [row.x, row.y, row.z];
+    return ranges.some(rangeValid) && ranges.every(range => range == null || rangeValid(range));
+  };
+  const rigHas = (target) => {
+    const targets = targetsFor(target);
+    if (!targets.length) return false;
+    for (const t of targets) {
       if (rig && rig[t]) continue;
-      if (hasFinger(t)) continue;
+      if (hasHumanoidBone(t)) continue;
       return false;
     }
     return true;
@@ -174,12 +186,14 @@ export function auditSkeleton(driver) {
     const bounded = e.via.startsWith("limits:") || e.via.startsWith("fused:")
       || e.via.startsWith("owner:");
     if (!bounded) gaps.push(e.bone + " -> unaccounted articulation: " + e.via);
-    if (e.via.startsWith("limits:") && K) {
-      const ref = e.via.slice(7).split(" ")[0];
-      const table = ref.includes("FINGER") ? K.FINGER_LIMITS
-        : ref.includes("BALL") ? K.BALL_LIMITS : K.JOINT_LIMITS;
-      if (!table || !Object.keys(table).length)
-        gaps.push(e.bone + " -> limit table empty: " + ref);
+    if (e.via.startsWith("limits:")) {
+      const tables = new Set(e.via.match(/\b(?:JOINT_LIMITS|BALL_LIMITS|FINGER_LIMITS)\b/g) || []);
+      for (const table of tables) {
+        for (const target of targetsFor(e.rig)) {
+          if (!limitValid(K?.[table]?.[target], table))
+            gaps.push(e.bone + " -> limit missing or invalid: " + table + "." + target);
+        }
+      }
     }
   }
   let optional = 0;

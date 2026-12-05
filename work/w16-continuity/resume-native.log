@@ -1,2 +1,0 @@
-[17:31:29] INFO  [LLM] Neural interface bound to http://localhost:1234/v1 (model: mistralai/ministral-3-3b...)
-{"phase": "resume", "elapsed_s": 20.450037956237793, "activities": 1, "report": "C:\\Astra\\ASTRA-main\\work\\w16-continuity\\resume-native.json"}

@@ -103,5 +103,52 @@ class Reconstruction(unittest.TestCase):
         self.assertEqual(segs, ["WRITE: a.py | print(1)", "RUN: a.py"])
 
 
+class RefusedToolCall(unittest.TestCase):
+    def test_a_pipe_in_debug_is_refused_and_visible(self):
+        import re
+        call = _call("DEBUG", payload="fractals.py | box_count_dimension")
+        command, reasons = CT.reconstruct([call])
+        self.assertEqual(command, "")
+        self.assertEqual(CT.calls_to_command([call]), "")
+        self.assertEqual(reasons, ["DEBUG: pipe in a non-body argument"])
+        line, action = CT.refused_tool_history(2, reasons)
+        self.assertIn("pipe in a non-body argument", line)
+        self.assertIn("pipe in a non-body argument", action)
+        self.assertIn(
+            "[OUTCOME]: COMMAND_FAILED (not-success; step unchanged):",
+            line,
+        )
+        self.assertNotIn("cognitive_journal", line.lower())
+        self.assertNotIn("cognitive_journal", action.lower())
+        self.assertNotIn("fractals.py |", line)
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);",
+            line.split("->", 1)[1],
+        )
+        self.assertEqual(receipts, ["not-success"])
+
+    def test_a_refused_call_does_not_drop_a_usable_sibling(self):
+        command, reasons = CT.reconstruct([
+            _call("DEBUG", payload="a.py | extra"),
+            _call("READ", payload="a.py"),
+        ])
+        self.assertEqual(command, "READ: a.py")
+        self.assertEqual(reasons, ["DEBUG: pipe in a non-body argument"])
+
+    def test_experiment_code_may_contain_a_pipe(self):
+        command, reasons = CT.reconstruct([
+            _call("EXPERIMENT", name="edge", code="print(1 | 2)"),
+        ])
+        self.assertEqual(reasons, [])
+        self.assertEqual(command, "EXPERIMENT: edge | print(1 | 2)")
+
+    def test_dream_records_a_refused_tool_call(self):
+        path = os.path.join(_ROOT, "dream.py")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("_ct2.reconstruct(_native_calls)", text)
+        self.assertIn("refused_tool_history", text)
+
+
 if __name__ == "__main__":
     unittest.main()

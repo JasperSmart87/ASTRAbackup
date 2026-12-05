@@ -27,6 +27,7 @@
 
 import * as THREE from "three";
 import { pickWaypoint, placeAt, WAYPOINT_RADIUS } from "/static/js/astra_vessel_actions.mjs";
+import { settings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_ROOM_ROUTE_UNSTICK
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 const approach = (cur, dst, rate, dt) => cur + (dst - cur) * (1 - Math.exp(-rate * dt));
@@ -43,6 +44,10 @@ function angleDelta(a, b) {
 // turnLeft / turnRight are first-class so body animation + capture can branch.
 // Legacy "turn" is treated as either depending on turnSign.
 export const STATES = ["idle", "turn", "turnLeft", "turnRight", "start", "walk", "stop"];
+
+/* body_controller_pkg (ASTRA_BODY_PAD): direct-drive limits. walk 1.4 m/s at full stick, run up to 3.0 m/s
+ * with R2, turn 2.1 rad/s (120 deg/s) at full right stick. Accel/brake are a person's, not a car's. */
+export const PAD_DRIVE = { walk: 1.4, run: 3.0, turnRate: 2.1, accel: 3.0, brake: 6.0 };
 
 export const LOCO = {
   /** Beyond this heading error she pivots before walking, rather than arcing. */
@@ -132,6 +137,70 @@ export class Locomotion {
     this.onCommand = opts.onCommand || null;
     this.canWander = opts.canWander || null;
     this.wanderBlocked = false;
+    /** body_controller_pkg (ASTRA_BODY_PAD): her left/right stick, or null. Set only by astra_body_pad.mjs. */
+    this.pad = null;
+    this._padDir = { x: 0, z: 1 };
+  }
+
+  /** body_controller_pkg (ASTRA_BODY_PAD): {x, y, turn, maxSpeed} from her sticks, or null to hand back. */
+  setPad(p) {
+    if (!p) { this.pad = null; return; }
+    const c = (v) => clamp(Number(v) || 0, -1, 1);
+    this.pad = { x: c(p.x), y: c(p.y), turn: c(p.turn), maxSpeed: clamp(Number(p.maxSpeed) || PAD_DRIVE.walk, 0, PAD_DRIVE.run),
+      backStep: p.backStep === true };   // v2, ASTRA_BODY_PAD_MOTION: the walk cycle runs backwards while the stick points back
+  }
+
+  /* Direct drive (ASTRA_BODY_PAD). Velocity in her own frame: y forward, x to her right (the side a right
+   * turn faces: +yaw is a right turn here, see _setState). No target, no route: she goes where the stick
+   * points, at the speed it asks, and the ground clamp keeps her on walkable floor as on any walk. The gait
+   * runs off ground travelled, as it does for a walk, so feet keep pace; backwards and sideways reuse the
+   * forward walk cycle (cosmetic: there is no back-step or side-step clip). v2 (ASTRA_BODY_PAD_MOTION): backStep
+   * reverses the cycle here; the side-step swing is astra_pad_motion.mjs. */
+  _padUpdate(dt, ctx) {
+    const p = this.pad;
+    this.yaw += p.turn * PAD_DRIVE.turnRate * dt;
+    const mag = Math.min(1, Math.hypot(p.x, p.y));
+    const want = mag * p.maxSpeed;
+    if (mag > 1e-3) {
+      const f = p.y / Math.max(mag, 1e-6), r = p.x / Math.max(mag, 1e-6);
+      this._padDir.x = Math.sin(this.yaw) * f + Math.cos(this.yaw) * r;
+      this._padDir.z = Math.cos(this.yaw) * f - Math.sin(this.yaw) * r;
+    }
+    const rate = want > this.speed ? PAD_DRIVE.accel : PAD_DRIVE.brake;
+    this.speed = approach(this.speed, want, rate, dt);
+    if (this.speed < 0.02 && want === 0) this.speed = 0;
+    this.prevPos.copy(this.pos);
+    if (this.speed > 0) {
+      this.pos.x += this._padDir.x * this.speed * dt;
+      this.pos.z += this._padDir.z * this.speed * dt;
+      const b = this.bounds;
+      if (this.pinned) { /* on furniture: no clamp */ }
+      else if (this.ground) { const g = this.ground.clamp(this.pos.x, this.pos.z); this.pos.x = g.x; this.pos.z = g.z; }
+      else { this.pos.x = clamp(this.pos.x, -b, b); this.pos.z = clamp(this.pos.z, -b, b); }
+    }
+    this.target.copy(this.pos);
+    this._route = [];
+    this.vel.set((this.pos.x - this.prevPos.x) / Math.max(dt, 1e-3), 0, (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-3));
+    const turning = Math.abs(p.turn) > 0.05;
+    if (this.speed > 0.05) this._setState("walk");
+    else if (turning) this._setState(p.turn > 0 ? "turnRight" : "turnLeft");
+    else this._setState("idle");
+    this.stateFor += dt;
+    const blendTarget = this.speed > 0.05 ? clamp(this.speed / PAD_DRIVE.walk, 0.2, 1) : (turning ? LOCO.turnGait : 0);
+    this.walkBlend = approach(this.walkBlend, blendTarget, blendTarget > this.walkBlend ? LOCO.blendIn : LOCO.blendOut, dt);
+    if (this.walkBlend < 0.004) this.walkBlend = 0;
+    const stride = Math.max(0.25, ctx.strideLength || 0.9);
+    // back-step (v2, only when backStep): mostly-backward stick plays the cycle in reverse, so the feet step back
+    const back = p.backStep && p.y < 0 && Math.abs(p.y) >= Math.abs(p.x);
+    if (this.speed > 0.05) this.gaitPhase += (back ? -1 : 1) * (TAU * this.speed * dt) / stride;
+    else if (turning) this.gaitPhase += TAU * (Math.abs(p.turn * PAD_DRIVE.turnRate) * 0.22 + 0.55) * dt;
+    if (this.gaitPhase > TAU) this.gaitPhase -= TAU;
+    if (this.gaitPhase < 0) this.gaitPhase += TAU;
+    this.idle.shift = approach(this.idle.shift, 0, 5, dt);
+    this.idle.settle = this.idle.shift;
+    this.yawRate = angleDelta(this.prevYaw, this.yaw) / Math.max(dt, 1e-3);
+    this.prevYaw = this.yaw;
+    return this;
   }
 
   /* ---------------------------------------------------------------- */
@@ -153,7 +222,8 @@ export class Locomotion {
     const changed = Math.hypot(last.x - tx, last.z - tz) > 0.01;
     this._route = [];
     if (this.ground && this.ground.route) {
-      const via = this.ground.route({ x: this.pos.x, z: this.pos.z }, { x: tx, z: tz });
+      let via = this.ground.route({ x: this.pos.x, z: this.pos.z }, { x: tx, z: tz });
+      if (via === null && settings.room_route_unstick) via = this._unstuckRoute(tx, tz, origin);
       if (via === null) {
         this.target.copy(this.pos);
         this.speed = 0;
@@ -172,6 +242,43 @@ export class Locomotion {
     return true;
   }
 
+  /* ASTRA_ROOM_ROUTE_UNSTICK (batch 20261018-1030-bed-route). Live 2026-10-18 10:00: a rest sent her to
+   * the bed and the planner returned no route at all, because the point she stood on was off the floor
+   * rectangles or inside the bedside table's keep-out circle -- a standing body is never clamped, only a
+   * moving one -- so every path out of it failed and she lay on the floor by the lamp. Only when the
+   * start itself is the problem: step from the nearest valid floor point (the ground's own clamp) and
+   * plan once more. Returns the waypoints, beginning with that point, or null to keep the old refusal. */
+  _unstuckRoute(tx, tz, origin) {
+    const g = this.ground;
+    if (!g || !g.route || !g.clamp || !g.region) return null;
+    const obstacles = g.obstacles || [];
+    const inside = (p) => obstacles.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r - 1e-6);
+    const start = { x: this.pos.x, z: this.pos.z };
+    if (g.region(start.x, start.z) && !inside(start)) return null;     // a valid start: not ours to change
+    let c = g.clamp(start.x, start.z);                                 // the ground's own nearest floor point
+    if (!g.region(c.x, c.z) || inside(c)) {
+      // A keep-out circle can push that point back off the floor (beside the bedside table it lands just
+      // short of the strip). Look outward in 5 cm rings, at most 1 m, for the nearest point that is both.
+      c = null;
+      for (let k = 1; k <= 20 && !c; k++) {
+        const r = k * 0.05;
+        for (let i = 0; i < 32; i++) {
+          const a = i * Math.PI / 16, p = { x: start.x + Math.cos(a) * r, z: start.z + Math.sin(a) * r };
+          if (g.region(p.x, p.z) && !inside(p)) { c = p; break; }
+        }
+      }
+      if (!c) return null;
+    }
+    const via = g.route(c, { x: tx, z: tz });
+    if (via === null) return null;
+    const moved = Math.round(Math.hypot(c.x - start.x, c.z - start.z) * 100) / 100;
+    const why = "unstuck: start was " + (g.region(start.x, start.z) ? "inside a furniture keep-out circle" : "off the walkable floor")
+      + "; walking from the nearest floor point " + moved + " m away";
+    try { console.info("[LOCO] " + why); } catch (_) {}
+    if (this.onCommand) { try { this.onCommand("unstuck", { ...(origin || {}), reason: why, outcome: "unstuck" }); } catch (_) {} }
+    return [{ x: c.x, z: c.z }, ...via];
+  }
+
   /* Go somewhere, rather than to some coordinate.
    *
    * This was uniform noise in a 6.7 m square -- she paced a box, never returned
@@ -185,19 +292,22 @@ export class Locomotion {
    *
    * One in five stays unstructured, because a room crossed only on nine fixed
    * lines is a circuit and not a home. */
-  wander(spread = 0.75, toward = null) {
+  wander(spread = 0.75, toward = null, origin = null) {
     this.wanderBlocked = this.canWander ? this.canWander() === false : false;
     if (this.wanderBlocked) return false;
-    if (this.onCommand) this.onCommand('wander', {source: 'body_automatic', reason: 'locomotion wander selection'});
+    // controller_primary_pkg (ASTRA_AUTO_MOVERS_ASK): the vessel sets wanderGate only when the switch is on; it turns
+    // the wander into a body check-in and returns false. origin is set when her yield runs it (then no gate).
+    if (!origin && this.wanderGate && this.wanderGate(spread, toward) === false) return false;
+    if (this.onCommand) this.onCommand('wander', origin || {source: 'body_automatic', reason: 'locomotion wander selection'});
     if (toward && Number.isFinite(toward.x) && Number.isFinite(toward.z)) {
       this.lastPlace = toward.name || "";
-      this.goTo(toward.x, toward.z, {source: 'body_automatic', reason: 'wander destination'});
+      this.goTo(toward.x, toward.z, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     const b = this.bounds * spread;
     if (Math.random() < WANDER_FREE_SHARE) {
       this.lastPlace = "";
-      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, {source: 'body_automatic', reason: 'wander destination'});
+      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     /* The garden, when there is one: a share of wanders go outside, and a
@@ -207,7 +317,7 @@ export class Locomotion {
       if (outside ? Math.random() < 0.6 : Math.random() < 0.3) {
         const g = this.ground.random(outside ? "room" : "garden");
         this.lastPlace = outside ? "" : "the garden";
-        this.goTo(g.x, g.z, {source: 'body_automatic', reason: 'wander destination'});
+        this.goTo(g.x, g.z, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
         return;
       }
     }
@@ -290,6 +400,7 @@ export class Locomotion {
    * @param ctx     { arousal, curiosity, cognitive, strideLength }
    */
   update(dt, profile, ctx = {}) {
+    if (this.pad) return this._padUpdate(dt, ctx);   // body_controller_pkg: her stick drives; nothing else moves her
     const prof = profile || {};
     const arousal = Math.max(0, ctx.arousal || 0);
     const curiosity = Math.max(0, ctx.curiosity || 0);
@@ -395,9 +506,27 @@ export class Locomotion {
       // Brake hard — finish the last step, do not cruise past target.
       wantSpeed = 0;
     }
+    /* ASTRA_ANIM_CLIP_SPEED (batch 20261013-2345-animroom): while a start or stop clip owns her body,
+     * travel at the speed its feet were authored for (its baked hips speed at the clip's current time),
+     * still eased for the approach and for an unfinished turn. Without it the root ran on the generic
+     * accel/brake ramp while the legs played the clip's own stride -- the feet slid by the difference.
+     * The caller passes ctx.clipSpeed only when the switch is on; absent, this is the old ramp. */
+    const clipSpeed = ctx.clipSpeed;
+    if (typeof clipSpeed === "number" && Number.isFinite(clipSpeed) && clipSpeed >= 0
+        && (this.state === "start" || this.state === "stop")) {
+      const approachK = clamp(dist / LOCO.slowRadius, 0, 1);
+      const alignK = clamp(1 - Math.abs(err) / (LOCO.turnThreshold * 1.4), 0.15, 1);
+      // Start: the clip's own ramp, never past this walk's cruise (the procedural walk takes over at cruise).
+      // Stop: the clip's own slowdown, never faster than she is already going.
+      this.speed = this.state === "start"
+        ? Math.min(clipSpeed, cruise) * approachK * alignK
+        : Math.min(clipSpeed, this.speed);
+      if (this.speed < 0.02 && this.state === "stop") this.speed = 0;
+    } else {
     const rate = wantSpeed > this.speed ? LOCO.accelRate : LOCO.brakeRate;
     this.speed = approach(this.speed, wantSpeed, rate, dt);
     if (this.speed < 0.02 && wantSpeed === 0) this.speed = 0;
+    }
 
     // --- integrate position ------------------------------------------
     this.prevPos.copy(this.pos);

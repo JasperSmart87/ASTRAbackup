@@ -1,8 +1,0 @@
-{'segments': 378, 'RAW': 5265, 'ARRIVALS': 103, 'LEFT': 102, 'LONG': 27, 'EVENING': 0, 'PHANTOM': 0, 'stay_median_s': 1965.0, 'stay_max_s': 531096.0, 'absence_median_s_long': 4997.0}
-  PASS ARRIVALS <= 250
-  PASS ARRIVALS <= RAW/10
-  PASS EVENING == 0
-  PASS PHANTOM == 0
-  FAIL LONG between 30 and 80
-  PASS every left has an earlier arrival
-OVERALL: NOT ACCEPTED (report as not working)

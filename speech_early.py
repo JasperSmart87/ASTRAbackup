@@ -6,6 +6,7 @@ a full stop is how a statue thinks.
 """
 from __future__ import annotations
 
+import os
 import re
 
 _TAG = re.compile(r"\[\[[^\]]*\]\]")
@@ -16,13 +17,35 @@ _LINE = re.compile(r"^(.{10,}?)\n")
 _CHANNEL = re.compile(r"<\|?channel\|?>", re.IGNORECASE)
 
 
+def _channel_span(buf: str):
+    """Raw offsets of the current speech channel; incomplete headers wait.
+
+    Native Gemma streams can carry <|channel>thought and <channel|>answer
+    inside content deltas. Only the exact answer header grants speech.
+    Unmarked normal completions keep their existing behavior.
+    """
+    markers = list(_CHANNEL.finditer(buf))
+    start = 0
+    if markers:
+        marker = markers[-1]
+        header = re.match(r"[ \t]*(?i:answer)(?=\s|$)", buf[marker.end():])
+        if header is None:
+            return None
+        start = marker.end() + header.end()
+    end = len(buf)
+    # Hold a split '<|chan...' or answer-to-thought transition until closed.
+    unfinished = re.search(r"<[^>]*$", buf[start:])
+    if unfinished:
+        end = start + unfinished.start()
+    return start, end
+
+
 def visible_so_far(buf: str) -> str:
-    """Drop incomplete tags and closed MOVE/WHISPER markup."""
-    if _CHANNEL.search(buf) and not re.search(r"answer", buf, re.I):
+    """Drop thought channels, incomplete tags and closed MOVE/WHISPER markup."""
+    span = _channel_span(buf)
+    if span is None:
         return ""
-    if _CHANNEL.search(buf):
-        parts = _CHANNEL.split(buf)
-        buf = parts[-1] if parts else buf
+    buf = buf[span[0]:span[1]]
     vis = _OPEN_TAG.sub("", buf)
     vis = _TAG.sub("", vis)
     vis = re.sub(r"^BREATH:\s*\w+\s*", "", vis, flags=re.I).strip()
@@ -52,14 +75,25 @@ def _false_stop(sent: str) -> bool:
     return (len(tok) == 1 and tok.isalpha()) or ("." in tok)         or tok in _ABBREV
 
 
+def _span_open(sent: str) -> bool:
+    """format_marks_pkg: True while `sent` holds an unclosed *span*; always False when ASTRA_FORMAT_MARKS is off."""
+    if os.environ.get("ASTRA_FORMAT_MARKS", "0") != "1":
+        return False
+    try:
+        import format_marks as _fm_s  # noqa: PLC0415
+        return _fm_s.span_open(sent)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _clause(rest: str) -> tuple:
     hits = []
     for rx in (_STOP, _COMMA, _LINE):
         pos = 0
         m = rx.search(rest)
         # a vetoed stop keeps scanning past the abbreviation
-        while m is not None and rx is _STOP and _false_stop(
-                m.group(1).strip()):
+        while m is not None and rx is _STOP and (_false_stop(
+                m.group(1).strip()) or _span_open(rest[:pos] + m.group(1))):
             pos = pos + m.end()
             m = rx.search(rest[pos:])
         if not m:
@@ -70,6 +104,8 @@ def _clause(rest: str) -> tuple:
             continue
         if sent.upper().startswith("BREATH:"):
             continue
+        if _span_open(sent):
+            continue   # ASTRA_FORMAT_MARKS: a *span* is still open; wait for its closing * before cutting
         hits.append((end, sent))
     if not hits:
         return 0, ""
@@ -158,7 +194,13 @@ class ClauseSpeech(EarlySpeech):
         if self.buf.lstrip().startswith("CALL:"):
             self.dead = True
             return
-        if _CHANNEL.search(self.buf) and not re.search(r"answer", self.buf, re.I):
+        span = _channel_span(self.buf)
+        if span is None:
+            return
+        channel_start, channel_end = span
+        self.consumed = max(self.consumed, channel_start)
+        if self.buf[channel_start:channel_end].lstrip().startswith("CALL:"):
+            self.dead = True
             return
         try:
             from calling import is_scaffold_text as _scaf  # noqa: PLC0415
@@ -170,8 +212,8 @@ class ClauseSpeech(EarlySpeech):
             def _sbm(_s):
                 return _s
         while True:
-            rest = self.buf[self.consumed:].lstrip()
-            pad = len(self.buf) - self.consumed - len(rest)
+            rest = self.buf[self.consumed:channel_end].lstrip()
+            pad = channel_end - self.consumed - len(rest)
             if _OPEN_TAG.search(rest):
                 return  # a tag is still open; wait for it to close
             end, sent = _clause(rest)

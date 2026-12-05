@@ -1,0 +1,4 @@
+Star data for astra_stars.bin (5,044 stars, V magnitude <= 6.0): positions (J2000), V magnitudes and B-V colour indices from the ESA Hipparcos catalogue (ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200),
+as packaged in stars.6.json by d3-celestial (Olaf Frohn, https://github.com/ofrohn/d3-celestial, BSD-3-Clause, Copyright (c) 2015 Olaf Frohn). Converted to a compact binary (see astra_sky.mjs parseStars).
+Planet elements: E.M. Standish and J.G. Williams, "Keplerian Elements for Approximate Positions of the Major Planets" (JPL SSD, ssd.jpl.nasa.gov/planets/approx_pos.html), Table 1 (1800-2050).
+Sun and Moon: low-precision series (J. Meeus, Astronomical Algorithms, ch. 25; Astronomical Almanac low-precision lunar formulae).

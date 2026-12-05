@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import types
 import unittest
+from unittest.mock import patch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
@@ -41,11 +43,28 @@ class _MotorCase(unittest.TestCase):
         # quiet, and acting then measuring "unchanged" is a reading of one
         # frozen instant (live 2026-09-03: 'to be left alone' unanswered 57
         # times against values identical to three decimals for four hours).
-        # Every test below hands read() a SEQUENCE of states, which is a
-        # live body by definition; it just never told the liveness check.
+        # Happy-path reads below supply a stable publisher and acquisition
+        # times around the action. A sequence alone is not evidence of a
+        # fresh body: missing/stale/changed-publisher receipts are tested in
+        # Test/test_full_core_lifecycle.py and remain unknown outcomes.
         self._io_live = interoception.body_is_live
         interoception.body_is_live = lambda: True
+        original_settle = config.CONFIG.project.move_settle_sec
         object.__setattr__(config.CONFIG.project, "move_settle_sec", 0.05)
+        self.addCleanup(object.__setattr__, config.CONFIG.project,
+                        'move_settle_sec', original_settle)
+        # These assertions concern movement and its account, not persisted
+        # learning. Keep restored valid receipts from writing the live store.
+        for target in ('motor_memory.note', 'knowledge_tags.record',
+                       'preoccupations.record_movement'):
+            boundary = patch(target)
+            boundary.start()
+            self.addCleanup(boundary.stop)
+        # These cases pin the dream acting on an urge itself. ASTRA_BODY_HER_ANSWER=1 stops that
+        # for offered wants (Test/test_body_her_answer.py covers it), so they run with it off.
+        _her = patch.dict(os.environ, {"ASTRA_BODY_HER_ANSWER": "0"})
+        _her.start()
+        self.addCleanup(_her.stop)
         self.moved = []
         app.astra_moves = lambda what: (self.moved.append(what),
                                         {"ok": True, "id": 1})[1]
@@ -67,7 +86,11 @@ class _MotorCase(unittest.TestCase):
 
     def _states(self, seq):
         it = iter(seq)
-        self._io.read = lambda *a, **k: next(it, seq[-1])
+        def read(*args, **kwargs):
+            reading = dict(next(it, seq[-1]))
+            reading.update(present=True, publisher_id='urge-test-body', ts=time.time())
+            return reading
+        self._io.read = read
 
 
 class ActingOnTheUrge(_MotorCase):
@@ -273,4 +296,3 @@ class WhenHerBodyIsNotReporting(_MotorCase):
         tail = src[src.index("body_is_live()"):][:600]
         self.assertIn("log.info(", tail)
         self.assertIn("body_age_s()", tail)
-

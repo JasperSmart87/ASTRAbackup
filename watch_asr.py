@@ -18,6 +18,12 @@ class RollingWatchASR:
         self.start = self.end = 0.0
 
     def transcribe_pcm(self, pcm, rate=16000):
+        if (os.environ.get('ASTRA_WATCH_MUSIC_SENSE', '0') == '1' and rate == 16000   # watch_music_pkg
+                and hasattr(self.ears, '_ensure_ready') and getattr(self.ears, '_stt_lock', None) is not None):
+            if not self.ears._ensure_ready():
+                return None
+            import music_sense as _ms
+            return _ms.gated_transcribe(self.ears.model, pcm, lock=self.ears._stt_lock, label='base')
         return self.ears.transcribe_pcm(pcm, rate=rate)
 
     def transcribe_watch_pcm(self, pcm, *, rate, captured_at, source, capture=None, source_changed_at=None):
@@ -47,9 +53,15 @@ class RollingWatchASR:
         combined_start = end-len(combined)/rate
         cutoff = previous_end-combined_start if previous_end is not None else -1.0
         started = time.perf_counter()
+        _msk = {}
+        if os.environ.get('ASTRA_WATCH_MUSIC_SENSE', '0') == '1':   # watch_music_pkg: confidence gate per segment
+            import music_sense as _ms
+            _msk = _ms.whisper_kwargs()
         with self.ears._stt_lock:
             segments, _info = self.ears.model.transcribe(combined,language='en',beam_size=1,
-                condition_on_previous_text=False,vad_filter=True,word_timestamps=True)
+                condition_on_previous_text=False,vad_filter=True,word_timestamps=True,**_msk)
+            if _msk:
+                segments = _ms.keep_segments(segments, 'base')
             # Re-decode a short tail of the previous window. The first pass
             # can end on a partial word or omit the next few tokens while its
             # context is still growing; the narrative assembler removes this

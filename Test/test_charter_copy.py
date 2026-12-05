@@ -134,13 +134,17 @@ class RevisePath(unittest.TestCase):
         try:
             first = charter.revise(
                 "I am Astra. I talk like a person in a room with Jasper. "
-                "Short sentences. Plain words. I can disagree and I can not know.",
+                "Short sentences. Plain words. I can disagree and I can not know. "
+                "I say what I saw and what I did, and I say when I do not know. "
+                "The body I have is the one I walk in, and I look after it.",
                 reason="unit",
             )
             self.assertTrue(first.get("ok"), first)
             second = charter.revise(
                 "I am Astra. I still talk like a person. Honesty first. "
-                "A hello is a hello. Ordinary words for the body.",
+                "A hello is a hello. Ordinary words for the body. "
+                "What I did is in my record, and I tell it as it is. "
+                "When I am stuck I say so, and I ask for what I need.",
                 reason="unit-2",
             )
             self.assertTrue(second.get("ok"), second)

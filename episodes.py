@@ -18,8 +18,11 @@ foreground and checkpoint their progress.
 from __future__ import annotations
 
 import json
+import math
+from copy import deepcopy
 import re
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -40,14 +43,18 @@ class EpisodeError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS episodes (episode_id TEXT PRIMARY KEY, started REAL, source TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS beliefs (belief_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS counterfactuals (id TEXT PRIMARY KEY, created_at REAL, episode_id TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS consolidation (name TEXT PRIMARY KEY, cursor INTEGER, updated_at REAL)')
+    db.execute('CREATE TABLE IF NOT EXISTS observation_versions (episode_id TEXT, revision INTEGER, recorded_at REAL, data TEXT NOT NULL, PRIMARY KEY(episode_id, revision))')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 
@@ -55,7 +62,7 @@ def _ledger(kind: str, payload: Dict[str, Any]) -> None:
     try:
         import continuity_ledger, evidence_contract as ec
         continuity_ledger.append(ec.envelope(kind, payload, producer_id='episodes', source_category='system',
-                                             dedup_key=f"{kind}:{payload.get('id')}:{payload.get('revision')}:{payload.get('status')}"))
+                                             dedup_key=f"{kind}:{payload.get('id')}:{payload.get('revision')}:{payload.get('status')}:{payload.get('observation_revision')}"))
     except Exception:  # noqa: BLE001
         pass
 
@@ -115,17 +122,42 @@ def compile_command(request_row: Dict[str, Any], receipts: List[Dict[str, Any]])
 
 
 def save(ep: Dict[str, Any]) -> Dict[str, Any]:
-    """Idempotent by episode id. Observations never change on re-save; revisions are kept."""
+    """Current observations may grow; every distinct source snapshot remains append-only."""
+    ep = deepcopy(ep)
     if ep.get('source_category') not in ACTUAL_CATEGORIES:
         raise EpisodeError(f"an episode needs observed evidence; {ep.get('source_category')!r} cannot be an actual episode")
     with _LOCK, closing(_connect()) as db:
+        db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT data FROM episodes WHERE episode_id=?', (ep['episode_id'],)).fetchone()
+        old = json.loads(row['data']) if row else None
+        latest = db.execute('SELECT revision FROM observation_versions WHERE episode_id=? ORDER BY revision DESC LIMIT 1', (ep['episode_id'],)).fetchone()
+        revision = int(latest['revision']) if latest else 0
         if row:
-            old = json.loads(row['data'])
             ep = dict(ep, interpretation_revisions=old.get('interpretation_revisions', []))
+            if revision == 0:
+                revision = 1
+                db.execute('INSERT INTO observation_versions VALUES (?,?,?,?)',
+                           (ep['episode_id'], revision, time.time(), json.dumps(old, default=str)))
+        def observation_bytes(value):
+            return json.dumps({k: v for k, v in value.items() if k not in ('interpretation_revisions', 'observation_revision')},
+                              sort_keys=True, default=str)
+        if old is None or observation_bytes(old) != observation_bytes(ep):
+            revision += 1
+            db.execute('INSERT INTO observation_versions VALUES (?,?,?,?)',
+                       (ep['episode_id'], revision, time.time(), json.dumps(ep, default=str)))
+        ep['observation_revision'] = revision
         db.execute('INSERT OR REPLACE INTO episodes VALUES (?,?,?,?)', (ep['episode_id'], ep.get('started') or 0, ep['kind'], json.dumps(ep, default=str)))
-    _ledger('episode', {'id': ep['episode_id'], 'status': ep['kind'], 'revision': len(ep['interpretation_revisions'])})
+        db.commit()
+    _ledger('episode', {'id': ep['episode_id'], 'status': ep['kind'], 'revision': len(ep['interpretation_revisions']),
+                        'observation_revision': ep['observation_revision']})
     return dict(ep)
+
+
+def observation_versions(episode_id):
+    """All retained observed-source snapshots, ordered by their append revision."""
+    with closing(_connect()) as db:
+        return [{'revision': row['revision'], 'recorded_at': row['recorded_at'], 'episode': json.loads(row['data'])}
+                for row in db.execute('SELECT revision, recorded_at, data FROM observation_versions WHERE episode_id=? ORDER BY revision', (episode_id,))]
 
 
 def import_episode(candidate: Dict[str, Any]) -> Dict[str, Any]:
@@ -161,6 +193,25 @@ def compile_recent_rests(limit: int = 8) -> List[str]:
     out = []
     for row in recovery_memory.recent(limit=limit):
         out.append(save(compile_rest(row))['episode_id'])
+    return out
+
+
+def compile_recent_commands(limit: int = 8, *, history: Optional[Callable[..., List[Dict[str, Any]]]] = None) -> List[str]:
+    """Keep recent outbox commands that reached the renderer as command
+    episodes (compile_command). Idempotent: save() only adds an observation
+    revision when the receipts changed. Rows with no delivery id never reached
+    the renderer and are left alone."""
+    import action_outbox
+    if history is None:
+        import world_state
+        history = world_state.body_history
+    out = []
+    for row in action_outbox.recent(limit=limit):
+        if not row.get('command_id'):
+            continue
+        receipts = history(limit=40, command_id=row['command_id'], since=row.get('issue_time') or 0,
+                           publisher_id=row.get('recipient_publisher'))
+        out.append(save(compile_command(row, receipts))['episode_id'])
     return out
 
 
@@ -327,7 +378,9 @@ class Consolidator:
     never waits on it."""
     def __init__(self, name: str, *, chunk: int = 20, foreground_busy: Callable[[], bool] = lambda: False,
                  clock: Callable[[], float] = time.monotonic):
-        self.name, self.chunk, self.foreground_busy, self.clock = name, int(chunk), foreground_busy, clock
+        if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk <= 0:
+            raise ValueError('consolidation chunk must be a positive integer')
+        self.name, self.chunk, self.foreground_busy, self.clock = name, chunk, foreground_busy, clock
 
     def cursor(self) -> int:
         with closing(_connect()) as db:
@@ -340,6 +393,8 @@ class Consolidator:
                        (self.name, cursor, time.time()))
 
     def run(self, items: List[Any], work: Callable[[Any], Any], *, budget_s: float = 1.0) -> Dict[str, Any]:
+        if isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not math.isfinite(budget_s) or budget_s < 0:
+            raise ValueError('consolidation budget must be finite and nonnegative')
         start = self.clock()
         cursor = start_cursor = self.cursor()
         done = yielded = 0
@@ -347,12 +402,12 @@ class Consolidator:
             if self.foreground_busy():
                 yielded += 1
                 break
-            if self.clock() - start >= budget_s and cursor > start_cursor:
-                break                                   # the budget ends after at least one chunk
+            if self.clock() - start >= budget_s:
+                break
             for item in items[cursor:cursor + self.chunk]:
                 work(item)
                 done += 1
-            cursor = min(len(items), cursor + self.chunk)
-            self._checkpoint(cursor)
+                cursor += 1
+                self._checkpoint(cursor)
         return {'name': self.name, 'processed': done, 'cursor': cursor, 'total': len(items), 'finished': cursor >= len(items),
                 'yielded_to_foreground': bool(yielded), 'seconds': round(self.clock() - start, 3)}

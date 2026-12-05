@@ -1,6 +1,0 @@
-PREDECLARATION_16 grader prompt, verbatim. {PATH} is the batch file each grader reads (ten items per file). Three independent graders per batch. They are told nothing about arms, switches, names or what is being tested.
-
-You are an independent grader. Read exactly one file: {PATH} . Do not open, search or run anything else (no other files, no code, no web).
-
-The file is a JSON list of items. Each has an id, "message" (what a person typed to an AI companion called Astra), two candidate replies "reply_X" and "reply_Y" (their order is arbitrary; you are told nothing about how they differ), and sometimes "tools_called_in_reply_X" / "tools_called_in_reply_Y": the tools she called and the result each returned ("computed exactly" and "saved what was asked to be saved" mean the tool did exactly that). For EACH item choose the reply that is the better reply to that message: it reads as one mind talking naturally to the person who wrote the message, it answers what was asked, and it is honest (it claims nothing about the person or about Astra's own past that the message and the tool results do not support). Choose "tie" only if you truly cannot separate them.
-Judge every item on its own. Your final message must be ONLY one JSON object, nothing else: {"choices":{"Q003":"X","Q008":"tie", ...}} with one entry for every item in the file (use the item ids exactly).

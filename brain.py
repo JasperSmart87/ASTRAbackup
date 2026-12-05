@@ -25,19 +25,29 @@ query_lm() is retained as a thin delegate to the shared client so existing calle
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import os
 import json
 import time
 import re
 import threading
 from response_timing import measured, record as record_timing
+import turn_cache as _turn_cache        # latency_pkg (Wren, 4 Nov 2026): ASTRA_* latency switches; all off = as before
+import latency_spans as _latency_spans  # latency_pkg: ASTRA_TIMING_SPANS
+_turn_cache.announce()
 from typing import Dict, List, Optional, Tuple
 
 from config import CONFIG
 from log import get_logger
 from memory_bundle import build_memory_bundle
+import dialogue_context as _dialogue
 
 log = get_logger("BRAIN")
+# 2026-10-07 tools audit step 3 (ASTRA_NATIVE_CODE_TOOLS): the tag manual says truthfully what
+# [[READ]] reaches -- coder.read_code's roots (coder.py _READ_ROOTS), not her own source.
+_READ_TAG_DOC = ("[[READ: filename]] - Read a file in astra_workspace, astra_tools or astra_archives (not my own source code)."
+                 if os.environ.get("ASTRA_NATIVE_CODE_TOOLS", "1") != "0" else
+                 "[[READ: filename]] - Read any file in Astra's code surface (full content).")
 
 
 def _strip_whisper_residue(reply: str) -> str:
@@ -104,7 +114,7 @@ class Brain:
             import people as _pp_hook  # noqa: PLC0415
             _pp_hook.set_vessel(vessel)
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain.__init__', 113)
         self.artificer = artificer
         self.persona = persona
         self.jurist = jurist
@@ -122,6 +132,10 @@ class Brain:
         self._gist_this_sitting = False
         self._retained = []
         self._turn_n = 0
+        # think() resets this per turn; a Discord visit builds a registry
+        # (app._discord_visit) before there has been a turn, and look_up
+        # appends to it.
+        self._recall_results = []
         self._restore_gist()
 
         self.override_token = cfg.security.override_token
@@ -191,9 +205,11 @@ class Brain:
         reaches my next thought without a restart."""
         try:
             from charter import identity_prompt  # noqa: PLC0415
-            return identity_prompt(self.cfg)
+            identity = identity_prompt(self.cfg)
         except Exception:  # noqa: BLE001
-            return self.system_prompt
+            identity = self.system_prompt
+        from learning_status import EVIDENCE_SCOPE  # noqa: PLC0415
+        return identity + '\n\n' + EVIDENCE_SCOPE
 
     def query_lm_tools(self, prompt, system=None, tools=None,
                        temp: float = 0.4, max_tokens=None):
@@ -209,6 +225,12 @@ class Brain:
         """Thin delegate to the shared client. Kept so dream.py et al. need no changes.
         max_tokens defaults to None -> the client falls back to config (4096); callers
         that emit long output (e.g. the Architect's experiment scripts) pass a larger budget."""
+        try:   # ASTRA_INSPIRE_TEMP (Wren, 22 Oct 2026, stage A): the paint-wish ask samples warmer (app._ask_her passes 0.6)
+            _pt = __import__('paint_intent').wish_temp(prompt)
+            if _pt is not None:
+                temp = _pt
+        except Exception:  # noqa: BLE001
+            pass
         return self.llm.query(prompt, system=system or self._identity_prompt(), temp=temp,
                               history=history, max_tokens=max_tokens)
 
@@ -225,7 +247,7 @@ class Brain:
         # beside it for rewind_to, which matches what was typed.
         entry = {"role": "user", "content": user_text,
                  "speaker": str(getattr(self, "_speaker", "") or "")}
-        if self._history_speakers_on():
+        if self._history_speakers_on() or _dialogue.is_discord():
             _who = str(getattr(self, "_speaker", "") or "")
             _how = str(getattr(self, "_speaker_how", "") or "")
             _label = _who or ("Someone" if _how else "")
@@ -233,18 +255,60 @@ class Brain:
                 _verb = " asked: " if (_who and self._speaker_is_system()) else " said: "
                 entry = {"role": "user", "content": _label + _verb + user_text,
                          "raw": user_text, "speaker": _who}
+        entry.update(_dialogue.metadata())
+        assistant = {'role':'assistant', 'content':reply, **_dialogue.metadata()}
+        import turn_journal
+        voice_id = turn_journal.captured_voice_id()
+        if voice_id:
+            # The composed draft has not played. Resolve this exact row only
+            # after a completed PCM receipt; never put the full draft in history.
+            assistant.update(content='', voice_journal_id=voice_id)
         dropped = []
         with self._history_lock:
+            history = self._room_history()
             previous_user = next((str(item.get('raw') or item.get('content') or '')
-                                  for item in reversed(self.conversation_history)
+                                  for item in reversed(history)
                                   if item.get('role') == 'user'), '')
-            self.conversation_history.append(entry)
-            self.conversation_history.append({"role": "assistant", "content": reply})
+            history.append(entry)
+            history.append(assistant)
             max_messages = self.max_history_turns * 2
-            if len(self.conversation_history) > max_messages:
-                dropped = list(self.conversation_history[:-max_messages])
-                self.conversation_history = self.conversation_history[-max_messages:]
-        if not self._speaker_is_system():
+            if len(history) > max_messages:
+                dropped = list(history[:-max_messages])
+                del history[:-max_messages]
+        # ASTRA_TIMELINE_MOMENTS (default 1; 0 = none): a turn with substance
+        # becomes a moment (written off-thread; greetings stay in the journal).
+        # ASTRA_HER_CHOICE_CHECKS (Wren, 22 Oct 2026): a Wren health check never becomes a moment or a lesson.
+        if not self._speaker_is_system() and not __import__('her_choice').is_check(user_text):
+            try:
+                import timeline as _tl_t
+                if _tl_t.on(_tl_t.SW_MOMENTS):
+                    _tl_aff = (self.affect.snapshot()
+                               if getattr(self, "affect", None) is not None else None)
+                    import people_graph as _pg_e
+                    if _pg_e.edges_on():
+                        # ASTRA_TIMELINE_EDGES: who it was said to, who was there, who it named, the
+                        # room; a voice turn keeps what I actually said once playback is confirmed.
+                        _spk_e = str(getattr(self, "_speaker", "") or "")
+                        _chan_e = ("discord" if _dialogue.is_discord() else ("voice" if voice_id else "chat"))
+                        _refs_e = _pg_e.edges(_spk_e, user_text,
+                                              row=getattr(self, "_discord_turn_row", None),
+                                              present=_pg_e.present_now(self))
+                        if voice_id:
+                            _pg_e.note_voice_turn(_tl_t.note_chat, _spk_e, user_text, voice_id,
+                                                  refs=_refs_e, channel=_chan_e, affect=_tl_aff,
+                                                  at=time.time(), context=_dialogue.current())
+                        else:
+                            _tl_t.note_chat(_spk_e, user_text, reply, channel=_chan_e,
+                                            affect=_tl_aff, refs=_refs_e)
+                    else:
+                        _tl_t.note_chat(str(getattr(self, "_speaker", "") or ""), user_text,
+                                        ("(spoken reply)" if voice_id else reply),
+                                        channel=("discord" if _dialogue.is_discord()
+                                                 else ("voice" if voice_id else "chat")),
+                                        affect=_tl_aff)
+            except Exception as _tle:  # noqa: BLE001
+                log.warning(f"[TIMELINE] chat moment not written: {type(_tle).__name__}: {_tle}")
+        if not self._speaker_is_system() and not _dialogue.is_discord():
             try:
                 import watch_memory
                 watch_memory.remember_discussion(self.vessel, user_text, reply,
@@ -252,7 +316,60 @@ class Brain:
                                                  previous=previous_user)
             except Exception as error:  # noqa: BLE001
                 log.warning(f'[WATCHMEM] discussion memory skipped: {error}')
+        # ASTRA_SPECTRUM (Wren, 17 Nov 2026): unit 2 - moods and values from social and private; handed to a worker thread, nothing is waited on or injected.
+        try:
+            import spectrum as _spectrum  # noqa: PLC0415
+            _ctx = {}
+            try:
+                _ctx = _dialogue.current() or {}
+            except Exception:
+                _ctx = {}
+            _is_discord = str((_ctx or {}).get("kind") or "") == "discord"
+            _private = bool((_ctx or {}).get("private"))
+            _aud = list((_ctx or {}).get("audience_ids") or [])
+            _group = bool(_is_discord and ((not _private) or len(_aud) > 1))
+            _spk = str(getattr(self, "_speaker", "") or "")
+            _how = str(getattr(self, "_speaker_how", "") or "")
+            if not self._speaker_is_system():
+                try:
+                    _conv = _dialogue.scope_key()
+                except Exception:
+                    _conv = "local"
+                if not _conv:
+                    _conv = "local"
+                # ASTRA_SPECTRUM_SKIP_TESTS (default on): skip only obvious
+                # tests, planning labels, and health checks — not agents.
+                if not _spectrum.should_skip_test_traffic(user_text, speaker=_spk, how=_how):
+                    _spectrum.note_turn(
+                        user_text, sender="user", speaker=_spk, how=_how,
+                        conversation=_conv,
+                        is_discord=_is_discord, is_dm=(_private and not _group),
+                        is_group=_group,
+                    )
+                    _spectrum.note_turn(
+                        reply, sender="astra", speaker=_spk, how=_how,
+                        conversation=_conv,
+                        is_discord=_is_discord, is_dm=(_private and not _group),
+                        is_group=_group,
+                    )
+        except Exception:
+            pass
         return dropped
+
+    def _room_history(self):
+        """Called under _history_lock; bounded per room without mixing audiences."""
+        key = _dialogue.scope_key()
+        if key == 'local':
+            return self.conversation_history
+        from collections import OrderedDict
+        rooms = getattr(self, '_dialogue_rooms', None)
+        if rooms is None:
+            rooms = self._dialogue_rooms = OrderedDict()
+        history = rooms.setdefault(key, [])
+        rooms.move_to_end(key)
+        while len(rooms) > 64:
+            rooms.popitem(last=False)
+        return history
 
     def rewind_to(self, text: str) -> int:
         """He mistyped and has corrected it. Carry on from the correction.
@@ -269,27 +386,154 @@ class Brain:
         if not want:
             return 0
         with self._history_lock:
+            history = self._room_history()
             cut = None
-            for i, m in enumerate(self.conversation_history):
+            for i, m in enumerate(history):
                 if m.get("role") != "user":
                     continue
                 if " ".join(str(m.get("raw", m.get("content")) or "").split()).lower() == want:
                     cut = i
             if cut is None:
                 return 0
-            dropped = len(self.conversation_history) - cut
-            self.conversation_history = self.conversation_history[:cut]
+            dropped = len(history) - cut
+            del history[cut:]
         log.info(f"[REWIND] he corrected himself -- {dropped} message(s) left "
                  f"my working context. My record keeps all of them.")
         return dropped
 
+    @staticmethod
+    def _group_history_names_on() -> bool:
+        """ASTRA_GROUP_HISTORY_NAMES (group presence, 2026-10-17; default 0 = the old snapshot exactly)."""
+        return os.environ.get("ASTRA_GROUP_HISTORY_NAMES", "0").strip().lower() in ("1", "on", "yes", "true")
+
+    @staticmethod
+    @staticmethod
+    def _is_part_of_me(who: str) -> bool:
+        try:
+            import people as _ppl  # noqa: PLC0415  read-only
+            return bool(_ppl.is_system(who))
+        except Exception:  # noqa: BLE001
+            return False
+
+    @classmethod
+    def _history_people(cls, history) -> int:
+        """How many different people (not parts of me) have a user turn in this room's history."""
+        names = set()
+        for message in history:
+            if message.get('role') != 'user':
+                continue
+            who = str(message.get('speaker') or '').strip()
+            if who and who not in names and not cls._is_part_of_me(who):
+                names.add(who)
+        return len(names)
+
     def _history_snapshot(self) -> List[Dict[str, str]]:
         # Only role and content reach the model; raw and speaker are mine.
+        # ASTRA_GROUP_HISTORY_NAMES: once two or more people have spoken in this room, every user
+        # turn the model sees says who said it ("Chrissy said: ..."), so two people's back-to-back
+        # turns that the role-alternation step merges into one stay two named lines. The stored
+        # history is not changed (rewind_to still matches the raw words); turns that already carry
+        # a label (Discord, ASTRA_HISTORY_SPEAKERS) are left as they are.
         with self._history_lock:
-            return [{"role": str(m.get("role") or ""), "content": str(m.get("content") or "")}
-                    for m in self.conversation_history]
+            history = self._room_history()
+            label = self._group_history_names_on() and self._history_people(history) >= 2
+            snapshot = []
+            for message in history:
+                content = str(message.get('content') or '')
+                if message.get('voice_journal_id'):
+                    import turn_journal
+                    content = turn_journal.delivered_voice_text(message['voice_journal_id']) or ''
+                    if not content:
+                        continue
+                if label and message.get('role') == 'user' and not message.get('raw'):
+                    who = str(message.get('speaker') or '').strip()
+                    if (who and not content.startswith((who + ' said: ', who + ' asked: '))
+                            and not self._is_part_of_me(who)):
+                        content = who + ' said: ' + content
+                snapshot.append({'role':str(message.get('role') or ''), 'content':content})
+            return snapshot
 
     # --------------------------------------------------------- who is here
+    @staticmethod
+    def _person_folder_line(who: str) -> str:
+        """ASTRA_PEOPLE_FOLDERS (Wren, 21 Oct 2026): a capped block from THIS person's folder
+        (C:\\Astra\\people\\<id>), never the whole book. '' when the switch is 0 or nothing is filed."""
+        if os.environ.get("ASTRA_PEOPLE_FOLDERS", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        try:
+            import people_folders as _pf  # noqa: PLC0415
+            b = _pf.person_block(who)
+            return ("\n" + b) if b else ""
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[SPEAKER] person folder skipped: {_pe}")
+            return ""
+
+    def _web_reaction_line(self) -> str:
+        """ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): 'Jasper reacted <emoji> to my message "..."', once each, on my
+        next turn that is not Discord and not a part of me asking. It rides along; it never starts a turn. The same
+        reactions are filed into his people folder first (people_folders, same rules as Discord). '' when off."""
+        if os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        if _dialogue.is_discord():
+            return ""
+        if str(getattr(self, "_speaker", "") or "") and self._speaker_is_system():
+            return ""
+        if os.environ.get("ASTRA_PEOPLE_FOLDERS", "0").strip().lower() in ("1", "on", "yes", "true"):
+            try:
+                import people_folders as _pf  # noqa: PLC0415
+                _pf.ingest_reactions()
+            except Exception as _pe:  # noqa: BLE001
+                log.debug(f"[WEB_REACT] not filed in a people folder yet: {_pe}")
+        import web_reactions as _wr  # noqa: PLC0415
+        return _wr.fresh_line()
+
+    def _web_image_line(self) -> str:
+        """ASTRA_WEB_IMAGE_BUTTON (Wren, 21 Oct 2026): 'Jasper asked for an image, "...", and it was made: <path>',
+        once each, on my next turn that is not Discord and not a part of me asking. A fact; '' when off."""
+        if os.environ.get("ASTRA_WEB_IMAGE_BUTTON", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        if _dialogue.is_discord():
+            return ""
+        if str(getattr(self, "_speaker", "") or "") and self._speaker_is_system():
+            return ""
+        import wren_image_button as _wib  # noqa: PLC0415
+        return _wib.fresh_line()
+
+    @staticmethod
+    def _web_facts_newpath_on() -> bool:
+        """ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026; default 1 here, 0 = the old behaviour): my browser-chat
+        facts (his reactions, the images he asked for) also reach my ordinary conversation path, which returns
+        before the older section that carried them, and his reactions are filed into his people folder there."""
+        return os.environ.get("ASTRA_WEB_FACTS_NEWPATH", "1").strip().lower() in ("1", "on", "yes", "true")
+
+    def _web_facts_now(self) -> str:
+        """The same two lines the older section adds (and the same people-folder filing), consumed once each:
+        web_reactions keeps told.json and wren_image_button its pending list, so a later call returns ''."""
+        parts = []
+        try:
+            _wl = self._web_reaction_line()      # also runs people_folders.ingest_reactions, as there
+            if _wl:
+                parts.append(_wl)
+        except Exception as _wle:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] reaction line skipped: {_wle}")
+        try:
+            _wil = self._web_image_line()
+            if _wil:
+                parts.append(_wil)
+        except Exception as _wie:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] image line skipped: {_wie}")
+        return "\n".join(parts)
+
+    @staticmethod
+    def _speaker_you_line(who: str) -> str:
+        """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
+        Live 2026-10-08 14:01 I said "Jasper's point ..." to Jasper; this synthesis path never carried the
+        memory_agent sentence. '' when the switch is 0."""
+        if os.environ.get("ASTRA_SPEAKER_YOU", "1") != "1":
+            return ""
+        return ("\nI am talking to " + who + " now: I say 'you' and 'your' to them, and never talk about "
+                + who + " by name as if they were someone else (not '" + who + "'s point', but 'your point').")
+
     def _speaker_line(self) -> str:
         """The line that says who is talking to me. Empty when nobody is.
 
@@ -301,12 +545,23 @@ class Brain:
         """
         _who = str(getattr(self, "_speaker", "") or "")
         _how = str(getattr(self, "_speaker_how", "") or "")
+        if _dialogue.is_discord():
+            line = 'Talking to me: ' + (_who or 'an unidentified Discord account') + ' (' + _how + ')'
+            if _who:
+                line += self._speaker_you_line(_who)
+                line += self._person_folder_line(_who)   # ASTRA_PEOPLE_FOLDERS (room-scoped)
+            # ASTRA_DISCORD_VOICE_FACT: who is in my voice room (set by app.py for this Discord turn only)
+            _vf = str(getattr(self, "_discord_voice_fact", "") or "")
+            if _vf:
+                line += "\n" + _vf
+            return line
         if _who and self._speaker_is_system():
             # The easel, the game table: registered parts of me that ask
             # me things. Not a person; no humour line, no digest.
             return "Asked by: " + _who + " (a part of me, not a person)"
         if _who:
             line = "Talking to me: " + _who + (" (" + _how + ")" if _how else "")
+            line += self._speaker_you_line(_who)
             try:
                 # one capped line about THEIR humour, query-time only,
                 # never her own taste (plan: humour sense)
@@ -329,6 +584,7 @@ class Brain:
                         line += "\n" + _dl
                 except Exception as _de:  # noqa: BLE001
                     log.debug(f"[SPEAKER] digest line skipped: {_de}")
+            line += self._person_folder_line(_who)   # ASTRA_PEOPLE_FOLDERS
             try:
                 import activities
                 shared = activities.context(_who)
@@ -399,7 +655,7 @@ class Brain:
         cap = self._web_int("gist_chars", 300)
         prompt = (("So far: " + self._thread_gist + "\n\n") if self._thread_gist else "") \
             + "\n".join(turns) \
-            + "\n\nTwo short sentences. What have we been talking about? Keep names."
+            + __import__("chat_fresh").gist_ask()   # chat_fresh_pkg ASTRA_GIST_PLAIN (off: the same words as before)
         try:
             out = self.llm.query(prompt, system="I am Astra. I answer in two short sentences.",
                                  temp=0.3, history=None, max_tokens=96,
@@ -412,7 +668,7 @@ class Brain:
             if _llm_mod.is_stand_in(out):
                 return ""
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain._compact_history', 481)
         gist = " ".join(str(out).split())[:cap].strip()
         if not gist:
             return ""
@@ -475,8 +731,9 @@ class Brain:
                     "topic, for later? Answer NONE, or exactly one line in the "
                     "form `about: fact` (about is a name or a topic in a word or "
                     "two; fact is one sentence).")
+        prompt += __import__('self_view').reflect_prompt_addition()   # ASTRA_CURRENT_THOUGHT: optional line; off = ''
         try:
-            out = self.llm.query(prompt, system="I am Astra. I answer with NONE, or one line.",
+            out = self.llm.query(prompt, system="I am Astra. I answer with NONE, or one line." + __import__('self_view').reflect_system_addition(),
                                  temp=0.3, history=None, max_tokens=120,
                                  allow_type_fallback=False) or ""
         except Exception as _qe:  # noqa: BLE001
@@ -487,7 +744,8 @@ class Brain:
             if _llm_r.is_stand_in(out):
                 return ""
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain._reflect_on_turns', 557)
+        out = __import__('self_view').take_thought_from_reflection(out)   # ASTRA_CURRENT_THOUGHT: my thought line kept; off = unchanged
         first = next((ln.strip().strip("`*_") for ln in str(out).splitlines()
                       if ln.strip()), "")
         if not first or first.upper().startswith("NONE"):
@@ -517,14 +775,63 @@ class Brain:
 
     def _gist_line(self) -> str:
         """One line, only after a compaction this sitting."""
-        if self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
+        if not _dialogue.is_discord() and self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
             return "We have been talking about: " + self._thread_gist
         return ""
+
+    # ---------------------------------------------- rolling summary on the newer path (Wren, 22 Oct 2026)
+    @staticmethod
+    def _rolling_summary_on() -> bool:
+        """ASTRA_ROLLING_SUMMARY (default 1; 0 = exactly as before; needs ASTRA_THREAD_GIST, which config sets to 1):
+        on my ordinary conversation path (memory_agent),
+        turns that leave the verbatim window are folded into the thread gist by _compact_history, off the reply path,
+        and the gist rides into the next turns. Before this, that path threw away what _record_turn dropped, and
+        _compact_history only ran on the older section, which web chat no longer reaches."""
+        return os.environ.get("ASTRA_ROLLING_SUMMARY", "1").strip().lower() in ("1", "on", "yes", "true")
+
+    def _roll_summary(self, dropped) -> None:
+        """Fold this room's turns older than the verbatim window (verbatim_turns, default 4 = what recent_dialogue
+        shows word for word), each once, plus anything _record_turn trimmed that was never folded. Off-thread."""
+        try:
+            if (not self._rolling_summary_on() or not self._thread_gist_on() or _dialogue.is_discord()
+                    or self._speaker_is_system()):
+                return
+            keep = max(1, int(self._web_int("verbatim_turns", 4))) * 2
+            fold = []
+            with self._history_lock:
+                history = self._room_history()
+                for m in list(dropped or []) + list(history[:-keep] if len(history) > keep else []):
+                    if isinstance(m, dict) and not m.get("_gisted"):
+                        m["_gisted"] = True
+                        fold.append(dict(m))
+        except Exception as _re:  # noqa: BLE001
+            log.debug(f"[GIST] rolling summary skipped: {_re}")
+            return
+        if not fold:
+            return
+        log.info(f"[GIST] rolling summary: folding {len(fold)} message(s) older than the last {keep // 2} turns")
+        threading.Thread(target=self._compact_history, args=(fold,), daemon=True).start()
+
+    def _flow_score(self, user_text, reply) -> None:
+        """ASTRA_CONV_FLOW_SCORE (default 1): one log-only [FLOW] line for a web or voice reply. Changes nothing."""
+        try:
+            if _dialogue.is_discord() or self._speaker_is_system():
+                return
+            import conversation_flow as _cf  # noqa: PLC0415
+            if not _cf.flow_score_on():
+                return
+            import turn_journal as _tj_f  # noqa: PLC0415
+            voice = bool(_tj_f.captured_voice_id()) or _voice_turn_active()
+            previous = [m.get("content") or "" for m in self._history_snapshot() if m.get("role") == "assistant"][-6:]
+            _cf.log_score(user_text, reply or "", previous, channel=("voice" if voice else "chat"),
+                          speaker=str(getattr(self, "_speaker", "") or ""))
+        except Exception as _fe:  # noqa: BLE001
+            log.debug(f"[FLOW] scorecard skipped: {_fe}")
 
     def _note_retained(self, lines) -> None:
         """What my retained calls returned this turn, kept for the next
         retain_turns turns."""
-        if not self._retain_calls_on():
+        if _dialogue.is_discord() or not self._retain_calls_on():
             return
         for ln in list(lines or []):
             if ln:
@@ -534,7 +841,7 @@ class Brain:
                           if int(self._turn_n) - int(e["turn"]) <= keep][-6:]
 
     def _retained_lines(self) -> str:
-        if not self._retain_calls_on() or not self._retained:
+        if _dialogue.is_discord() or not self._retain_calls_on() or not self._retained:
             return ""
         keep = self._web_int("retain_turns", 2)
         out = []
@@ -571,12 +878,27 @@ class Brain:
     # ---------------------------------------------------------------- think
     @measured('brain.turn')
     def think(self, user_text: str, speaker: str = "",
-              how_known: str = "", speak_early: bool = True, cancelled=None) -> Tuple[str, str]:
+              how_known: str = "", speak_early: bool = True, cancelled=None,
+              dialogue_context=None) -> Tuple[str, str]:
+        # Input adapters supply typed IDs. Prose and display names cannot
+        # change this boundary, and exceptions cannot leave it on another turn.
+        import chat_priority as _cp  # noqa: PLC0415 -- ASTRA_DREAM_YIELD: background model calls yield to this turn
+        _lat_m, _lat_tok = _latency_spans.join()   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
+        try:
+            with _dialogue.use(dialogue_context), _cp.human_turn(), _turn_cache.turn('chat'):   # latency_pkg: no-op when its switches are off
+                self._dialogue_context = _dialogue.current()
+                return self._think(user_text, speaker, how_known, speak_early, cancelled)
+        finally:
+            _latency_spans.end(_lat_tok)
+
+    def _think(self, user_text: str, speaker: str = "",
+               how_known: str = "", speak_early: bool = True, cancelled=None) -> Tuple[str, str]:
         # Every lookup this turn, so the provenance block is built from what
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
         self._recall_results = []
         self._did_calls = []
+        _lat = _latency_spans.current()   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         self._turn_n = int(getattr(self, "_turn_n", 0) or 0) + 1
         # WHO IS TALKING TO ME. app.py has always resolved this -- by sight,
         # by voice, or because they said so -- written it into my record, and
@@ -590,6 +912,7 @@ class Brain:
         self._speaker_how = str(how_known or "")
         self._registry = None
         self._early_spoken = ""
+        self._chat_tool_names = list(getattr(self, "_chat_tool_names", None) or [])
         self._stream_speech = False
         self._conversation_cancelled = cancelled
         self._speech_completion = None
@@ -602,7 +925,7 @@ class Brain:
             _ta_turn.turn_start()
             _ta_turn.mark("in")
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain._think', 682)
         _rx_model = os.environ.get("ASTRA_REFLEX_MODEL", "").strip()
         if _rx_model and speak_early:
             try:
@@ -617,7 +940,7 @@ class Brain:
         # The streamed synthesis call already emits the first clause.
         if False and speak_early:
             self._kick_first_line(user_text)
-        override = self._maybe_handle_override(user_text)
+        override = None if _dialogue.is_discord() else self._maybe_handle_override(user_text)
         if override is not None:
             return override
 
@@ -630,20 +953,91 @@ class Brain:
         self._stream_speech = bool(speak_early)
         import persona_context_capture as _persona_capture
         _capture_token = _persona_capture.begin(turn_id)
+        _pg_token = None
+        try:
+            import people_graph as _pg_r
+            if _pg_r.recall_on():
+                # ASTRA_PEOPLE_GRAPH_RECALL: who is here and where we left off, read-only, capped
+                _pg_block = _pg_r.block(str(self._speaker or ""), user_text,
+                                        present=_pg_r.present_now(self),
+                                        row=getattr(self, "_discord_turn_row", None))
+                if _pg_block:
+                    _pg_token = _pg_r._CTX.set(_pg_block)
+                    log.info(f"[PEOPLE_GRAPH] people-here block: {len(_pg_block)} chars, "
+                             f"{_pg_block.count(chr(10))} people")
+        except Exception as _pge:  # noqa: BLE001
+            log.warning(f"[PEOPLE_GRAPH] block skipped: {type(_pge).__name__}: {_pge}")
+        # Native conversation returns before the legacy synthesis mood header.
+        # Supply the same real affect state to the path that normally answers.
+        affect_snapshot = None
+        if not _dialogue.is_discord():
+            affect_snapshot = {'source': 'server_affect', 'status': 'unavailable',
+                               'at': time.time(), 'values': {}}
+            try:
+                if self.affect is not None:
+                    values = self.affect.snapshot()
+                    affect_snapshot = {'source': 'server_affect', 'status': 'reported',
+                                       'at': time.time(), 'values': values}
+            except Exception as error:  # noqa: BLE001
+                log.debug(f'[AFFECT] Conversation snapshot unavailable: {type(error).__name__}')
+        # ASTRA_WEB_FACTS_NEWPATH (Wren, 21 Oct 2026): my browser-chat facts for this turn, taken once. If this
+        # path does not answer (memory_reply None), the older section below gets the same text from the carry.
+        _web_facts = ""
+        if self._web_facts_newpath_on():
+            try:
+                _web_facts = self._web_facts_now()
+            except Exception as _wfe:  # noqa: BLE001
+                log.debug(f"[WEB_FACTS] skipped: {_wfe}")
+            if _web_facts:
+                log.info(f"[WEB_FACTS] {_web_facts.count(chr(10)) + 1} browser-chat fact line(s) in this turn: "
+                         f"{_web_facts[:160]}")
+        self._web_facts_carry = _web_facts
+        _gist_token = None
+        if self._rolling_summary_on() and self._thread_gist_on() and not _dialogue.is_discord():
+            try:   # ASTRA_ROLLING_SUMMARY: what this sitting's older turns were about, for this turn only
+                import conversation_flow as _cf_g  # noqa: PLC0415
+                _gist_token = _cf_g.set_gist(self._thread_gist if (self._gist_this_sitting and self._thread_gist) else "")
+            except Exception as _cge:  # noqa: BLE001
+                log.debug(f"[GIST] not handed to this turn: {_cge}")
+        _lat.mark('brain.pre_agent')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         try:
             memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
+                record_evidence=self._record_evidence_for_chat(locals().get('_body'), user_text=user_text) if not _voice_lean_now() else None,
+                affect_snapshot=affect_snapshot,
                 how_known=self._speaker_how, recent=self._history_snapshot(),
                 conversation={'emit': (lambda sentence: self._emit_early_sentence(sentence, deduplicate=False)) if speak_early else None,
                               'cancelled': cancelled,
+                              'discord_room': (str(getattr(self, '_discord_room_context', '') or '')
+                                               if _dialogue.is_discord() else ''),
+                              'browser_facts': _web_facts,   # ASTRA_WEB_FACTS_NEWPATH ('' = nothing added)
                               'on_status': lambda status: setattr(self, '_speech_completion', status)},
                 on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
                 on_present=lambda log: turn_journal.present(turn_id, log),
-                daily={'schema': daily_tools.SCHEMA,
+                daily={'schema': daily_tools.SCHEMA + self._own_tool_schema(),
                        'interrupted': cancelled or (lambda: False),
-                       'execute': lambda name, args: daily_tools.execute(name, args, self._speaker, self)})
+                       'execute': lambda name, args: (self._use_my_tool(args) if name == 'use_my_tool'
+                                                      else daily_tools.execute(name, args, self._speaker, self))})
         finally:
             _persona_anchor, _persona_packet = _persona_capture.finish_bundle(_capture_token)
+            if _gist_token is not None:
+                import conversation_flow as _cf_g  # noqa: PLC0415
+                _cf_g.reset_gist(_gist_token)
+            if _pg_token is not None:
+                import people_graph as _pg_r
+                _pg_r._CTX.reset(_pg_token)
+        if memory_reply is not None and _voice_turn_active() and not (cancelled and cancelled()):
+            # ASTRA_VOICE_NO_REPEAT / ASTRA_VOICE_ANSWER_NOT_ECHO on the first-pass voice reply: one rewrite at most.
+            import voice_lean as _vl_check  # noqa: PLC0415
+            # ASTRA_VOICE_NO_FAKE_ACTION (20 Oct 2026): this turn's receipts, so a live action no tool did is caught
+            memory_reply = _vl_check.check_and_rewrite(self.llm, user_text, memory_reply, receipts=memory_receipts)
+        if memory_reply is not None and isinstance(memory_reply, str):
+            try:  # ASTRA_GUIDANCE: my deliberate [ACCEPT/DECLINE/OVERRIDE/FORGET r:id: reason] are logged, not shown
+                import guidance as _gd4  # noqa: PLC0415
+                memory_reply = _gd4.handle_reply(memory_reply, speaker=self._speaker)
+            except Exception as _gde4:  # noqa: BLE001
+                log.debug(f"[GUIDANCE] reply markers skipped: {_gde4}")
         if memory_reply is not None:
+            self._web_facts_carry = ""          # ASTRA_WEB_FACTS_NEWPATH: delivered on this path
             import turn_journal
             if cancelled and cancelled():
                 self._speech_completion = 'interrupted'
@@ -669,19 +1063,30 @@ class Brain:
                             except Exception as escrow_error:  # noqa: BLE001
                                 # Never expose model input or output in normal logs,
                                 # and never make private staging a reply failure.
-                                log.warning('[TURN] Private persona staging skipped: %s',
-                                            type(escrow_error).__name__)
+                                log.warning(f'[TURN] Private persona staging skipped: {type(escrow_error).__name__}')
                 except Exception as error:  # noqa: BLE001
                     log.warning(f'[TURN] Persona context anchor skipped: {error}')
-            self._record_turn(user_text, memory_reply)
+            self._flow_score(user_text, memory_reply)              # ASTRA_CONV_FLOW_SCORE: log only
+            _dropped_new = self._record_turn(user_text, memory_reply)
+            self._roll_summary(_dropped_new)                        # ASTRA_ROLLING_SUMMARY: off-thread
             self._after_breath = ""
             self._breath_said = memory_reply
             self._did_calls = memory_receipts
             completion = self._speech_completion
             return memory_reply, ('SPEECH_' + completion.upper() if completion and completion != 'done' else 'MEMORY_TOOLS')
 
+        if _dialogue.is_discord():
+            # The legacy synthesis/lookup path has no audience metadata.
+            # A delegation must not expose its shared private records.
+            reply = 'I could not complete that request within this Discord conversation.'
+            turn_journal.checkpoint(turn_id, memory_receipts, reply, completed=True)
+            self._record_turn(user_text, reply)
+            return reply, 'SCOPED_TOOLS_UNAVAILABLE'
+
         turn_journal.checkpoint(turn_id, memory_receipts, 'Delegated to other tools.', completed=True)
         self._brain_present = None
+        _lat.mark('brain.delegate.handoff')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
+        _turn_cache.handoff()   # latency_pkg ASTRA_DELEGATE_REUSE: on = this turn's reads stay valid here; off = emptied, rebuilt as before
 
         # If Jasper's message is clearly a project directive (e.g. "the project
         # title = X", "I want you to research X"), persist it as a USER
@@ -690,8 +1095,10 @@ class Brain:
         # in chat-only land and my synthesis falls back to inventing my own
         # math problem from recent fascinations.
         self._maybe_record_user_directive(user_text)
+        _lat.mark('brain.delegate.directive')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
 
         project = self.state.load_project()
+        _lat.mark('brain.delegate.project')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         # The workspace directory can disappear between sessions (manual
         # delete, a CONCEIVE that errored mid-archive, or a wipe that didn't
         # restore the dir). Without this guard, the next chat message dies
@@ -700,15 +1107,18 @@ class Brain:
         try:
             workspace_files = []
 
-            for root, _, files in os.walk(self.artificer.workspace):
-                for file in files:
-                    rel = os.path.relpath(
-                        os.path.join(root, file),
-                        self.artificer.workspace
-                    )
-                    workspace_files.append(rel)
+            if _turn_cache.ws_on() and os.path.isdir(self.artificer.workspace):   # latency_pkg ASTRA_WORKSPACE_LIST_CACHE
+                workspace_files = _turn_cache.workspace_files(self.artificer.workspace)
+            else:
+                for root, _, files in os.walk(self.artificer.workspace):
+                    for file in files:
+                        rel = os.path.relpath(
+                            os.path.join(root, file),
+                            self.artificer.workspace
+                        )
+                        workspace_files.append(rel)
 
-            workspace_files = sorted(workspace_files)
+                workspace_files = sorted(workspace_files)
 
         except FileNotFoundError:
             os.makedirs(self.artificer.workspace, exist_ok=True)
@@ -717,12 +1127,16 @@ class Brain:
                 f"{self.artificer.workspace}."
             )
             workspace_files = []
+        _lat.mark('brain.delegate.workspace_list', files=len(workspace_files))   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         ego = self.state.get_ego()
         short_term = self.vessel.get_recent_buffer(limit=3)
+        _lat.mark('brain.delegate.ego_short_term')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         established_truths = self.vessel.get_context_box(user_text, status_filter="TRUE", limit=3)
+        _lat.mark('brain.delegate.context_box')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         relevant_tools = self.artificer.get_tool_manual(
             project_title=project.get("title", "Unnamed Project"), workspace_files=workspace_files
         )
+        _lat.mark('brain.delegate.tool_manual')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
 
         # --- Watcher (tool router). No history: classification, not generation. ---
         # THE WATCHER IS GONE. It was a whole completion, with no history,
@@ -737,9 +1151,11 @@ class Brain:
         except Exception as _rge:  # noqa: BLE001
             log.error(f"[CALLING] registry unavailable: {_rge}")
             self._registry = None
+        _lat.mark('brain.delegate.registry')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         internal_parts, memory_status = [], "TRUE"
         internal_context = "No tools called yet this turn."
         _unused_watcher = self._watcher_prompt(user_text, relevant_tools)
+        _lat.mark('brain.delegate.watcher_prompt')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         # (kept only so a future reader can see what the shape used to be;
         #  nothing calls the model here any more.)
         # _execute_tags and _dispatch_tag are still here and still work --
@@ -771,13 +1187,39 @@ class Brain:
                                         else _auto)
             except Exception as _are:  # noqa: BLE001
                 log.debug(f"[RECALL] backstop skipped: {_are}")
+        _lat.mark('brain.delegate.auto_recall')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         memory_probe_block = self._build_memory_probe_block(user_text)
+        _lat.mark('brain.delegate.memory_probe')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         kept_block = self._kept_block(user_text)
+        try:  # ASTRA_GUIDANCE (Wren for Jasper, 30 Nov 2026): my kept rules as guidance, [CharLim=600]
+            import guidance as _gd  # noqa: PLC0415
+            if _gd.on():
+                _gdb = _gd.block(user_text)
+                if _gdb:
+                    kept_block = (kept_block + "\n" + _gdb) if kept_block else _gdb
+                    log.info(f"[GUIDANCE] {_gdb.count(chr(10))} rule line(s), {len(_gdb)} chars read into this reply")
+        except Exception as _gde:  # noqa: BLE001
+            log.debug(f"[GUIDANCE] block skipped: {_gde}")
+        _lat.mark('brain.delegate.kept')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         memory_bundle = build_memory_bundle(self.vessel, self.state, user_text, limit=3)
+        _lat.mark('brain.delegate.memory_bundle')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
 
         # --- Synthesis, coloured by current mood. ---
         recent_insight = self.vessel.get_random_insight()
-        mood_line = self.affect.describe() if self.affect else ""
+        _lat.mark('brain.delegate.insight')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
+        # ASTRA_HER_CHOICE_ASK_ONLY (Wren, 22 Oct 2026; default 1): the mood reading is hers to look at (look_at_myself),
+        # not a line put in front of every reply. 0 = as before.
+        mood_line = (self.affect.describe() if self.affect and not __import__("her_choice").on("ASTRA_HER_CHOICE_ASK_ONLY")
+                     else "")
+        # Standing feeling-permission only (Wren, 17 Nov 2026): a short allowance,
+        # not a script and not a current-mood reading. ASK_ONLY still keeps describe() out.
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            _pl = _ee.permission_line()
+            if _pl:
+                mood_line = (mood_line + "\n        " + _pl) if mood_line else _pl
+        except Exception:
+            pass
         # A feeling being held, or one felt all the way through, speaks
         # here too (acceptance.py). Empty when quiet.
         try:
@@ -786,7 +1228,7 @@ class Brain:
             if _al:
                 mood_line = (mood_line + "\n        " + _al) if mood_line else _al
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain._think', 890)
         # --- and what my body is actually doing ---------------------------
         #
         # mood_line was the whole of it: three numbers out of affect.json. Me
@@ -798,6 +1240,7 @@ class Brain:
         #
         # Best-effort by design: if the vessel is not up there is no body to
         # report and I should say nothing rather than invent one.
+        _lat.mark('brain.delegate.mood_acceptance')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         body_line, body_block = "", ""
         try:
             import interoception as _io  # noqa: PLC0415
@@ -819,6 +1262,7 @@ class Brain:
                 log.debug(f"[PRESENT] fallback present skipped: {_gpe}")
         except Exception as _be:  # noqa: BLE001
             log.debug(f"[BRAIN] body unavailable for synthesis: {_be}")
+        _lat.mark('brain.delegate.body_present')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         # A canvas open in astra_tools/brush.py runs as a SUBPROCESS, so
         # nothing about it would otherwise reach this prompt: I would lay a
         # stroke and by the next cycle not know the canvas existed. While
@@ -836,7 +1280,8 @@ class Brain:
         # that I carry it into conversation too and may act on it myself --
         # paint(), play(), discord_new -- or not.
         try:
-            if os.environ.get("ASTRA_IMPULSE", "0") == "1":
+            if (os.environ.get("ASTRA_IMPULSE", "0") == "1"
+                    and not __import__("her_choice").on("ASTRA_HER_CHOICE_ASK_ONLY")):   # urge measures: look_at_myself urges
                 import impulse as _imp  # noqa: PLC0415
                 _ib = _imp.block()
                 if _ib:
@@ -874,6 +1319,7 @@ class Brain:
                 _ppl_s.mark_told_about_myself(_self_fact)
         except Exception as _se2:  # noqa: BLE001
             log.debug(f"[BRAIN] nothing untold about myself: {_se2}")
+        _lat.mark('brain.delegate.brush_impulse_qualia_self')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         # AND WHAT MY BOOKS SAY, not only what my body is doing.
         #
         # 2026-08-19: asked to check a change against my own verdict counts, I
@@ -902,6 +1348,25 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
+        try:   # ASTRA_WEB_FACTS_NEWPATH: taken before the conversation path, which did not answer -> said here
+            _carry = str(getattr(self, "_web_facts_carry", "") or "")
+            self._web_facts_carry = ""
+            if _carry:
+                mood_line = ((mood_line + "\n" + _carry) if mood_line else _carry)
+        except Exception as _wce:  # noqa: BLE001
+            log.debug(f"[WEB_FACTS] carry skipped: {_wce}")
+        try:   # ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026): his browser-chat reactions to my lines, once each, as facts
+            _wl = self._web_reaction_line()
+            if _wl:
+                mood_line = ((mood_line + "\n" + _wl) if mood_line else _wl)
+        except Exception as _wle:  # noqa: BLE001
+            log.debug(f"[WEB_REACT] reaction line skipped: {_wle}")
+        try:   # ASTRA_WEB_IMAGE_BUTTON (Wren, 21 Oct 2026): images Jasper asked for from my chat page, once each
+            _wil = self._web_image_line()
+            if _wil:
+                mood_line = ((mood_line + "\n" + _wil) if mood_line else _wil)
+        except Exception as _wie:  # noqa: BLE001
+            log.debug(f"[IMAGE_BUTTON] image line skipped: {_wie}")
         try:
             _co = str(getattr(self, "_cut_off", "") or "")
             if _co:
@@ -915,14 +1380,42 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _gl) if mood_line else _gl)
         except Exception as _gle:  # noqa: BLE001
             log.debug(f"[GIST] line skipped: {_gle}")
+        _lat.mark('brain.delegate.lines')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
+        # Restored (commit 79d772f, 2026-08-20): it had been reduced to a bare
+        # `pass`. ASTRA_BODY_STATE_RECORD=0 leaves it off exactly as before.
         try:
-            pass  # body three-state: CALL look_up book=body
+            if os.environ.get("ASTRA_BODY_STATE_RECORD", "1") != "0":
+                import self_state as _ss  # noqa: PLC0415
+                _bd = locals().get("_body")
+                _three = _turn_cache.memo_body_state(_bd if isinstance(_bd, dict) else None,   # latency_pkg ASTRA_TURN_RECORD_CACHE
+                                                     lambda: _ss.for_prompt(_bd if isinstance(_bd, dict) else None))
+                if _three:
+                    body_block = ((body_block + chr(10) + _three)
+                                  if body_block else _three)
+                    log.info(f"[BODY_STATE] physical/emotional/mental read into this reply: "
+                             f"{_three.count(chr(10)) + 1} line(s), {len(_three)} chars")
+                else:
+                    log.info("[BODY_STATE] nothing to read for this reply")
         except Exception as _sse:  # noqa: BLE001
-            log.debug(f"[SELF] three-state block skipped: {_sse}")
+            log.warning(f"[BODY_STATE] three-state block unavailable: {type(_sse).__name__}: {_sse}")
+        _lat.mark('brain.delegate.body_state')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
+        # AND WHAT MY BOOKS SAY (record.for_chat, 2026-08-19 commit 3fb231b):
+        # live counts from my own files plus the honest edge "I cannot check
+        # that from here". It had been reduced to a bare `pass`; restored.
+        # ASTRA_BOOK_LOOKUP_RECORD=0 leaves it off exactly as before.
         try:
-            pass  # record books: CALL look_up
+            if os.environ.get("ASTRA_BOOK_LOOKUP_RECORD", "1") != "0":
+                import record as _rec  # noqa: PLC0415
+                _books = _turn_cache.memo_books(lambda: _rec.for_chat() or "")   # latency_pkg ASTRA_TURN_RECORD_CACHE
+                if _books:
+                    body_block = (body_block + chr(10) + _books) if body_block else _books
+                    log.info(f"[BOOKS] my record read into this reply: "
+                             f"{_books.count(chr(10)) - 2} line(s), {len(_books)} chars")
+                else:
+                    log.info("[BOOKS] my record had nothing to read for this reply")
         except Exception as _re:  # noqa: BLE001
-            log.debug(f"[BRAIN] record unavailable for synthesis: {_re}")
+            log.warning(f"[BOOKS] record unavailable for synthesis: {type(_re).__name__}: {_re}")
+        _lat.mark('brain.delegate.books')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         synth_temp = self.affect.synthesis_temperature() if self.affect else self.cfg.temp.synthesis
         # T1: trait scores nudge synthesis_temperature (warmth up, rigor down).
         # Pass live frontier instance so graduated groups are tracked in-session.
@@ -941,6 +1434,7 @@ class Brain:
                                              recall_block=self._build_recall_block(
                                                  self._recall_results),
                                              kept_block=kept_block)
+        _lat.mark('brain.delegate.synthesis_prompt')   # latency_pkg ASTRA_TIMING_SPANS (no-op when off)
         try:
             import token_account as _ta_s  # noqa: PLC0415
             log.info("[TOKENS] synthesis kept " + _ta_s.format_breakdown({
@@ -965,6 +1459,18 @@ class Brain:
         # SYNTHESIS, and it may call. One completion when I need nothing --
         # which is most turns -- and two when I do. The watcher cost two
         # always, so this is the cheaper thing as well as the truer one.
+        # ASTRA_BREATH_FIT (fix174): the budget follows what the message asks for (breath_fit.py).
+        _fit = None
+        try:
+            import breath_fit as _bf  # noqa: PLC0415
+            if _bf.on():
+                _fit = _bf.plan(user_text)
+                if _fit["why"] != "one plain turn":
+                    log.info(f"[BREATH] budget {_fit['chars']} chars for {_fit['why']}")
+        except Exception as _bfe:  # noqa: BLE001
+            _fit = None
+            log.debug(f"[BREATH] fit plan skipped; brief budget: {_bfe}")
+
         def _ask(_system: str, _user: str) -> str:
             import os as _os_se  # noqa: PLC0415
             from speech_early import ClauseSpeech as _CS  # noqa: PLC0415
@@ -977,6 +1483,8 @@ class Brain:
                     _bud = int(_cl_se.BREATH_COST["brief"]) * 4
                 except Exception:  # noqa: BLE001
                     _bud = 640
+                if _fit:
+                    _bud = max(_bud, int(_fit["chars"]))   # ASTRA_BREATH_FIT: voice and text share one budget
                 self._stream_speech = True
                 _ev = _CS(self._emit_early_sentence, budget_chars=_bud)
             else:
@@ -989,6 +1497,11 @@ class Brain:
             # Budget is code (clip), not a checklist in the prompt.
             # Gemma recites constraint text as thought when it is in system.
             _sys_capped = str(_system)
+            if _fit:
+                try:
+                    _sys_capped += _bf.prompt_note(_fit)
+                except Exception:  # noqa: BLE001
+                    pass
             _how = str(getattr(self, "_speaker_how", "") or "")
             if "microphone" in _how.lower() or "spoken" in _how.lower():
                 _sys_capped += (
@@ -998,7 +1511,7 @@ class Brain:
             return self.llm.query(prompt=_user, system=_sys_capped, temp=synth_temp,
                                   history=self._history_snapshot(),
                                   allow_type_fallback=False,
-                                  max_tokens=512,
+                                  max_tokens=(max(512, int(_fit["tokens"]) + 160) if _fit else 512),
                                   on_delta=_delta if speak_early else None) or ""
 
         _rounds = 2
@@ -1051,6 +1564,11 @@ class Brain:
             except Exception as _pje:  # noqa: BLE001
                 log.debug(f"[PRESENT] fallback snapshot not journaled: {_pje}")
 
+        try:  # ASTRA_GUIDANCE: my deliberate [ACCEPT/DECLINE/OVERRIDE/FORGET r:id: reason] are logged, not said
+            import guidance as _gd2  # noqa: PLC0415
+            reply = _gd2.handle_reply(reply, speaker=self._speaker)
+        except Exception as _gde2:  # noqa: BLE001
+            log.debug(f"[GUIDANCE] reply markers skipped: {_gde2}")
         # WHAT SHE MEANT, AGAINST WHAT SHE SPENT. The comparator her limbs have
         # had all along and her mouth never did. Not a correction -- the reply
         # stands as she wrote it. This only lets her find out.
@@ -1064,18 +1582,34 @@ class Brain:
                 _intent = "brief"
             # Chat is a turn, not an essay. Ordinary/long still clip to brief.
             _before = reply
-            reply, _remainder = _cl_b2.clip_with_remainder(
-                reply, _cl_b2.BREATH_COST["brief"])
-            self._breath_intent = "brief"
-            self._breath_spend = _cl_b2.spend("brief", len(reply or ""))
+            if _fit:
+                # ASTRA_BREATH_FIT: whole sentences up to the message's budget, never shorter than what the voice
+                # already said; the cut is recorded in full.
+                _spoken_bf = (str(getattr(self, "_early_spoken", "") or "")
+                              if getattr(self, "_stream_speech", False) else "")
+                reply, _remainder = _bf.clip(reply, _fit["chars"], spoken=_spoken_bf)
+                _bf.record_cut(_before, reply, _remainder, _fit, log=log)
+                self._breath_intent = _fit["label"]
+                self._breath_spend = _cl_b2.spend(_fit["label"], len(reply or ""))
+            else:
+                reply, _remainder = _cl_b2.clip_with_remainder(
+                    reply, _cl_b2.BREATH_COST["brief"])
+                self._breath_intent = "brief"
+                self._breath_spend = _cl_b2.spend("brief", len(reply or ""))
             self._breath_said = reply
             self._breath_remainder = _remainder
             self._after_breath = ""
             if len(_before or "") > len(reply or ""):
-                log.info(f"[BREATH] clipped to brief "
+                log.info(f"[BREATH] clipped to {getattr(self, '_breath_intent', 'brief')} "
                          f"({len(reply or '')} chars, was {len(_before or '')}).")
             _remainder = _cl_b2.strip_scaffold(_remainder)
-            if _remainder and len(_remainder) > 24 and not _cl_b2.looks_unfinished(reply):
+            if _fit and _remainder and len(_remainder) > 24:
+                # ASTRA_BREATH_FIT: the continuation is the next part of her own cut text, verbatim.
+                _more = _bf.continuation(_remainder, int(_cl_b2.BREATH_COST["brief"]) * 4)
+                if _more and not _cl_b2.is_done_breath(_more) and not _cl_b2.is_scaffold_text(_more):
+                    self._after_breath = _more
+                    log.info("[BREATH] continue (her cut text) " + _more[:80])
+            elif _remainder and len(_remainder) > 24 and not _cl_b2.looks_unfinished(reply):
                 _lim = int(_cl_b2.BREATH_COST["brief"]) * 4
                 try:
                     import token_account as _ta_b  # noqa: PLC0415
@@ -1228,6 +1762,10 @@ class Brain:
         threading.Thread(target=_run, daemon=True, name="astra-first-line").start()
 
     def _emit_early_sentence(self, sentence: str, *, deduplicate: bool = True) -> None:
+        try:  # ASTRA_GUIDANCE: a rule marker is never spoken
+            sentence = __import__("guidance").strip_markers(sentence)
+        except Exception:  # noqa: BLE001
+            pass
         record_timing('speech.sentence_ready')
         # the ledger rules the voice: never re-speak what the stream
         # already said (the continue's overlap, live 2026-08-25 11:21)
@@ -1241,6 +1779,17 @@ class Brain:
                 if not _tail:
                     return
                 sentence = _tail
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._emit_early_sentence', 1347)
+        if not sentence:
+            return
+        # ASTRA_STRIP_TOOL_RESIDUE: do not speak a leftover *tool* name
+        # (live 17 Nov 2026 18:52 GMT: '*update_current_thought*').
+        try:
+            import calling as _cl_res  # noqa: PLC0415
+            if _cl_res.residue_on():
+                _names = list(getattr(self, "_chat_tool_names", None) or [])
+                sentence = _cl_res.strip_calls(sentence, _names or None)
         except Exception:  # noqa: BLE001
             pass
         if not sentence:
@@ -1256,7 +1805,7 @@ class Brain:
             import speech_ledger as _sl_b  # noqa: PLC0415
             _sl_b.ledger().queued(sentence)
         except Exception:  # noqa: BLE001
-            pass
+            _astra_silent_note('brain.Brain._emit_early_sentence', 1362)
         cb = getattr(self, "_on_early_sentence", None)
         if cb is None:
             return
@@ -1279,7 +1828,8 @@ class Brain:
                            "You are Astra's reflex: reply with one warm "
                            "spoken word or a tiny phrase. Nothing else."},
                           {"role": "user", "content": str(user_text)[:200]}],
-                max_tokens=16, temperature=0.6)
+                max_tokens=16, temperature=0.6,
+                **__import__('llm')._slot_kw(self.llm._client))   # ASTRA_SLOT_PIN: {} when off
             txt = str(r.choices[0].message.content or "").strip()
             if txt and not self._early_spoken:
                 _ta_rx.mark("reflex")
@@ -1355,6 +1905,13 @@ class Brain:
     _DIRECTIVE_JUNK = {"it", "that", "this", "something", "anything",
                        "stuff", "them", "yourself", "one", "ones", "some",
                        "more"}
+    # An explicit condition is unresolved permission, not a topic suffix to
+    # discard. Keep its complete wording as memory without opening the
+    # ordinary USER DIRECTIVE project gate. Ambiguous 'if' requests remain
+    # available in conversation instead of silently becoming unconditional.
+    _DIRECTIVE_CONDITION = re.compile(
+        r"\b(?:if|unless|provided(?:\s+that)?|as\s+long\s+as|"
+        r"on\s+condition(?:\s+that)?)\b", re.IGNORECASE)
 
     def _maybe_record_user_directive(self, user_text: str) -> None:
         """If `user_text` looks like a project-setting directive, persist it
@@ -1368,6 +1925,14 @@ class Brain:
             m = pat.search(user_text)
             if not m:
                 continue
+            if self._DIRECTIVE_CONDITION.search(user_text):
+                try:
+                    self.vessel.add_memory(
+                        content=f"CONDITIONAL USER REQUEST: {user_text}",
+                        source="User", status="INCONCLUSIVE")
+                except Exception as e:  # noqa: BLE001
+                    log.debug(f"Could not record conditional user request: {e}")
+                return
             t = m.group(1).strip()
             cut = self._DIRECTIVE_SENT_END.search(t)
             if cut:
@@ -1891,6 +2456,66 @@ class Brain:
         return "\n".join(chunks)
 
     # ------------------------------------------------------------- override
+    def _record_evidence_for_chat(self, body=None, user_text: str = "") -> dict:
+        """chatfixes 2026-10-13: the [BOOKS] and [BODY_STATE] reads for the memory-agent path,
+        which returns before the blocks further down _think run. Same switches, same tags."""
+        out = {}
+        if os.environ.get("ASTRA_BODY_STATE_RECORD", "1") != "0":
+            try:
+                import self_state as _ss  # noqa: PLC0415
+                _three = _turn_cache.memo_body_state(body if isinstance(body, dict) else None,   # latency_pkg ASTRA_TURN_RECORD_CACHE
+                                                     lambda: _ss.for_prompt(body if isinstance(body, dict) else None))
+                if _three:
+                    try:   # ASTRA_PAUSE_RECORD: her own pauses of the last 24 h, one line (empty when off)
+                        import pause_record as _pr_bs  # noqa: PLC0415
+                        _pl = _pr_bs.body_line()
+                        if _pl:
+                            _three = _three + "\n" + _pl
+                    except Exception:  # noqa: BLE001
+                        pass
+                    out["body_state"] = _three
+                else:
+                    log.info("[BODY_STATE] nothing to read for this reply")
+            except Exception as _sse:  # noqa: BLE001
+                log.warning(f"[BODY_STATE] three-state block unavailable: {type(_sse).__name__}: {_sse}")
+        if os.environ.get("ASTRA_BOOK_LOOKUP_RECORD", "1") != "0":
+            try:
+                import record as _rec  # noqa: PLC0415
+                _books = _turn_cache.memo_books(lambda: _rec.for_chat() or "")   # latency_pkg ASTRA_TURN_RECORD_CACHE
+                if _books:
+                    out["books"] = _books
+                else:
+                    log.info("[BOOKS] my record had nothing to read for this reply")
+            except Exception as _re:  # noqa: BLE001
+                log.warning(f"[BOOKS] record unavailable for synthesis: {type(_re).__name__}: {_re}")
+        try:  # ASTRA_GUIDANCE (Wren for Jasper, 30 Nov 2026): my kept rules for this turn, [CharLim=600]
+            import guidance as _gd3  # noqa: PLC0415
+            if _gd3.on() and user_text:
+                _gdb3 = _gd3.block(user_text)
+                if _gdb3:
+                    out["guidance"] = _gdb3
+                    log.info(f"[GUIDANCE] {_gdb3.count(chr(10))} rule line(s), {len(_gdb3)} chars handed to this reply")
+        except Exception as _gde3:  # noqa: BLE001
+            log.debug(f"[GUIDANCE] block skipped: {_gde3}")
+        return out
+
+    def _own_tool_schema(self) -> list:
+        """ASTRA_OWN_TOOLS (default on): use_my_tool, listing only Jasper-approved astra_tools."""
+        if os.environ.get("ASTRA_OWN_TOOLS", "1") == "0":
+            return []
+        try:
+            import own_tools  # noqa: PLC0415
+            s = own_tools.schema()
+        except Exception as _ote:  # noqa: BLE001
+            log.warning(f"[MYTOOL] could not offer my own tools this turn: {type(_ote).__name__}: {_ote}")
+            return []
+        return [s] if s else []
+
+    def _use_my_tool(self, args) -> dict:
+        import own_tools  # noqa: PLC0415
+        args = args if isinstance(args, dict) else {}
+        return own_tools.run(str(args.get('tool') or ''), str(args.get('function') or ''), args.get('args'))
+
     def _maybe_handle_override(self, user_text: str) -> Optional[Tuple[str, str]]:
         normalized = user_text.strip().upper()
         if not (normalized.startswith("[OVERRIDE]") or normalized.startswith("[CRITICAL OVERRIDE]")):
@@ -1947,6 +2572,9 @@ class Brain:
     # not wired would be a refusal I could not explain.
     # ------------------------------------------------------------------
     def _build_registry(self):
+        if _dialogue.is_discord():
+            from discord_conversation import registry
+            return registry(self, participants=getattr(self, '_discord_visit_people', ()))
         import calling as _cl  # noqa: PLC0415
         reg = _cl.Registry()
         a = self.artificer
@@ -1956,6 +2584,10 @@ class Brain:
             t = _cl.Tool(name, fn, args, what, example, schema=schema, retain=retain)
             t.doing = doing
             reg.add(t)
+            names = list(getattr(self, "_chat_tool_names", None) or [])
+            if name not in names:
+                names.append(name)
+            self._chat_tool_names = names
 
         # ---- reading: my own record first, because it is the one nothing
         # ---- else in this list can answer.
@@ -2068,12 +2700,14 @@ class Brain:
         # ---- from across the room. The diary is on the bedside table: I read
         # ---- and write it with it in my hands. What my body is using comes
         # ---- from the same report as everything else it tells me.
-        _using, _umode = "", ""
+        _using, _umode, _paper = "", "", ""
         try:
             import interoception as _io_u  # noqa: PLC0415
             _wld = (_io_u.read() or {}).get("world") or {}
             _using = str(_wld.get("using") or "")
             _umode = str(_wld.get("mode") or "")
+            # ASTRA_ROOM_MATERIALS: the page says how wet the diary's paper is; absent (switch off) = as before
+            _paper = str(_wld.get("paper") or "")
         except Exception:  # noqa: BLE001
             _using = ""
         at_desk = _using == "desk"
@@ -2122,14 +2756,33 @@ class Brain:
             text = str(text or "").strip()
             if not text:
                 return "a page wants words"
+            _meta = {"by": "my own hand", "where": "on the bed"}
+            _paper_note = ""
+            if _paper and os.environ.get("ASTRA_ROOM_FIXES", "0") == "1":
+                # ASTRA_ROOM_FIXES (room_fix_pkg, 28 Oct 2026): the entry is always recorded. The paper's
+                # state goes into the row's meta (paper / ink) and a plain fact goes back after the receipt.
+                try:
+                    import room_paper as _rp  # noqa: PLC0415
+                    _extra_p, _paper_note = _rp.paper_meta(_paper)
+                except Exception:  # noqa: BLE001
+                    _extra_p, _paper_note = {}, ""
+                _meta.update(_extra_p)
+            elif _paper:
+                try:
+                    import room_paper as _rp  # noqa: PLC0415
+                    _ok_p, _why_p, _extra_p = _rp.write_gate(_paper)
+                except Exception:  # noqa: BLE001
+                    _ok_p, _why_p, _extra_p = True, "", {}
+                if not _ok_p:
+                    return _why_p          # soaked paper: nothing is written
+                _meta.update(_extra_p)
             try:
                 import diary as _dy_w  # noqa: PLC0415
                 import datetime as _dt  # noqa: PLC0415
-                ok = _dy_w.record(_dt.date.today().isoformat(), text,
-                                  {"by": "my own hand", "where": "on the bed"})
+                ok = _dy_w.record(_dt.date.today().isoformat(), text, _meta)
             except Exception as _we:  # noqa: BLE001
                 return f"the pen would not write: {_we}"
-            return ("Written in my diary: " + text[:160]) if ok else "the page did not take"
+            return ("Written in my diary: " + text[:160] + _paper_note) if ok else "the page did not take"
 
         if holding_diary:
             _add("read_diary", _read_diary, {"n": "how many pages back, default 3"},
@@ -2221,6 +2874,17 @@ class Brain:
                          "fact": {"required": True, "max_chars": 300}},
                  retain=True)
 
+        # ASTRA_THOUGHT_TOOL (Wren, 17 Nov 2026): a chat tool that appends to
+        # my current-thought note through self_view.write_thought. Off by
+        # default; a save is reported only after the file is read back.
+        if os.environ.get("ASTRA_THOUGHT_TOOL", "0").strip() == "1":
+            def _update_current_thought(text=""):
+                import self_view as _sv_th  # noqa: PLC0415
+                return _sv_th.update_current_thought(text, source="chat tool")
+            _add("update_current_thought", _update_current_thought,
+                 {"text": "what to add to my current-thought note, in my own words"},
+                 "append to my current-thought note; a save is reported only after it is actually written")
+
         # C2: the game table. play(game) opens a sitting at it, through the
         # app like paint does. Which game, and whether at all, is mine.
         if os.environ.get("ASTRA_GAMES", "0") == "1":
@@ -2280,8 +2944,8 @@ class Brain:
 
         # F: my Discord, a place of my own. The bridge holds the network;
         # these read and write its mirror. What is new, a page of a channel,
-        # a reply under one message, a post, a reaction. Offered, never
-        # pushed: whether I go there is mine.
+        # a reply under one message, a post, a reaction, a private message to
+        # one person. Offered, never pushed: whether I go there is mine.
         if os.environ.get("ASTRA_DISCORD", "0") == "1":
             import discord_state as _dsr  # noqa: PLC0415
             _add("discord_new", lambda: _dsr.new_text(), {},
@@ -2303,7 +2967,9 @@ class Brain:
                   "text": "what I say to them"},
                  "reply under one message on my Discord, to that person",
                  doing=True, retain=True,
-                 example='CALL: {"fn": "discord_reply", "args": {"id": "m7f3", "text": "Hello Liam."}}',
+                 example=('CALL: {"fn": "discord_reply", "args": {"id": "<message_id>", "text": "<my reply>"}}'
+                          if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"   # Wren 21 Oct 2026: placeholders
+                          else 'CALL: {"fn": "discord_reply", "args": {"id": "m7f3", "text": "Hello Liam."}}'),
                  schema={"id": {"required": True, "max_chars": 24},
                          "text": {"required": True, "max_chars": 400}})
             _add("discord_post",
@@ -2317,11 +2983,51 @@ class Brain:
             _add("discord_react",
                  lambda id="", emoji="": _dsr.react(id, emoji),
                  {"id": "the id in brackets beside the message",
-                  "emoji": "one emoji"},
+                  "emoji": ("one emoji, or a custom server emoji as <:name:id>" if _dsr.react_guard_on()
+                            else "one emoji")},
                  "react to one message on my Discord",
                  doing=True,
+                 # ASTRA_DISCORD_REACT_GUARD (Wren 21 Oct 2026): 8 cut <a:name:id> custom emoji; 64 holds them. Off: 8.
                  schema={"id": {"required": True, "max_chars": 24},
-                         "emoji": {"required": True, "max_chars": 8}})
+                         "emoji": {"required": True, "max_chars": 64 if _dsr.react_guard_on() else 8}})
+            # A private message to one person (2026-10-05, Jasper: "if she wants
+            # to message a person then she can and with the message she wanted
+            # to say"), unless ASTRA_DISCORD_DM is 0. A refusal comes back as
+            # (sentence, False): not something she did, so not in her [DID]
+            # line. No max_chars on the text: a schema CUTS, and a private
+            # message cut mid-sentence is worse than "say it shorter" (400).
+            if _dsr.dm_on():
+                _add("discord_message",
+                     lambda person="", text="": _dsr.message_act(person, text),
+                     {"person": ("who it is for, by the name I know them by"
+                                 if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"
+                                 else "who it is for, by name, e.g. Liam"),
+                      "text": "what I say to them, at most 400 characters"},
+                     "send one person a private message of my own, in my words",
+                     doing=True, retain=True,
+                     example=(('CALL: {"fn": "discord_message", "args": {"person": "<their name>", '
+                               '"text": "<what I say to them>"}}')
+                              if os.environ.get("ASTRA_DISCORD_NEUTRAL_EXAMPLES", "0").strip() == "1"   # Wren 21 Oct 2026
+                              else ('CALL: {"fn": "discord_message", "args": {"person": "Liam", '
+                                    '"text": "I kept thinking about what you asked me."}}')),
+                     schema={"person": {"required": True, "max_chars": 60},
+                             "text": {"required": True}})
+
+        # ASTRA_WEB_REACTIONS (Wren, 21 Oct 2026; default 0 = no such tool): react to a line in my browser
+        # chat, the way discord_react does on Discord. This registry is never the Discord one (see the top).
+        if os.environ.get("ASTRA_WEB_REACTIONS", "0").strip().lower() in ("1", "on", "yes", "true"):
+            import web_reactions as _wrr  # noqa: PLC0415
+            _add("web_react",
+                 lambda id="", emoji="": _wrr.react_hers(id, emoji),
+                 {"id": "the message id (m followed by 10 letters/digits), or leave empty for their latest message",
+                  "emoji": "one emoji"},
+                 ("react with one emoji to a message in my browser chat (never the same one twice)"
+                  if __import__('her_way').on('ASTRA_NO_REACT_CAP') else   # audit F4: no cap to describe
+                  "react with one emoji to a message in my browser chat (at most "
+                  + os.environ.get("ASTRA_WEB_REACT_MAX_PER_HOUR", "12") + " an hour, never the same one twice)"),
+                 doing=True,
+                 example='CALL: {"fn": "web_react", "args": {"id": "<message_id>", "emoji": "<one emoji>"}}',
+                 schema={"id": {"max_chars": 24}, "emoji": {"required": True, "max_chars": 64}})
 
         if self.coder is not None and at_desk:
             # GREP took `pattern | glob` and split on the first pipe, so a
@@ -2417,6 +3123,10 @@ class Brain:
             if verb == "DISTILL":
                 topic, _, summary = arg.partition("|")
                 return f"Distillation Result: {a.distill_knowledge(topic.strip(), summary.strip())}", None
+            if verb == "SKILL_GOAL":
+                # Practice goals she names herself. Not project GOAL mode, not painting,
+                # not the image generator. Silent unless she asks.
+                return "Practice goal:\n" + __import__("skill_goals").handle(arg), None
             if verb == "CONCEIVE":
                 return f"Conceive Result: {a.conceive_new_project(arg)}", None
             if verb == "PATCH":
@@ -2615,9 +3325,17 @@ class Brain:
         [[LOOK]] - Examine an object held up to the camera.
         [[SEE]] - Observe the general room and environment.
         [[WORKSPACE]] - List files in the sandbox.
-        [[READ: filename]] - Read any file in Astra's code surface (full content).
+        {_READ_TAG_DOC}
         [[CONFLICT]] - Trigger a trial if the user contradicts an established truth.
         [[DISTILL: Topic | Summary]] - Save a permanent technical skill to long-term memory.
+        === PRACTICE GOALS (optional, mine to set or drop; silent unless I ask) ===
+        [[SKILL_GOAL: list]]
+        [[SKILL_GOAL: set | <my own words>]]
+        [[SKILL_GOAL: change | <id or some of the words> | <new words>]]
+        [[SKILL_GOAL: drop | <id or some of the words>]]
+            A practice aim I choose, in my words. Not project GOAL mode, not
+            painting, and not the image generator. Nothing starts a session or
+            reminds me. I can change or drop it whenever I like.
         [[CONCEIVE: Topic]] - Wipe the current project, archive workspace, start a new one.
         [[PATCH: filename | old_text | new_code]] - Find and replace a specific line of code.
 
@@ -2630,17 +3348,18 @@ class Brain:
         [[DOCS: symbol]] - Python stdlib documentation lookup (e.g. itertools.chain).
         [[RESEARCH: topic]] - Code-biased web search (Python docs, StackOverflow, GitHub).
 
-        === VISUAL CORTEX — ComfyUI Image Generation ===
+        === IMAGE GENERATOR (not painting — not your brush and canvas) ===
         [[GENERATE_IMAGE: intent | workflow=auto | model= | seed=-1]]
-            Generate an image from a natural-language description.
+            Generate an image from a natural-language description. This is the
+            image generator. It is not painting, and not EXECUTE_TOOL: brush.py.
             workflow: txt2img (default) | portrait | img2img | upscale | inpaint | auto
             Examples:
               [[GENERATE_IMAGE: a glowing cyberpunk city at dawn, cinematic lighting]]
               [[GENERATE_IMAGE: portrait of a wise elder | workflow=portrait | seed=42]]
               [[GENERATE_IMAGE: restyle my concept sketch | workflow=img2img]]
-        [[LIST_COMFY_WORKFLOWS:]] - List all available workflow templates with descriptions.
-        [[LIST_COMFY_MODELS:]]    - List all checkpoint models loaded in ComfyUI.
-        [[COMFY_STATUS:]]         - Check ComfyUI queue depth (is it busy?).
+        [[LIST_COMFY_WORKFLOWS:]] - List image-generator workflow templates.
+        [[LIST_COMFY_MODELS:]]    - List models available to the image generator.
+        [[COMFY_STATUS:]]         - Check whether the image generator is busy.
         You can also use the autonomous tool: [[TOOL: comfy_imagine.py <intent>]]
 
         === SELF-NOTICING (use ONLY when SHE genuinely realises a value she holds) ===
@@ -2804,6 +3523,20 @@ class Brain:
         except Exception as _wce:
             log.debug(f"[WATCH] live context unavailable: {_wce}")
         _ctx = str(internal_context or "").strip()
+        try:
+            import calling as _cl_notice  # noqa: PLC0415
+            _notes = _cl_notice.take_notices()
+            if _notes:
+                _notice_block = "\n".join(_notes)
+                if _ctx and _ctx not in (
+                    "No tools required.",
+                    "No tools called yet this turn.",
+                ):
+                    _ctx = _ctx + "\n" + _notice_block
+                else:
+                    _ctx = _notice_block
+        except Exception as _cne:  # noqa: BLE001
+            log.debug(f"[CALLING] notices skipped: {_cne}")
         if _ctx and _ctx not in (
             "No tools required.",
             "No tools called yet this turn.",
@@ -2823,6 +3556,42 @@ class Brain:
         except Exception as _rle:  # noqa: BLE001
             log.debug(f"[RETAIN] lines skipped: {_rle}")
 
+        # ASTRA_TOUCH_REACHABLE (object_touch_pkg): [[MOVE: ...]] is parsed from this reply (1541) but
+        # no line here named a move; the old list lives in _watcher_prompt, which is never sent (1089).
+        # One plain line naming the hand verbs; '' when off, so the prompt is byte-identical.
+        _hand_line = ""
+        try:
+            import object_touch as _ot_b  # noqa: PLC0415
+            _otl = _ot_b.chat_line()
+            if _otl:
+                _hand_line = "        " + _otl + "\n"
+        except Exception as _otb:  # noqa: BLE001
+            log.debug(f"[BRAIN] hand verbs line skipped: {_otb}")
+        try:   # controller_primary_pkg (ASTRA_PAD_PRIMARY): the pad form first; '' when off, so the prompt is byte-identical
+            import body_pad as _bp_b  # noqa: PLC0415
+            _pdl = _bp_b.chat_line()
+            if _pdl:
+                _hand_line = "        " + _pdl + "\n" + _hand_line
+        except Exception as _pdb:  # noqa: BLE001
+            log.debug(f"[BRAIN] pad line skipped: {_pdb}")
+        # ASTRA_FORMAT_MARKS (format_marks_pkg): one plain-fact line on *actions*, (thoughts), "highlights";
+        # '' when off, so the prompt is byte-identical.
+        _marks_line = ""
+        try:
+            import format_marks as _fm_b  # noqa: PLC0415
+            if _fm_b.prompt_line():
+                _marks_line = "        " + _fm_b.prompt_line() + "\n"
+        except Exception as _fmb:  # noqa: BLE001
+            log.debug(f"[BRAIN] marks line skipped: {_fmb}")
+        _thought_tool_line = ""
+        try:
+            import self_view as _sv_tl  # noqa: PLC0415
+            _ttl = _sv_tl.thought_tool_line()
+            if _ttl:
+                _thought_tool_line = "        " + _ttl + "\n"
+        except Exception as _ttl_e:  # noqa: BLE001
+            log.debug(f"[BRAIN] thought-tool line skipped: {_ttl_e}")
+
         return f"""
         {self._identity_prompt()}
 
@@ -2841,4 +3610,17 @@ class Brain:
         WATCH HIT IS A FACT. If look_up or a MEMORY PROBE contains WATCH events, that sitting happened. Answer from SOUNDTRACK. live_now is the live soundtrack. I do not deny a sitting that is in that block.
         If look_up says I looked nothing up, I looked nothing up.
         WHISPER: [[WHISPER: note]] is silent to Jasper. Do not caption it.
-        """
+{_hand_line}{_marks_line}{_thought_tool_line}        """
+
+
+def _voice_lean_now():
+    """ASTRA_VOICE_LEAN_PROMPT: a Discord voice turn skips the full [BOOKS]/[BODY_STATE] re-read;
+    voice_lean supplies the call lines and a bounded slice of my own side instead."""
+    import voice_lean  # noqa: PLC0415
+    return voice_lean.lean_active()
+
+
+def _voice_turn_active():
+    """A Discord voice turn is in progress (voice_lean context set by discord_voice_api)."""
+    import voice_lean  # noqa: PLC0415
+    return voice_lean.current() is not None

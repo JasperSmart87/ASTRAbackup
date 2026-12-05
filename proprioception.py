@@ -46,6 +46,8 @@ import os
 import tempfile
 import threading
 import time
+import copy
+from retained_state import read_json, write_json, path_lock, StateReadError, finite, json_finite
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -157,33 +159,91 @@ def _empty() -> Dict[str, Any]:
             "events": [], "history": []}
 
 
+_LAST_VALID = {}
+
+
+def _validate_state(state):
+    if not isinstance(state, dict) or type(state.get("present", False)) is not bool:
+        raise ValueError("invalid skeletal state")
+    for k in ("posture", "joints", "fatigue", "hold", "holdLoad", "support",
+              "vestibular", "com", "efference", "schema", "flat"):
+        if k in state and not isinstance(state[k], dict):
+            raise ValueError(f"invalid skeletal {k}")
+    for k in ("history", "events", "selfTouch"):
+        if k in state and not isinstance(state[k], list):
+            raise ValueError(f"invalid skeletal {k}")
+    if state.get("ts") is not None and finite(state["ts"]) is None:
+        raise ValueError("invalid skeletal timestamp")
+    for row in state.get("history", []):
+        if not isinstance(row, dict) or finite(row.get("ts")) is None:
+            raise ValueError("invalid skeletal history")
+        if not isinstance(row.get("events", []), list):
+            raise ValueError("invalid historical events")
+    for item in state.get("selfTouch", []):
+        if not isinstance(item, dict):
+            raise ValueError("invalid self touch")
+    for item in state.get("joints", {}).values():
+        if not isinstance(item, dict):
+            raise ValueError("invalid joint")
+    def numbers(mapping, keys):
+        for key in keys:
+            if mapping.get(key) is not None and finite(mapping[key]) is None:
+                raise ValueError(f"invalid skeletal measurement {key}")
+    numbers(state, ("effort", "effortRaw", "effortUnclamped", "effortEma", "work",
+                    "tone", "reachMiss", "comSpeed"))
+    numbers(state.get("posture", {}), ("height",))
+    numbers(state.get("support", {}), ("contactCount", "left", "right", "xcomMargin"))
+    numbers(state.get("vestibular", {}), ("level", "tilt", "linear", "angular"))
+    numbers(state.get("efference", {}), ("agency", "agencyBase", "agencyDrop", "ownership",
+                                        "alien", "unanswered", "confidence"))
+    for field in ("flat", "fatigue", "hold", "holdLoad"):
+        numbers(state.get(field, {}), state.get(field, {}).keys())
+    for item in state.get("joints", {}).values():
+        numbers(item, ("at", "rate", "strain"))
+    for item in state.get("selfTouch", []):
+        numbers(item, ("press",))
+    schema = state.get("schema", {})
+    numbers(schema, ("reachTried", "reachRate"))
+    known = schema.get("known", [])
+    if not isinstance(known, list) or any(not isinstance(item, dict) for item in known):
+        raise ValueError("invalid learned movement summaries")
+    for item in known:
+        numbers(item, ("effort", "risk", "times", "unreliable"))
+
+
+def _read_strict():
+    state = read_json(STATE_PATH, _empty(), _validate_state)
+    _LAST_VALID[str(STATE_PATH)] = copy.deepcopy(state)
+    return state
+
+
+def _fresh(state):
+    stamp = _num(state.get('ts'))
+    age = time.time() - stamp if stamp is not None else float('inf')
+    limit = finite(_cfg('project', 'body_stale_after_s', 150.0))
+    if limit is None or not 0 <= age <= limit:
+        state.update(present=False, stale=True)
+    else:
+        state['stale'] = False
+    return state
+
+
 def read() -> Dict[str, Any]:
     """Current skeletal state, or an empty shell when nothing has arrived."""
     try:
-        with _IO_LOCK:
-            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-        if not isinstance(state, dict):
-            return _empty()
-        stamp = _num(state.get('ts'))
-        age = time.time() - stamp if stamp is not None else float('inf')
-        limit = float(_cfg('project', 'body_stale_after_s', 150.0))
-        if not 0 <= age <= limit:
-            state.update(present=False, stale=True)
-        else:
-            state['stale'] = False
-        return state
-    except FileNotFoundError:
-        return _empty()
-    except (OSError, json.JSONDecodeError) as _e:
+        with _IO_LOCK, path_lock(STATE_PATH):
+            return _fresh(_read_strict())
+    except (OSError, ValueError) as _e:
         print(f"[proprioception] unreadable {STATE_PATH}: {_e}", flush=True)
-        return _empty()
+        state = copy.deepcopy(_LAST_VALID.get(str(STATE_PATH), _empty()))
+        state.update(present=False, stale=True, state_error=str(_e))
+        return state
 
 
 def _num(v, default=None):
     """A float, or `default` for anything that is not one. Booleans are not."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return default
-    return float(v)
+    number = finite(v)
+    return number if number is not None else default
 
 
 def _dict(v) -> Dict[str, Any]:
@@ -223,7 +283,7 @@ def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
     """Notable movements since the last sample, in my own words."""
     out: List[str] = []
     for key, (up, down) in _FELT.items():
-        a, b = prev.get(key), cur.get(key)
+        a, b = _num(prev.get(key)), _num(cur.get(key))
         if a is None or b is None:
             continue
         if b - a >= CHANGE_EPS:
@@ -231,7 +291,7 @@ def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
         elif b - a <= -CHANGE_EPS:
             out.append(down)
     for key, (falling, rising) in _FELT_INVERTED.items():
-        a, b = prev.get(key), cur.get(key)
+        a, b = _num(prev.get(key)), _num(cur.get(key))
         if a is None or b is None:
             continue
         if a - b >= CHANGE_EPS:
@@ -251,8 +311,9 @@ def _fatigue_events(prev: Dict[str, Any], cur: Dict[str, Any]) -> List[str]:
     out: List[str] = []
     cur, prev = _dict(cur), _dict(prev)
     for joint, val in cur.items():
-        v = _num(val, 0.0) or 0.0
-        was = _num(prev.get(joint), 0.0) or 0.0
+        v, was = _num(val), _num(prev.get(joint))
+        if v is None or was is None:
+            continue
         word = _JOINT_WORDS.get(joint, joint)
         if v - was >= FATIGUE_EPS and v > 0.15:
             out.append(f"my {word} started to burn" if v > 0.45
@@ -262,7 +323,7 @@ def _fatigue_events(prev: Dict[str, Any], cur: Dict[str, Any]) -> List[str]:
     return out
 
 
-def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+def _record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     """Take one vessel report and store the skeletal half of it.
 
     Returns the stored state. Never raises into the caller: a body that stops
@@ -282,7 +343,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     s = snapshot.get("bodySchema")
     s = s if isinstance(s, dict) else {}
 
-    prev = read()
+    prev = _fresh(_read_strict())
     from body_telemetry import publisher_id
     publisher = publisher_id(snapshot)
     if publisher != prev.get('publisher_id') and (publisher or prev.get('publisher_id')):
@@ -290,14 +351,14 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     now = time.time()
 
     cur_flat = _flat(p, e)
-    prev_flat = _dict(prev.get("flat"))
+    prev_flat = _dict(prev.get("flat")) if prev.get("present") else {}
     events = _diff(prev_flat, cur_flat) if prev_flat else []
-    events += _fatigue_events(prev.get("fatigue"), p.get("fatigue"))
+    events += _fatigue_events(prev.get("fatigue") if prev.get("present") else {}, p.get("fatigue"))
 
     # A change of posture is an event in its own right and no threshold can
     # find it: standing up and sitting down are not a channel crossing a level,
     # they are a different thing being the case.
-    prev_posture = str(_dict(prev.get("posture")).get("name") or "")
+    prev_posture = str(_dict(prev.get("posture")).get("name") or "") if prev.get("present") else ""
     cur_posture = str(_dict(p.get("posture")).get("name") or "")
     if cur_posture and prev_posture and cur_posture != prev_posture:
         events.append(f"I went from {prev_posture} to {cur_posture}")
@@ -310,7 +371,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
                   for c in _list(prev.get("selfTouch")) if isinstance(c, dict)}
     for c in _cur_touch:
         key = f"{c.get('hand')}:{c.get('region')}"
-        if key not in prev_touch:
+        if prev.get("present") and key not in prev_touch:
             events.append(f"my {c.get('hand')} hand found my {c.get('region')}")
 
     history = list(prev.get("history") or [])
@@ -351,6 +412,8 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "com": _dict(p.get("com")),
         "comSpeed": _num(p.get("comSpeed")),
         "selfTouch": _cur_touch,
+        **({"hands": __import__("move_intent").clean_hands(p.get("hands"))}   # fix176 ASTRA_BODY_STATE_VIEW
+           if os.environ.get("ASTRA_BODY_STATE_VIEW", "0") == "1" and isinstance(p.get("hands"), dict) else {}),
         "effort": p.get("effort"),
         # The absolute statics under the adaptive floor, so "is this hard?" and
         # "is this harder than standing?" stay separable questions.
@@ -368,11 +431,23 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "events": events,
         "history": history,
     }
-    try:
-        _atomic_write(STATE_PATH, state)
-    except OSError as _e:
-        print(f"[proprioception] could not write {STATE_PATH}: {_e}", flush=True)
+    write_json(STATE_PATH, state, _validate_state)
+    _LAST_VALID[str(STATE_PATH)] = copy.deepcopy(state)
+    state["persisted"] = True
     return state
+
+
+def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """Retain a report, or return previous state with an honest failure marker."""
+    with _IO_LOCK, path_lock(STATE_PATH):
+        try:
+            json_finite(snapshot)
+            return _record(snapshot)
+        except Exception as exc:
+            state = read()
+            state.update(persisted=False, record_error=str(exc))
+            print(f"[proprioception] report not retained: {exc}", flush=True)
+            return state
 
 
 def describe(max_events: int = 3) -> str:
@@ -474,17 +549,18 @@ def notable() -> str:
 
 def since(seconds: float = 60.0) -> List[str]:
     """Everything my body did in the last `seconds`, oldest first."""
-    cutoff = time.time() - max(0.0, seconds)
+    seconds = finite(seconds)
+    if seconds is None or seconds < 0:
+        return []
+    now = time.time()
     out: List[str] = []
     for row in _list(read().get("history")):
         if not isinstance(row, dict):
             continue
-        try:
-            if float(row.get("ts") or 0) < cutoff:
-                continue
-        except (TypeError, ValueError):
+        stamp = _num(row.get("ts"))
+        if stamp is None or not 0 <= now - stamp <= seconds:
             continue
-        out.extend(row.get("events") or [])
+        out.extend(e for e in _list(row.get("events")) if isinstance(e, str))
     return out
 
 
@@ -503,6 +579,13 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
     have", while the readings sat on disk and were never shown to me.
     """
     body = state if isinstance(state, dict) else read()
+    try:
+        json_finite(body)
+        _validate_state(body)
+        if isinstance(state, dict):
+            body = _fresh(copy.deepcopy(body))
+    except (ValueError, TypeError):
+        return ""
     if not body.get("present"):
         return ""
     out: List[str] = []
@@ -597,7 +680,7 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
                            ("ownership", "body model familiarity score"),
                            ("alien", "movement not explained by command inputs"),
                            ("unanswered", "predicted movement shortfall"),
-                           ("confidence", "how much of it I have learned")):
+                           ("confidence", "predictor confidence score (not independent calibration)")):
             v = eff_state.get(key)
             if v is not None:
                 out.append(f"    {label}: {v}")

@@ -550,11 +550,62 @@ class AstraMouth:
             fh.setframerate(sr)
             fh.writeframes(raw + breath.tobytes())
 
+    # Body and face directions: silent, never spoken (sound directions are _VOCAL and
+    # _extract_sound_cues; delivery directions are the tone vocabulary below).
+    _STAGE_WORDS = re.compile(
+        r"\b(?:smil(?:e|es|ing)|grin(?:s|ning)?|nod(?:s|ding)?|wink(?:s|ing)?|paus(?:e|es|ing)|"
+        r"lean(?:s|ing)|tilt(?:s|ing)|shrug(?:s|ging)?|blink(?:s|ing)|frown(?:s|ing)|wav(?:es|ing)|"
+        r"beam(?:s|ing)|hug(?:s|ging)|glanc(?:e|es|ing)|gestur(?:e|es|ing)|bow(?:s|ing)|stretch(?:es|ing)|"
+        r"smirk(?:s|ing)?|exhal(?:e|es|ing)|inhal(?:e|es|ing)|breath(?:es|ing)|sniff(?:s|ing)|"
+        r"whistl(?:e|es|ing)|hum(?:s|ming)|clap(?:s|ping)|blush(?:es|ing)|squint(?:s|ing)|tap(?:s|ping)|"
+        r"ponder(?:s|ing)|thinks|looks|turns|sits|stands|steps|reaches|raises|rolls|shakes|scratch(?:es|ing)|"
+        r"softly|quietly|gently|warmly|slowly|thoughtfully|playfully|teasingly)\b", re.I)
+
+    def _is_direction(self, inner):
+        """True for a *span* that is a stage, sound or delivery direction, using the same
+        vocabularies the mouth already acts on: _VOCAL sounds, _extract_sound_cues sounds,
+        the tone directions (anchored, or a bare adverb that maps to a tone word), and
+        body directions (_STAGE_WORDS)."""
+        span = "*" + inner + "*"
+        if any(p.search(span) for p, _ in self._VOCAL):
+            return True
+        if re.search(r"chuckl|giggl|laugh|sigh|gasp|ahem|clears? (?:her |my )?throat", inner, re.I):
+            return True
+        low = inner.lower()
+        words = re.findall(r"[a-z]+", low)
+        if any(a in low for a in self._TONE_ANCHORS):
+            return True
+        if len(words) <= 2 and any(w.startswith(pref) for w in words for pref, _ in self._TONE_MAP):
+            return True
+        return bool(self._STAGE_WORDS.search(inner))
+
+    def _emphasis_or_drop(self, match):
+        """ASTRA_SPEAK_EMPHASIS (default on): *exactly* is emphasis, so the word is spoken;
+        a direction (*sighs softly*, *smiles*) or a long span is removed, as before."""
+        inner = match.group(1).strip()
+        if not inner or len(inner.split()) > 4 or not re.search(r"[A-Za-z0-9]", inner):
+            return ""
+        if self._is_direction(inner):
+            return ""
+        return inner
+
     def _clean_text(self, text):
         text = re.sub(r"\[\[.*?\]\]", "", text)
         for _pat, _sound in self._VOCAL:
             text = _pat.sub(_sound, text)
-        text = re.sub(r"\*.*?\*", "", text)
+        if os.environ.get("ASTRA_FORMAT_MARKS", "0") == "1":
+            # format_marks_pkg (Jasper, 29 Oct): nothing between *...* is said -- the whole span goes, a short
+            # *word* included; an unmatched * from a cut clause is handled safely. The sound directions just
+            # above (*laughs* -> a laugh) are performed sounds, not words read out, and stay as they were.
+            try:
+                import format_marks as _fm_m  # noqa: PLC0415
+                text = _fm_m.unspoken(text)
+            except Exception:  # noqa: BLE001
+                text = re.sub(r"\*+[^*]*?\*+", " ", text)   # format_marks.py absent: still never read a span
+        if os.environ.get("ASTRA_SPEAK_EMPHASIS", "1") != "0":
+            text = re.sub(r"\*(.*?)\*", self._emphasis_or_drop, text)
+        else:
+            text = re.sub(r"\*.*?\*", "", text)
         # The line above needs a PAIR. speech_early cuts clauses on . ! ? and
         # , so an emphasis span is routinely split across the cut and an ODD
         # asterisk reaches piper, which says the word "asterisk" out loud
@@ -594,9 +645,35 @@ class AstraMouth:
             # not exist yet; returning the empty arg list below leaves piper at its
             # default rate, which is the correct uncoloured voice.
             pass
+        # Feeling-voice map is last and only when nothing stronger already chose a rate.
+        # Her body, heard-tone, and her own stage directions win over this.
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            if _ee.voice_on():
+                lab = _ee.current_label()
+                if lab:
+                    ls, _pitch = _ee.voice_params(lab)
+                    if abs(ls - 1.0) > 0.01:
+                        return ["--length_scale", f"{ls:.3f}"]
+        except Exception:
+            pass
         return []
 
-    def speak(self, text):
+    @staticmethod
+    def _speech_allowed():
+        try:
+            import commissioning
+            return commissioning.allowed('proactive_speech')
+        except ImportError:
+            return True
+        except Exception:
+            return False
+
+    def speak(self, text, *, attempted_skill=None):
+        # This is the shared canonical physical speech path for streaming
+        # clauses, chat and spontaneous sounds. Text delivery still proceeds.
+        if not self._speech_allowed():
+            return 0.0
         tone_words = self._parse_tone(text)
         try:
             tone_words += self._harvest_tone_directions(text)
@@ -615,6 +692,8 @@ class AstraMouth:
         if not clean_text and not sound_cues:
             return 0.0
         with self._lock:
+            if not self._speech_allowed():
+                return 0.0
             _d_snd = 0.0
             self.last_cues = []
             for _cue in sound_cues:
@@ -650,11 +729,14 @@ class AstraMouth:
             self._tone_now = _use
             try:
                 # cue time is air time -- the ears-mute needs the sum
+                if attempted_skill is not None:
+                    return _d_snd + float(self._speak_locked(
+                        clean_text, attempted_skill=attempted_skill) or 0.0)
                 return _d_snd + float(self._speak_locked(clean_text) or 0.0)
             finally:
                 self._tone_now = []
 
-    def _speak_locked(self, clean_text):
+    def _speak_locked(self, clean_text, *, attempted_skill=None):
         if not self.piper_bin or not os.path.exists(self.piper_bin):
             return 0.0
         if not os.path.exists(self.model):
@@ -691,7 +773,21 @@ class AstraMouth:
             except Exception as _pe:  # noqa: BLE001
                 print(f"[MOUTH] pitch bend skipped: {_pe}", flush=True)
             self._pitch_now = 0.0
+        prior_id = (getattr(self, "last_speech", {}) or {}).get("delivery_id")
         dur = self._play_wav(self.output_file)
+        receipt = dict(getattr(self, "last_speech", {}) or {})
+        # Breath/sound playback and a stale prior speech receipt do not prove
+        # that these words were heard. Only this fresh completed text WAV does.
+        if (receipt.get("delivery_id") and receipt.get("delivery_id") != prior_id
+                and receipt.get("finished") is True and not receipt.get("cancelled")
+                and float(receipt.get("seconds") or 0) > 0):
+            receipt.update(text=clean_text, attempted_skill=attempted_skill)
+            callback = getattr(self, "on_playback", None)
+            if callable(callback):
+                try:
+                    callback(clean_text, receipt)
+                except Exception as error:
+                    print(f"[MOUTH] completion observer unavailable ({type(error).__name__})", flush=True)
         print(f"[MOUTH]: wav "
               f"{round((time.time() - t0) * 1000, 1)} ms "
               f"{'played' if dur else 'written'}")
@@ -813,6 +909,17 @@ class AstraMouth:
         _base = self._length_scale_args()
         _chosen = getattr(self, "_tone_now", [])
         cmd.extend(self._tone_args(_chosen, _base) if _chosen else _base)
+        if not _chosen:
+            try:
+                import emotions_express as _ee  # noqa: PLC0415
+                if _ee.voice_on():
+                    lab = _ee.current_label()
+                    if lab:
+                        _ls, _pitch = _ee.voice_params(lab)
+                        if abs(_pitch) >= 0.5:
+                            self._pitch_now = max(-2.0, min(2.0, float(_pitch)))
+            except Exception:
+                pass
         if os.path.exists(self.config):
             cmd.extend(["--config", self.config])
         return cmd
@@ -837,6 +944,12 @@ class AstraMouth:
 
     @__import__('response_timing').measured('speech.audio_playback')
     def _play_wav(self, path):
+        import uuid
+        self.last_speech = {"delivery_id": "local-" + uuid.uuid4().hex,
+                            "delivery_status": "not_played", "finished": False,
+                            "cancelled": False, "seconds": 0.0, "of": 0.0}
+        if not self._speech_allowed():
+            return 0.0
         try:
             import token_account as _ta_w  # noqa: PLC0415
             _ta_w.mark("first_wav")
@@ -857,6 +970,8 @@ class AstraMouth:
             n = wf.getnframes()
             dur = float(n) / float(rate)
             pa = pyaudio.PyAudio()
+            if not self._speech_allowed():
+                return 0.0
             stream = pa.open(
                 format=pa.get_format_from_width(wf.getsampwidth()),
                 channels=wf.getnchannels(),
@@ -879,7 +994,9 @@ class AstraMouth:
             played = 0
             cancelled = False
             while data:
-                if ev.is_set():
+                if ev.is_set() or not self._speech_allowed():
+                    if not ev.is_set():
+                        self._stop_reason = 'speech permission revoked'
                     cancelled = True
                     break
                 stream.write(data)
@@ -892,7 +1009,9 @@ class AstraMouth:
                                                                      reason=(self._stop_reason if cancelled else ""))
             except Exception:  # noqa: BLE001
                 pass
-            self.last_speech = {"finished": not cancelled, "cancelled": cancelled,
+            self.last_speech = {**self.last_speech,
+                                "delivery_status": "finished" if not cancelled else "cancelled",
+                                "finished": not cancelled, "cancelled": cancelled,
                                 "reason": (self._stop_reason if cancelled else ""),
                                 "seconds": secs, "of": round(dur, 3)}
             return secs
@@ -901,14 +1020,11 @@ class AstraMouth:
         finally:
             self._playing = False
             if stream is not None:
-                try:
-                    stream.stop_stream()
-                    stream.close()
-                except Exception:
-                    # Playback has already finished (or the output device vanished
-                    # mid-clip, which is usually why we are here); PortAudio then errors
-                    # on stop/close and there is nothing left to salvage.
-                    pass
+                for cleanup in (stream.stop_stream, stream.close):
+                    try:
+                        cleanup()
+                    except Exception:
+                        pass
             if pa is not None:
                 try:
                     pa.terminate()
@@ -928,7 +1044,7 @@ class AstraMouth:
 
     def _speak_raw(self, clean_text):
         """Play s16le as Piper emits it. First phoneme is not a finished wav."""
-        if not HAS_PYAUDIO:
+        if not HAS_PYAUDIO or not self._speech_allowed():
             return False
         t0 = time.time()
         cmd = self._base_cmd() + ["--output-raw", "--output_file", "-"]
@@ -946,6 +1062,9 @@ class AstraMouth:
         heard = False
         try:
             pa = pyaudio.PyAudio()
+            if not self._speech_allowed():
+                proc.kill()
+                return False
             stream = pa.open(
                 format=pyaudio.paInt16,
                 channels=1,
@@ -970,6 +1089,9 @@ class AstraMouth:
             while True:
                 chunk = proc.stdout.read(2048)
                 if not chunk:
+                    break
+                if not self._speech_allowed():
+                    proc.kill()
                     break
                 stream.write(chunk)
                 if not heard:

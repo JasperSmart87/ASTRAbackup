@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -41,15 +42,18 @@ class PredictionError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS predictions (prediction_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS observations (id INTEGER PRIMARY KEY AUTOINCREMENT, learner TEXT, key TEXT, x REAL, at REAL, source_id TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS params (learner TEXT, version INTEGER, created_at REAL, note TEXT, data TEXT NOT NULL, PRIMARY KEY (learner, version))')
     db.execute('CREATE TABLE IF NOT EXISTS current (learner TEXT PRIMARY KEY, version INTEGER)')
     db.execute('CREATE TABLE IF NOT EXISTS self_claims (claim_id TEXT PRIMARY KEY, created_at REAL, data TEXT NOT NULL)')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 
@@ -252,10 +256,14 @@ class TableLearner:
         """Fit on the earlier part of the history, score on the later part
         against the declared baseline (the training global mean). Improvement is
         reported with its size; if there is none, no learning is claimed."""
+        if (isinstance(holdout_fraction, bool) or not isinstance(holdout_fraction, (int, float))
+                or not math.isfinite(holdout_fraction) or not 0 < holdout_fraction < 1
+                or type(min_train) is not int or min_train < 1):
+            return {'evaluated': False, 'reason': 'invalid chronological held-out split', 'claims_learning': False}
         rows = self.observations()
         if len(rows) < min_train + 2:
             return {'evaluated': False, 'reason': f'only {len(rows)} observations; need at least {min_train + 2}', 'claims_learning': False}
-        cut = max(min_train, int(round(len(rows) * (1 - holdout_fraction))))
+        cut = max(min_train, min(len(rows) - 2, int(round(len(rows) * (1 - holdout_fraction)))))
         train, held = rows[:cut], rows[cut:]
         table = self.fit_table(train)
         base = table['global_mean']

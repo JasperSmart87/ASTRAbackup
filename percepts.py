@@ -252,6 +252,23 @@ class PerceptStore:
                 last = self.predictions[-1]
                 if last.get('scored') is None:
                     last['scored'] = score_prediction(last['prediction'], change)
+                    if __import__('os').environ.get('ASTRA_SIGHT_PREDICT', '0') == '1':   # selfmap_r26: the score into the log
+                        try:
+                            import self_map as _smp  # noqa: PLC0415
+                            _smp.sight_score(last['scored'])
+                        except Exception as _sme:  # noqa: BLE001
+                            import sm_debug  # noqa: PLC0415
+                            sm_debug.exc('sight pred', 'percepts score', _sme)
+                    if __import__('os').environ.get('ASTRA_VIEW_PREDICT', '1') == '1':
+                        try:
+                            from log import get_logger  # noqa: PLC0415
+                            _s = last['scored']
+                            get_logger('PERCEPTS').info(
+                                f"[PERCEPTS] scored my view prediction: hits={_s['hits']} missed={_s['missed']} "
+                                f"unexpected={_s['unexpected']} score={_s['score']}")
+                        except Exception:  # noqa: BLE001
+                            from silent_log import note as _sn
+                            _sn('percepts.observe.score_log', 254, tb=True)
             self.last_sees = sees
             self.last_fixation = fixation(sees)
             return {'estimates': len(seen_ids), 'refused': len(self.refused), 'fixation': self.last_fixation}
@@ -261,6 +278,13 @@ class PerceptStore:
             things = (self.last_sees or {}).get('things') or []
             p = {'at': time.time(), 'prediction': predict_view_after_turn(things, turn_left_deg=turn_left_deg), 'scored': None}
             self.predictions.append(p)
+            if __import__('os').environ.get('ASTRA_SIGHT_PREDICT', '0') == '1':   # selfmap_r26: into the self-map log
+                try:
+                    import self_map as _smp  # noqa: PLC0415
+                    _smp.sight_prediction(p['prediction'], p['at'])
+                except Exception as _sme:  # noqa: BLE001
+                    import sm_debug  # noqa: PLC0415
+                    sm_debug.exc('sight pred', 'percepts prediction', _sme)
             return p
 
     def report(self) -> Dict[str, Any]:

@@ -1,0 +1,19 @@
+# The voice venv (C:\Astra\venv-voice), exactly as built on 2026-10-05.  Python 3.11.x ONLY:
+#  - discord.py 2.7.1 still imports audioop, which Python 3.13 removed;
+#  - the 20 ms player thread's sub-millisecond wake-ups rely on Python 3.11's high-resolution Windows sleep
+#    (measured overshoot p50 0.3-0.5 ms); an older Python was not tried.
+# Install (never into her main venv; nothing here is imported by her app):
+#     C:\Astra\venv-voice\Scripts\python.exe -m pip install -r requirements.txt
+discord.py[voice]==2.7.1
+davey==0.1.6
+PyNaCl==1.5.0
+faster-whisper==1.2.1
+piper-tts==1.7.0
+numpy==1.26.4
+scipy==1.15.3
+psutil==7.2.2
+
+# tests (python -m pytest astra_voice/tests): not installed in the venv yet, so the suite was run with a copy of the
+# pure-Python pytest from her main venv on PYTHONPATH; one pip command makes that unnecessary:
+#     C:\Astra\venv-voice\Scripts\python.exe -m pip install pytest
+pytest

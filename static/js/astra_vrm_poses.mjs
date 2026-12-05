@@ -774,7 +774,23 @@ function blendBones(a, b, t) {
   }
   return out;
 }
+/* ASTRA_SLEEP_SOFT_POSE (Wren, 17 Nov 2026; her words: "soft, relaxed ... supported ... melting into the mattress").
+ * The authored sleep arms (one up at 0.7/-0.7 over a 1.1 elbow, the other at 1.1) trip the raise gate; these are soft,
+ * bent arms that rest along the body. Swapped IN PLACE so POSES.sleep.bones, which the sleep path holds, follows. */
+const SLEEP_ARMS_ORIG = {};
+const SLEEP_ARMS_SOFT = {
+  leftUpperArm: { z: -1.15, x: 0.08, y: 0.12 },
+  rightUpperArm: { z: 1.15, x: 0.08, y: -0.12 },
+  leftLowerArm: { x: 0.6 },
+  rightLowerArm: { x: 0.5 }
+};
+for (const k of Object.keys(SLEEP_ARMS_SOFT)) SLEEP_ARMS_ORIG[k] = POSES.sleep.bones[k];
+function setSleepSoftArms(on) {
+  Object.assign(POSES.sleep.bones, on ? SLEEP_ARMS_SOFT : SLEEP_ARMS_ORIG);
+}
 export {
+  setSleepSoftArms,
+  SLEEP_ARMS_SOFT,
   POSES,
   POSE_GROUPS,
   POSE_LIST,

@@ -48,6 +48,30 @@ def introduce():
     return jsonify(memory.introduce(data.get('name', ''), data.get('full_name', ''))), 201
 
 
+@blueprint.get('/api/agents')
+def agents():
+    return jsonify(agents=memory.list_agents())
+
+
+@blueprint.post('/api/agents')
+def introduce_agent():
+    data = request.get_json()
+    return jsonify(memory.introduce_agent(data.get('name', ''), data.get('aliases'))), 201
+
+
+@blueprint.get('/api/agents/<identity>/representation')
+def representation(identity):
+    return jsonify(memory.agent_representation(identity))
+
+
+@blueprint.post('/api/agents/<identity>/representation')
+def representation_update(identity):
+    data = request.get_json()
+    if 'phrases' not in data or not isinstance(data['phrases'], list):
+        raise ValueError('Send object phrases as a JSON array; an empty array clears the representation.')
+    return jsonify(memory.set_agent_representation(identity, data['phrases']))
+
+
 @blueprint.get('/api/people/<identity>')
 def person(identity):
     return jsonify(memory.profile(identity))

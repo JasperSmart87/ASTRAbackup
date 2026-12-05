@@ -30,7 +30,7 @@ class CorpusHarvester(unittest.TestCase):
 
     def _good(self, **kw):
         base = dict(context="ARCHITECT: fix the import\n", 
-                    final_command="EXPERIMENT: x | from astra_tools.fractals import sierpinski\ndata=sierpinski(40)\nprint(len(data))",
+                    final_command="FORGE: x.py | from astra_tools.fractals import sierpinski\ndata=sierpinski(40)\nprint(len(data))",
                     outcome="SUCCESS", advantage=0.25, verdict="confirmed",
                     mode="repair", healed_by="wide_channel", path=self.path)
         base.update(kw)
@@ -45,7 +45,9 @@ class CorpusHarvester(unittest.TestCase):
         for k in ("ts", "arc_id", "mode", "state", "context", "final_command",
                   "outcome", "advantage", "verdict", "healed_by", "tags", "dedup"):
             self.assertIn(k, rec)
-        self.assertEqual(rec["verdict"], "confirmed")
+        self.assertEqual(rec["verdict"], "execution_succeeded")
+        self.assertEqual(rec["claim_status"], "unverified")
+        self.assertEqual(rec["candidate_kind"], "execution_policy")
         self.assertEqual(rec["healed_by"], "wide_channel")
 
     def test_low_advantage_rejected(self):

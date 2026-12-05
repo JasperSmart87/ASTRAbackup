@@ -602,6 +602,7 @@ export class BodySchema {
    * Returns -1 for anything outside the shell this grid covers.
    */
   _bin(local) {
+    if (!local || ![local.x, local.y, local.z].every(finite)) return -1;
     const r = Math.hypot(local.x, local.y, local.z);
     if (r < 1e-3) return -1;
     const az = Math.atan2(local.x, local.z);            // -pi..pi
@@ -631,7 +632,7 @@ export class BodySchema {
    */
   noteReach(side, local, hit) {
     const g = this.reach[side];
-    if (!g || !local) return -1;
+    if (!g || !local || typeof hit !== "boolean") return -1;
     const b = this._bin(local);
     if (b < 0) return -1;
     g.try[b] += 1;
@@ -652,7 +653,7 @@ export class BodySchema {
     const g = this.reach[side];
     if (!g || !local) return { rate: 0.5, tries: 0 };
     const b = this._bin(local);
-    if (b < 0) return { rate: 0, tries: 0 };
+    if (b < 0) return { rate: 0.5, tries: 0 };
     const tries = g.try[b];
     if (tries < 1) {
       const r = Math.hypot(local.x, local.y, local.z);
@@ -744,11 +745,13 @@ export class BodySchema {
       const g = this.reach[side];
       for (const row of rows) {
         if (!Array.isArray(row) || row.length < 3) continue;
-        const i = row[0] | 0;
-        if (i < 0 || i >= REACH_BINS) continue;
+        const i = row[0];
+        if (!Number.isInteger(i) || i < 0 || i >= REACH_BINS) continue;
         const h = num(row[1]), t = num(row[2]);
-        if (h != null) g.hit[i] = Math.max(0, h);
-        if (t != null) g.try[i] = Math.max(0, t);
+        if (h == null || t == null || h < 0 || t < 0 || h > t
+            || !Number.isFinite(Math.fround(h)) || !Number.isFinite(Math.fround(t))) continue;
+        g.hit[i] = h;
+        g.try[i] = t;
       }
     }
     const span = num(model.armSpan);

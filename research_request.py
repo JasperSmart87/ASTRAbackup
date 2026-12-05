@@ -65,6 +65,47 @@ def gated() -> bool:
 
 # A request left open forever is the same as no gate at all.
 TTL_SEC = float(_cfg("project", "research_request_ttl_sec", 3600.0))
+TTL_STATE = "ASTRA_RESEARCH_TTL_STATE"
+
+
+def ttl_state_on() -> bool:
+    return os.environ.get(TTL_STATE, "0").strip() == "1"
+
+
+def _expire_free_ttl(state: Dict[str, Any], now: float | None = None) -> Dict[str, Any]:
+    """Persist expiry when free-charged time has passed the TTL. Keeps the chain."""
+    stamp = round(time.time() if now is None else float(now), 3)
+    try:
+        charged = float(state.get("free_charged") or 0.0)
+    except (TypeError, ValueError):
+        charged = 0.0
+    state["open"] = False
+    state["expired_at"] = stamp
+    state["expired_reason"] = "free_time_ttl"
+    try:
+        _atomic_write(STATE_PATH, state)
+    except OSError as _e:
+        print(f"[RESEARCH-AWAKE] could not write expiry: {_e}", flush=True)
+        return state
+    try:
+        import research_awake as _ra
+        _ra.log_expired(charged, float(TTL_SEC))
+    except Exception as _e:  # noqa: BLE001
+        print(f"[RESEARCH-AWAKE] [ASTRA_RESEARCH_TTL_STATE] expired: free_charged_s={charged:.0f} limit_s={float(TTL_SEC):.0f}", flush=True)
+    return state
+
+
+def _persist_ttl_expiry(state: Dict[str, Any], now: float | None = None) -> Dict[str, Any]:
+    """If the TTL switch is on and free_charged has passed the limit, close the file."""
+    if not ttl_state_on() or not state.get("open"):
+        return state
+    try:
+        charged = float(state.get("free_charged") or 0.0)
+    except (TypeError, ValueError):
+        charged = 0.0
+    if charged <= float(TTL_SEC):
+        return state
+    return _expire_free_ttl(state, now)
 
 
 _IO_LOCK = threading.RLock()
@@ -131,9 +172,26 @@ def request(topic: str = "", by: str = "jasper",
     except (TypeError, ValueError):
         depth = _max_depth()
     depth = max(1, min(12, depth))
+    topic_s = str(topic or "").strip()
+    existing = read()
+    same_claim = {item.upper() for item in re.findall(r"\bC\d+\b", topic_s, flags=re.I)} & {
+        item.upper() for item in re.findall(r"\bC\d+\b", str(existing.get("topic") or ""), flags=re.I)}
+    if same_claim and is_open():
+        try:
+            grown = int(existing.get("max_steps") or depth)
+        except (TypeError, ValueError):
+            grown = depth
+        if depth > grown:
+            existing["remaining"] = _remaining(existing) + (depth - grown)
+            existing["max_steps"] = depth
+        try:
+            _atomic_write(STATE_PATH, existing)
+        except OSError as _e:
+            print(f"[research_request] could not write {STATE_PATH}: {_e}", flush=True)
+        return existing
     state = {
         "open": True,
-        "topic": str(topic or "").strip(),
+        "topic": topic_s,
         "by": str(by or "jasper"),
         "at": round(time.time(), 3),
         "max_steps": depth,
@@ -165,11 +223,60 @@ def is_open() -> bool:
         age = time.time() - float(state.get("at") or 0)
     except (TypeError, ValueError):
         return False
+    if os.environ.get("ASTRA_RESEARCH_AWAKE", "0").strip() == "1":
+        try:
+            import research_awake as _ra
+            if not _ra.within_free_ttl(state, TTL_SEC):
+                _persist_ttl_expiry(state)
+                return False
+            return True
+        except Exception as _awake_err:
+            print(f"[RESEARCH-AWAKE] ttl check fell back to wall clock: {_awake_err}", flush=True)
     return age <= TTL_SEC
+
+
+def charge_free(now=None, continuity: float = 120.0) -> dict:
+    """Charge one continuous free-time tick. A longer gap is downtime and is not charged."""
+    if os.environ.get("ASTRA_RESEARCH_AWAKE", "0").strip() != "1":
+        return {"charged": None, "counted": False, "gap": None}
+    now = time.time() if now is None else float(now)
+    state = read()
+    if not state.get("open"):
+        return {"charged": None, "counted": False, "gap": None}
+    try:
+        charged = float(state.get("free_charged") or 0.0)
+    except (TypeError, ValueError):
+        charged = 0.0
+    if ttl_state_on() and charged > float(TTL_SEC):
+        _expire_free_ttl(state, now)
+        return {"charged": charged, "counted": False, "gap": None}
+    last = state.get("free_seen")
+    gap = None
+    counted = False
+    if isinstance(last, (int, float)):
+        gap = now - float(last)
+        if 0.0 <= gap <= float(continuity):
+            charged += gap
+            counted = True
+    state["free_charged"] = round(charged, 3)
+    state["free_seen"] = round(now, 3)
+    if ttl_state_on() and charged > float(TTL_SEC):
+        _expire_free_ttl(state, now)
+        return {"charged": state["free_charged"], "counted": counted, "gap": gap}
+    try:
+        _atomic_write(STATE_PATH, state)
+    except OSError as _e:
+        print(f"[RESEARCH-AWAKE] could not write free time: {_e}", flush=True)
+    return {"charged": state["free_charged"], "counted": counted, "gap": gap}
 
 
 def topic() -> str:
     return str(read().get("topic") or "") if is_open() else ""
+
+
+def api_status() -> Dict[str, Any]:
+    """The fields /vessel/research GET already returns."""
+    return {"ok": True, "gated": gated(), "open": is_open(), "topic": topic()}
 
 
 # Words that overlap between any two English phrases and mean nothing about
@@ -354,4 +461,4 @@ __all__ = ["gated", "request", "is_open", "topic", "consume", "clear",
            "refusal", "read", "STATE_PATH", "TTL_SEC", "chain",
            "step_is_rephrase", "needs_synthesize", "close_chain",
            "get_status_block", "same_subject", "subject_words",
-           "last_step_age"]
+           "last_step_age", "ttl_state_on", "api_status"]

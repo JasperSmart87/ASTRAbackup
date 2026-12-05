@@ -20,9 +20,10 @@ def proto():
 
 
 # T111 frozen protocol
-def test_endpoints_sample_design_exclusions_and_analysis_are_fixed_before_outcomes():
+def test_protocol_content_is_fixed_without_inventing_prior_outcome_timing():
     p = proto()
-    assert p['sealed_at'] == 100.0 and p['outcomes_seen_before_seal'] == 0 and pl.protocol_intact(p)
+    assert p['sealed_at'] == 100.0 and p['outcomes_seen_before_seal'] is None and pl.protocol_intact(p)
+    assert p['timing_status'] == 'unknown'
     changed = dict(p, exclusions=p['exclusions'] + ['she was slow that day'])
     assert pl.protocol_intact(changed) is False
     with pytest.raises(pl.PilotError):

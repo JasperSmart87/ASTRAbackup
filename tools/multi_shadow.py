@@ -122,16 +122,88 @@ def _load_candidates(candidate_dir: str) -> List[Dict[str, Any]]:
     return results
 
 
-def _apply_patch(target_file: str, old_text: str, new_text: str) -> Optional[str]:
-    """Apply old->new to target_file in-place. Returns error string or None on success."""
+def _gate():
+    """fix175: the self-edit gate (ASTRA_SELF_EDIT_GATE, default on), or None when switched off.
+    With the switch on and the module unloadable this raises (fail closed)."""
+    if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() in ("0", "off", "false", "no"):
+        return None
+    _r = str(PROJECT.resolve())
+    if _r not in sys.path:
+        sys.path.insert(0, _r)
+    import self_edit_gate as _g  # noqa: PLC0415
+    return _g
+
+
+def _apply_patch(target_file: str, old_text: str, new_text: str, description: str = "") -> Optional[str]:
+    """Apply old->new to target_file in-place. Returns error string or None on success.
+    fix175: with the self-edit gate on, the write happens only for a change Jasper approved
+    (same choke point as apply_source_patch); otherwise it is queued for him and nothing is written."""
     path = PROJECT / target_file
     if not path.exists():
         return f"Target not found: {target_file}"
     src = path.read_text(encoding="utf-8")
     if old_text not in src:
         return f"old_text not found verbatim in {target_file}"
-    path.write_text(src.replace(old_text, new_text, 1), encoding="utf-8")
+    new_src = src.replace(old_text, new_text, 1)
+    try:
+        g = _gate()
+    except Exception as _ge:  # noqa: BLE001
+        return f"self-edit gate unavailable ({type(_ge).__name__}: {_ge}); fail closed, nothing written"
+    entry = None
+    if g is not None:
+        import hashlib as _hl
+        try:
+            entry = g.check_write(str(PROJECT.resolve()), target_file, new_src, old_text=src,
+                                  base_sha=_hl.sha256(path.read_bytes()).hexdigest(),
+                                  reason=description or "multi_shadow candidate", via="SHADOW_MERGE (multi_shadow)")
+        except g.Held as _h:
+            return f"held: {_h}"
+    path.write_text(new_src, encoding="utf-8")
+    if entry is not None:
+        g.mark_applied(str(PROJECT.resolve()), entry, "Jasper approval (multi_shadow promotion)")
     return None
+
+
+def _race_held_by_gate(candidates: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """fix175: with the gate on the race may not trial-write live source. Each candidate is queued
+    for Jasper with its diff instead; the report says so (status 'held'). None = gate off."""
+    try:
+        g = _gate()
+    except Exception as _ge:  # noqa: BLE001
+        return {"status": "error", "reason": f"self-edit gate unavailable ({_ge}); fail closed, nothing written",
+                "candidates": [], "winner": None, "promoted": False}
+    if g is None:
+        return None
+    import hashlib as _hl
+    root = str(PROJECT.resolve())
+    rows = []
+    for cand in candidates:
+        target = str(cand["target_file"]).replace("\\", "/")
+        src_f = cand.get("_source", "?")
+        path = PROJECT / target
+        if not path.exists():
+            rows.append({"file": src_f, "status": "skip", "reason": f"target not found: {target}"})
+            continue
+        src = path.read_text(encoding="utf-8")
+        if cand["old_text"] not in src:
+            rows.append({"file": src_f, "status": "skip", "reason": f"old_text not found verbatim in {target}"})
+            continue
+        new_src = src.replace(cand["old_text"], cand["new_text"], 1)
+        try:
+            e, fresh = g.propose(root, target, kind="patch", new_text=new_src, old_text=src,
+                                 base_sha=_hl.sha256(path.read_bytes()).hexdigest(),
+                                 reason=str(cand.get("description") or "multi_shadow candidate"),
+                                 via="SHADOW_MERGE (multi_shadow, not raced: gate on)")
+            rows.append({"file": src_f, "target": target, "status": "held_for_jasper", "key": e["key"],
+                         "already_queued": not fresh})
+        except g.Held as _h:
+            rows.append({"file": src_f, "target": target, "status": "refused", "reason": str(_h)})
+    report = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "status": "held", "candidates": rows,
+              "held": [r["key"] for r in rows if r.get("key")], "winner": None, "promoted": False,
+              "note": ("Self-edit gate on: candidates are not trial-written into live source; each one waits "
+                       "for Jasper's approval. Nothing was written.")}
+    REPORT_FILE.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
 
 
 def _restore(target_file: str, original_content: str) -> None:
@@ -171,6 +243,10 @@ def race(candidate_dir: str, dry_run: bool = False) -> Dict[str, Any]:
                 "candidate_dir": candidate_dir}
 
     print(f"[multi_shadow] Loaded {len(candidates)} candidate(s) from {candidate_dir}")
+    _held = _race_held_by_gate(candidates)
+    if _held is not None:
+        print(f"[multi_shadow] {_held.get('note') or _held.get('reason')}")
+        return _held
     print("[multi_shadow] Measuring baseline...")
     baseline_ev = _run_eval()
     baseline    = baseline_ev.get("score", 0.0)
@@ -330,7 +406,8 @@ def race(candidate_dir: str, dry_run: bool = False) -> Dict[str, Any]:
         if dry_run:
             print("[multi_shadow] DRY RUN — not applying winner.")
         else:
-            err = _apply_patch(winner["target"], winner["old_text"], winner["new_text"])
+            err = _apply_patch(winner["target"], winner["old_text"], winner["new_text"],
+                               str(winner.get("description") or ""))
             if err:
                 report["status"] = "promote_failed"
                 report["promote_error"] = err
@@ -390,6 +467,8 @@ def main() -> int:
         return 0
     if report.get("status") == "no_winner":
         return 1
+    if report.get("status") == "held":
+        return 3
     return 2
 
 

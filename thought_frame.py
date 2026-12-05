@@ -32,6 +32,35 @@ _SECTION_RE = re.compile(
     + r")\s*:\s*"
 )
 
+# ASTRA_FRAME_MD_HEADINGS (default 1; 0 = plain/bold section names only):
+# live 2026-10-14 20:57:56 I wrote `### FINAL COMMAND:` with the RECORD in a
+# fence; no parser saw it, my HYPOTHESIS line became the command and was
+# rewritten into a name-only RECORD on the wrong claim. Markdown headings
+# (## to ######, names in capitals, colon optional) now count as sections.
+# A single '#' and lower-case names never do, so code comments stay code.
+_MD_SECTION_RE = re.compile(
+    r"(?m)^[ \t]*#{2,6}[ \t]*(?:\*\*)?[ \t]*("
+    + "|".join(re.escape(name) for name in _SECTION_NAMES)
+    + r")[ \t]*(?:\*\*)?[ \t]*:?[ \t]*(?=\S|$)"
+)
+
+
+def _md_on() -> bool:
+    import os
+    return os.environ.get("ASTRA_FRAME_MD_HEADINGS", "1") != "0"
+
+
+def _section_matches(text: str):
+    found = list(_SECTION_RE.finditer(text))
+    if not _md_on():
+        return found
+    starts = {m.start() for m in found}
+    for m in _MD_SECTION_RE.finditer(text):
+        if m.start() not in starts and not any(f.start() <= m.start() < f.end() for f in found):
+            found.append(m)
+    return sorted(found, key=lambda m: m.start())
+
+
 _COMMAND_SECTION_KEYS = {"FINAL COMMAND", "MOVE", "COMMAND"}
 _FRAME_START_KEY = "OBSERVATION"
 _FRAME_CONTEXT_KEYS = {
@@ -82,7 +111,7 @@ class ThoughtFrame:
         )
         return _trim_repeated_frame_tail(command).strip()
 
-    def summary(self, limit: int = 500) -> str:
+    def summary(self, limit: int = 500, room: int = 0) -> str:
         parts = []
         if self.observation:
             parts.append(f"Observation: {self.observation}")
@@ -93,7 +122,12 @@ class ThoughtFrame:
         if self.expected_outcome:
             parts.append(f"Expected: {self.expected_outcome}")
         out = " | ".join(parts) or self.raw.strip()
-        return out[:limit]
+        # ASTRA_VERDICT_SAYS_CUT (cut_both.py; 0 = out[:limit] as before): a cut keeps head and tail and says how
+        # much is gone; my whole reply is in astra.log (dream.py logs it there before it is parsed into this
+        # frame). room: chars the caller gives back when it is cut (dream.py drops its "..." after a marker).
+        if len(out) <= limit or not __import__("cut_note").on():
+            return out[:limit]
+        return __import__("cut_both").fit(out, limit + room, "astra.log (my inner monologue)", "astra.log")
 
 
 def _looks_like_legal_command(line: str) -> bool:
@@ -134,10 +168,28 @@ def _pick_last_legal_command(raw: str) -> str:
     # "failed to output a COMMAND tag" and the cycle was wasted.
     pattern = re.compile(
         r"(?im)^\s*(?:\*\*\s*)?(?:FINAL\s+COMMAND|MOVE|COMMAND)"
-        r"(?:\s*\*\*)?\s*:\s*(.+)$"
+        r"(?:\s*\*\*)?\s*:\s*(.*)$"
     )
+    header = re.compile(
+        r"(?im)^\s*\*{0,2}\s*(?:"
+        + "|".join(re.escape(name) for name in _SECTION_NAMES)
+        + r")\s*\*{0,2}\s*:"
+    )
+    tags = list(pattern.finditer(text))
+    if _md_on():
+        md_tag = re.compile(r"(?m)^[ \t]*#{2,6}[ \t]*(?:\*\*)?[ \t]*(?:FINAL\s+COMMAND|MOVE|COMMAND)"
+                            r"[ \t]*(?:\*\*)?[ \t]*:?[ \t]*(.*)$")
+        tags = sorted(tags + list(md_tag.finditer(text)), key=lambda t: t.start())
+
+        class _Hdr:
+            @staticmethod
+            def match(line):
+                return header.match(line) or _MD_SECTION_RE.match(line)
+        header_m = _Hdr
+    else:
+        header_m = header
     last = ""
-    for m in pattern.finditer(text):
+    for m in tags:
         body = (m.group(1) or "").strip()
         # Markdown **Final Command:** leaves a trailing * before payload.
         body = body.lstrip("*").strip()
@@ -146,17 +198,81 @@ def _pick_last_legal_command(raw: str) -> str:
         if _looks_like_legal_command(first):
             last = first
             continue
+        found = ""
         for ln in body.splitlines()[1:8]:
             ln = ln.strip().strip("*").strip()
             if _looks_like_legal_command(ln):
-                last = ln
+                found = ln
                 break
+        if not found:
+            # Live 2026-10-10 12:13: the tag line was empty and both verbs
+            # sat in a ``` fence underneath. The first line of that fence
+            # was a placeholder FORGE; the experiment was the next line.
+            # Take the last legal line in the block, and do not walk into
+            # the next section.
+            scanned = 0
+            for ln in text[m.end():].splitlines():
+                if header_m.match(ln):
+                    break
+                scanned += 1
+                if scanned > 12:
+                    break
+                ln = ln.strip().strip("*").strip()
+                if not ln or ln.startswith("```"):
+                    continue
+                if _looks_like_legal_command(ln):
+                    found = ln
+        if found:
+            last = found
+    if last and __import__("os").environ.get("ASTRA_CMD_PIPED_BODY", "0").strip() == "1":
+        last = _with_piped_body(text, last, header_m)
     return last
+
+
+def _with_piped_body(text: str, cmd: str, header_m) -> str:
+    """ASTRA_CMD_PIPED_BODY (staged 25 Oct 2026, Wren; 0 = as before): a command whose line ends at the `|`
+    takes the lines under it as its body.
+
+    Live 25 Oct 11:08:16: her FINAL COMMAND was a ```python block whose first line was
+    `EXPERIMENT: verify_sierpinski_dimension_n2048 |` and whose next 12 lines were the script. The picker
+    above returns one line, so the command arrived as `... |` with nothing after the pipe and dream_exec
+    answered "EXPERIMENT body is empty or only placeholder text". Here the body is the lines after that
+    line: inside a fence, up to the closing fence; outside one, up to the next section heading, `---`, or
+    the end. Nothing is added; a line with text after its `|` is returned unchanged.
+    """
+    line = (cmd or "").rstrip()
+    if not line.endswith("|"):
+        return cmd
+    idx = text.rfind(line)
+    if idx < 0:
+        return cmd
+    nl = text.find("\n", idx)
+    if nl < 0:
+        return cmd
+    inside = text[:idx].count("```") % 2 == 1
+    body = []
+    for ln in text[nl + 1:].splitlines():
+        s = ln.strip()
+        if s.startswith("```"):
+            if inside or body:
+                break
+            inside = True          # a fence opening right under the command line
+            continue
+        if not inside and (header_m.match(ln) or s == "---"):
+            break
+        body.append(ln.rstrip())
+    while body and not body[-1].strip():
+        body.pop()
+    while body and not body[0].strip():
+        body.pop(0)
+    if not body:
+        return cmd
+    return line + "\n" + "\n".join(body)
 
 
 def parse_thought_frame(raw: str) -> ThoughtFrame:
     text = raw or ""
-    matches = list(_SECTION_RE.finditer(text))
+    matches = _section_matches(text)
     sections: Dict[str, str] = {}
 
     for index, match in enumerate(matches):

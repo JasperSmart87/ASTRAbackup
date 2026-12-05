@@ -47,3 +47,22 @@ def test_extract_command():
 def test_placeholder_alone_rejected():
     raw = "FINAL COMMAND: [one legal verb command]\n"
     assert _pick_last_legal_command(raw) == ""
+
+
+def test_fenced_final_command_keeps_the_last_verb():
+    # Live 2026-10-10 12:13: empty tag, then a fence whose first line was
+    # FORGE with no source. The experiment was the next line. The lifter
+    # took FORGE because the picker never looked past the tag line.
+    raw = (
+        "CANDIDATE ACTIONS:\n"
+        "1. **FORGE**: `astra_tools/fractals.py` | Full source\n"
+        "**FINAL COMMAND:**\n"
+        "```python\n"
+        "FORGE: astra_tools/fractals.py | full source\n"
+        "EXPERIMENT: edge_n500 | print(1)\n"
+        "```\n"
+    )
+    cmd = _pick_last_legal_command(raw)
+    assert cmd.startswith("EXPERIMENT:"), cmd
+    frame = parse_thought_frame(raw)
+    assert frame.command.startswith("EXPERIMENT:"), frame.command

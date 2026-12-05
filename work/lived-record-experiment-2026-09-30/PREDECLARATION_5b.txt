@@ -1,3 +1,0 @@
-ADDENDUM 5b, written 2026-09-30 BEFORE the rerun. Round 5 (results5.jsonl) showed that with the untold block capped at the two NEWEST untold items she told the two videos (titles only) and never the Mastermind win
-or the paintings, because the block was ordered newest-first. Change: the greeting block is ordered like the spoken path: a game first, then a painting, then a video, the most recent within a kind; still at most two items.
-Everything else, the prompts, the metrics and the acceptance rule of PREDECLARATION_5.txt, is unchanged; results go to results5b.jsonl and are the ones judged. Round 5 is kept as the record of what the ordering did.

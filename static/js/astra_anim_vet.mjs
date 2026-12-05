@@ -1116,8 +1116,11 @@ export async function vet(vessel, deps = {}, opts = {}) {
   }
 
   const failed = takes.reduce((s, t) => s + t.failed, 0);
+  const skipped = takes.reduce((s, t) => s + t.skipped, 0);
+  const complete = takes.length > 0 && skipped === 0;
   return {
-    ok: failed === 0,
+    complete,
+    ok: complete && failed === 0,
     totals: {
       takes: takes.length,
       passed: takes.reduce((s, t) => s + t.passed, 0),
@@ -1185,9 +1188,13 @@ export async function vetRepeat(vessel, deps = {}, opts = {}) {
 
   const failing = checks.filter((c) => c.status === "fail");
   const flaky = checks.filter((c) => c.status === "flaky");
+  const incompleteRuns = runs.filter((r) => !r.complete).length;
+  const complete = runs.length > 0 && incompleteRuns === 0;
   return {
     runs: times,
-    ok: failing.length === 0 && flaky.length === 0,
+    complete,
+    incompleteRuns,
+    ok: complete && failing.length === 0 && flaky.length === 0,
     totals: {
       checks: checks.length,
       pass: checks.filter((c) => c.status === "pass").length,

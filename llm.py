@@ -38,6 +38,100 @@ OFFLINE_REPLY = "I lost that thought. Say it again?"
 _STAND_IN_PREFIXES = ("[CACHED", "Cognitive error", OFFLINE_REPLY)
 
 
+def _slot_body(extra, client=None):
+    """ASTRA_SLOT_PIN (Wren, 27 Oct 2026; default off): her calls carry id_slot 0 on her own llama-server.
+    Off (or slot_pin.py absent): returns `extra` itself, so every request is exactly as before."""
+    try:
+        import slot_pin as _sp  # noqa: PLC0415
+        _body = _sp.her_body(extra, str(getattr(client, "base_url", "") or ""))
+    except Exception:  # noqa: BLE001
+        _body = extra
+    if os.environ.get("ASTRA_CHAT_DRY", "0") == "1" or os.environ.get("ASTRA_CHAT_TEMP", "0") == "1":
+        # chat_fresh_pkg: DRY sampling, only inside chat_fresh.chat_scope() on this thread and only to her own server
+        try:
+            import chat_fresh as _cfr  # noqa: PLC0415
+            _body = _cfr.with_sampling(_body, str(getattr(client, "base_url", "") or ""))
+        except Exception:  # noqa: BLE001
+            pass
+    return _body
+
+
+def _calllog_caller():
+    """llm_calllog: the real caller, read on the calling thread before a worker thread makes the call."""
+    try:
+        import llm_calllog as _cl  # noqa: PLC0415
+        return _cl.caller_name(3)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _calllog_hand(who):
+    try:
+        import llm_calllog as _cl  # noqa: PLC0415
+        _cl.hand_caller(who)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _stable_voice_prefix(system):
+    """ASTRA_VOICE_STABLE_PREFIX (voice_prefix.py): on a voice turn, the per-turn lines go last. Off/failure: as is."""
+    try:
+        import voice_prefix as _vp  # noqa: PLC0415
+        return _vp.stable(system)
+    except Exception:  # noqa: BLE001
+        return system
+
+
+def _voice_cancel_inflight_on() -> bool:
+    """ASTRA_VOICE_CANCEL_INFLIGHT (3 Dec 2026; default 1; 0 = a voice model call always runs to its end):
+    only on a voice turn."""
+    if os.environ.get("ASTRA_VOICE_CANCEL_INFLIGHT", "1").strip().lower() in ("0", "off", "no", "false"):
+        return False
+    try:
+        import voice_prefix as _vp  # noqa: PLC0415
+        return _vp._voice_turn()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _slot_kw(client=None) -> dict:
+    """{} when off; {"extra_body": {"id_slot": 0}} when ASTRA_SLOT_PIN=1 (for create() calls with no extra_body)."""
+    b = _slot_body(None, client)
+    return {} if b is None else {"extra_body": b}
+
+
+
+def _budget_refuse_detail_on():
+    return os.environ.get("ASTRA_LLM_ERR_DETAIL", "1") == "1"
+
+
+def _budget_refuse_msg(exc, limit=160):
+    """Short, redacted exception text for a pre-generation refusal log. Never includes a raw env value."""
+    msg = str(exc or "").replace("\r", " ").replace("\n", " ").strip()
+    msg = re.sub(r"(?i)(api[_-]?key|secret|password|token|authorization|bearer)\s*[=:]\s*\S+", r"\1=<redacted>", msg)
+    msg = re.sub(r"(?i)ASTRA_[A-Z0-9_]+\s*=\s*\S+", "ASTRA_*=<redacted>", msg)
+    if len(msg) > limit:
+        msg = msg[:limit] + "..."
+    return msg
+
+
+def _log_budget_refuse(kind, exc):
+    """Log a pre-generation budget refusal. ASTRA_LLM_ERR_DETAIL=1 (default) adds a short redacted message."""
+    name = type(exc).__name__
+    if kind == "tools":
+        prefix = "[LLM] tool request refused before generation: token budget unavailable"
+    else:
+        prefix = "[LLM] request refused before generation: token budget unavailable"
+    if not _budget_refuse_detail_on():
+        log.warning(f"{prefix} ({name}).")
+        return
+    msg = _budget_refuse_msg(exc)
+    if not msg:
+        log.warning(f"{prefix} ({name}).")
+        return
+    log.warning(f"{prefix} ({name}: {msg}).")
+
+
 def is_stand_in(text) -> bool:
     """True when this is the machinery answering, not her.
 
@@ -187,8 +281,18 @@ def _looks_json_job(system: str, prompt: str) -> bool:
     return bool(_re_channel.search(r"\bjson\b|psychological shift|raw json", blob))
 
 
+# ASTRA_PTYPE_IGNORE_IDENTITY: her identity line ("Creative Engineer and Systems Architect")
+# opens every chat reply's system text, so the plain "architect" marker filed chat replies as
+# architect jobs (cache bucket, type-wide offline fallback, local-architect routing, log labels).
+_IDENTITY_TITLE = _re_channel.compile(r"\bsystems\s+architect\b", _re_channel.I)
+_TOOL_NAME = _re_channel.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
+
+
 def _prompt_type(system: str) -> str:
     low = (system or "").lower()
+    if os.environ.get("ASTRA_PTYPE_IGNORE_IDENTITY", "1") != "0":
+        low = _IDENTITY_TITLE.sub(" ", low)
+        low = _TOOL_NAME.sub(" ", low)     # tool names in her abilities list (verify_claim, read_paper...) are not job markers
     for label, marker in _TYPE_MARKERS:
         if marker in low:
             return label
@@ -258,6 +362,15 @@ def _loaded_context(base_url: str) -> tuple:
     now = time.time()
     if _CTX["at"] and (now - _CTX["at"]) < _CTX_TTL_S:
         return _CTX["loaded"], _CTX["max"]
+    import model_server as _ms  # noqa: PLC0415
+    if _ms.owns(base_url):
+        # ASTRA_OWN_MODEL_SERVER: llama-server reports its context on /props, not LM Studio's /api/v0.
+        try:
+            _CTX["loaded"], _CTX["max"] = _ms.loaded_ctx()
+        except Exception as _pe:  # noqa: BLE001 -- never let a metrics read break a call
+            log.debug(f"[LLM] context read (/props) skipped: {_pe}")
+        _CTX["at"] = now
+        return _CTX["loaded"], _CTX["max"]
     try:
         import json as _json  # noqa: PLC0415
         import urllib.request as _url  # noqa: PLC0415
@@ -305,6 +418,15 @@ def _shrink_vision_jpeg(b64: str, max_edge: int = 384, quality: int = 65) -> str
     return _b64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _vision_url_is_1234(url) -> bool:
+    """selfmap_r26 item 0: True when a vision address points at port 1234 (LM Studio)."""
+    try:
+        from urllib.parse import urlsplit
+        return urlsplit(str(url)).port == 1234
+    except ValueError:   # an unparsable port: fall back to the text
+        return ":1234" in str(url)
+
+
 class LLMClient:
     """A thin, defensive wrapper around the local OpenAI-compatible endpoint."""
 
@@ -321,9 +443,25 @@ class LLMClient:
         # 180s wall, wasting the entire generation. Connect stays 3s so a
         # DOWN server still fails fast (that distinction is the point).
         _read_to = float(getattr(cfg.llm, "request_timeout", 1200.0) or 1200.0)
-        self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
-                              max_retries=0,
-                              timeout=_httpx.Timeout(_read_to, connect=3.0))
+        # wren_comfy_swap (ASTRA_COMFY_LLM_SWAP=1): my model calls go through a transport that waits
+        # while an image job has my llama-server paused. Off = None, exactly the client as before.
+        try:
+            from wren_comfy_swap import wren_http_client as _wcs_http  # noqa: PLC0415
+            _gated = _wcs_http(_httpx.Timeout(_read_to, connect=3.0))
+        except Exception:  # noqa: BLE001
+            _gated = None
+        if _gated is not None:
+            self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                                  max_retries=0, http_client=_gated)
+        else:
+            self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                                  max_retries=0,
+                                  timeout=_httpx.Timeout(_read_to, connect=3.0))
+        try:   # llm_calllog: one short line per model call in logs/llm_calls.log (no text); ASTRA_LLM_CALLLOG=0 = off
+            import llm_calllog as _cl0
+            _cl0.wrap_client(self._client)
+        except Exception:  # noqa: BLE001
+            pass
         self._online: bool = True          # set False on API failure, True on success
         self._cache: dict = _load_cache()
         self._cache_size: int = getattr(getattr(cfg, "llm", None), "cache_size",
@@ -338,7 +476,10 @@ class LLMClient:
                 f"(model id: {cfg.llm.model[:32]}…)"
             )
         else:
-            log.info(f"Neural interface bound to {cfg.llm.base_url} (model: {cfg.llm.model[:32]}…)")
+            if __import__("model_label").on():   # ASTRA_MODEL_LABEL_REAL: log text names the served GGUF; the alias sent is unchanged
+                log.info(__import__("model_label").bound_line(cfg.llm.base_url, cfg.llm.model))
+            else:
+                log.info(f"Neural interface bound to {cfg.llm.base_url} (model: {cfg.llm.model[:32]}…)")
 
     @property
     def online(self) -> bool:
@@ -385,6 +526,7 @@ class LLMClient:
                 max_tokens=1,
                 temperature=0.0,
                 timeout=timeout_s,
+                **_slot_kw(self._client),
             )
             ok = bool(getattr(r, "choices", None))
         except Exception as _pe:  # noqa: BLE001 -- a probe must never raise
@@ -397,6 +539,114 @@ class LLMClient:
         return bool(ok)
 
     # ---------------------------------------------------------------- text
+    def _create(self, what, **kw):
+        """chat.completions.create, except that background work (chat_priority.background, ASTRA_DREAM_YIELD)
+        waits for, and is cancelled in flight by, a human turn and is then run again (chat_priority.run_yielding)."""
+        import chat_priority as _cp  # noqa: PLC0415
+        label = _cp.background_label()
+        solo = None if label else _cp.solo_label()   # ASTRA_SOLO_YIELD
+        if not label and not solo:
+            return self._create_on(self._client, kw)
+        import threading as _threading  # noqa: PLC0415
+
+        def start():
+            own, http = self._background_client()
+            box, done = {}, _threading.Event()
+            who = "%s@%s" % (_calllog_caller() or "?", label or solo)   # e.g. memory_agent.run@solo
+
+            def work():
+                _calllog_hand(who)
+                try:
+                    box['result'] = self._create_on(own, kw)
+                except BaseException as exc:  # noqa: BLE001 -- handed to the caller by run_yielding
+                    box['error'] = exc
+                finally:
+                    done.set()
+                    try:
+                        http.close()
+                    except Exception as _ce:  # noqa: BLE001
+                        log.debug(f"[CHAT_PRIORITY] background client close: {_ce}")
+            # llm_calllog names a call it cannot place by its thread: say whose background call this is
+            _threading.Thread(target=work, name=f"astra-bg-llm:{label or solo}:{what}"[:60], daemon=True).start()
+            return box, done, http.close
+        if solo:
+            try:   # ASTRA_REST_RESTS: a solo turn waits out a heat rest, but yields at once if a person waits
+                __import__('rest_hold').wait(f"{solo} {what}", people_first=True)
+            except Exception as _rhe:  # noqa: BLE001
+                log.debug(f"[REST] solo hold skipped: {_rhe}")
+            return _cp.run_solo(f"{solo} {what}", start)   # raises SoloYielded when a person waits
+        return _cp.run_yielding(f"{label} {what}", start)
+
+    def _create_cancellable(self, what, kw, cancelled):
+        """ASTRA_VOICE_CANCEL_INFLIGHT: a voice turn's model call on its own connection, closed the moment the turn is
+        superseded (his later words), so llama-server stops generating and the next request is not held behind a stale
+        one. Same request body as the plain call. Returns the response, or None when cancelled."""
+        import threading as _threading  # noqa: PLC0415
+        import time as _t  # noqa: PLC0415
+        if cancelled():
+            return None
+        own, http = self._background_client()
+        box, done = {}, _threading.Event()
+        who = _calllog_caller()
+
+        def work():
+            _calllog_hand(who)
+            try:
+                box['result'] = own.chat.completions.create(**kw, **_slot_kw(own))
+            except BaseException as exc:  # noqa: BLE001 -- handed back below
+                box['error'] = exc
+            finally:
+                done.set()
+        _threading.Thread(target=work, name=f"astra-voice-llm:{what}"[:60], daemon=True).start()
+        t0 = _t.monotonic()
+        try:
+            while not done.wait(0.1):
+                if cancelled():
+                    try:
+                        http.close()
+                    except Exception as _ce:  # noqa: BLE001
+                        log.debug(f"[VOICE_DRAFT] close: {_ce}")
+                    done.wait(5.0)
+                    log.info(f"[VOICE_DRAFT] {what} stopped in flight after {_t.monotonic() - t0:.1f}s: "
+                             f"his later words superseded this reply")
+                    return None
+        finally:
+            if done.is_set():
+                try:
+                    http.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        if 'error' in box:
+            raise box['error']
+        return box.get('result')
+
+    def _background_client(self):
+        """(OpenAI client, its own httpx client): closing the httpx client aborts only this call."""
+        import httpx as _httpx  # noqa: PLC0415
+        _read_to = float(getattr(self.cfg.llm, "request_timeout", 1200.0) or 1200.0)
+        try:
+            from wren_comfy_swap import wren_http_client as _wcs_http  # noqa: PLC0415 -- ASTRA_COMFY_LLM_SWAP
+            http = _wcs_http(_httpx.Timeout(_read_to, connect=3.0))
+        except Exception:  # noqa: BLE001
+            http = None
+        if http is None:
+            http = _httpx.Client(timeout=_httpx.Timeout(_read_to, connect=3.0))
+        own = OpenAI(base_url=str(self._client.base_url), api_key=self._client.api_key,
+                     max_retries=0, http_client=http)
+        try:
+            import llm_calllog as _cl1
+            _cl1.wrap_client(own)
+        except Exception:  # noqa: BLE001
+            pass
+        return own, http
+
+    @staticmethod
+    def _create_on(client, kw):
+        try:
+            return client.chat.completions.create(extra_body=_slot_body({"enable_thinking": False}, client), **kw)
+        except TypeError:
+            return client.chat.completions.create(**kw, **_slot_kw(client))
+
     def query(
         self,
         prompt: str,
@@ -437,6 +687,7 @@ class LLMClient:
                 _sys = self.cfg.system_prompt
         _ptype = _prompt_type(_sys)
         _mdl = _model_for(_ptype)
+        _sys = _stable_voice_prefix(_sys)   # ASTRA_VOICE_STABLE_PREFIX: per-turn lines last on a voice turn
         _key = _cache_key(_ptype, _sys, prompt, history)
 
         messages: List[Dict[str, str]] = [{"role": "system", "content": _sys}]
@@ -445,25 +696,35 @@ class LLMClient:
         messages.append({"role": "user", "content": prompt})
         try:
             import token_account as _ta  # noqa: PLC0415
-            _want = int(max_tokens or self.cfg.llm.max_tokens)
+            _want = _ta._count(self.cfg.llm.max_tokens if max_tokens is None else max_tokens,
+                              'requested output', minimum=1)
             messages, _pest = _ta.fit_messages(
                 messages, reserve=max(_ta.RESERVE_MIN, min(_want, 512)))
             _cap = _ta.cap_output(_pest, _want)
-            max_tokens = max(_ta.RESERVE_MIN, _cap)
+            max_tokens = _cap
             if (THINK_HEADROOM_TOKENS > 0
                     and _THINKING_PAT.search(_mdl or "")):
                 _ld, _ = _loaded_context(self.cfg.llm.base_url)
                 if _ld > (_pest + max_tokens + 64):
                     max_tokens = min(max_tokens + THINK_HEADROOM_TOKENS,
-                                     _ld - _pest - 64)
-        except Exception:
-            _pest, _cap = 0, int(max_tokens or self.cfg.llm.max_tokens)
-            max_tokens = _cap
+                                     _ld - _pest - 64, _ta.WORKING - _pest - 16)
+        except Exception as _budget_error:
+            _log_budget_refuse('query', _budget_error)
+            return OFFLINE_REPLY
 
         # LOCAL disk model first (models/qwen2.5-coder-7b). LM Studio is optional.
         # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
         # prompt types here. ASTRA_LLM_LOCAL_ONLY=1 skips the remote endpoint entirely
         # when the local model is enabled (user does not need LM Studio open).
+        try:  # ASTRA_PAINT_SEE_CANVAS (Wren, 20 Oct 2026): a sitting round may carry the newest canvas
+            import paint_sight as _psight  # noqa: PLC0415
+            messages = _psight.attach_to_query(messages, _pest, max_tokens or 0, ptype=_ptype)
+        except Exception as _pse:  # noqa: BLE001
+            log.debug(f"[PAINT_SIGHT] canvas image skipped: {_pse}")
+        try:   # ASTRA_PROMPT_LOG (B1 P0): the exact prompt, redacted, size-capped
+            __import__('prompt_log').record('query', messages, ptype=_ptype, model=_mdl, temp=temp, max_tokens=max_tokens)
+        except Exception:  # noqa: BLE001
+            pass
         _local_only = local_only()
         try:
             import local_architect as _la
@@ -539,7 +800,9 @@ class LLMClient:
             # Heartbeat: local CPU inference can take minutes and the request
             # timeout is 20 min -- without a pulse this wait is indistinguishable
             # from a hang (live 2026-07-12).
-            with heartbeat(log, f"{_ptype} completion ({self.cfg.llm.model[:28]})"):
+            _hb_model = (__import__("model_label").model_text(self.cfg.llm.model, self.cfg.llm.base_url)
+                         if __import__("model_label").on() else self.cfg.llm.model[:28])   # ASTRA_MODEL_LABEL_REAL: label only
+            with heartbeat(log, f"{_ptype} completion ({_hb_model})"):
                 if on_delta is not None:
                     try:
                         content = self._stream_chat(
@@ -557,9 +820,9 @@ class LLMClient:
                         )
                         try:
                             response = self._client.chat.completions.create(
-                                extra_body={"enable_thinking": False}, **_kw)
+                                extra_body=_slot_body({"enable_thinking": False}, self._client), **_kw)
                         except TypeError:
-                            response = self._client.chat.completions.create(**_kw)
+                            response = self._client.chat.completions.create(**_kw, **_slot_kw(self._client))
                         content = self._extract(response)
                         if content and on_delta:
                             try:
@@ -576,11 +839,11 @@ class LLMClient:
                         max_tokens=max_tokens or self.cfg.llm.max_tokens,
                         temperature=temp,
                     )
+                    import chat_priority as _cp_q  # noqa: PLC0415
                     try:
-                        response = self._client.chat.completions.create(
-                            extra_body={"enable_thinking": False}, **_kw)
-                    except TypeError:
-                        response = self._client.chat.completions.create(**_kw)
+                        response = self._create(f"{_ptype} completion", **_kw)   # ASTRA_DREAM_YIELD
+                    except _cp_q.SoloYielded:
+                        return ''   # ASTRA_SOLO_YIELD: logged in chat_priority; the solo turn ends as yielded
                     content = self._extract(response)
             if (not content and _ptype in ("architect", "generic")
                     and not _looks_json_job(_sys, prompt)):
@@ -604,9 +867,9 @@ class LLMClient:
                     )
                     try:
                         response = self._client.chat.completions.create(
-                            extra_body={"enable_thinking": False}, **_kw)
+                            extra_body=_slot_body({"enable_thinking": False}, self._client), **_kw)
                     except TypeError:
-                        response = self._client.chat.completions.create(**_kw)
+                        response = self._client.chat.completions.create(**_kw, **_slot_kw(self._client))
                     content = self._extract(response)
                     if not content:
                         try:
@@ -756,6 +1019,17 @@ class LLMClient:
             return ("VISION UNAVAILABLE: no dedicated vision model is configured. Load a "
                     "small VLM in LM Studio (e.g. Qwen2-VL-2B-Instruct or moondream2) and "
                     "set ASTRA_VISION_MODEL to its model id. Text cognition is unaffected.")
+        if os.environ.get("ASTRA_VISION_NO_1234", "0") == "1":   # selfmap_r26 item 0: vision never goes to LM Studio
+            _vurl = str(getattr(self._client, "base_url", "") or getattr(self.cfg.llm, "base_url", "") or "")
+            if _vision_url_is_1234(_vurl):
+                log.warning("[LLM] vision not sent: the vision address is port 1234 (ASTRA_VISION_NO_1234)")
+                try:
+                    import sm_debug as _smd  # noqa: PLC0415
+                    _smd.line("vision guard 1234", "llm.vision refused: the vision address is port 1234; nothing sent")
+                except Exception as _sme:  # noqa: BLE001
+                    log.warning(f"[LLM] sm_debug unavailable: {type(_sme).__name__}")
+                return ("VISION UNAVAILABLE: the vision address is port 1234 (LM Studio), which is not used "
+                        "(ASTRA_VISION_NO_1234). Nothing was sent.")
         try:
             _cap = int(max_tokens or 768)
             if isinstance(base64_jpeg, dict):
@@ -788,6 +1062,7 @@ class LLMClient:
                 temperature=temp if temp is not None else self.cfg.temp.vision,
                 max_tokens=_cap,
                 messages=_messages,
+                **_slot_kw(self._client),
             )
             content = self._extract(response)
             if not content:
@@ -800,6 +1075,7 @@ class LLMClient:
                     temperature=temp if temp is not None else self.cfg.temp.vision,
                     max_tokens=1024,
                     messages=_messages,
+                    **_slot_kw(self._client),
                 )
                 content = self._extract(response)
             if not content:
@@ -829,9 +1105,9 @@ class LLMClient:
         )
         try:
             stream = self._client.chat.completions.create(
-                extra_body={"enable_thinking": False}, **_kw)
+                extra_body=_slot_body({"enable_thinking": False}, self._client), **_kw)
         except TypeError:
-            stream = self._client.chat.completions.create(**_kw)
+            stream = self._client.chat.completions.create(**_kw, **_slot_kw(self._client))
         parts = []
         for event in stream:
             delta = None
@@ -889,24 +1165,35 @@ class LLMClient:
         """One completion with native tool definitions. Returns
         (content_str, tool_calls_list). Deliberately LEAN: no cache,
         no speak-now retry, no type-fallback -- the dream cycle's own
-        FAILED_PARSE/next-cycle semantics are the retry. Never raises.
+        FAILED_PARSE/next-cycle semantics are the retry. Raises only when
+        raise_errors is explicitly requested.
         """
-        _sys = system or self.cfg.system_prompt
+        _sys = _stable_voice_prefix(system or self.cfg.system_prompt)   # ASTRA_VOICE_STABLE_PREFIX
         messages = [{"role": "system", "content": _sys},
                     {"role": "user", "content": prompt}]
         if history is not None:
             messages = [{"role": "system", "content": _sys}] + list(history)
-        want = int(max_tokens or self.cfg.llm.max_tokens)
         try:
             import json as _json
             import token_account as _ta  # noqa: PLC0415
+            want = _ta._count(self.cfg.llm.max_tokens if max_tokens is None else max_tokens,
+                             'requested output', minimum=1)
             # schemas are invisible to estimate_messages -- count them
             # here so cap_output sees the real prompt cost (plan A5)
             _schema_cost = _ta.estimate(_json.dumps(tools or []))
             messages, _pest = _ta.fit_messages(
-                messages, reserve=_schema_cost + 320 + max(_ta.RESERVE_MIN, want))
+                messages, reserve=_schema_cost + 320 + max(_ta.RESERVE_MIN, min(want, 512)),
+                current_request=prompt)
             _cap = _ta.cap_output(_pest + _schema_cost, want)
-            want = max(_ta.RESERVE_MIN, _cap)
+            want = _cap
+        except Exception as _budget_error:  # noqa: BLE001
+            _log_budget_refuse('tools', _budget_error)
+            if raise_errors:
+                raise
+            return '', []
+        try:   # ASTRA_PROMPT_LOG (B1 P0): the exact prompt and tool names, redacted, size-capped
+            __import__('prompt_log').record('query_tools', messages, ptype=locals().get('_ptype'), tools=tools or [],
+                                            temp=temp, max_tokens=want)
         except Exception:  # noqa: BLE001
             pass
         import persona_context_capture as _persona_capture
@@ -935,16 +1222,34 @@ class LLMClient:
                 if raise_errors:
                     raise
                 return "", []
+        # ASTRA_ROLE_ALTERNATE (2026-10-08): merge back-to-back user (or plain assistant) turns before LM Studio's
+        # template sees them; it rejects them and the whole turn fails (bc5c13d1). See role_alternation.py.
+        import role_alternation as _roles
+        _sent = len(messages)
+        messages, _role_changes = _roles.alternate_roles(messages)
+        if _role_changes:
+            log.info(f"[LLM] role alternation: {_role_changes} change(s) before the tools call ({_sent} -> {len(messages)} messages).")
+        try:  # ASTRA_PAINT_SEE_CANVAS (Wren, 20 Oct 2026): the newest canvas rides on the newest paint result
+            import paint_sight as _psight  # noqa: PLC0415
+            messages = _psight.attach_to_tools(messages, _pest + _schema_cost, want)
+        except Exception as _pse:  # noqa: BLE001
+            log.debug(f"[PAINT_SIGHT] canvas image skipped: {_pse}")
         try:
-            resp = self._client.chat.completions.create(
-                model=_model_for(_prompt_type(_sys)),
-                messages=messages,
-                tools=tools or [],
-                tool_choice="auto",
-                max_tokens=want,
-                temperature=temp,
-            )
+            import chat_priority as _cp_t  # noqa: PLC0415 -- ASTRA_DREAM_YIELD
+            _tkw = dict(model=_model_for(_prompt_type(_sys)), messages=messages, tools=tools or [],
+                        tool_choice="auto", max_tokens=want, temperature=temp)
+            if _cp_t.background_label() or _cp_t.solo_label():   # ASTRA_DREAM_YIELD / ASTRA_SOLO_YIELD
+                resp = self._create("tools call", **_tkw)
+            elif cancelled is not None and _voice_cancel_inflight_on():
+                resp = self._create_cancellable("tools call", _tkw, cancelled)
+                if resp is None:
+                    return "", []
+            else:
+                resp = self._client.chat.completions.create(**_tkw, **_slot_kw(self._client))
         except Exception as _e:  # noqa: BLE001
+            import chat_priority as _cp_y  # noqa: PLC0415
+            if isinstance(_e, _cp_y.SoloYielded):
+                return "", []   # ASTRA_SOLO_YIELD: logged in chat_priority; memory_agent ends the turn as yielded
             log.warning(f"[LLM] tools call failed: {_e}")
             if raise_errors:
                 raise
@@ -954,6 +1259,8 @@ class LLMClient:
             message = getattr(choice, "message", None)
             content = str(getattr(message, "content", None) or "")
             calls = list(getattr(message, "tool_calls", None) or [])
+            if __import__('solo_edit_room').on():   # ASTRA_SOLO_EDIT_ROOM: how this generation stopped ('length' = cut off)
+                __import__('solo_edit_room').note_finish(getattr(choice, "finish_reason", None), want)
             return _strip_thought_channel(content) or "", calls
         except Exception as _e:  # noqa: BLE001
             log.warning(f"[LLM] tools response unreadable: {_e}")

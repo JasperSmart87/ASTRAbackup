@@ -22,6 +22,7 @@ Three concrete upgrades over the original:
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 import threading
@@ -70,6 +71,70 @@ def _atomic_write_json(path: str, data: Any) -> None:
         raise
 
 
+class StateStoreUnavailable(ValueError):
+    """An existing state book cannot safely participate in an update."""
+
+
+def _reject_constant(value):
+    raise ValueError("nonfinite JSON constant")
+
+
+def _validate_state_book(data, kind):
+    if not isinstance(data, dict):
+        raise StateStoreUnavailable("state book must be an object")
+    if kind == "traits":
+        for name, row in data.items():
+            if (not isinstance(name, str) or not isinstance(row, dict)
+                    or row.get("type") not in ("core", "transient")
+                    or isinstance(row.get("score"), bool)
+                    or not isinstance(row.get("score"), (int, float))
+                    or not math.isfinite(row["score"])):
+                raise StateStoreUnavailable("trait matrix is invalid")
+    else:
+        if "history" in data and not isinstance(data["history"], list):
+            raise StateStoreUnavailable("project history is invalid")
+        if "title" in data and not isinstance(data["title"], str):
+            raise StateStoreUnavailable("project title is invalid")
+        if "step" in data and (isinstance(data["step"], bool)
+                or not isinstance(data["step"], (int, float)) or not math.isfinite(data["step"])):
+            raise StateStoreUnavailable("project step is invalid")
+        if "active" in data and not isinstance(data["active"], bool):
+            raise StateStoreUnavailable("project active flag is invalid")
+    try:
+        json.dumps(data, allow_nan=False)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise StateStoreUnavailable("state book is not finite JSON") from error
+    return data
+
+
+def _read_state_book(path, kind, *, for_update=False):
+    """Missing is new; unreadable is unavailable. Never repairs a file in place."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            raw = handle.read()
+    except FileNotFoundError as error:
+        if os.path.lexists(path):
+            raise StateStoreUnavailable("existing state book unavailable; original retained") from error
+        return None, False
+    except (OSError, UnicodeError) as error:
+        raise StateStoreUnavailable("existing state book unavailable; original retained") from error
+    try:
+        return _validate_state_book(json.loads(raw, parse_constant=_reject_constant), kind), False
+    except (ValueError, TypeError) as error:
+        # A usable valid JSON prefix is a read-only recovery observation. Its
+        # damaged suffix remains on disk and cannot be replaced by merge-save.
+        if kind == "project":
+            try:
+                obj, end = json.JSONDecoder(parse_constant=_reject_constant).raw_decode(raw.lstrip())
+                if isinstance(obj, dict) and "history" in obj:
+                    _validate_state_book(obj, kind)
+                    if not for_update:
+                        return obj, True
+            except (ValueError, TypeError):
+                pass
+        raise StateStoreUnavailable("existing state book invalid; original retained and writes refused") from error
+
+
 # Seed personality — deduplicated, first occurrence wins. Core traits never decay or
 # get removed; transients are the living, probabilistic layer.
 def _seed_traits() -> Dict[str, Dict[str, Any]]:
@@ -110,37 +175,35 @@ class StateManager:
     # ---------------------------------------------------------------- traits
     def _initialize_traits(self) -> None:
         with self._lock:
-            if not os.path.exists(self.traits_path):
+            data, _ = _read_state_book(self.traits_path, "traits")
+            if data is None:
                 _atomic_write_json(self.traits_path, _seed_traits())
                 log.info("Seeded fresh personality matrix.")
 
     def load_traits(self) -> Dict[str, Dict[str, Any]]:
         with self._lock:
-            try:
-                with open(self.traits_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except (FileNotFoundError, json.JSONDecodeError):
-                log.warn("traits.json missing or corrupt — reseeding.")
-                seed = _seed_traits()
-                _atomic_write_json(self.traits_path, seed)
-                return seed
+            data, _ = _read_state_book(self.traits_path, "traits")
+            if data is None:
+                data = _seed_traits()
+                _atomic_write_json(self.traits_path, data)
+            return data
 
     def save_traits(self, traits_dict: Dict[str, Dict[str, Any]]) -> None:
         with self._lock:
+            _read_state_book(self.traits_path, "traits", for_update=True)
+            _validate_state_book(traits_dict, "traits")
             _atomic_write_json(self.traits_path, traits_dict)
 
     def update_traits(self, mutator) -> Dict[str, Dict[str, Any]]:
-        """
-        Atomic read-modify-write of the trait matrix. `mutator(traits)` mutates the dict
-        in place (or returns a new one). The entire load→mutate→save runs under the lock,
-        so concurrent persona/dream threads can't clobber each other's updates — the race
-        the original save_traits silently allowed.
-        """
+        """Read, validate, mutate and save under the native instance lock."""
         with self._lock:
-            traits = self.load_traits()
+            traits, _ = _read_state_book(self.traits_path, "traits", for_update=True)
+            if traits is None:
+                traits = _seed_traits()
             result = mutator(traits)
             if isinstance(result, dict):
                 traits = result
+            _validate_state_book(traits, "traits")
             _atomic_write_json(self.traits_path, traits)
             return traits
 
@@ -198,33 +261,13 @@ class StateManager:
     # --------------------------------------------------------------- project
     def load_project(self) -> Dict[str, Any]:
         with self._lock:
-            if not os.path.exists(self.project_path):
+            data, salvaged = _read_state_book(self.project_path, "project")
+            if data is None:
                 return {"title": "None", "step": 0, "history": [], "active": False}
-            try:
-                with open(self.project_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except json.JSONDecodeError:
-                # Run 45: SALVAGE before surrendering. The observed corruption
-                # class (interrupted write) leaves a fully valid JSON object
-                # followed by garbage (NUL fill). Wiping the project over a
-                # recoverable tail would destroy my continuity for nothing.
-                try:
-                    with open(self.project_path, "r", encoding="utf-8") as f:
-                        raw = f.read()
-                    obj, _end = json.JSONDecoder().raw_decode(raw)
-                    if isinstance(obj, dict) and "history" in obj:
-                        log.warn(
-                            f"project.json had trailing garbage after char "
-                            f"{_end} -- salvaged the valid prefix "
-                            f"(step {obj.get('step')}, "
-                            f"{len(obj.get('history') or [])} entries) and "
-                            f"rewriting it clean.")
-                        _atomic_write_json(self.project_path, obj)
-                        return obj
-                except Exception as _se:  # noqa: BLE001
-                    log.warn(f"project.json salvage failed: {_se}")
-                log.warn("project.json corrupt — returning empty project.")
-                return {"title": "None", "step": 0, "history": [], "active": False}
+            if salvaged and not getattr(self, "_warned_project_salvage", False):
+                log.warn("project.json usable prefix read; original bytes retained, updates refused until explicit recovery.")
+                self._warned_project_salvage = True
+            return data
 
     def save_project(self, title: Optional[str] = None, step: Optional[int] = None,
                      history: Optional[List[Any]] = None, active: Optional[bool] = None,
@@ -235,7 +278,9 @@ class StateManager:
         which is what makes it safe against the concurrent writers the original lacked.
         """
         with self._lock:
-            data = self.load_project()
+            data, _ = _read_state_book(self.project_path, "project", for_update=True)
+            if data is None:
+                data = {"title": "None", "step": 0, "history": [], "active": False}
             if title is not None:
                 data["title"] = title
             if step is not None:
@@ -247,6 +292,7 @@ class StateManager:
                     data[_k] = _v
             if active is not None:
                 data["active"] = bool(active)
+            _validate_state_book(data, "project")
             try:
                 _atomic_write_json(self.project_path, data)
                 log.debug(f"project.json saved (step {data.get('step')}).")
@@ -257,11 +303,14 @@ class StateManager:
                        log_entry: Optional[str] = None) -> None:
         """Compatibility shim: append a single log entry without rewriting history wholesale."""
         with self._lock:
-            data = self.load_project()
+            data, _ = _read_state_book(self.project_path, "project", for_update=True)
+            if data is None:
+                data = {"title": "None", "step": 0, "history": [], "active": False}
             if title:
                 data["title"] = title
             if step is not None:
                 data["step"] = step
             if log_entry:
                 data.setdefault("history", []).append(log_entry)
+            _validate_state_book(data, "project")
             _atomic_write_json(self.project_path, data)

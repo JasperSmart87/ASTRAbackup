@@ -2,11 +2,18 @@
 (the row stays hers and in effect; one field's reading is qualified with evidence). Isolated: temp dirs, no model."""
 import json
 import types
+from unittest.mock import patch
 
 import pytest
 
 import capacity
 import sleep_ledger as sl
+
+
+def append_fixture_at(root, event, *, ts, pid, **fields):
+    """Control actual clock/process providers instead of forging reserved row fields."""
+    with patch.object(sl.time, 'time', return_value=ts), patch.object(sl.os, 'getpid', return_value=pid):
+        return sl.append_event(root, event, **fields)
 
 
 def test_local_mode_reports_budget_and_model_metadata_and_leaves_active_unknown(tmp_path, monkeypatch):
@@ -55,8 +62,8 @@ def test_a_qualification_keeps_the_row_in_effect_and_orientation_lists_it(tmp_pa
     root = str(tmp_path)
     import os
     sl.append_event(root, 'sleep', initiated_by='Jasper', reason='asked to stop')
-    other = sl.append_event(root, 'wake', prev_end='clean', ts=1000.0, pid=111)   # another instance's wake, 63 s before
-    mine = sl.append_event(root, 'wake', prev_end='unclean', ts=1063.0, pid=420)  # read the other's wake as its previous end
+    other = append_fixture_at(root, 'wake', prev_end='clean', ts=1000.0, pid=111)   # another instance's wake, 63 s before
+    mine = append_fixture_at(root, 'wake', prev_end='unclean', ts=1063.0, pid=420)  # read the other's wake as its previous end
     q = sl.qualify(root, qualifies_ts=mine['ts'], qualifies_pid=mine['pid'], field='prev_end', recorded='unclean',
                    supported='the previous end of her process was a clean stop; the row read before this wake was a concurrent instance\'s wake',
                    reason='documented process overlap', evidence='log lines; process listing', by='system correction (Claude, at Jasper\'s instruction)')
@@ -80,8 +87,8 @@ def test_a_qualification_keeps_the_row_in_effect_and_orientation_lists_it(tmp_pa
 def test_at_boot_lists_the_qualification_in_view_and_adds_the_note_to_her_words(tmp_path, monkeypatch):
     root = str(tmp_path)
     import orientation as ori, continuity_ledger, recovery_memory, intentions
-    sl.append_event(root, 'wake', prev_end='clean', ts=1000.0, pid=111)
-    mine = sl.append_event(root, 'wake', prev_end='unclean', ts=1063.0, pid=420)
+    append_fixture_at(root, 'wake', prev_end='clean', ts=1000.0, pid=111)
+    mine = append_fixture_at(root, 'wake', prev_end='unclean', ts=1063.0, pid=420)
     sl.qualify(root, qualifies_ts=mine['ts'], qualifies_pid=mine['pid'], field='prev_end', recorded='unclean',
                supported='an overlap, not a crash', reason='overlap', evidence='log', by='system correction')
     monkeypatch.setattr(continuity_ledger, 'append', lambda *a, **k: None)

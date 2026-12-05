@@ -1,0 +1,256 @@
+SPIKE RUNBOOK - does DAVE receive work in Jaspie's server today?   (Stage 0a, throwaway)
+Final version, checked against the final code of astra_voice (2026-10-05, after the three reviews).
+
+What this proves.  Discord voice is end to end encrypted (DAVE).  The receiver we wrote
+(astra_voice/recv: vendored discord-ext-voice-recv plus our hardened DAVE layer) has been tested
+offline against a real davey group, real libopus and real PyNaCl, but never against Discord.  This
+run joins ONE private voice channel, listens to you, says one sentence so you can hear her, and
+reports whether your audio was decrypted and decoded.  If it fails nothing else in the voice
+project is built until the failure is understood.
+
+What it does NOT do.  It never reads or answers text (its gateway client has no message intent and
+no handlers), never touches her app (127.0.0.1:5000), LM Studio, her files or her state, never
+transcribes anything (no Whisper, no call log: that is Stage 1), and stores no audio except the WAVs
+it writes into the output folder you name.  She runs on in the text bridge as before; the spike is a
+second gateway session on the same bot token (whether that disturbs the bridge is NOT verified: watch
+that she still answers in text during the run).
+
+----------------------------------------------------------------------------------------------
+0. WHO DOES WHAT
+
+   Jasper     : steps 1 and 3 (Discord, headphones, speaking) and the two listening checks in 4.
+   Whoever runs the command (Jasper in PowerShell, or an orchestrating Claude session whose shell
+   already holds the token): steps 2, 5, 6.  The spike needs Jasper IN the channel and speaking, so
+   an orchestrator must relay the console cues to him (section 2b).
+   Nobody pastes the token anywhere: it lives in the shell's environment only, like the bridge's.
+
+----------------------------------------------------------------------------------------------
+1. ONE-TIME PREPARATION (Jasper, in Discord)
+
+ a. Create a PRIVATE voice channel in Jaspie's server, for example  astra-voice-test.
+    - NOT called general: the spike refuses a channel named general (it is the public room, and
+      the text bridge watches channels by NAME for every channel type).  --allow-public overrides.
+    - Not any name in the bridge's ASTRA_DISCORD_CHANNELS list (the voice channel's own text chat
+      would then be watched; the spike writes no text, but do not invite the trouble).
+    - Private: deny View Channel to @everyone; allow it to you and to Astra.  The spike prints a NOTE
+      if @everyone can see the channel or if more than one person is in it, and carries on.
+ b. Give Astra, on that channel only: View Channel, Connect, Speak, Use Voice Activity, Send
+    Messages.  Permissions integer 36703232 (= 1024 + 2048 + 1048576 + 2097152 + 33554432).
+    No portal change and no new privileged intent are needed (Server Members Intent stays OFF).
+ c. Headphones on, so her sentence does not leak into your microphone.  Be the only person in the
+    channel: anybody else who joins while it runs is recorded too (the owner's decision: consent is
+    implied on this private server, but a spike is no reason to record a friend).
+ d. Join the channel yourself BEFORE you start the script (the spike joins the channel you name;
+    it does not look for you).
+
+----------------------------------------------------------------------------------------------
+2. THE COMMAND
+
+ 2a. For Jasper (PowerShell).  Run from the folder that CONTAINS the astra_voice folder (the final
+     tree is ...\voice_stage0\final\tree ; if it was copied into her repo it is C:\Astra\ASTRA-main).
+     Nothing needs installing into her repo for the spike.
+
+   $env:PYTHONIOENCODING = "utf-8"; $env:HF_HUB_OFFLINE = "1"
+   $env:ASTRA_DISCORD_TOKEN = "<the bot token>"     # typed into THIS window, never into a file
+   if ($env:ASTRA_DISCORD_TOKEN) { "token set" }      # prints no token
+
+   # step 1: nothing connects.  It checks free RAM >= 1.0 GB, the lock, the token (set / not set),
+   #         the private-API drift checks, and that her Piper voice file is there
+   C:\Astra\venv-voice\Scripts\python.exe -m astra_voice.spike.dave_receive_spike --check
+   #   expect:  preconditions: READY / private API check: ok {...} / free RAM ... voice file ...: found
+
+   # step 2: the run (60 s)
+   C:\Astra\venv-voice\Scripts\python.exe -m astra_voice.spike.dave_receive_spike `
+       --channel astra-voice-test --seconds 60 --out C:\Astra\voice_spike_out\run1
+
+   Options: --guild <id> (if the channel name exists in two servers), --no-speak (listen only),
+   --speak-at 10, --plaintext accept|davey (default accept, see section 6), --stop-file <path>,
+   --min-free-ram-gb 1.0, --allow-public (join a channel named general), --above-normal (see 6).
+   --seconds is capped at 1800.  --out must be OUTSIDE any git tree (the default
+   C:\Astra\voice_spike_out\<timestamp> is; the spike refuses a folder inside a repository).
+   End early at any time:  New-Item C:\Astra\voice_spike_out\run1\STOP   (the folder exists as soon
+   as the run starts).  That ends the run normally: she leaves, the summary prints, stats.json and
+   the WAVs are written.  Ctrl+C also leaves the channel and writes stats.json, but only a partial
+   one (no summary, no WAVs, exit 4): use the STOP file when you want the evidence.
+
+ 2b. For the orchestrator (a Claude/Bash session whose shell already holds the token).
+     Test that the token is set WITHOUT printing it:   [ -n "$ASTRA_DISCORD_TOKEN" ] && echo token-set
+     Never echo the variable, never run set / env / printenv, never pass it as an argument, never
+     write it to a file.  The spike reads the process environment itself and prints neither the token
+     nor anything derived from it (a test with a fake token checks every file and the console).
+
+     cd <the folder that contains astra_voice>
+     export PYTHONIOENCODING=utf-8 HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
+     /c/Astra/venv-voice/Scripts/python.exe -m astra_voice.spike.dave_receive_spike --check
+     # then run it IN THE BACKGROUND with the console in a file, and relay the cues to Jasper:
+     /c/Astra/venv-voice/Scripts/python.exe -m astra_voice.spike.dave_receive_spike \
+         --channel astra-voice-test --seconds 60 --out /c/Astra/voice_spike_out/run1 \
+         > /c/Astra/voice_spike_out/run1.console.txt 2>&1 &
+     Read run1.console.txt every few seconds and tell Jasper: when the file shows "listening in #"
+     to start counting (section 3); when it shows "she is speaking now" to listen and stay quiet;
+     when it shows "SPEAK AGAIN NOW" to say the last sentence.  The summary comes at the end
+     and the exit code is the process's (wait for the background job and read $?).
+     Exit codes: 0 every automatic check passed, 1 one failed, 2 refused to start (RAM, token,
+     drift, arguments, --out inside a git tree), 3 another spike holds the lock, 4 hard timeout,
+     Ctrl+C or a low-RAM abort, 5 could not join (login, channel, permission, timeout),
+     6 not enough speech to judge (or only plaintext frames arrived).
+
+----------------------------------------------------------------------------------------------
+3. WHAT YOU DO DURING THE 60 SECONDS  (the console prints each cue)
+
+   t = 0 s    "SPEAK NOW": say, with a pause of about 2 seconds between the three:
+                 "one two three four five six seven eight nine ten"
+                 "the quick brown fox jumps over the lazy dog"
+                 "testing testing, can you hear me"
+   t = 10 s   she says "Hello Jaspie. This is Astra. I can speak, and now I am listening for you."
+              Listen for stutter, clipping, a metallic voice.  Do not talk over her.  If the
+              console says "waiting for the E2EE session" she is waiting for the encrypted session
+              (up to 15 s after --speak-at, and never past 6 s before the end of the run); that is
+              fine, it is not a fault by itself.  If the session is still not ready by then she
+              stays silent and the "encrypted before her first frame" row FAILs.
+   t = 20..45 say two or three more short sentences, each after a pause of at least 1.5 s (every
+              pause starts a new utterance, and every new utterance measures speech-onset loss).
+   t = 48 s   "SPEAK AGAIN NOW": say "this is the last test sentence".  This proves the receiver
+              is still alive at the end (voice-recv issue #51: it can stop silently).
+   t = 60 s   she leaves by herself and the summary appears.
+   Do not type in the channel's text chat and do not talk over her sentence.
+
+----------------------------------------------------------------------------------------------
+4. WHAT SUCCESS LOOKS LIKE  (the plan's Stage 0 done test, VOICE_PLAN.md section 2)
+
+   The summary lists each check as PASS / FAIL / INCONCLUSIVE / MANUAL:
+   - voiced frames decrypt and decode >= 98% after the first 2 s of the run
+   - davey itself decrypted at least 100 frames (a call that stays in the plaintext phase would
+     otherwise pass the row above without ever proving DAVE: that is INCONCLUSIVE, exit 6)
+   - speech-onset loss <= 0.5 s for every utterance after the first 2 s
+   - no 10 s window above 20% failures
+   - the receiver is still delivering at the end (alive, and a voiced frame within the last 12 s)
+   - no needs_rejoin from the watchdog
+   - she was ENCRYPTED before her first frame (can_encrypt true; discord.py sends plaintext
+     otherwise, so the spike makes her stay silent instead and reports it)
+   - MANUAL (you answer by ear): her sentence was heard without stutter; the WAV of your voice is
+     intelligible (open C:\Astra\voice_spike_out\run1\user_<your id>.wav, 16 kHz mono).
+   Overall PASS means every automatic check passed (exit code 0).  INCONCLUSIVE (exit 6) means you
+   did not speak enough, or only plaintext arrived: run it again and talk more.  A run that was cut
+   short (low RAM, exit 4) proves nothing.
+
+   Files in the output folder:  stats.json (everything below), spike.log (ASCII, no token),
+   user_<id>.wav per speaker, run1.console.txt if the console was redirected.
+
+----------------------------------------------------------------------------------------------
+5. HOW TO READ stats.json  (send the console summary and this file back)
+
+   guard.users.<id>.ok / silence / plain / fail / unmapped / not_ready / decode_fail
+        ok       frames davey decrypted;     silence  the 3-byte F8 FF FE frames (never encrypted)
+        plain    frames WITHOUT the DAVE trailer, decoded as plaintext Opus (plain_sizes shows
+                 size:first-byte; cursedshrine saw 51..100 of them in the first 50 ms of speech)
+        fail     davey refused them (fail_reasons: no_decryptor, unencrypted, no_valid_cryptor,
+                 other:...); each was replaced by 20 ms of silence
+        unmapped frames that arrived BEFORE the voice-ws told us whose SSRC it was; they were
+                 held as ciphertext (never decoded) and released, if the mapping came within 1 s
+        not_ready frames dropped because the DAVE session was not ready yet
+   guard.unmapped_expired_by_ssrc   frames dropped because no mapping arrived within 1 s
+   guard.time_to_first_ok_s         seconds from listen() to the first decrypted frame
+   guard.max_onset_loss_s / max_onset_loss_after_warmup_s   worst wait of an utterance for its first frame
+   guard.window10                   evaluated / over (windows above 20% failures) / max_ratio
+   guard.keepalive                  sent, echo: does Discord echo our 5 s UDP keepalive? (if echo
+                                    stays 0 the UDP-silence watchdog stays off, by design)
+   guard.transport                  ok, crypto (transport CryptoErrors), malformed
+   guard.totals                     rtp, held, held_expired, non_audio, self_frames, duplicates,
+                                    internal_errors (must be 0), router_errors, speaking_ops ...
+   guard.needs_rejoin / rejoin_reason / events   what the watchdog saw.  Reasons: decrypt_storm,
+                                    transport_crypto_storm, silent_stop, udp_silent, no_delivery
+                                    (speech arrives but nothing reaches the decoder: handshake
+                                    stuck or SSRC never mapped), receiver_dead (a thread, or
+                                    discord.py's own voice websocket poller, has ended)
+   spoke.can_encrypt_before / played / note           her sentence
+   dave_protocol_version            1 = the call is end-to-end encrypted (0 = it is not)
+   receiver_alive_at_end, last_voiced_age_s, audio_seconds, voiced_frames
+   receiver_died_at_s / receiver_died_why   present only if the receiver died mid-run
+   aborted                          present only if the run was cut short (low RAM)
+   disconnected_at_s                present only if the voice client dropped mid-run
+   verdict                          overall and one row per check
+
+   PASS / FAIL per the plan's done test, in one table:
+     >= 98% of voiced frames   summary row 1;     guard.post_warmup and voiced_success_rate
+     onset loss <= 0.5 s       summary row 3;     guard.max_onset_loss_after_warmup_s
+     no 10 s window > 20%      summary row 4;     guard.window10.over must be 0
+     receiver delivers at end  summary row 5;     receiver_alive_at_end and last_voiced_age_s <= 12
+     can_encrypt before frame  summary row 7;     spoke.can_encrypt_before true
+     DAVE really exercised     summary row 2;     guard.users.<id>.ok >= 100 after the warm-up
+     heard without stutter     MANUAL (you)       WAV intelligible: MANUAL (you)
+
+----------------------------------------------------------------------------------------------
+6. IF IT DOES NOT PASS  (what each symptom means; do not fix by guessing, send stats.json)
+
+   fail_reasons has no_valid_cryptor in volume   decrypt keys out of sync with the call; look at
+                                                 guard.events and spike.log (a rejoin storm?).
+   not_ready stays high after the first seconds  the MLS handshake never completed; the watchdog
+                                                 now says so as needs_rejoin "no_delivery".
+   unmapped_expired_by_ssrc is large             the voice-ws SPEAKING (op 5) / VIDEO (op 12) mapping
+                                                 arrives late or never for you: the first words of
+                                                 each run are lost.  Report the numbers.
+   plain is large and decode_fail is large       those frames are not Opus: report plain_sizes.
+   plain is large, decode_fail ~0, ok ~0         the call stayed in the plaintext phase: INCONCLUSIVE
+                                                 (DAVE not proven).  Talk longer; if it persists send
+                                                 dave_protocol_version and the events.
+   plain is large, decode_fail ~0, ok large      fine: they were real plaintext Opus and were kept.
+   fail is mostly "unencrypted"                  run once with  --plaintext davey  and once with the
+                                                 default; compare time-to-first-audio and onset loss.
+   needs_rejoin set                              note the reason string.  The spike does not rejoin
+                                                 (the Stage 1 bot will, with a back-off).
+   RECEIVER DEAD printed / receiver_alive_at_end false   report spike.log's last 40 lines (the
+                                                 reason string names the thread or the poller).
+   She sounds wrong or stutters                  spoke.can_encrypt_before must be true; if it is,
+                                                 note whether it happens while you speak (CPU).
+                                                 Then rerun once with --above-normal: if the stutter
+                                                 goes, the machine was too busy (Astra, LM Studio,
+                                                 the Discord client), not the code.
+   exit code 5                                   read the printed reason (login, channel name,
+                                                 permissions, timeout).  The error line carries the
+                                                 exception type and message only, never a request.
+   exit code 4 with ABORTED                      free RAM fell under 0.5 GB during the run: close
+                                                 something and run again.
+
+----------------------------------------------------------------------------------------------
+7. THE FULL CANARY (plan, Stage 0 done test; run these after the first PASS)
+
+   three 60 s runs                              the command above, --out run1, run2, run3
+   three join-leave cycles                      three runs of --seconds 20 in a row, nobody else in
+                                                the channel, each must reach PASS or INCONCLUSIVE
+                                                (not 5): this is the issue #59 check (a rejoin gets
+                                                a new key; a stale key is a permanent CryptoError
+                                                storm, guard.transport.crypto and decrypt_storm)
+   one 30 minute soak with 5 minutes of speech  --seconds 1800 --out C:\Astra\voice_spike_out\soak;
+                                                speak for about a minute at 0, 10, 20 and 29 minutes;
+                                                the last cue is at seconds-12.  Free RAM >= 1.0 GB
+                                                must hold for the whole run (the run aborts under
+                                                0.5 GB).  This is the issue #51 check: still
+                                                delivering after 30 minutes.
+   Stage 0 passes when: the three 60 s runs are PASS (or one INCONCLUSIVE re-run to PASS), the three
+   cycles do not exit 5 and show no decrypt_storm, the soak is PASS, and you answer yes to both manual
+   checks on at least one run.
+
+----------------------------------------------------------------------------------------------
+8. WHEN SOMETHING GOES WRONG WITH THE PROCESS
+
+   - It leaves the channel in every normal exit path, including errors, Ctrl+C and the hard timeout
+     (60 s run: gives up after 180 s, exit 4).  After a hard kill (Stop-Process, closing the window)
+     she can stay in the channel for a short while.  Fix: run the spike with --seconds 1 --no-speak
+     once (it joins and leaves), or in Discord right-click Astra in the voice channel and choose
+     Disconnect.  Discord should also drop her once the gateway session's heartbeat times out (not
+     measured here).  A stuck connection never blocks a new run: the next spike simply joins again.
+   - If the console stops printing for more than a minute: create the STOP file (section 2a).  If
+     nothing happens in 2 more minutes the hard timeout ends it; if it still lives, find it with
+         Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'dave_receive_spike' } | Select ProcessId
+     and Stop-Process -Id <id> (the command line holds no token), then do the --seconds 1 step above.
+   - "another spike holds the lock" (exit 3): a spike is already running (the lock is a kernel lock and
+     is released when that process dies; there is no stale file to delete).
+   - "RAM": free memory is under 1.0 GB; close something (she, LM Studio and the browser share the
+     machine), or lower the floor with --min-free-ram-gb at your own risk.
+   - The spike never creates files outside --out, the lock file in %TEMP%
+     (astra_dave_receive_spike.lock) and nothing in her tree.
+   - If the token ever appears anywhere (a log, a message, a screen share), reset it in the Discord
+     Developer Portal and set the new one in the shell: do not just delete the file.
+   - Her text bridge keeps running; if she stops answering in text during a spike, tell me: the
+     second gateway session on one token is the unverified part.

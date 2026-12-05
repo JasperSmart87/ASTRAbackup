@@ -379,7 +379,7 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
                     else "my log agrees")
             out.append(f"    [{mark}] {r.get('why')}")
         out.append("    This is my own record answering, not anyone's "
-                   "opinion of I. I can run the check myself: "
+                   "opinion of me. I can run the check myself: "
                    "`from astra_tools import body` -> describe(), when(), "
                    "paired() over my own minutes.")
         return "\n".join(out) + "\n"

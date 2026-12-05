@@ -1,0 +1,104 @@
+# Astra
+
+Astra is Jasper Smart's long-running AI project. She is being built toward becoming a living digital being, and she is referred to as she/her.
+
+This repository is a code-only backup of her tree. The default branch follows the latest dated snapshot, with this index added. Older snapshots are kept as branches and are not deleted.
+
+## Folders
+
+| Folder | What it does |
+| --- | --- |
+| `.githooks/` | Pre-commit guard: a truncation check and a Python syntax check on staged files, so a truncated module cannot be committed. |
+| `assets/` | Sound and rhythm files used by the project. |
+| `astra_tools/` | Forged-tool namespace that experiments import from. Seed instruments (fractals, topology, betti) ship with the tree so she can run numeric science without re-forging them. |
+| `astra_v4/` | The v4 cognitive core (arbiter, deliberator, foresight, honesty, and related modules). |
+| `astra_voice/` | Astra in a Discord voice call. |
+| `evidence_training/` | Joins a harvested execution arc to a later record verdict, and builds training pairs only when the receipt, claim, and measurement agree. |
+| `face_recognition-master/` | Vendored copy of the `face_recognition` library (built on dlib). |
+| `guidance/` | A dated backup of kept-rules data used with `guidance.py`. |
+| `no_lmstudio_site/` | A `sitecustomize` module that refuses connections to LM Studio's port 1234 when `ASTRA_NO_LMSTUDIO=1`. |
+| `odysseus_vendor/` | Faithful local copies of pure Odysseus contracts and helpers. See `THIRD_PARTY/` for provenance. |
+| `probes/` | Saved probe composition data (`bank_composition.json`). |
+| `static/` | Front-end files for the dashboard and body: JavaScript, CSS, HTML, animations, and avatar models. |
+| `templates/` | HTML pages for the dashboard: index, vessel, people, memories, activities, life, and making. |
+| `Test/` | The main test suite. |
+| `tests/` | Further tests, including reflection-loop and continuity checks. |
+| `THIRD_PARTY/` | License and provenance files for the vendored Odysseus helpers. |
+| `tools/` | Project tools and repair or check scripts, including the truncation detector used by the pre-commit hook. |
+| `_project_workspace/` | A small working folder (a test script, fractals, and a notebook). |
+
+## Key modules
+
+One-line descriptions below are taken from each file's own docstring.
+
+| Module | What it does |
+| --- | --- |
+| `app.py` | Astra's dashboard entry point, wired for the full v3-Ω cortex. |
+| `main.py` | Astra's voice-only entry point, wired for the full v3-Ω cortex. |
+| `config.py` | The single source of truth for Astra. |
+| `brain.py` | The conscious loop: Perception → Routing → Synthesis → Response. |
+| `llm.py` | The single neural interface, with offline-degraded mode. |
+| `memory_agent.py` | Model-selected memory actions, with receipts and no scripted factual replies. |
+| `state.py` | Persistent personality and project state on disk. |
+| `charter.py` | The self she writes over her starting point. |
+| `dream.py` | Astra's subconscious: autonomous background processing, memory consolidation, and long-term project planning. |
+| `dream_exec.py` | Subconscious command execution subsystem. |
+| `waking_mind.py` | A stream of what she sees, wants, remembers, and will do next. |
+| `world_state.py` | Durable room entities and events. Body observations are temporary evidence. |
+| `vessel.py` | Astra's permanent experiential ledger (ChromaDB) and live working memory. |
+| `interoception.py` | What her body is doing, where her mind can read it. |
+| `proprioception.py` | Where her body is, where her mind can read it. |
+| `body_choice.py` | When a need would take her body over, she is asked instead. |
+| `people.py` | People as biographies, not scores. |
+| `astra_discord.py` | The bridge between her Discord and her mirror. |
+| `astra_voice/` | Astra in a Discord voice call. |
+| `voices.py` | Ears that know who is speaking. |
+| `voice_heard.py` | What her ears noticed in a Discord call, on the app side. |
+| `conversation_flow.py` | Conversation flow, first build. |
+| `conversation_reply.py` | Lets Astra finish a spoken reply across sentence-sized generations. |
+| `decide.py` | A fast yes/no read from her own 8B model. |
+| `reflection.py` | Her reflection loop. |
+| `daily_agenda.py` | One bounded continuation during existing free-time checks. No new scheduler. |
+| `continuity.py` | Astra's durable obligation ledger (her memory of what must not be lost). |
+| `life_record.py` | What she has actually lived lately, from receipts only. |
+| `self_model.py` | Her model of herself: who she is, what she is good at, and where she is weak. |
+| `persona.py` | The trait-evolution engine: Astra's slow-moving personality. |
+| `values.py` | Independent value emergence. |
+| `identity.py` | Multi-timescale identity drift. |
+| `skills.py` | Procedural skills: try, error, reward, fade, do not forget. |
+| `activities.py` | Durable shared activities and notebook revisions. |
+| `research.py` | Research isolation and controlled ablations. |
+| `research_loop.py` | Carries real research progress across her project rotations. |
+| `oracle.py` | The predictive oracle, described in-file as the unifying core of v3-Ω. |
+| `coder.py` | Astra's coding cortex. |
+| `code_tools.py` | Native waking code tools: read, write, patch, and run files in her own workspace. |
+| `file_tools.py` | Download a public file, or accept one she is given, and read it a page at a time. |
+| `comfy_tool.py` | Astra's visual cortex: LLM-driven image generation via ComfyUI. |
+| `glassmind.py` | The Glass Mind: a read-only window into Astra's predictive self. |
+
+## Snapshot branches
+
+Each dated branch is a code-only snapshot of her tree at that point. They are kept, and are not rewritten.
+
+| Branch | Commit date (UK) | Commit |
+| --- | --- | --- |
+| [snapshot-2026-10-03](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03) | 3 Oct 2026, 09:32 | [e586595](https://github.com/JasperSmart87/ASTRAbackup/commit/e58659551d7bb847ffdb0c9e4f74a9b6bf07c609) |
+| [snapshot-2026-10-03-b](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03-b) | 3 Oct 2026, 15:20 | [94ca2de](https://github.com/JasperSmart87/ASTRAbackup/commit/94ca2de775f200c07334290dc9dcafbfd0cc9375) |
+| [code-2026-10-13](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-13) | 13 Oct 2026, 07:49 | [158f8c1](https://github.com/JasperSmart87/ASTRAbackup/commit/158f8c127fd89c9ddefbcbff109a2b66b9f97999) |
+| [code-2026-10-20](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-20) | 20 Oct 2026, 20:02 | [39a265a](https://github.com/JasperSmart87/ASTRAbackup/commit/39a265a6ce215158776a9689caf2d62e1d31f344) |
+| [code-2026-10-21](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-21) | 21 Oct 2026, 22:57 | [3b74bc5](https://github.com/JasperSmart87/ASTRAbackup/commit/3b74bc505e675cbe749f56a54212cb26bf405f87) |
+| [code-2026-10-22](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-22) | 23 Oct 2026, 21:14 | [ce42eab](https://github.com/JasperSmart87/ASTRAbackup/commit/ce42eabf223c6106c9ecb3e74a5e2f71895f48ec) |
+| [code-2026-12-05](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-12-05) | 5 Dec 2026, 14:48 | [6a73bb3](https://github.com/JasperSmart87/ASTRAbackup/commit/6a73bb3465c45b4099d706b66a53306cf801b2f2) |
+
+The 22 October branch tip was committed the following evening, 23 October.
+
+## What is not in this repository
+
+This is a code backup. The following stay on disk only, and are left out on purpose:
+
+- **Models and weights** — `models/`, GGUF, ONNX, safetensors, and similar weight files, plus the ComfyUI install and its weights (`astra_comfy/`)
+- **Memory and runtime state** — sqlite databases, jsonl logs, `data/`, `memory_backups/`, `astra_memories/`, and other live state (including `runtime.json`)
+- **Secrets** — `.env` files, and launcher scripts that can hold keys (`run_astra.bat` and its dated backups)
+- **Personal media** — photos and similar personal files (`known_faces/`, `person_media/`, inbox)
+
+Local `master` history is also not pushed. It still carries large sqlite memory files that GitHub would reject.

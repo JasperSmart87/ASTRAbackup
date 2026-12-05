@@ -13,6 +13,12 @@
  * Pose transitions use astra_vrm_pose_paths (multi-stage). Speech uses AstraFace.say.
  */
 
+
+function stepNeedsHeld(action) {
+  const a = String(action || "").toLowerCase().replace(/\s+/g, "_");
+  return a === "drop" || a === "place" || a === "put_down" || a === "putdown";
+}
+
 const INTERACT_POSES = {
   fist_bump: "fistBump",
   fistBump: "fistBump",
@@ -25,9 +31,28 @@ const INTERACT_POSES = {
   celebrate: "celebrate",
 };
 
+const MOTOR_OPS = new Set(["pad", "step", "reach", "look", "reachObject", "lean", "attend", "approach", "take", "sit", "lie",
+  "sleep", "switch", "read", "open", "close", "use", "pick", "write", "drop", "place", "push", "fill", "touch_self", "hand_contact",
+  "goTo", "face"]);   // ASTRA_STOP_JUMPS_QUEUE: holds a stop may end; never speech
+
 let _idSeq = 1;
 function nextId() {
   return "vq" + (_idSeq++);
+}
+
+
+/** A vessel delivery id (vi...-N) is not a dest or object name. */
+function isDeliveryId(value) {
+  return typeof value === "string" && /^vi.+-\d+$/.test(value);
+}
+
+/** The named dest/object on a queue item. Never a viN delivery id. */
+function namedThing(item) {
+  if (!item || typeof item !== "object") return "";
+  for (const raw of [item.target, item.name, item.id]) {
+    if (raw && !isDeliveryId(String(raw))) return raw;
+  }
+  return "";
 }
 
 export class ActionQueue {
@@ -44,10 +69,20 @@ export class ActionQueue {
     this._waitLeft = 0;
     this._contactFired = false;
     this._startedAt = 0;
+    /* ASTRA_STOP_JUMPS_QUEUE (Wren, 16 Nov 2026; Astra approved 14:05 GMT). The page sets these three:
+     * jumpOn() -> the switch; padKind(item) -> "stop" | "goal" | null for a pad op; atOnce(item) -> true when a
+     * stop must land at once (Jasper, Astra herself, unknown or system), false for anyone else (a 0.5 s buffer). */
+    this.jumpOn = () => false;
+    this.padKind = null;
+    this.atOnce = () => true;
+    /* ASTRA_PAD_OVER_SPEECH (Wren for Jasper, 16 Nov 2026): a controller press does not wait for her to finish talking. The page sets padOverSpeech(); while the
+     * current op is speech, the first queued pad op starts at once beside it (one at a time), paced by its hold. */
+    this.padOverSpeech = () => false;
+    this.over = null;
   }
 
   get length() {
-    return this.q.length + (this.current ? 1 : 0);
+    return this.q.length + (this.current ? 1 : 0) + (this.over ? 1 : 0);
   }
 
   peek() {
@@ -56,6 +91,7 @@ export class ActionQueue {
 
   clear() {
     this.q.length = 0;
+    this.over = null;
     this.current = null;
     this._holdLeft = 0;
     this._waitLeft = 0;
@@ -88,6 +124,11 @@ export class ActionQueue {
     for (const raw of list) {
       if (!raw || !raw.op) continue;
       const item = { id: raw.id || nextId(), ...(this.origin() || {}), ...raw };
+      if (item.op === "pad" && item._ahead == null) item._ahead = [this.current, ...this.q].filter(Boolean).slice(0, 4).map((o) => o.op).join(",") || "none";   // ASTRA_PAD_OVER_SPEECH (Wren for Jasper, 16 Nov 2026): what was ahead of it, for the receipt
+      if (item._rxWall == null) item._rxWall = Date.now();   // ASTRA_STOP_LOG: when the page got it (wall ms; data only)
+      const kind = item.op === "pad" && this.padKind && this.jumpOn() ? this.padKind(item) : null;   // ASTRA_STOP_JUMPS_QUEUE
+      if (kind === "goal") item._goalFree = true;   // a goal walk runs on its own; the queue is free once it starts
+      if (kind === "stop" || (kind === "goal" && this.current && MOTOR_OPS.has(this.current.op))) { this._jump(item); continue; }
       this.q.push(item);
     }
     while (this.q.length > max) this.q.shift();
@@ -115,6 +156,15 @@ export class ActionQueue {
    *   springImpulse(amount), onInteractContact(kind), lookAtViewer()
    */
   update(dt, api) {
+    if (this.over) {   // ASTRA_PAD_OVER_SPEECH (Wren for Jasper, 16 Nov 2026)
+      this.over.left -= dt;
+      if (this.over.left <= 0 || performance.now() - this.over.at > 12000) this.over = null;
+    }
+    if (!this.over && this.current && this.current.op === "say" && this.padOverSpeech()) {
+      const at = this.q.findIndex((x) => x.op === "pad" && !x._bufMs);
+      if (at >= 0) this._startOver(this.q.splice(at, 1)[0], api);
+    }
+    if (this.over && !this.current && this.q.length && this.q[0].op !== "say") return;   // the next start waits for the press to end
     if (!this.current) {
       if (!this.q.length) return;
       this._start(this.q.shift(), api);
@@ -188,12 +238,39 @@ export class ActionQueue {
     if (op === "step" || op === "reach" || op === "look" || op === "reachObject"
         || op === "lean" || op === "attend" || op === "approach" || op === "take"
         || op === "sit" || op === "lie" || op === "sleep" || op === "switch" || op === "read"
-        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write") {
+        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write"
+        || op === "drop" || op === "place" || op === "push" || op === "fill"
+        || op === "touch_self"   // touch_self_pkg: declared by the page only under ASTRA_TOUCH_SELF
+        || op === "hand_contact"   // object_touch_pkg: declared by the page only under ASTRA_HAND_CONTACT
+        || op === "pad") {   // body_controller_pkg: declared by the page only under ASTRA_BODY_PAD
       /* Motor ops live for their hold. The step NEEDS this: while it is
        * `current` the driver's stationary-pose parking stands down, so
        * finishing it on the first tick re-parked her before one stride --
        * a commanded 0.35 m step measured 0.000 m. Reach and look ride the
        * same clock so a queued sequence paces like a body, not a script. */
+      if (this._handWait && stepNeedsHeld(op)) {
+        const cur = this.current || {};
+        const thing = (typeof namedThing === "function") ? namedThing(cur) : (cur.target || cur.name || cur.id);
+        const held = api.carrying ? api.carrying() : null;
+        const heldId = held && (held.id || held);
+        const gateFn = api.handDependencyGate;
+        const gate = gateFn
+          ? gateFn({
+            want: thing,
+            heldId,
+            takePending: api.pendingPick ? !!api.pendingPick() : true,
+            takeGivenUp: api.takeGivenUp ? !!api.takeGivenUp(thing) : false,
+          })
+          : (heldId ? { run: true, wait: false, fail: false } : { run: false, wait: !! (api.pendingPick && api.pendingPick()), fail: !(api.pendingPick && api.pendingPick()) });
+        if (gate.wait) return;
+        this._handWait = false;
+        if (gate.run) {
+          const fn = api[op];
+          if (fn) fn(thing, cur.hold, cur);
+        }
+        this._finish();
+        return;
+      }
       this._holdLeft -= dt;
       if (this._holdLeft <= 0) this._finish();
       if (performance.now() - this._startedAt > 12000) this._finish();
@@ -210,6 +287,7 @@ export class ActionQueue {
     this._startedAt = performance.now();
     this._contactFired = false;
     this._holdLeft = item.hold != null ? item.hold : 0.6;
+    if (item._goalFree) this._holdLeft = Math.min(this._holdLeft, 0.3);   // ASTRA_STOP_JUMPS_QUEUE
     this._waitLeft = item.sec != null ? item.sec : 0.3;
 
     const op = item.op;
@@ -275,18 +353,22 @@ export class ActionQueue {
       return;
     }
     if (op === "reachObject") {
-      if (api.reachObject) api.reachObject(item.name || "ball", item.hold || 3.0);
+      if (api.reachObject && item.name) api.reachObject(item.name, item.hold || 3.0);
     }
     /* MY OWN VERBS, naming something I can see. The id is all that travels;
      * where that thing IS gets looked up by my body at the moment it acts,
      * because the server does not know and must not guess. */
     if (op === "attend" || op === "approach" || op === "take"
         || op === "sit" || op === "lie" || op === "sleep" || op === "switch" || op === "read"
-        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write") {
+        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write"
+        || op === "drop" || op === "place" || op === "push" || op === "fill"
+        || op === "touch_self"   // touch_self_pkg: declared by the page only under ASTRA_TOUCH_SELF
+        || op === "hand_contact"   // object_touch_pkg: declared by the page only under ASTRA_HAND_CONTACT
+        || op === "pad") {   // body_controller_pkg: declared by the page only under ASTRA_BODY_PAD
       const fn = api[op];
       /* Delivery `id` is viN. The thing I named is `target` (or leftover
        * `id` when the server did not stamp a delivery id). */
-      const thing = item.target || item.name || item.id;
+      const thing = namedThing(item);
       if (!fn) {
         console.warn("[queue] api." + op + " is missing; " + String(thing)
           + " was not " + op);
@@ -294,7 +376,11 @@ export class ActionQueue {
         return;
       }
       // Rejected actions have no hold to perform. Free the queue immediately.
-      if (fn(thing, item.hold, item) === false) this._finish();
+      const result = fn(thing, item.hold, item);
+      if (result === false) this._finish();
+      else if (stepNeedsHeld(op) && (result === "waiting" || (typeof result === "string" && /taking first/.test(result)))) {
+        this._handWait = true;
+      }
       return;
     }
     if (op === "lean") {
@@ -329,6 +415,29 @@ export class ActionQueue {
     }
   }
 
+  /** ASTRA_STOP_JUMPS_QUEUE: a stop or a change of course goes to the front and ends the motor hold it would wait
+   * behind; from anyone but Jasper, Astra or the system it waits a brief 0.5 s first, so it is never a yank. */
+  _jump(item) {
+    this.over = null;   // ASTRA_PAD_OVER_SPEECH (Wren for Jasper, 16 Nov 2026): a stop or change of course ends a press that went ahead of speech
+    if (this.current && MOTOR_OPS.has(this.current.op)) this._finish();
+    const front = [item];
+    if (!this.atOnce(item)) item._bufMs = 500;   // ASTRA_STOP_LOG: the planned buffer, for the stop's log line
+    if (!this.atOnce(item)) front.unshift({ op: "wait", sec: 0.5, id: nextId(), reason: "a brief buffer before a stop from " + (item.by || item.source || "someone") });
+    this.q.unshift(...front);
+  }
+
+  /** ASTRA_PAD_OVER_SPEECH (Wren for Jasper, 16 Nov 2026): start a pad op beside the speech that is current; the queue's own current stays the speech. */
+  _startOver(item, api) {
+    item._overSpeech = true;
+    if (this.onStart) this.onStart(item);
+    if (!api.pad) { console.warn("[queue] api.pad is missing; the press was not made"); return; }
+    const thing = namedThing(item);
+    if (api.pad(thing, item.hold, item) === false) return;
+    let left = item.hold != null ? item.hold : 0.6;
+    if (item._goalFree) left = Math.min(left, 0.3);
+    this.over = { item, left, at: performance.now() };
+  }
+
   _finish() {
     this.current = null;
     this._holdLeft = 0;
@@ -336,9 +445,21 @@ export class ActionQueue {
     this._contactFired = false;
   }
 
+  snapshotOps() {
+    const out = [];
+    const push = (item) => {
+      if (!item || typeof item !== "object" || item.op === "say") return;
+      out.push({ ...item });
+    };
+    push(this.current);
+    if (Array.isArray(this.q)) this.q.forEach(push);
+    return out;
+  }
+
   debug() {
     return {
       len: this.length,
+      over: this.over ? (this.over.item.id || "pad") : null,
       current: this.current ? { op: this.current.op, id: this.current.id, kind: this.current.kind || this.current.pose || this.current.id } : null,
       queued: this.q.slice(0, 5).map((o) => o.op + (o.id || o.kind || o.pose ? ":" + (o.id || o.kind || o.pose) : "")),
       lastSpeech: this.lastSpeech ? String(this.lastSpeech).slice(0, 48) : null,
@@ -347,4 +468,4 @@ export class ActionQueue {
   }
 }
 
-export { INTERACT_POSES };
+export { INTERACT_POSES, MOTOR_OPS, isDeliveryId, namedThing };

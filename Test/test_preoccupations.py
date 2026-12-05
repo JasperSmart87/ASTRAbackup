@@ -27,6 +27,20 @@ if _ROOT not in sys.path:
 
 import body_curiosity as bc  # noqa: E402
 import preoccupations as pre  # noqa: E402
+import contextlib  # noqa: E402
+
+
+@contextlib.contextmanager
+def _env(name, value):
+    old = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = old
 
 
 def _src(name):
@@ -42,9 +56,14 @@ class _Isolated(unittest.TestCase):
         os.unlink(t)
         pre.STATE_PATH = Path(t)
         self._tmp = t
+        # stage A files beside the store: never her real ones from a test
+        self._orig_sr = (pre.SHOWN_PATH, pre.RESTORE_PATH)
+        _d = Path(tempfile.mkdtemp())
+        pre.SHOWN_PATH, pre.RESTORE_PATH = _d / "shown.json", _d / "restore.jsonl"
 
     def tearDown(self):
         pre.STATE_PATH = self._orig
+        pre.SHOWN_PATH, pre.RESTORE_PATH = self._orig_sr
         if os.path.exists(self._tmp):
             os.unlink(self._tmp)
 
@@ -101,26 +120,57 @@ class TheDiscipline(_Isolated):
         self.assertEqual(pre.sweep(), 0)          # moved -> not stale
         self.assertTrue(pre.active())
 
-    def test_new_tag_counts_as_movement(self):
+    def _tag_after_40h(self):
         for _ in range(3):
             pre.touch("Why does my body settle into stillness?", tags=["stillness"])
         rows = pre.load()
         rows[0]["last_moved"] = time.time() - 40 * 3600
         pre.save(rows)
         pre.touch("Why does my body settle into stillness?", tags=["vagal"])
-        self.assertEqual(pre.sweep(), 0)
+        return pre.sweep()
+
+    def test_new_tag_counts_as_movement(self):
+        # ASTRA_INSPIRE_PREOCC=0: the old rule, a new tag from her own question is movement
+        with _env("ASTRA_INSPIRE_PREOCC", "0"):
+            self.assertEqual(self._tag_after_40h(), 0)
+
+    def test_new_tag_is_not_movement_when_inspire_on(self):
+        # ASTRA_INSPIRE_PREOCC=1 (default, 22 Oct 2026): her own tag is not news from outside, so 40 h still is stale
+        with _env("ASTRA_INSPIRE_PREOCC", "1"):
+            self.assertEqual(self._tag_after_40h(), 1)
 
 
 class TheBackOfHerMind(_Isolated):
     def test_block_is_standing_context_not_a_task(self):
-        for _ in range(3):
-            pre.touch("Why does my body settle into stillness?",
-                      tags=["stillness", "readiness"])
-        b = pre.block()
+        # ASTRA_INSPIRE_PREOCC=0: the old block, with counts and tags
+        with _env("ASTRA_INSPIRE_PREOCC", "0"):
+            for _ in range(3):
+                pre.touch("Why does my body settle into stillness?",
+                          tags=["stillness", "readiness"])
+            b = pre.block()
         self.assertIn("WHAT YOU KEEP RETURNING TO", b)
         self.assertIn("#stillness", b)
         self.assertIn("returned to 3 times", b)
         self.assertIn("not required to work on any of this", b)
+
+    def test_block_sampled_without_counts_when_inspire_on(self):
+        # ASTRA_INSPIRE_PREOCC=1 (default): still standing context, not a task, but no counts, and it rests a turn
+        _shown = pre.SHOWN_PATH
+        pre.SHOWN_PATH = Path(tempfile.mkdtemp()) / "shown.json"
+        try:
+            with _env("ASTRA_INSPIRE_PREOCC", "1"):
+                for _ in range(3):
+                    pre.touch("Why does my body settle into stillness?",
+                              tags=["stillness", "readiness"])
+                b = pre.block()
+                b2 = pre.block()
+        finally:
+            pre.SHOWN_PATH = _shown
+        self.assertIn("not a task", b)
+        self.assertIn("stillness", b)
+        self.assertNotIn("returned to", b)
+        self.assertIn("not required to work on any of this", b)
+        self.assertEqual(b2, "")          # the only subject, shown last time: this time nothing
 
     def test_nothing_held_is_silence_not_noise(self):
         pre.touch("Why does my body settle into stillness?")

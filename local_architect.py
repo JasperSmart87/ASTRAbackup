@@ -61,10 +61,15 @@ def plan_budget(input_len, requested_out, reasoning_tokens=0, marker_tokens=0,
     margin = int(os.environ.get("ASTRA_LOCAL_BUDGET_MARGIN", "256") if margin is None else margin)
     max_in = int(os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "8192") if max_in is None else max_in)
     input_len = int(input_len)
-    asked = int(requested_out or 0) + int(reasoning_tokens or 0) + int(marker_tokens or 0)
+    requested = int(requested_out or 0)
+    reasoning = max(0, int(reasoning_tokens or 0))
+    markers = max(0, int(marker_tokens or 0))
+    overhead = reasoning + markers
+    asked = requested + overhead
     room = working - input_len - margin
     plan = {"working": working, "margin": margin, "max_in": max_in, "input": input_len,
-            "asked": asked, "room": room, "allowed_out": None, "refused": None}
+            "asked": asked, "room": room, "allowed_out": None, "answer_out": None,
+            "reasoning_tokens": reasoning, "marker_tokens": markers, "refused": None}
     if input_len > max_in:
         plan["refused"] = f"prompt {input_len} tokens exceeds the input cap {max_in}"
     elif room < _ta.RESERVE_MIN:
@@ -72,6 +77,17 @@ def plan_budget(input_len, requested_out, reasoning_tokens=0, marker_tokens=0,
                            f"{working} working context; at least {_ta.RESERVE_MIN} are needed for an answer")
     else:
         plan["allowed_out"] = min(asked, room) if asked else room
+        answer_room = plan["allowed_out"] - overhead
+        # Phase markers and reasoning are generated tokens, not free space.
+        # Keep a meaningful final-answer allowance; never round a deficit up
+        # to one token and then add the full thinking budget back on top.
+        minimum_answer = min(requested, _ta.RESERVE_MIN) if requested > 0 else _ta.RESERVE_MIN
+        if answer_room < minimum_answer:
+            plan["refused"] = (f"output allowance {plan['allowed_out']} minus reasoning {reasoning} "
+                               f"and markers {markers} leaves {answer_room} answer tokens; "
+                               f"at least {minimum_answer} are needed")
+        else:
+            plan["answer_out"] = answer_room
     return plan
 
 
@@ -257,6 +273,14 @@ class LocalArchitect:
                 log.warn(f"[ARCHITECT_LOCAL] VRAM wait skipped: {_vw}")
 
             want_4bit = os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
+            try:
+                import gpu_vendor as _gpu_vendor  # ASTRA_LOCAL_QUANT: full weights on a ROCm torch
+                if want_4bit and not _gpu_vendor.use_4bit(torch):
+                    log.info("[ARCHITECT_LOCAL] ASTRA_LOCAL_QUANT: not using 4-bit on this backend; "
+                             "loading full weights.")
+                    want_4bit = False
+            except Exception:  # noqa: BLE001
+                pass
             bnb_ok = False
             if want_4bit:
                 try:
@@ -531,7 +555,7 @@ class LocalArchitect:
             if plan["allowed_out"] < plan["asked"]:
                 log.info(f"[ARCHITECT_LOCAL] answer allowance clipped {plan['asked']} -> {plan['allowed_out']} "
                          f"(prompt {plan['input']} of {plan['working']}, margin {plan['margin']})")
-            allowed_new = max(1, plan["allowed_out"] - reasoning_tokens - marker_tokens) if reasoning_tokens else plan["allowed_out"]
+            allowed_new = plan["answer_out"]
             ids = ids.to(dev)
             input_len = ids.shape[1]
             record('model.tokenize', time.perf_counter() - tokenize_started, input_tokens=int(input_len))
@@ -582,6 +606,10 @@ class LocalArchitect:
                 text = final_content(raw).removesuffix(self._tokenizer.eos_token or '</s>').strip()
             if native_stop is not None and native_stop.text is not None:
                 text = native_stop.text
+            if tools and __import__('solo_edit_room').on():   # ASTRA_SOLO_EDIT_ROOM: 'length' = stopped at the token limit
+                __import__('solo_edit_room').note_finish(
+                    'length' if (int(out.shape[-1] - input_len) >= int(gen_kwargs['max_new_tokens'])
+                                 and (native_stop is None or native_stop.text is None)) else 'stop', int(allowed_new))
             # Hand the KV cache back to the DRIVER, not just to torch's pool.
             #
             # There was already an empty_cache above, but only when free VRAM had

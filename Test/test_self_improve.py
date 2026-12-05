@@ -26,9 +26,51 @@ import pytest
 # so every subprocess was launched against 'Test/tools/self_checkpoint.py' and
 # died with Errno 2 before the assertion under test could run.
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SOURCE_ROOT = _ROOT
 CKPT = os.path.join(_ROOT, "tools", "self_checkpoint.py")
 EVAL = os.path.join(_ROOT, "tools", "self_eval.py")
 SNAP = os.path.join(_ROOT, "tools", ".self_mod_snapshot.json")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_checkpoint_cli(tmp_path, monkeypatch):
+    """Actual checkpoint CLI against source fixtures, never the running main tree.
+
+    The tiny evaluator reports a fixture score to exercise lifecycle mechanics;
+    these tests do not measure an actual capability improvement.
+    """
+    import hashlib
+    from pathlib import Path
+    global _ROOT, CKPT, EVAL, SNAP
+    original = (_ROOT, CKPT, EVAL, SNAP)
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    source = Path(_SOURCE_ROOT)
+    manifest = json.loads((source / "tools/immutable_manifest.json").read_text())
+    for pin in manifest["pins"]:
+        dest = tmp_path / pin["file"]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / pin["file"], dest)
+    (tools / "self_eval.py").write_text(
+        'import json\nprint(json.dumps({"score": 1.0, "passed": 2, "total": 2}))\n')
+    for pin in manifest["pins"]:
+        pin["sha256"] = hashlib.sha256((tmp_path / pin["file"]).read_bytes()).hexdigest()
+    (tools / "immutable_manifest.json").write_text(json.dumps(manifest))
+    (tmp_path / "source.py").write_text("def fixture_value():\n    return 1\n")
+    for args in (["init", "--quiet"], ["config", "user.name", "CLI lifecycle fixture"],
+                 ["config", "user.email", "fixture@example.invalid"],
+                 ["add", "--", "source.py", "tools/immutable_manifest.json",
+                  *[p["file"] for p in manifest["pins"]]],
+                 ["commit", "--quiet", "-m", "isolated checkpoint CLI baseline"]):
+        result = subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+    _ROOT = str(tmp_path)
+    CKPT = str(tools / "self_checkpoint.py")
+    EVAL = str(tools / "self_eval.py")
+    SNAP = str(tools / ".self_mod_snapshot.json")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([_SOURCE_ROOT, str(source / "tools")]))
+    yield
+    _ROOT, CKPT, EVAL, SNAP = original
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +117,14 @@ def _run(args: list[str], timeout: int = 180, bypass_contract: bool = False
 # Group 9a: self_checkpoint.py --status (read-only, safe to run anywhere)
 # ---------------------------------------------------------------------------
 
+_top_level_checkpoint = pytest.mark.skipif(
+    any(os.environ.get(name, "").strip() == "1" for name in
+        ("ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL")),
+    reason="real checkpoint CLI smoke runs outside its own evaluator; nested verdict is UNKNOWN",
+)
+
+
+@_top_level_checkpoint
 def test_status_returns_score():
     """--status prints a numeric score without touching any files."""
     r = _run([CKPT, "--status"])
@@ -86,6 +136,7 @@ def test_status_returns_score():
     )
 
 
+@_top_level_checkpoint
 def test_status_does_not_create_snapshot():
     """--status must never create or overwrite the snapshot file."""
     existed_before = os.path.exists(SNAP)
@@ -99,6 +150,7 @@ def test_status_does_not_create_snapshot():
 # Group 9b: --pre / --rollback round-trip (uses a temp scratch file)
 # ---------------------------------------------------------------------------
 
+@_top_level_checkpoint
 def test_pre_creates_snapshot(tmp_path):
     """--pre <desc> should produce a snapshot JSON with pre_score."""
     # Clean up any lingering snapshot first
@@ -114,7 +166,7 @@ def test_pre_creates_snapshot(tmp_path):
         # chk_hard_contract_on_low_autonomy for exactly that -- so no coverage
         # is lost by not re-testing it here, accidentally, through a number
         # that moves on its own.
-        r = _run([CKPT, "--pre", "test: verify snapshot creation"],
+        r = _run([CKPT, "--pre", "test: verify snapshot creation", "--file", "source.py"],
                  bypass_contract=True)
         assert r.returncode == 0, f"--pre failed:\n{r.stdout}\n{r.stderr}"
         assert os.path.exists(SNAP), "--pre did not create snapshot file"
@@ -127,6 +179,7 @@ def test_pre_creates_snapshot(tmp_path):
             shutil.move(snap_backup, SNAP)
 
 
+@_top_level_checkpoint
 def test_rollback_without_snapshot_reports_error():
     """--rollback with no snapshot should report an error, not crash."""
     snap_backup = None

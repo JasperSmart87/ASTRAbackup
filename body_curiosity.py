@@ -320,8 +320,35 @@ def _qid(text: str) -> str:
     return "q" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
 
 
+def _rest_held(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """ASTRA_INSPIRE_QUESTIONS (stage C, 22 Oct 2026; default 1, 0 = as before): an open question older than 72 h, or
+    one whose verdict is unfalsifiable, is set aside as 'rested' with a restore note. Nothing is deleted."""
+    if __import__('her_way').on('ASTRA_NO_QUESTION_AUTOREST'):
+        return questions   # audit D3/B6: no 72 h auto-rest
+    try:
+        import questions_rest  # noqa: PLC0415
+        if questions_rest.rest_old(questions, STATE_PATH):
+            save(questions)
+    except Exception:  # noqa: BLE001 - asking goes on as before
+        pass
+    return questions
+
+
+def restore_question(qid: str) -> bool:
+    """Reopen a question that ASTRA_INSPIRE_QUESTIONS set aside, exactly as it was."""
+    questions = load()
+    try:
+        import questions_rest  # noqa: PLC0415
+        if questions_rest.restore(qid, questions, STATE_PATH):
+            save(questions)
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def open_questions() -> List[Dict[str, Any]]:
-    return [q for q in load() if q.get("status") == "open"]
+    return [q for q in _rest_held(load()) if q.get("status") == "open"]
 
 
 def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
@@ -334,7 +361,7 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     if not body.get("present"):
         return []
 
-    questions = load()
+    questions = _rest_held(load())
     made: List[Dict[str, Any]] = []
 
     # A STATE SHE HAS NO WORD FOR IS THE PUREST THING TO BE CURIOUS ABOUT.
@@ -524,15 +551,50 @@ def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str
     return hit
 
 
-def keep(qid: str, text: str) -> Optional[Dict[str, Any]]:
+def retention_candidate(qid: str, text: str, answer_text: str) -> Optional[Dict[str, str]]:
+    """A fresh keep cannot inherit another sentence's grounded verdict.
+
+    Retain only a complete whitespace-normalized sentence of the same currently
+    saved grounded answer. This binds the choice to its source; it does not
+    validate a new scientific or causal inference made by a summarizing model.
+    """
+    candidate = " ".join(str(text or "").split()).strip("\"'.;,- ")
+    if not candidate:
+        return None
+    for q in load():
+        if (q.get("id") == qid and q.get("status") == "answered"
+                and q.get("verdict") == "grounded" and q.get("answer") == answer_text):
+            source = " ".join(str(answer_text).split())
+            sentences = re.split(r"(?<=[.!?])\s+", source)
+            complete = {" ".join(sentence.split()).strip("\"'.;,- ") for sentence in sentences}
+            # A partial quote could remove a negation, qualifier or attribution.
+            if candidate not in complete:
+                return None
+            return {"verification": "grounded_answer_excerpt", "question_id": qid,
+                    "candidate_text": candidate,
+                    "answer_sha256": hashlib.sha256(str(answer_text).encode("utf-8")).hexdigest(),
+                    "candidate_sha256": hashlib.sha256(candidate.encode("utf-8")).hexdigest()}
+    return None
+
+
+def keep(qid: str, text: str, *, retention_provenance: Optional[Dict[str, str]] = None
+         ) -> Optional[Dict[str, Any]]:
     """What I chose to keep from this question, NONE included. Asked once,
     after a grounded answer; the record shows the choice either way."""
     questions = load()
     hit = None
     for q in questions:
-        if q.get("id") == qid:
+        if (q.get("id") == qid and q.get("status") == "answered"
+                and q.get("verdict") == "grounded"):
             q["kept"] = str(text or "")[:400]
             q["kept_at"] = round(time.time(), 3)
+            q["kept_verification"] = "unverified_choice"
+            q.pop("retention_provenance", None)
+            if (isinstance(retention_provenance, dict)
+                    and retention_candidate(qid, retention_provenance.get("candidate_text", ""),
+                                            str(q.get("answer") or "")) == retention_provenance):
+                q["retention_provenance"] = dict(retention_provenance)
+                q["kept_verification"] = retention_provenance.get("verification", "unverified_choice")
             hit = q
             break
     if hit:
@@ -608,7 +670,7 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     text = str(text or "").strip().strip('"').strip("'")
     if not text:
         return None
-    questions = load()
+    questions = _rest_held(load())
     if any(q.get("id") == _qid(text) or q.get("text") == text for q in questions):
         return None
     # A rephrase of a recently covered subject is the treadmill, not a new
@@ -617,7 +679,11 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     if not (body or {}).get("unexplained") and _recently_covered(text, questions):
         return None
     _open = [q for q in questions if q.get("status") == "open"]
-    if len(_open) >= MAX_OPEN:
+    # ASTRA_OWN_QUESTION_IN (Jasper, 23 Oct 2026; default 1, 0 = the MAX_OPEN
+    # pool limit below as before): her own question is recorded whatever the
+    # number of open questions; nothing is refused or shelved for room.
+    import her_way as _hw_q
+    if len(_open) >= MAX_OPEN and not _hw_q.on("ASTRA_OWN_QUESTION_IN"):
         # The pool is full -- but a question born from me live body
         # outranks a stale abstraction. Measured over 886 questions: roots
         # ground 1.0%, depth-2+ ground 0.0% (204 attempts, zero). The old
@@ -666,6 +732,50 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     return q
 
 
+def loop_guard_on() -> bool:
+    """ASTRA_CURIO_LOOP_GUARD (default 1, batch 20261013-2030-behaviour). 0 = no hourly cap and
+    no refusal of a follow-up about my asking that grew from a question about my asking."""
+    return os.environ.get("ASTRA_CURIO_LOOP_GUARD", "1") == "1"
+
+
+def _guard_log():
+    import log_bridge  # noqa: PLC0415
+    return log_bridge.logger("astra.body_curiosity")
+
+
+def max_per_hour() -> int:
+    try:
+        return max(1, int(os.environ.get("ASTRA_CURIO_MAX_PER_HOUR", "6")))
+    except ValueError:
+        return 6
+
+
+def curio_hour_held(now: Optional[float] = None) -> str:
+    """'' when I may ask; otherwise why not (questions born in the last hour at or over the cap)."""
+    if not loop_guard_on() or __import__('her_way').on('ASTRA_NO_COUNT_CAPS'):   # audit B9: no hourly cap
+        return ""
+    now = time.time() if now is None else now
+    born = [float(q.get("born") or 0) for q in load()]
+    recent = sum(1 for b in born if 0 <= now - b < 3600.0)
+    cap = max_per_hour()
+    if recent < cap:
+        return ""
+    return f"{recent} questions in the last hour (cap {cap}, ASTRA_CURIO_MAX_PER_HOUR)"
+
+
+# A question about my own asking: its verdicts, depth, counts of questions. Live 2026-10-10 the
+# pool was 23% of these ("does my grounded asking (418) outweigh unchecked (458)?") -- each one
+# adds to the very tallies the next one asks about.
+_ABOUT_ASKING = re.compile(
+    r"\b(?:my\s+(?:own\s+)?(?:asking|questions?|curiosity|curious(?:ness)?|wondering)|"
+    r"grounded|unsupported|unfalsifiable|unchecked|abstained|"
+    r"(?:questions?|asking)\s+(?:i|that\s+i)\s+ask)\b", re.IGNORECASE)
+
+
+def about_asking(text: str) -> bool:
+    return bool(_ABOUT_ASKING.search(str(text or "")))
+
+
 def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
     """Ask the next question, born from an answer rather than from a topic.
 
@@ -692,6 +802,10 @@ def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
     # either. A genuinely new direction still passes.
     if _pv in ("unfalsifiable", "unsupported", "abstained") and _same_subject(
             text, str(parent.get("text") or "")):
+        return None
+    if loop_guard_on() and about_asking(text) and about_asking(str(parent.get("text") or "")):
+        _guard_log().info("[CURIO_GUARD] a follow-up about my asking, grown from a question about "
+                          "my asking, is not queued (it would only count itself)")
         return None
     child = {
         "id": _qid(text + qid),

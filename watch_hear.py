@@ -167,6 +167,12 @@ def start(ears=None, hwnd=0) -> None:
 def stop() -> None:
     global _thread, _heard_hook, _worker, _q
     _heard_hook = None
+    if _music_sense_on() and os.environ.get("ASTRA_MUSIC_TEMPO_STEADY", "0") == "1":   # watch_music2_pkg
+        try:
+            import music_sense as _ms_r  # noqa: PLC0415
+            _ms_r.steady_reset()
+        except Exception as _sre:  # noqa: BLE001
+            log.debug("[WATCH HEAR] steady tempo reset skipped: " + str(_sre)[:120])
     _stop.set()
     t = _thread
     _thread = None
@@ -254,13 +260,15 @@ def _stt_worker(ears, stopped=None, source_queue=None, session_id=None) -> None:
                 metadata['capture'] = item[4]
             if session_id is not None:
                 metadata['session_id'] = session_id
-            _flush(item[0], item[1], ears, **metadata)
+            _flush(item[0], item[1], ears, cancelled=stopped.is_set, **metadata)
         except Exception as e:  # noqa: BLE001
             log.warning("[WATCH HEAR] stt worker: " + str(e)[:120])
 
 
 def _process_loop(ears, stopped, target_queue, hwnd, sid):
     """Never widen a selected application's capture to computer-wide sound."""
+    if _audio_pid_fix_on():   # watch_audio_pid_pkg
+        return _process_loop_pid_fix(ears, stopped, target_queue, hwnd, sid)
     from process_audio import ProcessAudioStream
     while not stopped.is_set():
         try:
@@ -276,6 +284,76 @@ def _process_loop(ears, stopped, target_queue, hwnd, sid):
             if not stopped.is_set():
                 _set_source({'mode':'selected_application', 'status':'unavailable', 'error':str(error)[:250]}, sid, stopped)
                 log.warning('[WATCH HEAR] selected application: '+str(error)[:250])
+        stopped.wait(2)
+
+
+def _audio_pid_fix_on() -> bool:
+    """watch_audio_pid_pkg: ASTRA_WATCH_AUDIO_PID_FIX (only "1")."""
+    return os.environ.get("ASTRA_WATCH_AUDIO_PID_FIX", "0") == "1"
+
+
+AUDIO_FALLBACK_S = float(os.environ.get("ASTRA_WATCH_AUDIO_FALLBACK_S", "60") or 60)
+
+
+def _system_fallback(ears, stopped, target_queue, sid, from_pid) -> None:
+    """Computer playback output for AUDIO_FALLBACK_S, labelled as not isolated; then the window is retried."""
+    sub = threading.Event()
+    def until():
+        end = time.monotonic() + AUDIO_FALLBACK_S
+        while not stopped.wait(0.25) and time.monotonic() < end:
+            pass
+        sub.set()
+    threading.Thread(target=until, name='watch-hear-fallback', daemon=True).start()
+    _set_source({'mode':'computer_output', 'status':'listening', 'fallback_from_pid':from_pid,
+                 'label':'computer playback output (the selected application gave only silence); not isolated to one window'},
+                sid, stopped)
+    try:
+        _loop(ears, sub, target_queue)
+    finally:
+        sub.set()
+
+
+def _process_loop_pid_fix(ears, stopped, target_queue, hwnd, sid):
+    """watch_audio_pid_pkg. A Store-app window is heard through the app process that owns its
+    CoreWindow, not ApplicationFrameHost. If a candidate gives only digital silence the next one is
+    tried; only a frame-hosted window whose every candidate is silent falls back, for a bounded,
+    labelled time, to computer playback output. A failed capture still never widens."""
+    from process_audio import ProcessAudioStream
+    candidate = 0
+    while not stopped.is_set():
+        silent = None
+        try:
+            with ProcessAudioStream(hwnd, stopped=stopped, candidate=candidate) as stream:
+                source = dict(stream.source, mode='selected_application', status='listening',
+                    label='selected application audio; other tabs in the same application may be included')
+                _set_source(source, sid, stopped)
+                log.info('[WATCH HEAR] selected application pid=' + str(source['pid'])
+                         + ' (' + str(source.get('process_name')) + '; window process '
+                         + str(source.get('window_process')) + '; candidate '
+                         + str(source['candidate'] + 1) + ' of ' + str(source['candidates']) + ')')
+                error = _capture(stream, stream.rate, stream.channels, stopped, target_queue, source)
+                if stream.silent and not stopped.is_set():
+                    silent = stream.source
+                elif error and not stopped.is_set():
+                    raise OSError(error)
+        except Exception as error:
+            candidate = 0
+            if not stopped.is_set():
+                _set_source({'mode':'selected_application', 'status':'unavailable', 'error':str(error)[:250]}, sid, stopped)
+                log.warning('[WATCH HEAR] selected application: '+str(error)[:250])
+        if silent is not None and not stopped.is_set():
+            if silent['candidate'] + 1 < silent['candidates']:
+                candidate += 1
+                log.warning('[WATCH HEAR] pid=' + str(silent['pid']) + ' gave only silence; trying the next process of this window (candidate '
+                            + str(candidate + 1) + ' of ' + str(silent['candidates']) + ')')
+                continue
+            candidate = 0
+            if silent.get('frame_hosted') and HAS_PA:
+                log.warning('[WATCH HEAR] every process of this window gave only silence; switching to computer playback output (not isolated) for '
+                            + str(int(AUDIO_FALLBACK_S)) + ' s, then retrying the window')
+                _system_fallback(ears, stopped, target_queue, sid, silent['pid'])
+                log.info('[WATCH HEAR] fallback over; retrying the selected window')
+                continue
         stopped.wait(2)
 
 
@@ -363,18 +441,15 @@ def _capture(stream, rate, ch, stopped, target_queue, source=None):
     peak_rms = 0.0
     last_rms_log = time.time()
     def flush_tail():
-        """Do not lose speech that is still in flight when capture stops.
+        """Keep reconnect tails while the session remains active.
 
-        Stop/reconnect used to end the loop with an unfinished buffer.  That
-        made the last words of a sentence disappear even though they had
-        already reached the loopback device.  The worker still applies its
-        normal duration and transcript checks, so this only gives the tail a
-        chance to be decoded.
+        Explicit stop cancels pending decode and attribution; it does not
+        continue processing a captured tail after observation was stopped.
         """
         if not buf:
             return
         duration = sum(part.size for part in buf) / float(rate or 1)
-        if duration >= MIN_S:
+        if duration >= MIN_S and not stopped.is_set():
             enqueue(buf)
 
     try:
@@ -450,6 +525,11 @@ def _tiny_whisper():
     return _tiny if _tiny is not False else None
 
 
+def _music_sense_on() -> bool:
+    """watch_music_pkg: ASTRA_WATCH_MUSIC_SENSE (only "1"). Off: music_sense is never imported."""
+    return os.environ.get("ASTRA_WATCH_MUSIC_SENSE", "0") == "1"
+
+
 def _to_16k(pcm, rate: int):
     """Adapter. The law is watch_law.to_whisper_pcm."""
     return to_whisper_pcm(pcm, rate)
@@ -460,6 +540,9 @@ def _whisper_tiny(pcm, rate: int) -> str:
     if model is None or pcm is None:
         return ""
     x, _r = _to_16k(pcm, rate)
+    if _music_sense_on():   # watch_music_pkg: low-confidence segments are dropped, not kept as heard
+        import music_sense as _ms  # noqa: PLC0415
+        return _ms.gated_transcribe(model, x, label="tiny") or ""
     try:
         segs, _info = model.transcribe(
             x, language="en", beam_size=1,
@@ -470,7 +553,10 @@ def _whisper_tiny(pcm, rate: int) -> str:
         return ""
 
 
-def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=None, capture=None) -> None:
+def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=None, capture=None, cancelled=None) -> None:
+    is_cancelled = cancelled if callable(cancelled) else _stop.is_set
+    if is_cancelled():
+        return
     captured_at = time.time() if captured_at is None else captured_at
     heard_hook = _heard_hook
     if not parts:
@@ -518,7 +604,49 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         text = _whisper_tiny(x, stt_rate)
         if text:
             src = "tiny"
-    if not text:
+    # watch_music_pkg ASTRA_WATCH_MUSIC_SENSE: a real sound tagger (music_sense, YAMNet on the CPU) says what
+    # the clip is. Off: _msense is False, _mtag stays None and every line below runs as before.
+    _msense = _music_sense_on()
+    _mtag = None
+    _mdesc = ""
+    if _msense:
+        try:
+            import music_sense as _ms  # noqa: PLC0415
+            _mtag = _ms.tag(x)
+            if _mtag and (_mtag.get("event") in ("music", "singing") or (text and _mtag.get("lyrics"))):
+                if _ms.tempo_steady_on():   # watch_music2_pkg: one running tempo/key per track, not per clip
+                    import watch_memory as _wm_t  # noqa: PLC0415
+                    _track = (session_id, _wm_t.snapshot().get('source_changed_at'))
+                    _mdesc = _ms.describe_text(_ms.steady(_ms.describe(x, rate=stt_rate), track=_track))
+                else:
+                    _mdesc = _ms.describe_text(_ms.describe(x, rate=stt_rate))
+        except Exception as _mse:  # noqa: BLE001
+            log.debug("[WATCH HEAR] sound tagger skipped: " + str(_mse)[:120])
+            _mtag = None
+        if _mtag and _mtag.get("laughter_confirmed") and not event:
+            event = "laughter"
+    if not text and _msense:
+        if _mtag:
+            if _mtag.get("laughter_confirmed"):
+                event = "laughter"
+                text = "[laughter]"
+            elif _mtag.get("event") in ("singing", "music"):
+                event = str(_mtag["event"])
+                text = "[" + event + ((": " + _mdesc) if _mdesc else "") + "]"
+            elif _mtag.get("noise"):
+                event = "noise"
+                text = "[" + str(_mtag["noise"]) + "]"
+        else:
+            # no tagger: the envelope guess may still say a sound happened, never that it was laughter
+            try:
+                from ears import guess_non_speech  # noqa: PLC0415
+                noise = guess_non_speech(x, rate=stt_rate)
+            except Exception:
+                noise = None
+            if noise in ("laughter", "an animal", "a noise"):
+                event = "noise"
+                text = "[noise]"
+    elif not text:
         try:
             from ears import guess_non_speech  # noqa: PLC0415
             noise = guess_non_speech(x, rate=stt_rate)
@@ -527,6 +655,8 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         if noise in ("laughter", "an animal", "a noise"):
             event = "laughter" if noise == "laughter" else "noise"
             text = "[" + event + "]"
+    if is_cancelled():
+        return
     if text and not str(text).startswith("["):
         try:
             import watch_memory as _wm  # noqa: PLC0415
@@ -569,13 +699,20 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         # the live mic -- compressed audio and music bleed earn
         # scepticism: confident-or-silent, never a guessed name.
         import voices as _vv  # noqa: PLC0415
+        import person_memory
+        allowed = {profile["canonical_name"] for profile in person_memory.list_profiles()
+                   if profile.get("biometric_consent", {}).get("voice") is True}
         _emb = _vv.embed(x)
-        _nm, _sc = _vv.identify(_emb)
-        if _nm and _sc >= 0.86:
+        if is_cancelled():
+            return
+        _nm, _sc = _vv.identify(_emb, allowed_names=allowed)
+        if _nm and _sc >= 0.86 and person_memory.permitted(_nm, "voice"):
             _voice_name = str(_nm)
     except Exception as _ve:  # noqa: BLE001
         log.debug("[WATCH HEAR] voice id skipped, speaker stays "
                   "unnamed: " + str(_ve)[:120])
+    if is_cancelled():
+        return
     try:
         import tone as _tone  # noqa: PLC0415
         sample = _tone.measure(x, rate=stt_rate, text=text)
@@ -591,6 +728,15 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         _tone.learn(sample, speaker=_voice_name)
     except Exception:
         sample = {"label": emotion or event}
+    _lyric = False
+    if _msense and _mtag and text and not str(text).startswith("[") and _mtag.get("lyrics"):
+        # watch_music_pkg: words over music or singing are lyrics as heard by speech recognition: uncertain
+        _lyric = True
+        sample["audio_quality"] = "lyrics, uncertain"
+        sample["label"] = (str(sample.get("label") or "") + " lyrics, uncertain"
+                           + ((" (" + _mdesc + ")") if _mdesc else "")).strip()
+    if is_cancelled():
+        return
     if text or event:
         sample['captured_at'] = captured_at
         sample['source'] = source
@@ -610,7 +756,8 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         # Laughter on screen teaches her what others find funny:
         # tie it to the line spoken just before it.
         try:
-            if "laugh" in (str(event or "") + " " + str(text or "")).lower():
+            if ((_mtag is not None and bool(_mtag.get("laughter_confirmed"))) if _msense   # watch_music_pkg
+                    else "laugh" in (str(event or "") + " " + str(text or "")).lower()):
                 import humour as _hmo  # noqa: PLC0415
                 import watch_memory as _wm2  # noqa: PLC0415
                 _live = _wm2.snapshot()
@@ -641,6 +788,8 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
                       + str(_ke)[:120])
         hook = heard_hook
         line = str(text or "").strip()
+        if _lyric and line and not line.startswith("["):
+            line = "(lyrics, uncertain) " + line
         if hook and line and not line.startswith("["):
             try:
                 threading.Thread(target=hook, args=(line,), daemon=True).start()

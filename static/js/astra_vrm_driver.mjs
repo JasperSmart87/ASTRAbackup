@@ -50,11 +50,15 @@ import * as THREE from "three";
 import { VRMLoaderPlugin, VRMUtils } from "/static/js/vendor/three-vrm.module.min.js";
 import {
   createVrmGaitState, applyVrmGait, finalizeVrmFrame, VRM_FOOT_OFFSET_Y,
-} from "/static/js/astra_vrm_gait.mjs";
+} from "/static/js/astra_vrm_gait.mjs?v=eh1";
 import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider, rebaseGravity } from "/static/js/astra_vrm_springs.mjs";
 import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
-import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
-import { AstraFace } from "/static/js/astra_face.mjs";
+import { GESTURE_POSE_IDS as ARM_GESTURE_IDS } from "/static/js/astra_arm_kinematics.mjs?v=eh1";
+import { POSES, poseFromAction, setSleepSoftArms } from "/static/js/astra_vrm_poses.mjs";
+import { AstraFace } from "/static/js/astra_face.mjs?v=er5";
+import { stepHandClear, stepSleeveFollow } from "/static/js/astra_hand_clear.mjs";  // ASTRA_HAND_CLEAR
+import { settings as vesselFlags } from "/static/js/astra_settings.mjs?v=eh2";
+import { getPoseBoneNode, getWorldBoneNode, syncNormalizedHumanoid, normalizedBonesOn } from "/static/js/astra_vrm_humanoid.mjs";  // ASTRA_ROOM_NORMALIZED_BONES
 import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
 
 /* Bones cross-faded at the Mixamo <-> procedural handover. The main skeleton
@@ -66,8 +70,40 @@ const MIX_FADE_BONES = [
   "rightShoulder", "rightArm", "rightForeArm", "rightHand",
 ];
 import { setReachObserver, aimHandToCharOffset, reachToPoint, armLength }
-  from "/static/js/astra_arm_kinematics.mjs";
+  from "/static/js/astra_arm_kinematics.mjs?v=eh1";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
+
+/* ASTRA_ANIM_HANDOVER_FADE (batch 20261013-2345-animroom): with the switch on, the handover crossfade covers
+ * every humanoid bone the clip can write -- the main skeleton above plus upper chest, toes and fingers --
+ * not only MIX_FADE_BONES, and the pose path (idle/bored <-> pose library) crossfades too. Spring bones
+ * (J_Sec_*) are not humanoid bones and are never in this list: the spring solver keeps them as before. */
+const HANDOVER_EXTRA = ["chestUpper", "leftToe", "rightToe"];
+const HANDOVER_FINGERS = ["Thumb", "Index", "Middle", "Ring", "Little"].flatMap((f) =>
+  ["left", "right"].flatMap((side) =>
+    (f === "Thumb" ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"])
+      .map((seg) => `${side}${f}${seg}`)));
+/* The pose path leaves head, neck and eyes to _aimHead / AstraFace, which write them after this fade. */
+const POSE_FADE_SKIP = new Set(["neck", "head", "leftEye", "rightEye"]);
+const POSE_FADE_S = 0.3;
+/* ASTRA_GETUP_ARM_EASE (Wren, 17 Nov 2026). The get-up clip is cut at pose-blend 0.8 with its left arm at ~95 deg, and the
+ * 0.25 s clip fade (astra_mixamo_loco updateGetUp) drops it to ~20 deg in 0.2 s: "a hand slipping out of someone's grip" (her
+ * words). From the cut the arms may move no faster than ARM_HANDBACK_DEG_S while they catch up with whatever now owns them
+ * (the fading clip, then the idle clip); POSE_FADE_ARM_S is the catch-up time that speed gives for a ~95 deg gap. */
+const POSE_FADE_ARM_S = 0.8;
+const ARM_HANDBACK_DEG_S = 120;
+/* ASTRA_POSE_ARM_EASE (Wren, 17 Nov 2026): on every pose change the arms travel from where they were to the new pose in
+ * (time since the change) 0.45 s for a calm target, 0.25 s for a gesture target, instead of being written at the target on frame 0
+ * (measured one-frame arm steps: celebrate>idle 177 deg, celebrate>lay 103, think>lay 96, wave>idle 93, speak>lay 56). It is a
+ * follower on the arm bones AFTER every layer has written them, so it also covers the Mixamo idle takeover and does not care
+ * how the target jumps (a stage boundary in the pose path). No arm bone moves faster than ARM_POSE_DEG_S (11 deg a frame at 30 fps).
+ * Exits from sleep/lay run under it too (ASTRA_WAKE_ARMS holds their arms in the pose path; the stand-up clip then overlays them).
+ * Entry-ramp poses already travel. */
+const POSE_ARM_EASE_CALM_S = 0.45;
+const POSE_ARM_EASE_GESTURE_S = 0.25;
+const ARM_POSE_DEG_S = 330;
+const ARM_POSE_HOLD_S = 3.5;
+const ARM_EASE_KEYS = ["leftShoulder", "leftArm", "leftForeArm", "leftHand", "rightShoulder", "rightArm", "rightForeArm", "rightHand"];
+const WARN_EVERY_MS = 10000;
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 
 /* scratch for the ball-joint limit decomposition -- per-frame, never kept */
@@ -190,6 +226,7 @@ import { Proprioception } from "/static/js/astra_proprioception.mjs";
 import { Efference } from "/static/js/astra_efference.mjs";
 import { BodySchema } from "/static/js/astra_body_schema.mjs";
 import { applyHairStrandProfiles, attachHairSelfColliders } from "/static/js/astra_hair_strands.mjs";
+import { settings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_ENERGY_RETUNE
 
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -211,6 +248,13 @@ const _wParent = new THREE.Quaternion();
 const _BEND_SHARE = [["spine", 0.50], ["chest", 0.33], ["chestUpper", 0.17]];
 const _AX_BEND = new THREE.Vector3(1, 0, 0);
 const _qBend = new THREE.Quaternion();
+const _qCrouch = new THREE.Quaternion();
+const _qCrouchAxis = new THREE.Vector3();
+const _qCrouchParent = new THREE.Quaternion();
+const _qCrouchInv = new THREE.Quaternion();
+const _vCrouchA = new THREE.Vector3();
+const _vCrouchB = new THREE.Vector3();
+const _vCrouchC = new THREE.Vector3();
 const _guardTarget = new THREE.Vector3();
 const _guardPole = new THREE.Vector3();
 const _fwdFallback = new THREE.Vector3(0, 0, 1);
@@ -335,8 +379,10 @@ const MOTION = {
 function vrmRawBones(vrm) {
   const out = {};
   if (!vrm.humanoid) return out;
+  // ASTRA_ROOM_NORMALIZED_BONES: non-eye humanoid bones come from the
+  // normalised rig (identity rest). Eyes stay raw. Off: raw bones, as today.
   for (const vrmName in HUMANOID_TO_RIG) {
-    const b = vrm.humanoid.getRawBoneNode(vrmName);
+    const b = getPoseBoneNode(vrm.humanoid, vrmName);
     if (b) out[HUMANOID_TO_RIG[vrmName]] = b;
   }
   return out;
@@ -352,9 +398,25 @@ function vrmRawBones(vrm) {
  */
 function vrmFaceRig(vrm, root, bones) {
   const rest = {};
-  for (const k in bones) rest[k] = bones[k].quaternion.clone();
+  const restRel = {};
   const _q = new THREE.Quaternion();
   const _e = new THREE.Euler();
+  const _qDelta = new THREE.Quaternion();
+  const _qTmp = new THREE.Quaternion();
+  const _qRoot = new THREE.Quaternion();
+  const _qParent = new THREE.Quaternion();
+  const _AX_X = new THREE.Vector3(1, 0, 0);
+  const _AX_Y = new THREE.Vector3(0, 1, 0);
+  const _AX_Z = new THREE.Vector3(0, 0, 1);
+  if (root && root.updateWorldMatrix) root.updateWorldMatrix(true, true);
+  if (root && root.getWorldQuaternion) root.getWorldQuaternion(_qRoot);
+  const rootInv = _qRoot.clone().invert();
+  for (const k in bones) {
+    rest[k] = bones[k].quaternion.clone();
+    const worldQ = new THREE.Quaternion();
+    bones[k].getWorldQuaternion(worldQ);
+    restRel[k] = rootInv.clone().multiply(worldQ);
+  }
   return {
     root,
     model: vrm.scene,
@@ -365,7 +427,32 @@ function vrmFaceRig(vrm, root, bones) {
     pose(key, swing = 0, roll = 0, twist = 0) {
       const b = bones[key];
       if (!b) return;
-      // R_y(twist) · R_x(−swing): about X by −swing sends +Z toward +Y (up),
+      // ASTRA_ROOM_NORMALIZED_BONES, and ASTRA_EYE_HAND_FIX: eyes stay raw,
+      // but a Blender export rewrites their rest (~95 deg vs VRoid ~22 deg;
+      // config.vrm optical axis is bone +Y, +Z hangs down). rest * local
+      // euler then swings the iris on the wrong axis. Pose those in
+      // character space, like Rig.pose. AstraFace passes the TOTAL aim
+      // (not the gaze-head remainder) when the eye-hand fix is on, because
+      // this path is a root-space orientation. Off, or non-eye bones: the
+      // original path.
+      if ((normalizedBonesOn() || vesselFlags.eye_hand_fix) && (key === "leftEye" || key === "rightEye") && restRel[key]) {
+        _qDelta.setFromAxisAngle(_AX_Y, twist);
+        _qTmp.setFromAxisAngle(_AX_Z, roll);
+        _qDelta.multiply(_qTmp);
+        _qTmp.setFromAxisAngle(_AX_X, -swing);
+        _qDelta.multiply(_qTmp);
+        _qDelta.multiply(restRel[key]);
+        if (root && root.getWorldQuaternion) root.getWorldQuaternion(_qRoot);
+        _qDelta.premultiply(_qRoot);
+        if (b.parent) {
+          b.parent.getWorldQuaternion(_qParent);
+          _qDelta.premultiply(_qParent.invert());
+        }
+        b.quaternion.copy(_qDelta);
+        b.updateWorldMatrix(false, false);
+        return;
+      }
+      // R_y(twist) · R_x(-swing): about X by -swing sends +Z toward +Y (up),
       // about Y by +twist sends +Z toward her left (+X). Matches astra_rig.
       _e.set(-swing, twist, roll, "YXZ");
       _q.setFromEuler(_e);
@@ -403,6 +490,7 @@ export class VrmDriver {
     // Our walk runs on a Rig built from the VRM's own humanoid map — no name
     // guessing, because the model ships an authoritative one.
     this.rig = new Rig(root, vrm.scene, { boneMap: this.bones });
+    this._rigNbAtBuild = !!normalizedBonesOn();
     this.footPlantL = createFootPlant();
     this.footPlantR = createFootPlant();
     // Foot-plant IK sits on top of the FK walk. Being able to switch it off is
@@ -527,6 +615,7 @@ export class VrmDriver {
     this._reachScratch = new THREE.Vector3();
     this._reachLocal = new THREE.Vector3();
     this._reachQ = new THREE.Quaternion();
+    this._pendingReaches = new Map();
     /* The one voluntary task-space command she can hold at a time. See
      * reachTo(): a verb, not a pose. */
     this._reachCmd = null;
@@ -594,6 +683,7 @@ export class VrmDriver {
     this.reachResult = null;
     /** Forward trunk flexion, 0..1. Rotation only; nothing is translated. */
     this.bendAmount = 0;
+    this.crouchAmount = 0;
     this._gA = new THREE.Vector3();       // _floorGuard scratch A
     this._gB = new THREE.Vector3();       // _floorGuard scratch B
     this._swA = new THREE.Vector3();      // _trackSweep scratch A
@@ -764,6 +854,7 @@ export class VrmDriver {
    */
   update(dt, t, ctx) {
     const vrm = this.vrm;
+    this._pendingReaches.clear();
     const clamped = clamp(dt, 0.001, 0.033);
     const F = ctx.frame;
     const prof = ctx.profile || {};
@@ -777,8 +868,20 @@ export class VrmDriver {
     // the body straight to the locomotion path mid-recline: the root snapped
     // from 0.41 m to 0 in a single frame and the toes measured 64 m/s. She has
     // to finish standing up first, which is what the get-up path is for.
+    // ASTRA_SLEEP_SOFT_POSE: swap the sleep pose arms (in place, so the sleep path sees them) before they are read.
+    if (!!vesselFlags.sleep_soft_pose !== this._sleepSoftOn) { this._sleepSoftOn = !!vesselFlags.sleep_soft_pose; setSleepSoftArms(this._sleepSoftOn); }
+    this.sleep.soft = this._sleepSoftOn;
+    // The Rig binds to normalized or raw bones by the flag at the moment it is built; if the flag then changes, every
+    // frame writes a pose that is copied over by the other set (the 90 deg arms of 16 Nov 2026). Say so once.
+    if (this._rigNbAtBuild !== undefined && !!normalizedBonesOn() !== this._rigNbAtBuild && !this._rigNbWarned) {
+      this._rigNbWarned = true;
+      try { console.warn("[RIG] room_normalized_bones changed after the Rig was built (" + this._rigNbAtBuild + " -> " + !!normalizedBonesOn() + "); poses may be overwritten by the bind pose"); } catch (_) {}
+    }
     const risingFromGround =
-      GROUND_POSES.has(this.gait.prevPoseId) && this.gait.poseBlend < 0.98;
+      GROUND_POSES.has(this.gait.prevPoseId) && this.gait.poseBlend < 0.98
+      // ASTRA_GETUP_ARM_EASE: sit>lay, lay>sit, lay>sleep, sleep>lay are not stand-ups; the stand-up clip is not played for them
+      // (live 01:36: lay>sleep ran situpToIdle with the arms at 22>45 deg).
+      && !(vesselFlags.getup_arm_ease && GROUND_POSES.has(this.gait.poseId));
     const walking = F.blend > WALK_TAKEOVER && !this.stationary
       && !this.grounded && !risingFromGround;
     const prevMode = this.bodyMode;
@@ -859,6 +962,8 @@ export class VrmDriver {
             ? this.ns.heatDebt : 0;
         } catch (_e) { /* an older nervous system simply has no heat */ }
         this.ns.setProprioception(this.proprio.drive());
+        // ASTRA_ENERGY_RETUNE: the budget restores faster lying down; only read when the flag is on.
+        if (settings.energy_retune) this.ns.postureName = (this.proprio.posture && this.proprio.posture.name) || "";
         /* The DROP, not the level.
          *
          * `ns.agency` is read as "is this body answering me", and the raw
@@ -940,7 +1045,8 @@ export class VrmDriver {
     if (walking) {
       this.sleep.update(clamped, false);
       // Leaving idle/get-up clips when navigating
-      try { this.mixamoLoco?.releaseIdleAndGetUp?.(); } catch (_) { /* */ }
+      try { this.mixamoLoco?.releaseIdleAndGetUp?.(); } catch (_e) { this._warnRL("releaseIdleAndGetUp(walk)", _e); }
+      this._poseOwner = null;   // ASTRA_ANIM_HANDOVER_FADE: the walk path has its own handover fade
       this._stepWalk(clamped, t, ctx, F, look, prof);
     } else {
       // Pose path: Mixamo get-up (SitupToIdle) or parked idle (Idle/Bored)
@@ -968,16 +1074,17 @@ export class VrmDriver {
           }
         } else {
           // Holding sit/wave/etc. — stop idle/get-up clips
-          try { this.mixamoLoco.releaseIdleAndGetUp(); } catch (_) { /* */ }
+          try { this.mixamoLoco.releaseIdleAndGetUp(); } catch (_e) { this._warnRL("releaseIdleAndGetUp(pose)", _e); }
           this._stepPose(clamped, ctx, F, prof);
         }
       } else {
         this._stepPose(clamped, ctx, F, prof);
       }
+      if (settings.anim_handover_fade) this._poseOwnerFade(clamped, mixamoPoseOwns);
       // Restless sleep rides on top of the held pose, on raw bones, after
       // humanoid.update() inside applyVrmGait has already run.
       this.sleep.update(clamped, this.gait.poseId === "sleep");
-      this.sleep.apply(this.bones);
+      this.sleep.apply(this.bones, { skipArms: !!(vesselFlags.wake_arms && this.gait.poseId !== "sleep") });
       this._aimHead(look);
     }
 
@@ -1013,6 +1120,7 @@ export class VrmDriver {
      * shoulder ENDS UP -- lean first, then reach from there, which is the
      * order a body does it in. Reaching from where she used to be standing and
      * then leaning would put the hand somewhere neither posture asked for. */
+    this._applyCrouch();
     this._applyBend();
 
     if (this.reachAim && this.rig) {
@@ -1026,11 +1134,14 @@ export class VrmDriver {
 
     // Floor safety only — no angular slew limiter (it permanently folded
     // every held pose; see comment above SLEW note).
+    // No mid-frame sync here. Separation still writes the pose Rig (normalised
+    // when the switch is on); the single copy is after L2 head. Off: unchanged.
     this._wristGuard();
     /* Separation first (skin may not pass through skin), then anatomy
      * (joint limits get the last word over the separation's corrections),
      * then the floor guards last of all -- the ordering law. */
     this._applyStance();
+    this.applyLimbHolds(["left arm", "right arm", "left leg", "right leg", "trunk"]);   // ASTRA_HOLD_YIELD_REHOLD: after pose/stance, before skin and limits may yield it
     this._applySeparation(clamped);
     this._applyJointLimits();
     this._floorGuard(this.bodyMode === "walk" ? Math.max(0.01, this.rig.ankleRestY || 0.04) : 0.02);
@@ -1041,6 +1152,9 @@ export class VrmDriver {
     // a hitch -- on the exact correction _groundClamp's own comment says must be
     // smoothed "because a per-frame correction applied raw would buzz".
     this._groundClamp(clamped);
+    // ASTRA_GETUP_ARM_EASE / ASTRA_POSE_ARM_EASE: the arm follower is the LAST writer of the arms (after L2, the wrist guard,
+    // separation, joint limits and the floor guards), so it limits what is actually drawn.
+    if (vesselFlags.getup_arm_ease || vesselFlags.pose_arm_ease) { try { this._armFollow(clamped, prevMode === "pose" && this.bodyMode === "pose"); } catch (_e) { this._warnRL("_armFollow", _e); } }
     // Body bias into the face BEFORE it commits its morphs.
     if (this.face.applyEfferent) {
       if (this.nsEnabled) this.eff.intero = this.ns.intero;
@@ -1051,6 +1165,26 @@ export class VrmDriver {
     // Head/neck LAST: AstraFace owns those bones and runs after everything, so
     // a nod applied before this line is overwritten and reads as no gesture.
     if (this.l2Enabled) applyL2Head(this.rig, this.l2);
+    // ASTRA_ROOM_NORMALIZED_BONES: the only normalised→raw copy this frame.
+    // Off: no-op. Raw eye locals are preserved inside the helper.
+    /* vrm.update() / humanoid.update() copies the normalised/rest pose onto
+     * the raw bones and will wipe a squat and a spine bend applied earlier in
+     * the frame (box-measured: shoulder 0.55 m back up to 0.65 m, the hip
+     * translation survived, the spine quat did not). Snapshot the posed
+     * bones before the copy and put them back after. */
+    const _holdPosture = (this.crouchAmount > 1e-3) || (this.bendAmount > 1e-3) || !!this.reachAim;
+    if (_holdPosture) this._snapshotReachPosture();
+    try { syncNormalizedHumanoid(this.vrm); } catch (_) { /* */ }
+    if (_holdPosture) this._restoreReachPosture();
+    this._reassertCrouch();
+    if (normalizedBonesOn()) {
+      const w = (this._deferredClothWalk != null) ? this._deferredClothWalk : 0;
+      this._postSyncCloth(clamped, w);
+      this._deferredClothWalk = null;
+    }
+    this._flushReachEvidence();
+    this.applyLimbHolds(["head"]);   // ASTRA_HOLD_YIELD_REHOLD: after L2 / face, who own the neck
+    this.settleLimbHolds(clamped);
 
     /* ================================================================
      * Feeling the body she just finished moving
@@ -1197,7 +1331,10 @@ export class VrmDriver {
         }
       }
 
-      this.proprio.measure(clamped, {
+      // ASTRA_SLEEP_SLACK: asleep (the sleep pose, with RestlessSleep faded in) she is carried whole.
+      // Asleep = the sleep pose with RestlessSleep faded in, OR the forced lay of a dream/heat-rest (profile action "dream").
+      this._asleepSlack = !!(vesselFlags.sleep_slack && ((this.gait.poseId === "sleep" && this.sleep.active > 0.5) || (this.gait.poseId === "lay" && prof.action === "dream")));
+      const measured = this.proprio.measure(clamped, {
         footPlantL: this.footPlantL,
         footPlantR: this.footPlantR,
         bodyMode: this.bodyMode,
@@ -1205,6 +1342,8 @@ export class VrmDriver {
         // Furniture raises the support plane as well as the rendered body.
         // Use the admitted furniture height, not the room floor beneath it.
         floorY: Number.isFinite(this.surfaceY) ? this.surfaceY : 0,
+        asleep: this._asleepSlack,   // ASTRA_SLEEP_SLACK (set just above)
+        seats: typeof this.getSeatColliders === "function" ? this.getSeatColliders() : (this.seats || []),
       });
       /* ...and what her face actually did, for the comparison. `expr` is the
        * smoothed persistent expression -- the same numbers her face afferent
@@ -1212,13 +1351,15 @@ export class VrmDriver {
        * than against the blendshapes, which carry write-time bias and react
        * spikes that never touch `expr` and would show up as error she could
        * do nothing about. */
-      ef.step(clamped, this.proprio, {
+      ef.step(clamped, measured, {
         yaw: F.yaw,
         face: this.face ? this.face.expr : null,
       });
-      this._trackSchemaPose();
-      this.schema.observe(clamped, this.proprio, ef);
-      this._noteArmSpan();
+      if (measured) {
+        this._trackSchemaPose();
+        this.schema.observe(clamped, measured, ef);
+        this._noteArmSpan();
+      }
     }
   }
 
@@ -1267,28 +1408,63 @@ export class VrmDriver {
    * width of a hand; above it, the hand is visibly not where it was sent.
    */
   _onReach(side, targetWorld, handWorld, r) {
-    if (!this.proprioEnabled || !targetWorld || !handWorld) return;
-    const miss = handWorld.distanceTo(targetWorld);
-    const hit = miss < 0.04;
+    if (!this.proprioEnabled || r !== this.rig || !targetWorld
+        || ![targetWorld.x, targetWorld.y, targetWorld.z].every(Number.isFinite)) return;
+    // Solves are provisional. Keep only the last target per arm this frame;
+    // the final guarded skeleton is the observation that may train the body.
+    this._pendingReaches.set(side, targetWorld.clone());
+  }
 
-    const shoulder = this.bones[side + "Arm"];
-    if (shoulder) {
-      shoulder.getWorldPosition(this._reachScratch);
-      this._reachLocal.subVectors(targetWorld, this._reachScratch);
-      // Out of the room's frame and into hers, so a reach forward is the same
-      // bin whichever way she happens to be facing.
-      this.root.getWorldQuaternion(this._reachQ);
-      this._reachLocal.applyQuaternion(this._reachQ.invert());
-      // Mirror the left arm onto the right's coordinates so both arms fill the
-      // same grid shape and neither has to learn the other's half of space.
-      if (side === "left") this._reachLocal.x = -this._reachLocal.x;
-      this.schema.noteReach(side, this._reachLocal, hit);
+  _flushReachEvidence() {
+    const pending = this._pendingReaches;
+    this._pendingReaches = new Map();
+    if (this.proprioEnabled) {
+      for (const [side, targetWorld] of pending) {
+        const hand = this.bones[side + "Hand"];
+        const shoulder = this.bones[side + "Arm"];
+        if (!hand || !shoulder) continue;
+        hand.updateWorldMatrix(true, false);
+        hand.getWorldPosition(this._reachScratch);
+        const miss = this._reachScratch.distanceTo(targetWorld);
+        if (!Number.isFinite(miss)) continue;
+        shoulder.getWorldPosition(this._reachScratch);
+        this._reachLocal.subVectors(targetWorld, this._reachScratch);
+        this.root.getWorldQuaternion(this._reachQ);
+        this._reachLocal.applyQuaternion(this._reachQ.invert());
+        if (side === "left") this._reachLocal.x = -this._reachLocal.x;
+        this.schema.noteReach(side, this._reachLocal, miss < 0.04);
+        if (miss >= 0.04) this.proprio.noteReachMiss(Math.min(1, (miss - 0.04) / 0.25));
+      }
     }
-    if (!hit) {
-      // Normalised against 0.25 m, which is a reach that missed by an
-      // arm's-length-and-a-half of a hand — unmistakably short rather than
-      // marginal.
-      this.proprio.noteReachMiss(Math.min(1, (miss - 0.04) / 0.25));
+    if (this.reachAim && this.reachResult) {
+      try {
+        const hand = this.bones[this.reachAim.side + "Hand"];
+        hand.updateWorldMatrix(true, false);
+        hand.getWorldPosition(this._reachScratch);
+        const miss = this._reachScratch.distanceTo(this.reachAim.point);
+        this.reachResult.error = Number.isFinite(miss) ? +miss.toFixed(4) : null;
+        this.reachResult.reached = this.reachResult.ok && Number.isFinite(miss)
+          && miss < 0.04 && this.reachResult.shortfall <= 1e-4;
+        this.reachResult.measurement_phase = "after_body_guards";
+      } catch (_) { this.reachResult.reached = false; this.reachResult.error = null; }
+    }
+    const cmd = this._reachCmd;
+    if (cmd && cmd.gradePending) {
+      cmd.gradePending = false;
+      try {
+        const anchor = this.rig.bones.hips || this.rig.root;
+        anchor.getWorldPosition(this._reachScratch);
+        this._reachLocal.set(cmd.off.x, cmd.off.y, cmd.off.z);
+        this.rig.root.getWorldQuaternion(this._reachQ);
+        this._reachLocal.applyQuaternion(this._reachQ);
+        this._reachScratch.add(this._reachLocal);
+        const hand = this.rig.bones[cmd.side + "Hand"];
+        hand.updateWorldMatrix(true, false);
+        const hp = hand.getWorldPosition(new THREE.Vector3());
+        const miss = hp.distanceTo(this._reachScratch);
+        cmd.result = { hit: cmd.gradeSolve === true && Number.isFinite(miss) && miss < 0.04,
+          missM: Number.isFinite(miss) ? +miss.toFixed(4) : null };
+      } catch (_) { cmd.result = { hit: false, missM: null }; }
     }
   }
 
@@ -1370,7 +1546,7 @@ export class VrmDriver {
     if (!humanoid) return;
     for (const [name, share] of [["spine", 0.14], ["chest", 0.26],
                                  ["neck", 0.38], ["head", 0.52]]) {
-      const target = humanoid.getRawBoneNode(name);
+      const target = getPoseBoneNode(humanoid, name);
       if (!target) continue;
       _turnQ.setFromAxisAngle(_upAxis, lead * share);
       target.quaternion.multiply(_turnQ).normalize();
@@ -1390,7 +1566,7 @@ export class VrmDriver {
     // Clear normalised→raw drift: pose library may have left humanoid in a
     // half-updated state; walking only writes raw bones.
     if (this.vrm.humanoid) {
-      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("_stepWalk.autoUpdate", _e); }
     }
 
     const off = bodyOffset(rig, F.phase, F.blend, F.idleShift);
@@ -1483,7 +1659,7 @@ export class VrmDriver {
     if (!mixamoOwns || handover) {
       // Ensure raw path: disable auto-copy if Mixamo left it on
       if (this.vrm.humanoid) {
-        try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+        try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("walk.autoUpdate", _e); }
       }
       poseWalk(rig, {
         phase: F.phase, blend: F.blend, t, profile: walkProf, look,
@@ -1508,16 +1684,14 @@ export class VrmDriver {
       let _snap = null;
       if (handover) {
         _snap = this._mixSnap || (this._mixSnap = {});
-        for (const bn of MIX_FADE_BONES) {
-          const b = rig.bones[bn];
+        for (const [bn, b] of this._fadeList()) {
           if (!b) continue;
           (_snap[bn] || (_snap[bn] = b.quaternion.clone())).copy(b.quaternion);
         }
       }
       this._overlayMixamoHumanoid();
       if (_snap) {
-        for (const bn of MIX_FADE_BONES) {
-          const b = rig.bones[bn];
+        for (const [bn, b] of this._fadeList()) {
           const q0 = _snap[bn];
           if (!b || !q0) continue;
           b.quaternion.slerp(q0, 1 - mixBlend);
@@ -1527,16 +1701,19 @@ export class VrmDriver {
       // Light look on top of clip
       if (look && (look.yaw || look.pitch)) {
         try {
-          rig.pose("neck", look.pitch * 0.25, 0, look.yaw * 0.25);
-          rig.pose("head", look.pitch * 0.45, 0, look.yaw * 0.45);
-        } catch (_) { /* */ }
+          // Switch on: use the procedural 0.35/0.65 split so Mixamo walking
+          // can reach the full head share. Off: the original 0.25/0.45 overlay.
+          const nShare = normalizedBonesOn() ? 0.35 : 0.25;
+          const hShare = normalizedBonesOn() ? 0.65 : 0.45;
+          rig.pose("neck", look.pitch * nShare, 0, look.yaw * nShare);
+          rig.pose("head", look.pitch * hShare, 0, look.yaw * hShare);
+        } catch (_e) { this._warnRL("walk.lookOnClip", _e); }
       }
     } else if (handover && this._mixSnap) {
       /* Fading OUT: the clip no longer updates, so ease the procedural body
        * toward the last pose the clip actually held rather than snapping off
        * it. The stored pose is static for the ~150 ms this lasts. */
-      for (const bn of MIX_FADE_BONES) {
-        const b = rig.bones[bn];
+      for (const [bn, b] of this._fadeList()) {
         const qClip = this._mixLast && this._mixLast[bn];
         if (!b || !qClip) continue;
         b.quaternion.slerp(qClip, mixBlend);
@@ -1546,8 +1723,7 @@ export class VrmDriver {
     /* Remember the clip's own pose while it owns, for the fade-out above. */
     if (mixamoOwns) {
       const last = this._mixLast || (this._mixLast = {});
-      for (const bn of MIX_FADE_BONES) {
-        const b = rig.bones[bn];
+      for (const [bn, b] of this._fadeList()) {
         if (!b) continue;
         (last[bn] || (last[bn] = b.quaternion.clone())).copy(b.quaternion);
       }
@@ -1621,9 +1797,24 @@ export class VrmDriver {
     for (const side of ["left", "right"]) {
       const fore = this.bones[side + "ForeArm"];
       const hand = this.bones[side + "Hand"];
-      const knuckle = this.vrm.humanoid
-        ? this.vrm.humanoid.getRawBoneNode(side + "MiddleProximal")
+      let knuckle = this.vrm.humanoid
+        ? getPoseBoneNode(this.vrm.humanoid, side + "MiddleProximal")
         : null;
+      // Switch on: never measure a normalised hand against a raw knuckle
+      // (fingers often have no normalised node). That reads as a ~90 deg
+      // break and flips the wrist palm-out. Prefer a normalised knuckle;
+      // if there is none, skip this side. Off: pose node is raw, as today.
+      if (normalizedBonesOn() && this.vrm.humanoid && hand && knuckle) {
+        const rawKnuckle = getWorldBoneNode(this.vrm.humanoid, side + "MiddleProximal");
+        const nbk = typeof this.vrm.humanoid.getNormalizedBoneNode === "function"
+          ? this.vrm.humanoid.getNormalizedBoneNode(side + "MiddleProximal")
+          : null;
+        if (rawKnuckle && knuckle === rawKnuckle && hand !== rawKnuckle && !nbk) {
+          knuckle = null;
+        } else if (nbk) {
+          knuckle = nbk;
+        }
+      }
       if (!fore || !hand || !knuckle) continue;
 
       fore.getWorldPosition(_wA);
@@ -1677,7 +1868,9 @@ export class VrmDriver {
    * re-deciding where to look every frame.
    */
   setReach(side, point, weight = 1) {
-    if (!point || (side !== "left" && side !== "right")) return false;
+    if (!point || (side !== "left" && side !== "right")
+        || ![point.x, point.y, point.z, weight].every(Number.isFinite)
+        || weight < 0 || weight > 1) return false;
     this.reachAim = { side, point, weight };
     return true;
   }
@@ -1706,6 +1899,25 @@ export class VrmDriver {
   clearBend() { this.bendAmount = 0; }
 
   /**
+   * 0..1 squat: hips translate down by REACH_CROUCH_DROP_M with two-bone
+   * knee/hip flex so the feet stay planted. A spine bend alone is only
+   * ~0.10 m and cannot close a floor reach; the hips have to come down.
+   * Applied inside update() after the pose/walk root is placed and before
+   * _applyBend and the arm IK, so the reach is solved from the live lowered
+   * shoulder. Immediate (no crouchRate blend): a floor take must be low
+   * on the first posed frame, not a second later.
+   */
+  setCrouch(amount) {
+    const a = Number(amount);
+    this.crouchAmount = isFinite(a) ? Math.max(0, Math.min(1, a)) : 0;
+    return this.crouchAmount;
+  }
+
+  /** Stand the legs and hips back up. */
+  clearCrouch() { this.crouchAmount = 0; this._crouchAppliedRootY = null; this._crouchStandRootY = null; }
+
+
+  /**
    * Add trunk flexion on top of whatever her trunk is already doing.
    *
    * Premultiplied rather than posed, because rig.pose() SETS a bone from rest
@@ -1723,6 +1935,151 @@ export class VrmDriver {
    * needs the legs counter-rotated -- a far bigger change, on the exact bones
    * the walk and the foot IK own.
    */
+  /** Metres the hips come down at crouchAmount = 1. Matches MOTION.crouchDrop / POSTURE_CROUCH_DROP_M. */
+  static get REACH_CROUCH_DROP_M() { return 0.76; }
+
+  _crouchBones() {
+    return (this.rig && this.rig.bones) ? this.rig.bones : (this.bones || null);
+  }
+
+  _rotBoneWorld(bone, axis, angle) {
+    if (!bone || !isFinite(angle) || Math.abs(angle) < 1e-6) return;
+    _qCrouchAxis.set(axis.x, axis.y, axis.z).normalize();
+    _qCrouch.setFromAxisAngle(_qCrouchAxis, angle);
+    if (bone.parent) {
+      bone.parent.updateWorldMatrix(true, false);
+      bone.parent.getWorldQuaternion(_qCrouchParent);
+    } else {
+      _qCrouchParent.identity();
+    }
+    _qCrouchInv.copy(_qCrouchParent).invert();
+    bone.quaternion.premultiply(_qCrouchInv.multiply(_qCrouch).multiply(_qCrouchParent));
+    bone.updateMatrixWorld(true);
+  }
+
+  _legFlex(a, b, L0, L1) {
+    const lo = Math.abs(a - b) + 1e-3, hi = a + b - 1e-4;
+    const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    L0 = cl(L0, lo, hi); L1 = cl(L1, lo, hi);
+    const knee = (L) => Math.acos(cl((a * a + b * b - L * L) / (2 * a * b), -1, 1));
+    const hip = (L) => Math.acos(cl((a * a + L * L - b * b) / (2 * a * L), -1, 1));
+    return { knee: Math.max(0, knee(L0) - knee(L1)), hip: Math.max(0, hip(L1) - hip(L0)) };
+  }
+
+  _flexLegsForDrop(drop, yaw) {
+    const bones = this._crouchBones();
+    if (!bones || drop < 1e-4) return;
+    if (!this._crouchLens) {
+      const lens = {};
+      for (const side of ["left", "right"]) {
+        const h = bones[side + "UpLeg"], k = bones[side + "Leg"], f = bones[side + "Foot"];
+        if (!h || !k || !f) return;
+        h.updateWorldMatrix(true, false);
+        k.updateWorldMatrix(true, false);
+        f.updateWorldMatrix(true, false);
+        h.getWorldPosition(_vCrouchA);
+        k.getWorldPosition(_vCrouchB);
+        f.getWorldPosition(_vCrouchC);
+        lens[side] = { a: _vCrouchA.distanceTo(_vCrouchB), b: _vCrouchB.distanceTo(_vCrouchC) };
+      }
+      this._crouchLens = lens;
+    }
+    const cy = Math.cos(yaw || 0), sy = Math.sin(yaw || 0);
+    const right = { x: cy, y: 0, z: -sy };
+    for (const side of ["left", "right"]) {
+      const h = bones[side + "UpLeg"], k = bones[side + "Leg"], f = bones[side + "Foot"];
+      if (!h || !k || !f) continue;
+      h.updateWorldMatrix(true, false);
+      f.updateWorldMatrix(true, false);
+      h.getWorldPosition(_vCrouchA);
+      f.getWorldPosition(_vCrouchC);
+      const L0 = _vCrouchA.distanceTo(_vCrouchC);
+      const vert = _vCrouchA.y - _vCrouchC.y;
+      const horiz = Math.sqrt(Math.max(0, L0 * L0 - vert * vert));
+      const L1 = Math.sqrt(horiz * horiz + Math.max(0.05, vert - drop) ** 2);
+      const fl = this._legFlex(this._crouchLens[side].a, this._crouchLens[side].b, L0, L1);
+      this._rotBoneWorld(h, right, -fl.hip);
+      this._rotBoneWorld(k, right, fl.knee);
+      this._rotBoneWorld(f, right, -(fl.knee - fl.hip));
+    }
+  }
+
+  /**
+   * Lower the hips (root translation) and fold the knees so the feet stay
+   * on the floor. Must run after the pose/walk path has placed the root at
+   * standing height and before the spine bend and the arm IK.
+   */
+  _applyCrouch() {
+    this._crouchAppliedRootY = null;
+    this._crouchStandRootY = null;
+    const c = this.crouchAmount || 0;
+    if (!c || c < 1e-3 || !this.root) return;
+    const drop = c * this.constructor.REACH_CROUCH_DROP_M;
+    const yaw = (this.root.rotation && isFinite(this.root.rotation.y)) ? this.root.rotation.y : 0;
+    this._crouchStandRootY = this.root.position.y;
+    this.root.position.y = this._crouchStandRootY - drop;
+    this.root.updateWorldMatrix(true, true);
+    this._flexLegsForDrop(drop, yaw);
+    this._crouchAppliedRootY = this.root.position.y;
+  }
+
+  /**
+   * humanoid.update() (via syncNormalizedHumanoid) or a late root write can
+   * put the hips back up or straighten the legs after the squat was applied.
+   * Put the root back where the squat left it, and re-flex if the feet fell
+   * through (legs were wiped) while the hips stayed down.
+   */
+  _reassertCrouch() {
+    const c = this.crouchAmount || 0;
+    if (!c || c < 1e-3 || !this.root || this._crouchAppliedRootY == null) return;
+    const drop = c * this.constructor.REACH_CROUCH_DROP_M;
+    if (Math.abs(this.root.position.y - this._crouchAppliedRootY) > 0.02) {
+      this.root.position.y = this._crouchAppliedRootY;
+      this.root.updateWorldMatrix(true, true);
+    }
+    const bones = this._crouchBones();
+    const foot = bones && (bones.leftFoot || bones.rightFoot);
+    if (!foot) return;
+    foot.updateWorldMatrix(true, false);
+    foot.getWorldPosition(_vCrouchC);
+    if (_vCrouchC.y < -0.08) {
+      const yaw = (this.root.rotation && isFinite(this.root.rotation.y)) ? this.root.rotation.y : 0;
+      this._flexLegsForDrop(drop, yaw);
+    }
+  }
+
+  _snapshotReachPosture() {
+    const bones = this._crouchBones();
+    const snap = { rootY: (this.root && this.root.position) ? this.root.position.y : null, bones: [] };
+    this._postureSnap = snap;
+    if (!bones) return;
+    const names = [
+      "hips", "spine", "chest", "chestUpper", "upperChest",
+      "leftUpLeg", "leftLeg", "leftFoot", "rightUpLeg", "rightLeg", "rightFoot",
+      "leftShoulder", "leftArm", "leftForeArm", "leftHand",
+      "rightShoulder", "rightArm", "rightForeArm", "rightHand",
+    ];
+    for (const n of names) {
+      const b = bones[n];
+      if (b && b.quaternion) snap.bones.push({ b, q: b.quaternion.clone(), p: b.position.clone() });
+    }
+  }
+
+  _restoreReachPosture() {
+    const snap = this._postureSnap;
+    if (!snap) return;
+    let changed = false;
+    if (this.root && snap.rootY != null && Math.abs(this.root.position.y - snap.rootY) > 1e-4) {
+      this.root.position.y = snap.rootY;
+      changed = true;
+    }
+    for (const s of snap.bones) {
+      if (s.b.quaternion.angleTo(s.q) > 1e-4) { s.b.quaternion.copy(s.q); changed = true; }
+      if (s.p && s.b.position && s.b.position.distanceTo(s.p) > 1e-4) { s.b.position.copy(s.p); changed = true; }
+    }
+    if (changed && this.root && this.root.updateWorldMatrix) this.root.updateWorldMatrix(true, true);
+  }
+
   _applyBend() {
     const b = this.bendAmount;
     if (!b || b < 1e-3 || !this.rig || !this.rig.bones) return;
@@ -1859,12 +2216,126 @@ export class VrmDriver {
    * both. Enforced here rather than at the three call sites, so a fourth
    * cannot get it wrong.
    */
+  /** Bones crossfaded at the Mixamo<->procedural handover, as [name, raw node]. Switch off: exactly
+   * MIX_FADE_BONES through rig.bones, as before. On: those plus upper chest, toes and fingers. */
+  _fadeList() {
+    const rig = this.rig;
+    if (!settings.anim_handover_fade) {
+      return MIX_FADE_BONES.map((bn) => [bn, rig.bones[bn]]).filter(([, b]) => b);
+    }
+    if (!this._fadeAll) {
+      const out = [];
+      for (const bn of [...MIX_FADE_BONES, ...HANDOVER_EXTRA]) if (rig.bones[bn]) out.push([bn, rig.bones[bn]]);
+      for (const fn of HANDOVER_FINGERS) {
+        let node = null;
+        try { node = this.vrm.humanoid ? getPoseBoneNode(this.vrm.humanoid, fn) : null; } catch (e) { this._warnRL("fadeList.finger", e); }
+        if (node) out.push([fn, node]);
+      }
+      this._fadeAll = out;
+    }
+    return this._fadeAll;
+  }
+
+  /** Pose path: when the body changes hands between a Mixamo idle/get-up clip and the pose library,
+   * ease every faded bone from the last frame's pose over POSE_FADE_S instead of switching in one frame. */
+  _poseOwnerFade(dt, mixamoOwns) {
+    const own = mixamoOwns ? "mixamo" : "proc";
+    const list = this._fadeList().filter(([bn]) => !POSE_FADE_SKIP.has(bn));
+    if (this._poseOwner && own !== this._poseOwner && this._poseLast) {
+      const from = {};
+      for (const [bn] of list) if (this._poseLast[bn]) from[bn] = this._poseLast[bn].clone();
+      this._poseFade = { t: 0, from };
+    }
+    this._poseOwner = own;
+    if (this._poseFade) {
+      this._poseFade.t += dt;
+      const w = Math.min(1, this._poseFade.t / POSE_FADE_S);
+      const q = this._poseFadeQ || (this._poseFadeQ = new THREE.Quaternion());
+      for (const [bn, b] of list) {
+        const q0 = this._poseFade.from[bn];
+        if (!q0) continue;
+        q.copy(q0).slerp(b.quaternion, w);
+        b.quaternion.copy(q);
+        b.updateMatrix();
+      }
+      this.root.updateMatrixWorld(true);
+      if (w >= 1) this._poseFade = null;
+    }
+    const last = this._poseLast || (this._poseLast = {});
+    for (const [bn, b] of list) (last[bn] || (last[bn] = b.quaternion.clone())).copy(b.quaternion);
+  }
+
+  /** ASTRA_GETUP_ARM_EASE + ASTRA_POSE_ARM_EASE: one follower on the eight arm bones, run after every layer has written them.
+   * It starts (a) on the frame the get-up clip is cut (`_getUpFading` rises): E = POSE_FADE_ARM_S, cap ARM_HANDBACK_DEG_S; or (b) on
+   * a pose change: E = 0.25 s (gesture target) / 0.45 s (calm), cap ARM_POSE_DEG_S. While it runs each arm bone closes
+   * dt / (E - t) of its gap to where the layers put it (so a static target is reached exactly at E and a jumping one is only ever
+   * chased), never faster than the cap; after E it keeps following at the cap until caught up. Otherwise it only remembers the frame. */
+  _armFollow(dt, wasPose) {
+    const rig = this.rig; if (!rig || !rig.bones) return;
+    const st = this._armF || (this._armF = { last: {}, active: false, t: 0, E: 0, cap: 0, calm: 0, fading: false, pose: null });
+    const gp = this.gait && this.gait.poseId;
+    const ml = this.mixamoLoco;
+    const fading = !!(ml && ml._getUpFading);
+    if (!wasPose) { st.active = false; st.pose = gp; st.fading = fading; }
+    if (wasPose && vesselFlags.getup_arm_ease && fading && !st.fading) {
+      st.active = true; st.t = 0; st.calm = 0; st.E = POSE_FADE_ARM_S; st.cap = ARM_HANDBACK_DEG_S; st.pose_mode = false;
+    } else if (wasPose && vesselFlags.pose_arm_ease && st.pose && gp !== st.pose
+      && !(this.constructor.ENTRY_FADE_POSES && this.constructor.ENTRY_FADE_POSES.has(gp))) {
+      st.active = true; st.t = 0; st.calm = 0; st.pose_mode = true; st.tb = undefined;
+      st.E = ARM_GESTURE_IDS.has(gp) ? POSE_ARM_EASE_GESTURE_S : POSE_ARM_EASE_CALM_S; st.cap = ARM_POSE_DEG_S;
+    }
+    st.pose = gp; st.fading = fading;
+    const maxStep = st.cap * Math.PI / 180 * Math.max(1e-3, dt);
+    const frac = st.active ? (st.t >= st.E ? 1 : Math.min(1, dt / Math.max(dt, st.E - st.t))) : 1;
+    let capped = false;
+    for (const k of ARM_EASE_KEYS) {
+      const b = rig.bones[k]; if (!b) continue;
+      const prev = st.last[k] || (st.last[k] = b.quaternion.clone());
+      if (st.active) {
+        const gap = prev.angleTo(b.quaternion);
+        let step = gap * frac;
+        if (step > maxStep) { step = maxStep; capped = true; }
+        if (gap - step > 1e-4) { prev.rotateTowards(b.quaternion, step); b.quaternion.copy(prev); b.updateMatrix(); }
+        else prev.copy(b.quaternion);
+        if (gap > maxStep) capped = true;
+      } else {
+        prev.copy(b.quaternion);
+      }
+    }
+    if (st.active) {
+      st.t += dt;
+      st.calm = capped ? 0 : st.calm + 1;
+      // a pose entry keeps the speed cap on for ARM_POSE_HOLD_S: the pose path steps its arms again at its later stage
+      // boundaries and when the restless-sleep layer lets go (measured: a 13 deg snap at 1.7 s of sleep>lay)
+      const hold = st.pose_mode && st.t < ARM_POSE_HOLD_S;
+      if ((st.t >= st.E && st.calm >= 3 && !hold) || st.t > st.E * 3 + (st.pose_mode ? ARM_POSE_HOLD_S : 1)) st.active = false;
+    }
+  }
+
+  /** A caught error at a handover site, as a console warning at most once per WARN_EVERY_MS per site.
+   * Switch off: silent, as before. */
+  _warnRL(site, error) {
+    if (!settings.anim_handover_fade) return;
+    const now = (typeof performance !== "undefined" ? performance.now() : Date.now());
+    const seen = this._warnAt || (this._warnAt = Object.create(null));
+    if (seen[site] && now - seen[site] < WARN_EVERY_MS) return;
+    seen[site] = now;
+    console.warn(`[VRM] ${site} failed:`, (error && error.message) || error);
+  }
+
   _overlayMixamoHumanoid() {
     try {
       if (this.vrm.humanoid) {
-        this.vrm.humanoid.autoUpdateHumanBones = true;
-        if (typeof this.vrm.humanoid.update === "function") {
-          this.vrm.humanoid.update();
+        // Switch on: Mixamo already wrote the normalised tracks (retarget
+        // uses getNormalizedBoneNode). The single end-of-frame sync copies
+        // them. Calling update() here was a mid-frame copy — and if the
+        // normalised arms were still identity, it froze a T-pose on the mesh.
+        // Off: copy now, as today, so the clip is visible before later code.
+        if (!normalizedBonesOn()) {
+          this.vrm.humanoid.autoUpdateHumanBones = true;
+          if (typeof this.vrm.humanoid.update === "function") {
+            this.vrm.humanoid.update();
+          }
         }
         if (this.bodyMode === "walk" && this.bones.hips) {
           this.bones.hips.position.copy(this._restHips);
@@ -1874,7 +2345,7 @@ export class VrmDriver {
           this.bones.hips.updateWorldMatrix(false, true);
         }
       }
-    } catch (_) { /* */ }
+    } catch (_e) { this._warnRL("_overlayMixamoHumanoid", _e); }
   }
 
   /**
@@ -1910,9 +2381,11 @@ export class VrmDriver {
     this._overlayMixamoHumanoid();
     if (look && (look.yaw || look.pitch)) {
       try {
-        this.rig.pose("neck", look.pitch * 0.3, 0, look.yaw * 0.3);
-        this.rig.pose("head", look.pitch * 0.5, 0, look.yaw * 0.5);
-      } catch (_) { /* */ }
+        const nShare = normalizedBonesOn() ? 0.35 : 0.3;
+        const hShare = normalizedBonesOn() ? 0.65 : 0.5;
+        this.rig.pose("neck", look.pitch * nShare, 0, look.yaw * nShare);
+        this.rig.pose("head", look.pitch * hShare, 0, look.yaw * hShare);
+      } catch (_e) { this._warnRL("_stepMixamoStanding.look", _e); }
     }
     const key = this.mixamoLoco?.currentKey || "idle";
     this.label = "mixamo:" + key;
@@ -1935,7 +2408,7 @@ export class VrmDriver {
     // and lay's large rootPitch rotated most of it out of the vertical.
     if (this.bones.hips) this.bones.hips.position.set(0, 0, 0);
     if (this.vrm.humanoid) {
-      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_e) { this._warnRL("_stepPose.autoUpdate", _e); }
     }
     /* `rootZ` shifts her fore/aft in HER OWN frame, not the room's.
      *
@@ -2343,35 +2816,21 @@ export class VrmDriver {
      * ~0.9 -- so the measurement blended 10% of an idle arm into the answer
      * and every comfortable reach read ~7 cm short. The solver's own residual
      * is 2.1 cm; that is what she should be graded against. */
-    const grading = cmd.result === null && now >= cmd.until && cmd.w > 0.5;
+    const grading = cmd.result === null && now >= cmd.until && cmd.w > 0.5 && walk < 0.3;
+    cmd.gradePending = grading;
+    if (grading) cmd.gradeSolve = false;
     /* Walking swings the arms; a reach mid-stride pauses rather than fights.
      * The command keeps its clock either way. */
     const want = (now < cmd.until || grading) && walk < 0.3 ? 1 : 0;
     cmd.w += (want - cmd.w) * Math.min(1, dt * 6);
     if (cmd.w > 1e-3 && this.rig) {
       try {
-        aimHandToCharOffset(this.rig, cmd.side, cmd.off, cmd.pole,
+        const solved = aimHandToCharOffset(this.rig, cmd.side, cmd.off, cmd.pole,
                             grading ? 1 : Math.min(1, cmd.w));
+        if (grading) cmd.gradeSolve = solved === true;
       } catch (_e) { /* a reach must never break the frame */ }
     }
-    if (grading) {
-      try {
-        const anchor = this.rig.bones.hips || this.rig.root;
-        anchor.getWorldPosition(this._reachScratch);
-        this._reachLocal.set(cmd.off.x, cmd.off.y, cmd.off.z);
-        this.rig.root.getWorldQuaternion(this._reachQ);
-        this._reachLocal.applyQuaternion(this._reachQ);
-        this._reachScratch.add(this._reachLocal);
-        const hand = this.rig.bones[cmd.side + "Hand"];
-        hand.updateWorldMatrix(true, false);
-        const hp = new THREE.Vector3();
-        hand.getWorldPosition(hp);
-        const miss = hp.distanceTo(this._reachScratch);
-        cmd.result = { hit: miss < 0.04, missM: +miss.toFixed(4) };
-      } catch (_e) {
-        cmd.result = { hit: false, missM: null };
-      }
-    }
+    // Grading is deferred until every body guard and final writer has run.
     if (want === 0 && cmd.w < 0.02) {
       if (cmd.resolve) cmd.resolve(cmd.result || { hit: false, missM: null });
       this._reachCmd = null;
@@ -2418,12 +2877,31 @@ export class VrmDriver {
     this._applyReach(dt, walk);
     this._applyLean(dt);
     this._stepVestibular(dt);
+    // ASTRA_ROOM_NORMALIZED_BONES: this runs MID-frame, before L2 / wrist /
+    // separation / L2 head. Do not copy here (a copy of identity arms after
+    // resetChain is a T-pose). Cloth and springs wait for the one sync at
+    // the end of update(). Off: no sync, cloth still runs here, as today.
+    if (normalizedBonesOn()) {
+      this._deferredClothWalk = walk;
+      return;
+    }
+    this._postSyncCloth(dt, walk);
+  }
+
+  /** Hand-clear, springs and soft tissue. Must run on the raw mesh after the
+   *  single normalised→raw copy when the switch is on. */
+  _postSyncCloth(dt, walk) {
+    /* ASTRA_HAND_CLEAR: hands and sleeve cuffs kept outside the skirt (astra_hand_clear.mjs). */
+    if (vesselFlags.hand_clear) { try { stepHandClear(this.vrm, dt, this._handClear || (this._handClear = {})); } catch (e) { if (!this._handClearWarned) { this._handClearWarned = 1; console.warn("[hand-clear]", e); } } }
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
     catch (e) { /* springs optional; already warned at setup */ }
-    // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
-    // the spring solver. Everything AstraFace writes must come after it.
+    // Expressions are zeroed; lookAt stays off. Springs + soft tissue run on
+    // the raw mesh. Everything AstraFace writes to the eyes is already done
+    // (and the sync helper restores raw eye locals).
     finalizeVrmFrame(this.vrm, dt, { grounded: !!this.grounded });
+    /* ASTRA_SLEEVE_FOLLOW: sleeve springs eased back to the forearm after the solver (astra_hand_clear.mjs). */
+    if (vesselFlags.sleeve_follow) { try { stepSleeveFollow(this.vrm, this._sleeveFollow || (this._sleeveFollow = {})); } catch (e) { if (!this._sleeveWarned) { this._sleeveWarned = 1; console.warn("[sleeve-follow]", e); } } }
   }
 
   /* ANATOMICAL RANGE LIMITS (Jasper, 2026-08-17: "the shoulders still
@@ -2649,6 +3127,11 @@ export class VrmDriver {
   };
 
   _applyJointLimits() {
+    // ASTRA_ROOM_NORMALIZED_BONES: these clamps were measured as local eulers
+    // on the raw VRoid rest (chest idle ~ -0.335, etc.). The pose Rig now
+    // writes normalised bones (identity rest), so the same windows bend a
+    // walk and a head-pat shy off. Off: unchanged, limits still run.
+    if (normalizedBonesOn()) return;
     const bones = this.rig && this.rig.bones;
     if (!bones) return;
     for (const name of Object.keys(this.constructor.JOINT_LIMITS)) {
@@ -2682,6 +3165,111 @@ export class VrmDriver {
     }
     this._applyBallLimits();
     this._applyFingerLimits();
+  }
+
+  /* ASTRA_HOLD_YIELD_REHOLD (Wren, 16 Nov 2026; Astra's preference, 16:35 GMT, and her 17:08 tweak):
+   * a named hold is applied after the pose writers so idle/gait cannot spring the limb back, then
+   * separation, joint limits and the floor guards may still move it. Once that push has settled,
+   * the new pose becomes the hold (or the reflex layer lets it go if that place is not stable). */
+  static HOLD_BONES = {
+    "left arm": ["leftShoulder", "leftArm", "leftForeArm", "leftHand"],
+    "right arm": ["rightShoulder", "rightArm", "rightForeArm", "rightHand"],
+    "left leg": ["leftUpLeg", "leftLeg", "leftFoot", "leftToe"],
+    "right leg": ["rightUpLeg", "rightLeg", "rightFoot", "rightToe"],
+    head: ["neck", "head"],
+    trunk: ["spine", "chest", "chestUpper"],
+  };
+  static HOLD_YIELD_RAD = 3 * Math.PI / 180;
+  static HOLD_SETTLE_RAD = 1 * Math.PI / 180;
+  static HOLD_SETTLE_S = 0.2;
+
+  syncLimbHolds(limbs) {
+    if (!this._limbHolds) this._limbHolds = new Map();
+    if (!this._holdYields) this._holdYields = [];
+    if (!vesselFlags.hold_yield_rehold) { this._limbHolds.clear(); return; }
+    const want = new Set(limbs || []);
+    for (const l of Array.from(this._limbHolds.keys())) if (!want.has(l)) this._limbHolds.delete(l);
+    for (const l of want) {
+      if (!this._limbHolds.has(l)) this._limbHolds.set(l, { bones: this._captureLimb(l), yielding: false, stillS: 0, maxDeg: 0 });
+    }
+  }
+
+  _captureLimb(limb) {
+    const out = {};
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return out;
+    for (const n of (this.constructor.HOLD_BONES[limb] || [])) {
+      const b = bones[n];
+      if (b && b.quaternion) out[n] = b.quaternion.clone();
+    }
+    return out;
+  }
+
+  applyLimbHolds(which) {
+    if (!vesselFlags.hold_yield_rehold || !this._limbHolds || !this._limbHolds.size) return;
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return;
+    const set = which ? new Set(which) : null;
+    for (const [limb, h] of this._limbHolds) {
+      if (set && !set.has(limb)) continue;
+      if (!h.bones || !Object.keys(h.bones).length) { h.bones = this._captureLimb(limb); continue; }
+      let first = null;
+      for (const n of (this.constructor.HOLD_BONES[limb] || [])) {
+        const b = bones[n], q = h.bones[n];
+        if (!b || !q) continue;
+        b.quaternion.copy(q);
+        b.updateMatrix();
+        if (!first) first = b;
+      }
+      if (first && first.updateWorldMatrix) first.updateWorldMatrix(false, true);
+    }
+  }
+
+  settleLimbHolds(dt) {
+    if (!vesselFlags.hold_yield_rehold || !this._limbHolds || !this._limbHolds.size) return;
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return;
+    const dtS = dt == null ? 1 / 60 : dt;
+    const Y = this.constructor.HOLD_YIELD_RAD, S = this.constructor.HOLD_SETTLE_RAD, T = this.constructor.HOLD_SETTLE_S;
+    if (!this._holdYields) this._holdYields = [];
+    for (const [limb, h] of this._limbHolds) {
+      let maxAng = 0;
+      const next = {};
+      for (const n of (this.constructor.HOLD_BONES[limb] || [])) {
+        const b = bones[n];
+        if (!b || !b.quaternion) continue;
+        next[n] = b.quaternion.clone();
+        const q = h.bones && h.bones[n];
+        if (!q) { maxAng = Math.max(maxAng, Y + 0.01); continue; }
+        const ang = typeof b.quaternion.angleTo === "function" ? b.quaternion.angleTo(q) : 0;
+        if (ang > maxAng) maxAng = ang;
+      }
+      if (maxAng > Y) {
+        h.yielding = true;
+        h.stillS = 0;
+        h.maxDeg = Math.max(h.maxDeg || 0, maxAng * 180 / Math.PI);
+        h.bones = next;
+      } else if (h.yielding) {
+        if (maxAng > S) {
+          h.stillS = 0;
+          h.bones = next;
+          h.maxDeg = Math.max(h.maxDeg || 0, maxAng * 180 / Math.PI);
+        } else {
+          h.stillS += dtS;
+          if (h.stillS >= T) {
+            h.bones = next;
+            this._holdYields.push({ limb, deg: +(h.maxDeg || (maxAng * 180 / Math.PI)).toFixed(1) });
+            h.yielding = false; h.stillS = 0; h.maxDeg = 0;
+          }
+        }
+      }
+    }
+  }
+
+  drainHoldYields() {
+    const out = this._holdYields || [];
+    this._holdYields = [];
+    return out;
   }
 
   /* SKIN NEVER PASSES THROUGH SKIN (Jasper, 2026-08-17: "they never touch
@@ -2756,6 +3344,7 @@ export class VrmDriver {
      * (chest-local front z 0.01 at y -0.35 rising to 0.12 at y -0.15) */
     extra: [
       { key: "torso-front", bone: "J_Bip_C_Chest", p0: [0, -0.20, 0.03], p1: [0, -0.02, 0.09], radius: 0.04 },
+      { key: "torso-upper", bone: "J_Bip_C_UpperChest", p0: [0, -0.06, 0.04], p1: [0, 0.08, 0.10], radius: 0.06 },
       /* THE SKIRT AT THE HIPS (2026-09-12): the hands hung 1-2 cm inside the
        * skirt's sides at idle and swung through it walking; there was no
        * capsule for the skirt at all. Measured on the skirt mesh at idle in
@@ -2788,6 +3377,8 @@ export class VrmDriver {
        * `extra` below. */
       ["torso-front", "loarm-L"], ["torso-front", "loarm-R"],
       ["torso-front", "hand-L"], ["torso-front", "hand-R"],
+      ["torso-upper", "loarm-L"], ["torso-upper", "loarm-R"],
+      ["torso-upper", "hand-L"], ["torso-upper", "hand-R"],
       /* clasped hands: one lay 21 mm inside the other, measured, with no
        * pair to say otherwise */
       ["hand-L", "hand-R"], ["hand-L", "loarm-R"], ["hand-R", "loarm-L"],
@@ -2866,9 +3457,12 @@ export class VrmDriver {
       const torso = a.extra || b.extra;
       const hand = /^hand/.test(ka) || /^hand/.test(kb);
       const capX = (a.extra && a.cap != null) ? a.cap : ((b.extra && b.cap != null) ? b.cap : null);
-      const minD = bustR > 0
+      const handOnBody = !!(vesselFlags.eye_hand_fix && hand && (bustR > 0 || torso));
+      const minD = handOnBody
+        ? sumR - rest - 0.12 * (bustR || sumR) + S.gap
+        : (bustR > 0
         ? sumR - rest - S.bustSink * bustR + S.gap
-        : sumR - rest - (capX != null ? capX : (torso ? S.torsoCap : (hand ? S.handCap : (armOnArm ? S.armCap : S.compressCap)))) * sumR + S.gap;
+        : sumR - rest - (capX != null ? capX : (torso ? S.torsoCap : (hand ? S.handCap : (armOnArm ? S.armCap : S.compressCap)))) * sumR + S.gap);
       const excess = minD - d;
       if (excess <= 0.001) continue;
       _sepDir.copy(_sepB).sub(_sepA);
@@ -3013,7 +3607,7 @@ export class VrmDriver {
     if (!this._fingerNodes) {
       this._fingerNodes = {};
       for (const name of Object.keys(this.constructor.FINGER_LIMITS)) {
-        const b = h.getRawBoneNode(name);
+        const b = getPoseBoneNode(h, name);
         if (b) this._fingerNodes[name] = b;
       }
     }
@@ -3148,8 +3742,8 @@ export class VrmDriver {
     for (const [name, L] of Object.entries(this.constructor.BALL_LIMITS)) {
       out.ball[name] = {
         twistMinMaxDeg: [Math.round(L.twist[0] * R), Math.round(L.twist[1] * R)],
-        swingConeDeg: Object.fromEntries(Object.entries(L.quad)
-          .map(([k, v]) => [k, Math.round(v * R)])),
+        swingConeDeg: L.quad ? Object.fromEntries(Object.entries(L.quad)
+          .map(([k, v]) => [k, Math.round(v * R)])) : null,
       };
     }
     return out;
@@ -3199,7 +3793,7 @@ export class VrmDriver {
     const h = this.vrm.humanoid;
     if (!h || (!look.yaw && !look.pitch)) return;
     for (const [name, k] of [["neck", 0.35], ["head", 0.65]]) {
-      const b = h.getRawBoneNode(name);
+      const b = getPoseBoneNode(h, name);
       if (!b) continue;
       const q = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(-look.pitch * k, look.yaw * k, 0, "YXZ")

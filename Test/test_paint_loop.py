@@ -51,12 +51,15 @@ def _drive(monkeypatch, replies, max_rounds=6):
         if cmd == "consider":
             return CONSIDER_ANSWER + MENU
         if cmd == "undo":
+            if state["strokes"]:   # like the brush: the stroke comes off the canvas
+                state["strokes"].pop()
             return "Took back the last stroke (line)." + MENU
         if cmd == "abandon":
             state["open"] = False
             return ("Canvas abandoned unsaved (1 stroke(s) discarded). "
                     "Nothing was written.")
         if cmd == "stroke":
+            state["strokes"].append({"kind": args[1] if len(args) > 1 else "line"})   # it goes on the canvas
             return "Laid a line." + MENU
         if cmd == "save":
             state["open"] = False
@@ -69,6 +72,11 @@ def _drive(monkeypatch, replies, max_rounds=6):
             return replies[len(asks) - 1] if len(asks) <= len(replies) else "FINISHED"
 
     monkeypatch.setattr(app, "_brush", fake_brush)
+    # (20261020-2000) _paint_sitting now checks the bounded_autonomy commission each
+    # round, and conftest gives tests a fresh permission book (default: not granted).
+    # These tests are about the loop, so the commission is granted here; the pause
+    # itself is pinned in test_the_sitting_pauses_without_the_commission below.
+    monkeypatch.setattr(app, "_bounded_autonomy_allowed", lambda: True)
     monkeypatch.setattr(app, "brain", _Brain())
     monkeypatch.setattr(app, "push_event", lambda kind, data: events.append((kind, data)))
     app._paint_until_finished("t", max_rounds=max_rounds, max_strokes=10)
@@ -155,7 +163,7 @@ def test_ask_and_look_do_not_run_as_commands_inside_painting(monkeypatch):
         "FINISHED",
     ])
     assert ("ask",) not in calls
-    assert [c for c in calls if c[0] == "look"] == [("look",), ("look",)]
+    assert [c for c in calls if c[0] == "look"] == [("look", "--canvas"), ("look", "--canvas")]
     assert "Not while I am painting" in asks[1]
     assert "The canvas as it stands is above" in asks[1]
 
@@ -329,3 +337,24 @@ def test_each_brush_process_writes_its_own_temp_file(tmp_path):
     assert json.loads(state.read_text(encoding="utf-8")) == {"open": True, "strokes": []}
     assert not (tmp_path / "canvas.json.tmp").exists()
     assert "getpid" in inspect.getsource(brush._save_state)
+
+
+def test_the_sitting_pauses_without_the_commission(monkeypatch):
+    """(20261020-2000) Without bounded_autonomy the sitting lays nothing and keeps the canvas."""
+    import brush_state as _bs
+    state = {"open": True, "title": "t", "strokes": []}
+    monkeypatch.setattr(_bs, "canvas", lambda: dict(state))
+    calls = []
+    monkeypatch.setattr(app, "_brush", lambda *a, **k: calls.append(a) or "Laid a line.")
+    monkeypatch.setattr(app, "_bounded_autonomy_allowed", lambda: False)
+    asked = []
+
+    class _B:
+        def query_lm(self, ask, **kw):
+            asked.append(ask)
+            return "EXECUTE_TOOL: brush.py | stroke line 0 0 10 10 navy"
+    monkeypatch.setattr(app, "brain", _B())
+    monkeypatch.setattr(app, "push_event", lambda kind, data: None)
+    app._paint_until_finished("t", max_rounds=3, max_strokes=10)
+    assert asked == [] and not [c for c in calls if c and c[0] == "stroke"]
+    assert state["open"] is True

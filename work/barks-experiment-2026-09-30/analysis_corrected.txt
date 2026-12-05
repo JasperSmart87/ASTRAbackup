@@ -1,7 +1,0 @@
-YOU (corrected) B: 0 A: 0
-PROMPT_SAME (every number normalised): 6 of 6
-INVALID A [('control', 2, 'what did you paint today?'), ('control', 4, 'please save that I like green tea'), ('goodnight', 1, 'night night'), ('goodnight', 2, 'brb')]
-INVALID B [('control', 2, 'what did you paint today?'), ('control', 4, 'please save that I like green tea')]
-B greeting/goodnight invalid: 0 | A greeting/goodnight invalid: 2
-A greetings that tell the Mastermind win: 0 of 6; that tell a painting: 4
-A greeting words vs clock (17:00 local): ['Good morning Jasper. I', 'Good afternoon Jasper.', 'Hello Jasper. I saved ', 'I’m running on my own ', 'I’ve been running thro', 'Good morning, Jasper. ']

@@ -1,156 +1,0 @@
-[milestone-fix] starting 01/08/2026 16:01:32.61 
-[milestone-fix] ASTRA_APPRENTICE_AUTOCOMPLETE=0 
-[16:02:01] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
-[16:02:01] INFO  [APP] [sleep_ledger] wake recorded (prev_end=unclean).
-[16:02:01] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
-
-========================================
-  INITIALIZING ASTRA CORE - v3-Omega
-========================================
-  [BUILD] LLMClient ...
-[16:02:01] INFO  [LLM] Neural interface bound to http://localhost:1234/v1 (model: qwen2.5-coder-7b-instruct...)
-  [BUILD] StateManager ...
-  [BUILD] Vessel (ChromaDB) ...
-[16:02:03] INFO  [VESSEL] Short-term memory hydrated.
-  [BUILD] AffectManager ...
-  [BUILD] AstraEyes ...
-  [BUILD] Artificer ...
-[16:02:03] INFO  [ARTIFICER] Sandbox ready at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace
-  [BUILD] Coder (coding cortex) ...
-  [BUILD] InterlocutorTrust ...
-  [BUILD] TrustGate ...
-  [BUILD] FrontierGroup ...
-  [BUILD] Persona ...
-  [BUILD] Jurist ...
-  [BUILD] BackgroundReasoner ...
-[16:02:03] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
-  [BUILD] Brain ...
-  [BUILD] Subconscious (dream.py) ...
-[16:02:03] INFO  [EFFICACY] renormalized saturated arms to max_evidence=12.
-[16:02:03] INFO  [CRITIC] [CRITIC] loaded 73 cells across 36 contexts (235 lifetime resolutions).
-[16:02:03] INFO  [EFFICACY] policy warm-started from v2 heuristics.
-[16:02:03] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
-[16:02:03] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000022962A60A00> loom=<loom.Loom object at 0x0000022962A62EF0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000022962A62F20>
-  [BUILD] Omega core ...
-  [BUILD] Loom ...
-  [BUILD] CounterfactualDreamer ...
-  [BUILD] Curator (lesson-writer) ...
-  [BUILD] Coping strategies ...
-[16:02:03] INFO  [COPING] Coping strategies loaded (18 on file).
-  [BUILD] Whisper (note-channel to Jasper) ...
-  [BUILD] Compass (value gate) ...
-[16:02:03] INFO  [COMPASS] Compass loaded (7 wants on file).
-  [BUILD] Omega-bridge activate ...
-[16:02:03] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
-[16:02:03] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
-
-============================================================
-  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
-============================================================
-  [BUILD] ComfyUI visual cortex ...
-[16:02:04] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=06af2ad5...)
-[16:02:06] WARN  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant.
-  [BUILD] AstraMouth (Piper) ...
-[MOUTH ERROR]: Could not find piper.exe in C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra
-[MOUTH ERROR]: Could not find piper.exe in C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra
-[MOUTH ERROR]: Model not found at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\en_GB-alba-medium.onnx
-[MOUTH ERROR]: Piper binary not found at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\piper\piper.exe
-  [BUILD] AstraEars (Whisper) ...
-[EARS]: Initializing Whisper (base) on cpu...
-  [BUILD] Participant ...
-
-======================
-  ASTRA CORE READY
-======================
-[16:02:09] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
-[16:02:09] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
-[16:02:09] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
-
-============================================================
-  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
-============================================================
-[16:02:09] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=38292c31...)
-[16:02:11] WARN  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant.
-[16:02:11] INFO  [APP] Audio sensorium online - listening.
-
-====================================================
-  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
-====================================================
- * Serving Flask app 'app'
- * Debug mode: off
-[16:02:34] INFO  [DREAM] Subconscious cycle initiated
-[16:02:34] INFO  [EFFICACY] choose[1|steady|high|nominal] -> BREAK_LOOP (theta~1.00)
-[16:02:46] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\models\qwen2.5-coder-7b ...
-Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:02<16:35,  2.95s/it]Loading weights:   1%|          | 2/339 [00:06<19:48,  3.53s/it]Loading weights:   1%|          | 4/339 [00:07<09:06,  1.63s/it]Loading weights:   1%|▏         | 5/339 [00:08<07:06,  1.28s/it]Loading weights:   2%|▏         | 6/339 [00:08<05:43,  1.03s/it]Loading weights:   4%|▎         | 12/339 [00:09<01:40,  3.26it/s]Loading weights:   5%|▍         | 16/339 [00:09<01:14,  4.35it/s]Loading weights:   5%|▌         | 18/339 [00:10<01:30,  3.53it/s]Loading weights:   7%|▋         | 24/339 [00:10<00:50,  6.29it/s]Loading weights:   8%|▊         | 28/339 [00:11<00:56,  5.55it/s]Loading weights:   9%|▉         | 30/339 [00:12<01:14,  4.18it/s]Loading weights:  10%|█         | 34/339 [00:12<00:51,  5.98it/s]Loading weights:  12%|█▏        | 40/339 [00:13<00:40,  7.32it/s]Loading weights:  12%|█▏        | 42/339 [00:14<00:58,  5.05it/s]Loading weights:  14%|█▎        | 46/339 [00:14<00:41,  7.01it/s]Loading weights:  15%|█▍        | 50/339 [00:14<00:30,  9.45it/s]Loading weights:  16%|█▌        | 53/339 [00:15<00:46,  6.21it/s]Loading weights:  16%|█▌        | 55/339 [00:15<00:50,  5.68it/s]Loading weights:  17%|█▋        | 58/339 [00:16<00:38,  7.36it/s]Loading weights:  18%|█▊        | 60/339 [00:16<00:33,  8.44it/s]Loading weights:  19%|█▉        | 64/339 [00:16<00:34,  7.97it/s]Loading weights:  19%|█▉        | 66/339 [00:17<01:06,  4.13it/s]Loading weights:  21%|██        | 70/339 [00:18<00:43,  6.25it/s]Loading weights:  22%|██▏       | 74/339 [00:18<00:29,  8.89it/s]Loading weights:  23%|██▎       | 77/339 [00:19<00:40,  6.41it/s]Loading weights:  23%|██▎       | 79/339 [00:19<00:41,  6.24it/s]Loading weights:  24%|██▍       | 82/339 [00:19<00:34,  7.44it/s]Loading weights:  26%|██▌       | 88/339 [00:20<00:26,  9.42it/s]Loading weights:  27%|██▋       | 90/339 [00:20<00:37,  6.64it/s]Loading weights:  28%|██▊       | 96/339 [00:20<00:23, 10.32it/s]Loading weights:  29%|██▉       | 100/339 [00:21<00:22, 10.71it/s]Loading weights:  30%|███       | 102/339 [00:22<00:41,  5.68it/s]Loading weights:  32%|███▏      | 108/339 [00:22<00:26,  8.77it/s]Loading weights:  33%|███▎      | 112/339 [00:23<00:26,  8.49it/s]Loading weights:  34%|███▎      | 114/339 [00:24<00:40,  5.60it/s]Loading weights:  35%|███▍      | 118/339 [00:24<00:28,  7.73it/s]Loading weights:  36%|███▌      | 122/339 [00:24<00:20, 10.36it/s]Loading weights:  37%|███▋      | 125/339 [00:25<00:35,  6.09it/s]Loading weights:  37%|███▋      | 127/339 [00:25<00:37,  5.61it/s]Loading weights:  38%|███▊      | 130/339 [00:25<00:28,  7.35it/s]Loading weights:  39%|███▉      | 132/339 [00:26<00:24,  8.30it/s]Loading weights:  40%|████      | 136/339 [00:26<00:24,  8.13it/s]Loading weights:  41%|████      | 138/339 [00:27<00:41,  4.85it/s]Loading weights:  42%|████▏     | 142/339 [00:27<00:27,  7.19it/s]Loading weights:  43%|████▎     | 146/339 [00:27<00:19, 10.10it/s]Loading weights:  44%|████▍     | 149/339 [00:28<00:29,  6.40it/s]Loading weights:  45%|████▍     | 151/339 [00:29<00:33,  5.58it/s]Loading weights:  45%|████▌     | 154/339 [00:29<00:24,  7.42it/s]Loading weights:  47%|████▋     | 158/339 [00:29<00:17, 10.57it/s]Loading weights:  47%|████▋     | 161/339 [00:30<00:34,  5.19it/s]Loading weights:  48%|████▊     | 163/339 [00:31<00:36,  4.82it/s]Loading weights:  49%|████▉     | 166/339 [00:31<00:26,  6.48it/s]Loading weights:  50%|████▉     | 168/339 [00:31<00:22,  7.52it/s]Loading weights:  51%|█████     | 172/339 [00:32<00:21,  7.78it/s]Loading weights:  51%|█████▏    | 174/339 [00:32<00:34,  4.84it/s]Loading weights:  53%|█████▎    | 178/339 [00:33<00:28,  5.61it/s]Loading weights:  54%|█████▍    | 184/339 [00:34<00:22,  7.01it/s]Loading weights:  55%|█████▍    | 185/339 [00:34<00:27,  5.63it/s]Loading weights:  55%|█████▍    | 186/339 [00:35<00:32,  4.70it/s]Loading weights:  56%|█████▌    | 190/339 [00:35<00:23,  6.41it/s]Loading weights:  58%|█████▊    | 196/339 [00:35<00:18,  7.82it/s]Loading weights:  58%|█████▊    | 197/339 [00:36<00:22,  6.18it/s]Loading weights:  58%|█████▊    | 198/339 [00:36<00:29,  4.83it/s]Loading weights:  60%|█████▉    | 202/339 [00:37<00:18,  7.56it/s]Loading weights:  60%|██████    | 204/339 [00:37<00:15,  8.81it/s]Loading weights:  61%|██████▏   | 208/339 [00:37<00:15,  8.48it/s]Loading weights:  62%|██████▏   | 210/339 [00:38<00:25,  5.03it/s]Loading weights:  63%|██████▎   | 214/339 [00:38<00:16,  7.58it/s]Loading weights:  64%|██████▎   | 216/339 [00:38<00:14,  8.61it/s]Loading weights:  65%|██████▍   | 220/339 [00:39<00:14,  8.29it/s]Loading weights:  65%|██████▌   | 222/339 [00:40<00:28,  4.17it/s]Loading weights:  67%|██████▋   | 226/339 [00:40<00:18,  6.25it/s]Loading weights:  68%|██████▊   | 230/339 [00:40<00:12,  8.79it/s]Loading weights:  69%|██████▊   | 233/339 [00:41<00:18,  5.69it/s]Loading weights:  69%|██████▉   | 235/339 [00:42<00:19,  5.26it/s]Loading weights:  70%|███████   | 238/339 [00:42<00:14,  7.00it/s]Loading weights:  71%|███████   | 240/339 [00:42<00:12,  8.18it/s]Loading weights:  72%|███████▏  | 244/339 [00:43<00:11,  8.25it/s]Loading weights:  73%|███████▎  | 246/339 [00:44<00:18,  4.93it/s]Loading weights:  74%|███████▎  | 250/339 [00:44<00:12,  7.39it/s]Loading weights:  75%|███████▍  | 254/339 [00:44<00:08, 10.39it/s]Loading weights:  76%|███████▌  | 257/339 [00:45<00:16,  5.03it/s]Loading weights:  76%|███████▋  | 259/339 [00:46<00:16,  4.81it/s]Loading weights:  77%|███████▋  | 262/339 [00:46<00:12,  6.26it/s]Loading weights:  79%|███████▉  | 268/339 [00:46<00:08,  8.16it/s]Loading weights:  80%|███████▉  | 270/339 [00:47<00:11,  5.83it/s]Loading weights:  81%|████████▏ | 276/339 [00:47<00:06,  9.23it/s]Loading weights:  83%|████████▎ | 280/339 [00:48<00:06,  9.36it/s]Loading weights:  83%|████████▎ | 282/339 [00:48<00:08,  6.61it/s]Loading weights:  85%|████████▍ | 288/339 [00:49<00:04, 10.28it/s]Loading weights:  86%|████████▌ | 292/339 [00:49<00:04, 10.38it/s]Loading weights:  87%|████████▋ | 294/339 [00:50<00:08,  5.54it/s]Loading weights:  88%|████████▊ | 298/339 [00:50<00:05,  7.73it/s]Loading weights:  90%|████████▉ | 304/339 [00:51<00:03,  9.42it/s]Loading weights:  90%|█████████ | 306/339 [00:52<00:05,  6.42it/s]Loading weights:  91%|█████████▏| 310/339 [00:52<00:03,  8.71it/s]Loading weights:  92%|█████████▏| 313/339 [00:52<00:02, 10.45it/s]Loading weights:  93%|█████████▎| 316/339 [00:52<00:02,  8.47it/s]Loading weights:  94%|█████████▍| 318/339 [00:53<00:03,  5.90it/s]Loading weights:  96%|█████████▌| 324/339 [00:53<00:01,  9.85it/s]Loading weights:  97%|█████████▋| 328/339 [00:54<00:01, 10.24it/s]Loading weights:  97%|█████████▋| 330/339 [00:54<00:01,  6.86it/s]Loading weights:  99%|█████████▉| 336/339 [00:54<00:00, 10.56it/s]Loading weights: 100%|██████████| 339/339 [00:54<00:00,  6.17it/s]
-[16:03:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] attaching TRUSTED architect adapter: adapters\architect_7b\command_emission_20260801_123426 (basename match)
-[16:03:52] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) - she writes commands with her own gate-verified experience.
-[16:03:52] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
-[16:03:52] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=0.00G total=8.59G
-[16:04:25] INFO  [ORACLE] forecast[cyc-1785596554.292169] conf=0.95 :: The dominant Betti number of a square increases as the side length inc
-[16:04:27] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[16:04:27] INFO  [DREAM] [REGROUND] active project passes computability: 'What is the dominant Betti number of a square for various side lengths'
-[16:04:53] INFO  [DREAM] [DREAM] last_action_result in prompt (1314 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: SELF_MOD_STATUS (not-success; step unchanged): [ARBITER] EXPERIMENT is not a legal move this cycle. LEGAL MOVES THIS CYCLE: APPROVE_WHITELIST, CONTINUITY, DEBUG, DOCS, EXECUTE_TOOL'
-[16:07:32] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dimension={dim:.4f}")
-[16:07:32] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[16:07:32] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|high|nominal expected=0.23 conf=0.29 (source=cell, n=2)
-[16:07:32] INFO  [V4] [V4] refusal predicted pre-execution: [ARBITER] EXPERIMENT is illegal this cycle (mode=self_improve). LEGAL MOVES THIS CYCLE: AP
-[16:07:32] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[16:07:32] INFO  [V4] [V4] skipping inner retry - using required move as deterministic fallback: SELF_IMPROVE: tools/curriculum_sandbox/si_import_hint.py | Fix import_hint sandbox: local-
-[16:07:32] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[16:07:32] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=SELF_IMPROVE -- only the LAST command of a chain is graded this cycle.
-[16:07:32] INFO  [CRITIC] [CRITIC] predict SELF_IMPROVE@1|steady|high|nominal expected=0.47 conf=0.44 (source=cell, n=4)
-<All keys matched successfully>
-[16:10:45] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'nomic-ai/nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
-[transformers] Detected the usage of `get_extended_attention_mask`: This function is deprecated and will be removed in v5.12.0. Please use the new API in `transformers.masking_utils`
-[16:11:09] INFO  [ORACLE] surprise=0.39 valence=+0.57 regime=nominal
-[16:11:09] INFO  [CRITIC] [CRITIC] resolve SELF_IMPROVE@1|steady|high|nominal: expected=0.47 actual=0.70 ADVANTAGE=+0.23 (conf was 0.44)
-[16:11:09] INFO  [EFFICACY] update[1|steady|high|nominal] BREAK_LOOP reward=0.70 ADV=+0.23 clipped=+0.23 (+a0.23/+b0.00) -> Beta(11.19,1.00)
-[16:11:09] INFO  [V4] [V4] project rotated - kept 2 tool fact(s) across rotation.
-[16:11:09] INFO  [BRIDGE] [BRIDGE] rotation deferred - SELF_IMPROVE in flight (snapshot open).
-[16:11:31] INFO  [CURATOR] Curator wrote lesson: When Astra encounters a non-legal experiment command, issue a DEBUG command to u
-[16:12:04] INFO  [DREAM] Subconscious cycle initiated
-[16:12:04] INFO  [EFFICACY] choose[1|steady|low|nominal] -> PUSH_FORWARD (theta~1.00)
-[16:12:31] INFO  [ORACLE] forecast[cyc-1785597124.718948] conf=0.90 :: The dominant Betti number of a square increases as the side length inc
-[16:12:31] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[16:12:56] INFO  [DREAM] [DREAM] last_action_result in prompt (2110 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: SELF_MOD_STATUS (success; step advanced): SUCCESS: [checkpoint] PRE-MODIFY: Fix import_hint sandbox: local-first ImportError guidance\n[checkpoint] autonomy=0.4987 require_contract='
-[16:15:49] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; dims = [box_count_dimension(sierpinski(n)) for n in (10000, 20000, 40000)]; print(f'dims={dims}')
-[16:15:49] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[16:15:49] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|nominal expected=0.26 conf=0.83 (source=cell, n=24)
-[16:15:49] INFO  [V4] [V4] refusal predicted pre-execution: [ARBITER] EXPERIMENT is illegal this cycle (mode=self_improve). LEGAL MOVES THIS CYCLE: AP
-[16:15:49] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[16:15:49] INFO  [V4] [V4] deterministic fallback suppressed (same substitution within 10 min) - passing original through to enforcement.
-[16:15:49] WARN  [V4] [ARBITER] blocked EXPERIMENT; mode=self_improve
-[16:16:13] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[16:16:13] INFO  [V4] [CRITIC] ground truth clamped 0.70 -> 0.35 (bad outcome; critic learns the honest number).
-[16:16:13] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|steady|low|nominal: expected=0.26 actual=0.35 ADVANTAGE=+0.09 (conf was 0.83)
-[16:16:13] INFO  [V4] [V4] reward clamped 0.70 -> 0.35 (bad outcome this cycle)
-[16:16:13] INFO  [EFFICACY] update[1|steady|low|nominal] PUSH_FORWARD reward=0.35 ADV=+0.09 clipped=+0.09 (+a0.09/+b0.00) -> Beta(1.09,1.02)
-[16:16:13] INFO  [BRIDGE] [BRIDGE] rotation deferred - SELF_IMPROVE in flight (snapshot open).
-[16:16:13] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.09 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[16:16:45] INFO  [PERSONA] Trait 'Witty' faded into the subconscious.
-[16:16:48] INFO  [DREAM] Subconscious cycle initiated
-[16:16:48] INFO  [EFFICACY] choose[1|steady|high|nominal] -> DOCUMENT (theta~0.99)
-[16:17:20] INFO  [ORACLE] forecast[cyc-1785597408.053900] conf=1.00 :: The next Architect command will be rejected because it contains an ill
-[16:17:20] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[16:17:46] INFO  [FRONTIER] [FRONTIER] 'Witty' faded - removed from frontier
-[16:17:46] INFO  [DREAM] [DREAM] last_action_result in prompt (1314 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: SELF_MOD_STATUS (not-success; step unchanged): [ARBITER] EXPERIMENT is not a legal move this cycle. LEGAL MOVES THIS CYCLE: APPROVE_WHITELIST, CONTINUITY, DEBUG, DOCS, EXECUTE_TOOL'
-[16:20:36] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fractals import sierpinski, box_count_dimension; pts = sierpinski(40000); dim = box_count_dimension(pts); print(f"box_dimension={dim:.4f}")
-[16:20:36] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[16:20:36] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|high|nominal expected=0.23 conf=0.29 (source=cell, n=2)
-[16:20:36] INFO  [V4] [V4] refusal predicted pre-execution: [ARBITER] EXPERIMENT is illegal this cycle (mode=self_improve). LEGAL MOVES THIS CYCLE: AP
-[16:20:36] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[16:20:36] INFO  [V4] [V4] skipping inner retry - using required move as deterministic fallback: SELF_IMPROVE: tools/curriculum_sandbox/si_import_hint.py | Fix import_hint sandbox: local-
-[16:20:36] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[16:20:36] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=SELF_IMPROVE -- only the LAST command of a chain is graded this cycle.
-[16:20:36] INFO  [CRITIC] [CRITIC] predict SELF_IMPROVE@1|steady|high|nominal expected=0.52 conf=0.50 (source=cell, n=5)
-[16:23:50] WARN  [DREAM] Loop detected. Escalating last error (not wiping history).
-[16:24:11] INFO  [ORACLE] surprise=0.85 valence=+0.90 regime=confused
-[16:24:11] INFO  [CRITIC] [CRITIC] resolve SELF_IMPROVE@1|steady|high|nominal: expected=0.52 actual=0.56 ADVANTAGE=+0.04 (conf was 0.50)
-[16:24:11] INFO  [EFFICACY] update[1|steady|high|nominal] DOCUMENT reward=0.56 ADV=+0.04 clipped=+0.04 (+a0.04/+b0.00) -> Beta(1.25,1.13)
-[16:24:11] INFO  [BRIDGE] [BRIDGE] rotation deferred - SELF_IMPROVE in flight (snapshot open).
-[16:24:11] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.04 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[16:24:45] INFO  [DREAM] Subconscious cycle initiated
-[16:24:45] INFO  [EFFICACY] choose[1|steady|high|confused] -> BREAK_LOOP (theta~0.96)

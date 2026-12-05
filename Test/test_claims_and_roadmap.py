@@ -44,9 +44,24 @@ class ClaimBannerAndBind(unittest.TestCase):
         self.assertIn("HYPOTHESIZE first", text)
         self.assertIn("C42", text)  # anti-example only
 
+    def test_unrecorded_leaves_run_unbound_when_claim_names_no_object(self):
+        # ASTRA_SUBJECT_MATCH: same quantity is not enough; with no stated subject it stays her own unbound result.
+        import os
+        if os.environ.get("ASTRA_BIND_RELEVANT", "0") != "1" or os.environ.get("ASTRA_SUBJECT_MATCH", "1") == "0":
+            return
+        claims = [{"id": "C1", "text": "dim approx 1.58", "status": "hypothesis"}]
+        hist = [
+            "Step 1 [EXPERIMENT]: EXPERIMENT: sierpinski_dim | code -> "
+            "SUCCESS: EXPERIMENT 'sierpinski_dim' ran. RESULT_REF: paper/artifacts/x.json. "
+            "STDOUT:\nbox_dimension=1.5899\n"
+            "[OUTCOME]: EXPERIMENT_RAN",
+        ]
+        self.assertIsNone(_unrecorded_experiment(hist, claims))
+
     def test_unrecorded_binds_sole_open_claim(self):
         claims = [
-            {"id": "C1", "text": "dim approx 1.58", "status": "hypothesis"},
+            # ASTRA_SUBJECT_MATCH (1 Dec 2026): the claim names what the run works on.
+            {"id": "C1", "text": "Sierpinski dim approx 1.58", "status": "hypothesis"},
         ]
         hist = [
             "Step 1 [EXPERIMENT]: EXPERIMENT: sierpinski_dim | code -> "

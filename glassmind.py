@@ -82,24 +82,27 @@ def build_continuity_payload(workspace: str, project: Optional[dict] = None) -> 
     """Read-only continuity snapshot for dashboard/API surfaces."""
     try:
         from continuity import ContinuityLedger, format_obligation_for_prompt
-        from paper import Paper
-
         ledger = ContinuityLedger(workspace)
         claims = []
         try:
-            paper = Paper(os.path.join(workspace, "paper"))
-            claims = list(paper._data.get("claims") or [])
+            # Paper() creates its directories; this path only reads existing
+            # claim data and never initializes a manuscript during a poll.
+            with open(os.path.join(workspace, "paper", "claims.json"),
+                      "r", encoding="utf-8") as fh:
+                paper_data = json.load(fh)
+            if isinstance(paper_data, dict):
+                claims = list(paper_data.get("claims") or [])
         except Exception:  # noqa: BLE001
             claims = []
+        data = ledger.load(preserve_unreadable=False)
         obligation = (
             # A state view is a READ. This used to persist on every poll,
             # so three browser pollers collided on os.replace and her
             # ledger was renamed aside and continued empty (2026-09-02).
             ledger.update_from_project(project, claims=claims, persist=False)
             if project is not None else
-            ledger.active_obligation()
+            data.get("active_obligation")
         )
-        data = ledger.load()
         events = list(data.get("events") or [])
         return {
             "available": True,
@@ -118,6 +121,28 @@ def build_continuity_payload(workspace: str, project: Optional[dict] = None) -> 
             "recent_events": [],
             "event_count": 0,
         }
+
+
+def _paper_snapshot(paper_dir: str):
+    """Validated, constructor-free view: GET never creates or repairs a book."""
+    from paper import Paper, validate_paper_data, validate_references_data
+    data = {"question": "", "hypothesis": "", "sections": {},
+            "claims": [], "limitations": [], "meta": {}}
+    refs = []
+    try:
+        with open(os.path.join(paper_dir, "claims.json"), encoding="utf-8") as handle:
+            data.update(validate_paper_data(json.load(handle)))
+    except FileNotFoundError:
+        pass
+    try:
+        with open(os.path.join(paper_dir, "references.json"), encoding="utf-8") as handle:
+            refs = validate_references_data(json.load(handle))["references"]
+    except FileNotFoundError:
+        pass
+    snapshot = Paper.__new__(Paper)
+    snapshot._data = data
+    snapshot._refs = refs
+    return snapshot
 
 
 def init_glassmind(app, get_subconscious: Callable[[], Any],
@@ -157,8 +182,7 @@ def init_glassmind(app, get_subconscious: Callable[[], Any],
         # Read-only data view of the living research paper (question + claim ledger).
         try:
             sub = get_subconscious()
-            from paper import Paper
-            p = Paper(os.path.join(sub.brain.artificer.workspace, "paper"))
+            p = _paper_snapshot(os.path.join(sub.brain.artificer.workspace, "paper"))
             return jsonify({
                 "question": p.question,
                 "open_questions": p.open_count(),
@@ -176,8 +200,7 @@ def init_glassmind(app, get_subconscious: Callable[[], Any],
         from html import escape as _escape
         try:
             sub = get_subconscious()
-            from paper import Paper
-            p = Paper(os.path.join(sub.brain.artificer.workspace, "paper"))
+            p = _paper_snapshot(os.path.join(sub.brain.artificer.workspace, "paper"))
             body = p.render_markdown()
         except Exception as e:  # noqa: BLE001
             body = f"(no paper yet: {type(e).__name__}: {e})"
@@ -219,7 +242,7 @@ def init_glassmind(app, get_subconscious: Callable[[], Any],
                 return jsonify({"available": False, "reason": "mirror not wired"})
             payload = {"available": True}
             payload.update(omega.mirror.introspect())
-            mq = omega.mirror.meta_question()
+            mq = omega.mirror.meta_question(consume=False)
             if mq:
                 payload["meta_question"] = mq
             return jsonify(payload)
@@ -237,7 +260,7 @@ def init_glassmind(app, get_subconscious: Callable[[], Any],
                 body = "(mirror not wired)"
             else:
                 p = omega.mirror.self_portrait()
-                mq = omega.mirror.meta_question()
+                mq = omega.mirror.meta_question(consume=False)
                 lines = ["# The Mirror — observational self\n",
                          f"_{p.get('narrative', '')}_\n",
                          f"recent self-surprise: **{p.get('recent_self_surprise', 0)}**  ",

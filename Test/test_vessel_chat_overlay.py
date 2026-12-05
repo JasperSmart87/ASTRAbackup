@@ -76,7 +76,11 @@ class VesselChatOverlay(unittest.TestCase):
         if "def _maybe_idle_speak" in app:
             idle = app.split("def _maybe_idle_speak", 1)[1].split("\ndef ", 1)[0]
             self.assertNotIn("append_chat(", idle)
-            self.assertIn("as_chat=False", idle)
+            # 20261020-2000: idle body lines are no longer spoken at all (logged as "automatic status (not
+            # spoken)"), which keeps them out of chat more strictly than the old speak(..., as_chat=False).
+            if "as_chat=False" not in idle:
+                self.assertNotIn("mouth.speak(", idle)
+                self.assertIn("(not spoken)", idle)
 
 
 if __name__ == "__main__":

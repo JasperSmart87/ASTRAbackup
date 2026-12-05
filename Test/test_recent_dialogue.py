@@ -10,6 +10,7 @@ import pytest
 import memory_agent
 import recent_dialogue as rd
 import turn_journal
+from Test.native_prompt_evidence import application_context, source_text
 
 EASEL = ('A canvas can be opened on your easel: a brush to lay strokes with, look at, and save as a picture. This is only the choice: '
          'if you say yes, the easel opens the canvas and then asks what you want to paint; if you say no, nothing opens. '
@@ -50,7 +51,7 @@ def _loop(monkeypatch, prompt, speaker='Jasper'):
                          daily={'schema': daily_tools.SCHEMA, 'execute': lambda *a, **k: {}, 'selective_tools': True},
                          conversation={'emit': lambda s: None})
     system = llm.query_tools.call_args.kwargs['system']
-    ctx = json.loads(system.split('Application context (data): ', 1)[1].split('\n', 1)[0])
+    ctx = application_context(llm.query_tools.call_args.kwargs)
     return ctx, system, seen, llm
 
 
@@ -69,7 +70,8 @@ def test_an_opportunity_its_refusal_and_the_follow_up_reach_the_answering_input(
     assert d['partial'] is False and d['earlier_turns_not_shown'] == 0
     assert 'its reason is not recorded unless it was said' in d['meaning']
     # the yes/no instruction lives only inside the quoted history, not in the system rules of this turn
-    assert system.count('Answer with just yes or no') == 1 and system.index('Answer with just yes or no') > system.index('recent_dialogue')
+    assert 'Answer with just yes or no' not in system
+    assert source_text(llm.query_tools.call_args.kwargs).count('Answer with just yes or no') == 1
     # the same frozen view reaches the no-tool continuation
     assert seen['finish'] and json.dumps(d, ensure_ascii=False) in seen['finish'][0].replace('": ', '":').replace(', "', ',"') or '"recent_dialogue"' in seen['finish'][0]
 
@@ -137,7 +139,7 @@ def test_the_view_is_frozen_for_the_turn_and_the_budget_holds(journal, monkeypat
     d = ctx['recent_dialogue']
     assert len(d['exchanges']) == 4 and all(len(e['said']) <= 400 and len(e['astra_replied']) <= 400 for e in d['exchanges'])
     assert token_account.estimate(json.dumps(d)) < 1400
-    msgs = [{'content': system}, {'content': 'why?'}] + [{'content': json.dumps(t)} for t in (llm.query_tools.call_args.kwargs.get('tools') or [])]
+    msgs = [{'content': system}] + llm.query_tools.call_args.kwargs['history'] + [{'content': json.dumps(t)} for t in (llm.query_tools.call_args.kwargs.get('tools') or [])]
     assert token_account.estimate_messages(msgs) + 512 + 256 < token_account.WORKING
     # a new turn recorded meanwhile does not change what this turn's continuation was given
     turn('the easel', EASEL, 'No.', at=base + 20)

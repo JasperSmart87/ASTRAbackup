@@ -102,3 +102,30 @@ def test_the_completion_record_carries_rounds_reasons_and_whether_completion_was
     assert seen['completion'] == 'limit' and seen['native_completion'] is False and seen['rounds'] == 2 and seen['reasons'] == 'possible_cut_off,possible_cut_off'
     run(['MORE And then more.', 'DONE'], 'Hello there.')
     assert seen['completion'] == 'done' and seen['reasons'] == 'status_repair,more_remains' and seen['native_completion'] is True
+
+
+# 2026-10-03 14:30: a reply whose last sentence ended '...demand?) DONE' was not seen as finished; DONE became an "unfinished draft", the next prompt said
+# "Unfinished draft (not spoken): 'DONE' ... Write this sentence in full, from its beginning", and the model restarted the whole answer (3651 characters).
+def test_done_after_a_closing_bracket_quote_or_emphasis_mark_ends_the_turn_with_no_further_generation():
+    for tail in ('?) DONE', '?"* DONE', '.) DONE', '!* DONE', '."\u201d DONE', '?)* DONE.'):
+        text, status, calls, spoken = run([], 'Here is my answer. What does this act really demand' + tail)
+        assert status == 'done' and calls == 0, tail
+        assert 'DONE' not in text and text.startswith('Here is my answer.'), (tail, text)
+
+
+def test_a_remainder_that_is_only_the_control_word_is_never_an_unfinished_draft():
+    text, status, calls, spoken = run([], 'All done. [DONE]')              # a shape the pattern does not know: the controller still must not ask the model to rewrite it
+    assert (text, status, calls) == ('All done.', 'done', 0), (text, status, calls)
+
+
+def test_a_sentence_ending_in_an_emphasis_mark_is_complete_prose_not_a_draft():
+    visible, draft = cr._complete_prose('First sentence. What does it mean to be precise in this context?*')
+    assert draft == '' and visible.endswith('context?*')
+    visible, draft = cr._complete_prose('First sentence. Then a second that stops mid')
+    assert visible == 'First sentence.' and draft == 'Then a second that stops mid'      # a real cut-off is still a draft
+
+
+def test_done_still_needs_to_stand_apart_and_ordinary_speech_is_untouched():
+    assert cr._DONE.search('She said it was done. DONE')
+    assert not cr._DONE.search('The word DONE inside speech stays: I was DONE with it')
+    assert not cr._DONE.search('Nothing here.')

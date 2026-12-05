@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 import time
 from typing import Any, Dict, Iterator, List, Optional
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
@@ -25,6 +26,9 @@ from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race:
 DEFAULT_LEDGER = "adapter_ledger.json"
 DEFAULT_REQUEST = "adapter_train_request.json"
 DEFAULT_WATERMARK = "adapter_corpus_watermark.json"
+# Shared by ledger instances: replacing atomically alone does not protect a
+# read/append/write transaction from another thread's read of the same file.
+_LEDGER_LOCK = threading.RLock()
 
 
 def _atomic_write_text(path: str, text: str) -> None:
@@ -107,17 +111,17 @@ class AdapterLedger:
     def record(self, entry: Dict[str, Any]) -> None:
         entry = dict(entry)
         entry.setdefault("ts", round(time.time(), 3))
-        existing = ""
-        if os.path.isfile(self.path):
+        with _LEDGER_LOCK:
             try:
-                with open(self.path, encoding="utf-8", errors="replace") as fh:
+                with open(self.path, encoding="utf-8") as fh:
                     existing = fh.read()
-            except OSError:
+            except FileNotFoundError:
                 existing = ""
-        if existing and not existing.endswith("\n"):
-            existing += "\n"
-        data = existing + json.dumps(entry, ensure_ascii=False) + "\n"
-        _atomic_write_text(self.path, data)
+            # Permission/IO/decoding failures must hold the existing evidence.
+            if existing and not existing.endswith("\n"):
+                existing += "\n"
+            data = existing + json.dumps(entry, ensure_ascii=False) + "\n"
+            _atomic_write_text(self.path, data)
 
     def record_pending(self, adapter_dir: str, *, category: str = "command_emission",
                        verdict: Optional[Dict[str, Any]] = None,

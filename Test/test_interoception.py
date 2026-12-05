@@ -20,6 +20,10 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from contextlib import ExitStack
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
@@ -46,11 +50,25 @@ STARTLED = {
 
 class Interoception(unittest.TestCase):
     def setUp(self):
-        self._tmp = interoception.STATE_PATH.with_suffix(".test.json")
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        directory = Path(self._directory.name)
+        self._tmp = directory / "state.json"
         self._real = interoception.STATE_PATH
-        interoception.STATE_PATH = self._tmp
-        if self._tmp.exists():
-            self._tmp.unlink()
+        stack.enter_context(patch.object(interoception, "STATE_PATH", self._tmp))
+        stack.enter_context(patch.object(interoception, "ANTICIPATION_PATH", directory / "anticipation.jsonl"))
+        stack.enter_context(patch.object(interoception, "_last_snapshot_at", [0.0]))
+        for name in ("_SEES_LIVE", "_WATCH_LIVE", "_MIRROR_LIVE"):
+            stack.enter_context(patch.object(interoception, name, {}))
+        for name in ("_carry_forward", "_note_anticipation"):
+            stack.enter_context(patch.object(interoception, name, return_value=None))
+        # No synthetic physiology may reach her lived dependent books.
+        for target in ("body_log.note", "qualia.note", "proprioception.record"):
+            stack.enter_context(patch(target, return_value=None))
+        stack.enter_context(patch("thermal.drain_rests", return_value=[]))
+        stack.enter_context(patch("proprioception.describe", return_value=""))
 
     def tearDown(self):
         if self._tmp.exists():

@@ -101,11 +101,17 @@ class ActivityReviewTests(unittest.TestCase):
         tree=ast.parse(Path(activities.__file__).with_name('app.py').read_text(encoding='utf-8'))
         fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_activity_review_step')
         scope={'brain': Mock(), 'cognitive_lock': self.lock, '_shutting_down':False,
+               '_bounded_autonomy_allowed':lambda:True,
+               '_discord_voice_busy':lambda:False,
                '_sitting_in_progress':lambda:False, 'watch_status':lambda:{},
                '_MIC_OPEN':[False], '_in_conversation':lambda minutes:False,
-               '_impulse_cfg':lambda key, default:default, 'push_event':Mock(), 'log':Mock()}
+               '_impulse_cfg':lambda key, default:default, 'push_event':Mock(), 'log':Mock(),
+               # 2026-10-12 voice owner invite / gate log helpers the gate now uses
+               'os':__import__('os'), 'time':__import__('time'), '_voice_gate_log_on':lambda:True,
+               '_voice_owner_idle_min':lambda:1.0, '_VOICE_GATE_LOG_AT':[0.0]}
         exec(compile(ast.Module(body=[fn],type_ignores=[]),'app.py','exec'),scope)
-        with patch('commissioning.allowed',return_value=True), patch('waking_mind.is_asleep',return_value=False), patch('daily_agenda.step',return_value={'id':'solo','actions':1}) as step:
+        with patch('commissioning.allowed',return_value=True), patch('waking_mind.is_asleep',return_value=False), patch('daily_agenda.step',return_value={'id':'solo','actions':1}) as step, \
+                patch('discord_voice_choice.view',return_value={'pending':None}):
             self.assertEqual(scope['_activity_review_step'](),'activity reviewed')
             scope['watch_status']=lambda:{'on':True}
             self.assertEqual(scope['_activity_review_step'](),'no activity due')
@@ -114,4 +120,4 @@ class ActivityReviewTests(unittest.TestCase):
             self.assertEqual(scope['_activity_review_step'](),'no activity due')
             step.assert_called_once()
         callers=[n.name for n in tree.body if isinstance(n,ast.FunctionDef) and any(isinstance(c,ast.Call) and isinstance(c.func,ast.Name) and c.func.id=='_activity_review_step' for c in ast.walk(n))]
-        self.assertEqual(callers,['games_watcher'])
+        self.assertEqual(callers,['discord_watcher','games_watcher'])

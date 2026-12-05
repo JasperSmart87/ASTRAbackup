@@ -6,6 +6,8 @@ it can lean faster/slower and we can *name* the tone she heard.
 from __future__ import annotations
 
 import json
+import copy
+import math
 import os
 import tempfile
 import threading
@@ -44,41 +46,56 @@ _load()
 
 
 def f0_hz(pcm, rate: int = 16000) -> Optional[float]:
-    """Cheap autocorrelation F0. Voiced speech only."""
-    if not HAS_NP or pcm is None:
+    """F0 estimate from at most five short periodic windows, never a whole clip."""
+    x = _audio(pcm, rate)
+    if x is None or x.size < int(rate * 0.08):
         return None
-    x = np.asarray(pcm, dtype=np.float32)
-    if x.size < int(rate * 0.08):
+    width = int(rate * .08)
+    stride = max(1, int(math.ceil(width / 2048)))
+    effective_rate = rate / stride
+    lo, hi = max(1, int(effective_rate / 400)), int(effective_rate / 70)
+    estimates = []
+    for start in np.unique(np.linspace(0, x.size - width, min(5, 1 + x.size // width), dtype=int)):
+        frame = x[start:start + width:stride].astype(np.float64)
+        frame -= frame.mean()
+        power = float(np.dot(frame, frame))
+        if power <= 1e-8 or hi >= frame.size or hi <= lo:
+            continue
+        c = np.correlate(frame, frame, mode="full")[frame.size - 1:]
+        lag = int(np.argmax(c[lo:hi + 1])) + lo
+        # Random noise has no stable period. Silence has no energy; neither
+        # may become a fabricated low/high voice in the learned profile.
+        if float(c[lag]) / power < .6:
+            continue
+        hz = effective_rate / lag
+        if 70 <= hz <= 400:
+            estimates.append(hz)
+    return float(np.median(estimates)) if estimates else None
+
+
+def _audio(pcm, rate):
+    if not HAS_NP or pcm is None or isinstance(rate, bool):
         return None
-    x = x - float(x.mean())
-    lo = int(rate / 400.0)
-    hi = int(rate / 70.0)
-    if hi <= lo or hi >= x.size:
+    try:
+        if not math.isfinite(float(rate)) or rate < 1000:
+            return None
+        x = np.asarray(pcm, dtype=np.float32)
+    except (TypeError, ValueError, OverflowError):
         return None
-    c = np.correlate(x, x, mode="full")
-    mid = c.size // 2
-    slice_c = c[mid + lo: mid + hi]
-    if slice_c.size < 4:
-        return None
-    lag = int(np.argmax(slice_c)) + lo
-    if lag <= 0:
-        return None
-    hz = float(rate) / float(lag)
-    if hz < 70.0 or hz > 400.0:
-        return None
-    return hz
+    return x if x.ndim == 1 and np.isfinite(x).all() else None
 
 
 def measure(pcm, rate: int = 16000, text: str = "") -> Dict[str, Any]:
     """One heard utterance: Hz, words/s, energy, a short label."""
     out = {"hz": None, "wps": None, "rms": None, "label": "", "n_words": 0}
-    if not HAS_NP or pcm is None:
+    x = _audio(pcm, rate)
+    if x is None:
         return out
-    x = np.asarray(pcm, dtype=np.float32)
     if x.size < 16:
         return out
     dur = float(x.size) / float(max(1, rate))
-    rms = float(np.sqrt(np.mean(x * x)))
+    energy = x.astype(np.float64)
+    rms = float(np.sqrt(np.mean(energy * energy)))
     out["rms"] = round(rms, 4)
     hz = f0_hz(x, rate)
     if hz:
@@ -109,18 +126,27 @@ def measure(pcm, rate: int = 16000, text: str = "") -> Dict[str, Any]:
     return out
 
 
-def _ema_into(d: Dict[str, Any], sample: Dict[str, Any]) -> None:
+def _ema_into(d: Dict[str, Any], sample: Dict[str, Any]) -> bool:
+    values = {}
+    for key in ('hz', 'wps', 'rms'):
+        value = sample.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            if ((key == 'hz' and 70 <= value <= 400) or (key == 'wps' and value > 0)
+                    or (key == 'rms' and value >= 0)):
+                values[key] = float(value)
+    if not values:
+        return False
     n = int(d.get("n") or 0) + 1
     a = 0.12 if n > 8 else 0.35
-    if sample.get("hz"):
-        d["hz"] = (1 - a) * float(d.get("hz") or 180) + a * float(sample["hz"])
-    if sample.get("wps"):
-        d["wps"] = (1 - a) * float(d.get("wps") or 2.4) + a * float(sample["wps"])
-    if sample.get("rms") is not None:
-        d["rms"] = (1 - a) * float(d.get("rms") or 0.04) + a * float(sample["rms"])
+    for key, value in values.items():
+        previous = d.get(key)
+        if not isinstance(previous, (int, float)) or not math.isfinite(previous):
+            previous = {'hz': 180., 'wps': 2.4, 'rms': .04}[key]
+        d[key] = (1 - a) * previous + a * value
     d["n"] = n
     d["updated"] = time.time()
     d["last_label"] = str(sample.get("label") or "")
+    return True
 
 
 def learn(sample: Dict[str, Any], speaker: str = "") -> Dict[str, Any]:
@@ -132,7 +158,8 @@ def learn(sample: Dict[str, Any], speaker: str = "") -> Dict[str, Any]:
     what THEY sound like, kept beside the baseline, uncapped.
     """
     with _LOCK:
-        _ema_into(_learned, sample)
+        if not _ema_into(_learned, sample):
+            return copy.deepcopy(_learned)
         who = str(speaker or "").strip().lower()
         if who:
             people = _learned.setdefault("people", {})
@@ -144,7 +171,7 @@ def learn(sample: Dict[str, Any], speaker: str = "") -> Dict[str, Any]:
             os.replace(tmp, PATH)
         except OSError:
             pass
-        return dict(_learned)
+        return copy.deepcopy(_learned)
 
 
 def piper_length_scale() -> Optional[float]:
@@ -164,7 +191,7 @@ def piper_length_scale() -> Optional[float]:
 
 def snapshot() -> Dict[str, Any]:
     with _LOCK:
-        return dict(_learned)
+        return copy.deepcopy(_learned)
 
 
 def describe(name: str) -> str:
@@ -178,7 +205,8 @@ def describe(name: str) -> str:
         bits = []
         g_hz = float(_learned.get("hz") or 180)
         g_wps = float(_learned.get("wps") or 2.4)
-        g_rms = float(_learned.get("rms") or 0.04)
+        baseline_rms = _learned.get("rms")
+        g_rms = float(baseline_rms if baseline_rms is not None else 0.04)
         hz, wps, rms = p.get("hz"), p.get("wps"), p.get("rms")
         if hz:
             if hz > g_hz * 1.08:

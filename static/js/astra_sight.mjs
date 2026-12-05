@@ -134,6 +134,7 @@ export class Sight {
      *  real percept and a different one from an empty room. */
     this.occludedCount = 0;
     this.outOfFieldCount = 0;
+    this.unknownOcclusionCount = 0;
     this.t = 0;
   }
 
@@ -145,6 +146,7 @@ export class Sight {
     this.candidates = [];
     this.occludedCount = 0;
     this.outOfFieldCount = 0;
+    this.unknownOcclusionCount = 0;
 
     const f = this.frameOf ? this.frameOf() : null;
     if (!f || !f.eye || !f.axis) return this;
@@ -203,7 +205,11 @@ export class Sight {
             break;
           }
         } catch (_e) {
-          occluded = false;   // a ray I could not cast is not an occlusion
+          // A failed check proves neither visible nor occluded. Omit this
+          // candidate instead of claiming to see through an unchecked wall.
+          this.unknownOcclusionCount++;
+          this._last.delete(s.id);
+          continue;
         }
       }
       if (occluded) {
@@ -340,6 +346,7 @@ export class Sight {
       seen: this.candidates.length,
       occluded: this.occludedCount,
       outOfField: this.outOfFieldCount,
+      unknownOcclusion: this.unknownOcclusionCount,
       candidates: this.candidates.map((c) => ({
         id: c.id,
         yaw: +(c.bearingYaw / DEG).toFixed(1),

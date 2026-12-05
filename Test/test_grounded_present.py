@@ -40,19 +40,20 @@ def test_measured_zero_is_a_value_and_absence_is_absence():
     p = gp.build(body=packet(effort=0.0, fatigue={}, energy='missing'), now=NOW)
     b = p['body']
     assert b['subject'] == gp.BODY_SUBJECT and b['freshness'] == 'current' and b['source'] == 'reading at turn start'
-    assert b['effort'] == {'value': 0.0, 'status': 'reported'}
-    assert b['fatigue']['status'] == 'no channel reported' and 'not a reading of zero' in b['fatigue']['meaning']
+    assert b['effort'] == _effort(0.0, 'at ease')
+    # ASTRA_FATIGUE_EMPTY_IS_FRESH (default on): a current reading with no joint over 0.02 is fresh, not unknown.
+    assert b['fatigue'] == gp.FATIGUE_FRESH
     assert b['energy_reserve']['status'] == 'not reported in this reading'
-    assert 'current fatigue: no channel reported (not zero)' in p['unknowns'] and 'current energy reserve: not reported' in p['unknowns']
+    assert not any('fatigue' in u for u in p['unknowns']) and 'current energy reserve: not reported' in p['unknowns']
     assert not any('effort' in u for u in p['unknowns'])                      # zero was reported; it is not unknown
 
 
 def test_nonzero_values_are_carried_with_their_status():
     p = gp.build(body=packet(effort=0.55, fatigue={'leftShoulder': 0.7, 'rightKnee': 0.3, 'neck': 0.1}, energy=0.4), now=NOW)
     b = p['body']
-    assert b['effort'] == {'value': 0.55, 'status': 'reported'}
-    assert b['fatigue'] == {'status': 'reported', 'channels': 3, 'highest': {'leftShoulder': 0.7, 'rightKnee': 0.3}}
-    assert b['energy_reserve']['value'] == 0.4 and b['energy_reserve']['status'] == 'reported'
+    assert b['effort'] == _effort(0.55, 'working')
+    assert b['fatigue'] == _fatigue(3, {'leftShoulder': 0.7, 'rightKnee': 0.3}, {'leftShoulder': 'tired', 'rightKnee': 'a little tired'})
+    assert _energy_ok(b['energy_reserve'], 0.4, 'middling')
     assert not any(u.startswith('current ') for u in p['unknowns'])
 
 
@@ -73,8 +74,15 @@ def test_a_historical_record_stays_known_while_the_current_value_is_unknown():
     assert p['history'] == [{'record': 'rest', 'id': 'rec-1', 'status': 'timer_elapsed', 'started_at': NOW - 5000,
                              'last_observed_at': NOW - 4400, 'current': False,
                              'meaning': 'a retained historical observation, not the present state'}]
-    assert p['body']['fatigue']['status'] == 'no channel reported'
+    assert p['body']['fatigue'] == gp.FATIGUE_FRESH                       # ASTRA_FATIGUE_EMPTY_IS_FRESH
     assert any(u.startswith('historical rest records') for u in p['unknowns'])
+
+
+def test_fatigue_empty_is_fresh_switch_off_keeps_the_old_wording(monkeypatch):
+    monkeypatch.setenv('ASTRA_FATIGUE_EMPTY_IS_FRESH', '0')
+    p = gp.build(body=packet(effort=0.0, fatigue={}, energy='missing'), now=NOW)
+    assert p['body']['fatigue']['status'] == 'no channel reported' and 'not a reading of zero' in p['body']['fatigue']['meaning']
+    assert 'current fatigue: no channel reported (not zero)' in p['unknowns']
 
 
 # ---------------------------------------------------------------- subject, actor, request identity
@@ -177,7 +185,7 @@ def test_a_snapshot_is_frozen_and_a_later_generation_does_not_change_it():
     second = gp.build(body=packet(), receipts=receipts, generation=2, path='reply', now=NOW + 5)
     assert first == kept and first['generation'] == 1 and second['generation'] == 2
     assert first['requests_this_turn'] == 'none on record for this turn' and second['requests_this_turn'][0]['request_id'] == 'rec-2'
-    assert first['body']['effort']['value'] == 0.2 and second['body']['effort']['value'] == 0.9
+    assert first['body']['effort'] == _effort(0.2, 'light effort') and second['body']['effort'] == _effort(0.9, 'straining')
 
 
 # ---------------------------------------------------------------- the real conversation-construction paths
@@ -280,3 +288,28 @@ def test_the_journal_keeps_the_snapshots_beside_the_turn(tmp_path, monkeypatch):
     turn_journal.checkpoint(tid, [], 'an answer', completed=True)
     row = next(t for t in turn_journal.recent(3) if t['id'] == tid)
     assert row['present'] == [snap] and row['response'] == 'an answer'
+
+
+# ASTRA_BODY_WORDS (batch 20261013-2310-bodyroom): with the switch on, the present says levels in words and keeps
+# the exact value for read_body; with it 0, the decimals as before. Each expectation names both forms exactly.
+def _words_on():
+    import os  # noqa: PLC0415
+    return os.environ.get('ASTRA_BODY_WORDS', '1') != '0'
+
+
+def _effort(value, words):
+    return ({'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value'} if _words_on()
+            else {'value': value, 'status': 'reported'})
+
+
+def _energy_ok(reading, value, words):
+    if _words_on():
+        return reading == {'words': words, 'status': 'reported', 'exact': 'read_body gives the exact value',
+                           'meaning': 'available simulated reserve'}
+    return reading['value'] == value and reading['status'] == 'reported'
+
+
+def _fatigue(channels, highest, words):
+    if _words_on():
+        return {'status': 'reported', 'channels': channels, 'most_tired': words, 'exact': 'read_body gives the exact values'}
+    return {'status': 'reported', 'channels': channels, 'highest': highest}

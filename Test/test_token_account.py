@@ -43,20 +43,15 @@ class TokenAccount(unittest.TestCase):
         self.assertEqual(fitted[0]["role"], "system")
         self.assertEqual(fitted[-1]["content"][:3], "now")
 
-    def test_fit_trims_huge_system_not_the_answer(self):
+    def test_fit_refuses_huge_immutable_system(self):
         sys = "IDENTITY. " + ("memory dump. " * 2000) + " HOW I ANSWER: be brief."
         msgs = [
             {"role": "system", "content": sys},
             {"role": "user", "content": "what is it like there?"},
         ]
-        fitted, n = ta.fit_messages(msgs, reserve=ta.RESERVE_MIN)
-        self.assertLessEqual(n + ta.RESERVE_MIN, ta.WORKING + 120)
-        out = ta.cap_output(n, 512)
-        self.assertGreaterEqual(out, ta.RESERVE_MIN)
-        body = fitted[0]["content"]
-        self.assertIn("IDENTITY", body)
-        self.assertIn("HOW I ANSWER", body)
-        self.assertIn("trimmed to {}".format(ta.WORKING), body)
+        with self.assertRaises(ta.TokenBudgetError):
+            ta.fit_messages(msgs, reserve=ta.RESERVE_MIN)
+        self.assertEqual(msgs[0]['content'], sys)
 
     def test_fit_keeps_recent_talk(self):
         sys = "IDENTITY. " + ("dump " * 1500) + " HOW I ANSWER: be brief."

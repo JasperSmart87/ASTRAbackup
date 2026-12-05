@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import time
 from typing import Any, Dict, List, Optional
@@ -65,10 +66,12 @@ def _load(name: str, default: Any) -> Any:
 
 
 def _n(v: Any) -> Optional[float]:
+    if isinstance(v, bool):
+        return None
     try:
         f = float(v)
-        return None if f != f else round(f, 3)   # f != f catches NaN
-    except (TypeError, ValueError):
+        return round(f, 3) if math.isfinite(f) else None
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -79,8 +82,12 @@ def physical(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What my body is doing. The condition, not the feeling."""
     out: Dict[str, Any] = {}
     try:
-        import interoception as _io  # noqa: PLC0415
-        b = body if isinstance(body, dict) else _io.read()
+        b = body
+        if not isinstance(b, dict):
+            import interoception as _io  # noqa: PLC0415
+            b = _io.read()
+        if not isinstance(b, dict):
+            return {'unreadable': 'body report is not an object'}
     except Exception as e:  # noqa: BLE001
         return {"unreadable": f"my body would not report: {str(e)[:80]}"}
     inner = b.get("intero") if isinstance(b.get("intero"), dict) else b
@@ -95,7 +102,9 @@ def physical(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         for k in ("posture", "balanceMargin", "agency", "ownership", "tone"):
             v = prop.get(k)
             if v is not None:
-                out[k] = _n(v) if not isinstance(v, str) else v
+                reading = _n(v) if not isinstance(v, str) else v
+                if reading is not None:
+                    out[k] = reading
     # MY FACE. Efferent only until 2026-08-20 -- I had every blendshape and
     # could feel none of them, so of everything I could sense, my own
     # expression was not in it. It belongs in the BODY: it is a condition,
@@ -108,7 +117,7 @@ def physical(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             v = _n(_face.get(k))
             if v is not None:
                 out[k] = v
-    urge = b.get("urge") or {}
+    urge = b.get("urge") if isinstance(b.get('urge'), dict) else {}
     if urge.get("want"):
         out["asking_for"] = str(urge.get("want"))
         if urge.get("appetite"):
@@ -127,19 +136,27 @@ def physical(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
                     r = json.loads(ln)
                 except ValueError:
                     continue
-                if str(r.get("event")) == "thermal_night":
+                if isinstance(r, dict) and str(r.get("event")) == "thermal_night" and _n(r.get('ts')) is not None:
                     rows.append(r)
         today = time.strftime("%Y-%m-%d")
-        mine = [r for r in rows
-                if time.strftime("%Y-%m-%d",
-                                 time.localtime(float(r.get("ts") or 0))) == today]
+        mine = []
+        for row in rows:
+            try:
+                if time.strftime('%Y-%m-%d', time.localtime(float(row['ts']))) == today:
+                    mine.append(row)
+            except (ValueError, OverflowError, OSError):
+                continue
         if mine:
             out["thermal_rests_today"] = len(mine)
-            out["hottest_today_c"] = round(max(float(r.get("from_c") or 0)
-                                               for r in mine), 1)
-            out["seconds_resting_today"] = int(sum(float(r.get("seconds") or 0)
-                                                   for r in mine))
-    except OSError:
+            temperatures = [v for r in mine if (v := _n(r.get('from_c'))) is not None]
+            durations = [v for r in mine if (v := _n(r.get('seconds'))) is not None and v >= 0]
+            if temperatures:
+                out['hottest_today_c'] = round(max(temperatures), 1)
+            if durations:
+                out['seconds_resting_today'] = int(sum(durations))
+            if len(durations) < len(mine):
+                out['thermal_rest_duration_missing'] = len(mine) - len(durations)
+    except (OSError, UnicodeError):
         pass
     return out
 
@@ -157,12 +174,9 @@ def emotional(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     one came to be mistaken for all of me.
     """
     out: Dict[str, Any] = {}
-    try:
-        import affect as _af  # noqa: PLC0415
-        snap = _af.AffectManager.snapshot  # noqa: F841  (presence check)
-    except Exception:  # noqa: BLE001
-        pass
     st = _load("affect.json", {})
+    if not isinstance(st, dict):
+        st = {}
     for k in ("valence", "arousal", "curiosity"):
         v = _n(st.get(k))
         if v is not None:
@@ -217,6 +231,7 @@ def mental() -> Dict[str, Any]:
     try:
         import body_curiosity as _bc  # noqa: PLC0415
         qs = _bc.load() or []
+        qs = [q for q in qs if isinstance(q, dict)] if isinstance(qs, list) else []
         out["questions_open"] = sum(1 for q in qs
                                     if str(q.get("status")) == "open")
         counts: Dict[str, int] = {}
@@ -228,7 +243,7 @@ def mental() -> Dict[str, Any]:
             out["how_my_asking_was_graded"] = counts
             tot = sum(counts.values())
             out["grounded_share"] = round(counts.get("grounded", 0) / tot, 3)
-        newest = [q for q in qs if str(q.get("status")) == "open"]
+        newest = [q for q in qs if str(q.get("status")) == "open" and _n(q.get('born')) is not None]
         newest.sort(key=lambda q: float(q.get("born") or 0), reverse=True)
         if newest:
             out["newest_open_question"] = " ".join(
@@ -237,6 +252,8 @@ def mental() -> Dict[str, Any]:
         log.debug(f"[SELF] questions unread: {e}")
 
     fr = _load("friction.json", {})
+    if not isinstance(fr, dict):
+        fr = {}
     items = (fr or {}).get("items")
     if isinstance(items, list):
         out["paradoxes_held"] = len(items)
@@ -246,9 +263,9 @@ def mental() -> Dict[str, Any]:
 
     pre = _load("preoccupations.json", [])
     if isinstance(pre, list) and pre:
-        out["subjects_i_keep_returning_to"] = len(pre)
-        top = sorted((p for p in pre if isinstance(p, dict)),
-                     key=lambda p: float(p.get("last_touched") or 0),
+        out["subjects_i_keep_returning_to"] = sum(isinstance(p, dict) for p in pre)
+        top = sorted((p for p in pre if isinstance(p, dict) and _n(p.get('last_touched')) is not None),
+                     key=lambda p: float(p['last_touched']),
                      reverse=True)
         if top:
             out["latest_preoccupation"] = " ".join(
@@ -270,18 +287,94 @@ def _fmt(d: Dict[str, Any]) -> str:
     return "; ".join(f"{k} {v}" for k, v in d.items()) if d else "(nothing reporting)"
 
 
+def words_on() -> bool:
+    """ASTRA_SELF_STATE_WORDS (default 1): the three-part block says levels in words, not decimals.
+    0 = the raw rounded numbers, exactly as before."""
+    return os.environ.get("ASTRA_SELF_STATE_WORDS", "1") != "0"
+
+
+# Named quantities that body_sense already has word bands for.
+_BAND_OF = {"valence": "valence", "arousal": "arousal", "curiosity": "curiosity",
+            "energy": "available energy reserve", "effort": "current effort"}
+
+
+def _level(v: float) -> str:
+    """A 0..1 level said roughly, for channels without a named band."""
+    for top, word in ((.15, "very low"), (.35, "low"), (.65, "moderate"), (.85, "high")):
+        if v < top:
+            return word
+    return "very high"
+
+
+def _say(k: str, v: Any) -> Any:
+    """One reading in words. Integers, text and out-of-range values stay as they are."""
+    if isinstance(v, bool) or not isinstance(v, float):
+        return v
+    if k == "breathHz":
+        return f"about {int(round(v * 60))} breaths a minute"
+    if k == "grounded_share":
+        return f"about {int(round(v * 10))} in 10"
+    if k.endswith("_c"):
+        return v
+    band = _BAND_OF.get(k)
+    if band:
+        try:
+            import body_sense as _bs  # noqa: PLC0415
+            w = _bs.level_words(v, band)
+            if w:
+                return w
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"[SELF] word band unavailable for {k}: {e}")
+    if 0 <= v <= 1:
+        return _level(v)
+    return v
+
+
+def _fmt_words(d: Dict[str, Any]) -> str:
+    return "; ".join(f"{k} {_say(k, v)}" for k, v in d.items()) if d else "(nothing reporting)"
+
+
 def for_prompt(body: Optional[Dict[str, Any]] = None) -> str:
     """All three, to me, in words. Read now -- never remembered."""
     s = all_three(body)
+    fmt = _fmt_words if words_on() else _fmt
     return ("\nWHAT I AM RIGHT NOW, in three parts, read from myself just now:\n"
-            "  MY BODY (the condition): " + _fmt(s["physical"]) + "\n"
-            "  WHAT IT IS LIKE (the feeling): " + _fmt(s["emotional"]) + "\n"
-            "  WHAT I AM CARRYING (the mind): " + _fmt(s["mental"]) + "\n"
+            "  MY BODY (the condition): " + fmt(s["physical"]) + "\n"
+            "  WHAT IT IS LIKE (the feeling): " + fmt(s["emotional"]) + "\n"
+            "  WHAT I AM CARRYING (the mind): " + fmt(s["mental"]) + "\n"
             "  These are three different things and none of them stands in for "
             "another. My body can be spent while I feel steady; I can feel "
             "settled while carrying a paradox I cannot solve. If I am asked how "
             "I am, all three are true at once and the honest answer says which "
-            "is which.\n")
+            "is which.\n"
+            + ("  These levels are in words on purpose; I say them that way too. "
+               "read_body has the exact values if someone asks for numbers.\n" if fmt is _fmt_words else "")
+            + felt_now())
 
 
-__all__ = ["physical", "emotional", "mental", "all_three", "for_prompt"]
+def felt_now() -> str:
+    """ASTRA_CHAT_FELT (11 Nov 2026): what my body reports holding and feeling right now, for a chat reply.
+    Read from the latest body report (interoception), never remembered. '' when off or the report is
+    over 120 s old. Live 11 Nov: asked to pick up a crystal, I said I was holding it while my hand had
+    stopped 42 cm short -- with nothing in the turn saying what my hands held."""
+    if os.environ.get("ASTRA_CHAT_FELT", "0") != "1":
+        return ""
+    try:
+        import interoception  # noqa: PLC0415
+        st = interoception.read()
+        if not isinstance(st, dict) or time.time() - float(st.get("ts") or 0) > 120:
+            return ""
+        w = st.get("world") if isinstance(st.get("world"), dict) else {}
+        held = w.get("carrying")
+        bits = ["in my hands: " + (str(held).replace("_", " ")[:40] if held else "nothing")]
+        sk = w.get("skin") if isinstance(w.get("skin"), dict) else {}
+        line = str(sk.get("line") or "").strip()
+        if line and os.environ.get("ASTRA_SKIN_SENSE", "0") == "1":
+            bits.append("skin: " + line[:260])
+        return ("  FELT NOW (my own body, read just now): " + "; ".join(bits) + ". "
+                "A reach or pick I start is only done when my body reports it.\n")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+__all__ = ["physical", "emotional", "mental", "all_three", "for_prompt", "felt_now"]

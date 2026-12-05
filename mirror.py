@@ -427,7 +427,7 @@ class SelfModel:
                 "narrative": self._narrative(traits, avg_surprise, avg_valence),
             }
 
-    def meta_question(self) -> Optional[str]:
+    def meta_question(self, *, consume: bool = True) -> Optional[str]:
         """If self-surprise has stayed elevated over the persistent_window, surface a
         principled meta-question about *myself* — exactly the shape paper.py can accept
         as a claim about the self. Returns None if no question is warranted right now or
@@ -464,6 +464,8 @@ class SelfModel:
             # Idempotency: don't re-emit the same question back-to-back.
             if self._meta_questions_emitted and self._meta_questions_emitted[-1] == q:
                 return None
+            if not consume:
+                return q  # A dashboard observation must leave this for the active cycle.
             self._meta_questions_emitted.append(q)
             if len(self._meta_questions_emitted) > 8:
                 self._meta_questions_emitted = self._meta_questions_emitted[-8:]

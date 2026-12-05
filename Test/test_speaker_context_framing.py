@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import grounded_present as gp
 import memory_agent
 import person_memory
+from Test.native_prompt_evidence import application_context
 
 NOW = time.time()
 
@@ -33,12 +34,13 @@ def test_the_automatic_speaker_context_is_identity_only(monkeypatch):
         memory_agent.run(llm, 'so what were you thinking about?', 'Jasper', how_known='seen', conversation={'emit': lambda s: None})
     system = llm.query_tools.call_args.kwargs['system']
     assert system.startswith('IDENTITY-FIXTURE: I am Astra; I keep my own charter.\n')
-    ctx = json.loads(system.split('Application context (data): ', 1)[1].split('\n', 1)[0])
+    ctx = application_context(llm.query_tools.call_args.kwargs)
     rec = ctx['speaker_context']['record']
     assert rec['person'] == 'Jasper' and rec['facts_on_file'] == 3 and 'facts' not in rec and 'encounter_records' not in rec
     assert 'not what the speaker intends now' in rec['note']
     assert 'forced comparisons' not in system and 'shared reflection' not in system     # no keyword-selected facts ride along
-    assert 'speaker_context carries identity only' in system
+    # 20261020-2000: commit 9a0f17333 (12-13 Oct) reworded the line to add symbolic-object evidence; still identity
+    assert 'speaker_context carries identity and separate symbolic-object evidence when supplied' in system
 
 
 def test_read_person_keeps_the_message_being_answered_out_of_history(monkeypatch):

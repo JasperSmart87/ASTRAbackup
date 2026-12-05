@@ -15,6 +15,7 @@ import {
   stepSoftTissue,
 } from "/static/js/astra_soft_tissue.mjs?v=base1";
 import { poseGlutes } from "/static/js/astra_glutes.mjs";
+import { getPoseBoneNode } from "/static/js/astra_vrm_humanoid.mjs";  // ASTRA_ROOM_NORMALIZED_BONES
 
 /* Soft-tissue contact state, one per VRM. A WeakMap rather than a field on
  * the driver because the spring step here is a free function and never sees
@@ -44,7 +45,10 @@ import {
   GESTURE_ARM_RECIPES,
   GESTURE_POSE_IDS,
   straightenElbow,
-} from "/static/js/astra_arm_kinematics.mjs";
+} from "/static/js/astra_arm_kinematics.mjs?v=eh1";
+import { chestContactWorld } from "/static/js/astra_chest_surface.mjs?v=eh1";
+import { settings as vesselFlags } from "/static/js/astra_settings.mjs?v=eh2";
+import { reachToPoint } from "/static/js/astra_arm_kinematics.mjs?v=eh1";
 const TAU = Math.PI * 2;
 const ARM_VRM_KEYS = new Set([
   "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand",
@@ -53,6 +57,11 @@ const ARM_VRM_KEYS = new Set([
 function clamp01(t) {
   return Math.max(0, Math.min(1, t));
 }
+/* ASTRA_WAKE_ARMS (Wren, 17 Nov 2026): leaving the sleep or lay pose the arms ease from where they were to the new pose
+ * in the first WAKE_ARM_DONE of the transition, instead of being written at the target on frame 0 (or carrying the
+ * sleep arms through the whole stand-up). Poses that ramp their own arms (rampOn) are left alone. */
+const WAKE_ARM_FROM = new Set(["sleep", "lay"]);
+const WAKE_ARM_DONE = 0.4;
 function sm(t) {
   const x = clamp01(t);
   return x * x * (3 - 2 * x);
@@ -104,6 +113,10 @@ function nb(vrm, name) {
 }
 function raw(vrm, name) {
   return vrm.humanoid?.getRawBoneNode(name) ?? null;
+}
+/** Pose-path bone: normalised when ASTRA_ROOM_NORMALIZED_BONES is on, else raw (today). */
+function poseNode(vrm, name) {
+  return getPoseBoneNode(vrm && vrm.humanoid, name);
 }
 const BONES = [
   "hips",
@@ -851,8 +864,15 @@ function applyVrmGait(vrm, state, profile, opts) {
          * m/s at the hand on frame 0. */
         const _tgt = GESTURE_ARM_RECIPES[poseId];
         for (const _side of ["left", "right"]) {
-          const _a = _tgt && _tgt[_side] && _tgt[_side].aimHandOffset;
-          if (_a) aimHandToCharOffset(opts.rig, _side, _a.target || {}, _a.pole || {}, pw);
+          const _recS = _tgt && _tgt[_side];
+          if (_recS && _recS.aimHandOn && vesselFlags.eye_hand_fix) {
+            const _p = chestContactWorld(opts.rig, _side, _recS.aimHandOn.region || "underBust");
+            if (_p) reachToPoint(opts.rig, _side, _p, { weight: pw, margin: 0.08 });
+            else if (_recS.aimHandOffset) aimHandToCharOffset(opts.rig, _side, _recS.aimHandOffset.target || {}, _recS.aimHandOffset.pole || {}, pw);
+          } else {
+            const _a = _recS && _recS.aimHandOffset;
+            if (_a) aimHandToCharOffset(opts.rig, _side, _a.target || {}, _a.pole || {}, pw);
+          }
         }
       } else if (rampOn && state.fromArmQ) {
         /* A recipe the fade cannot interpolate (highFive aims its upper arm)
@@ -953,6 +973,19 @@ function applyVrmGait(vrm, state, profile, opts) {
       } catch (_) { /* */ }
     }
   }
+  if (vesselFlags.wake_arms && !rampOn && opts.rig && opts.rig.bones && state.fromArmQ
+      && WAKE_ARM_FROM.has(state.prevPoseId) && !WAKE_ARM_FROM.has(poseId)) {
+    const _wpb = Number.isFinite(state.poseBlend) ? state.poseBlend : 1;
+    if (_wpb < WAKE_ARM_DONE) {
+      const _wa = sm(_wpb / WAKE_ARM_DONE);
+      for (const k of Object.keys(state.fromArmQ)) {
+        const b = opts.rig.bones[k];
+        if (!b) continue;
+        b.quaternion.slerp(state.fromArmQ[k], 1 - _wa);
+        b.updateMatrix();
+      }
+    }
+  }
   // Kinesthetic hands/fingers AFTER arm chain (fingers are children of hand).
   try {
     const hw = rampOn ? pw : sm(Math.max(state.poseBlend || 0, 0.35));
@@ -1008,6 +1041,9 @@ function applyVrmGait(vrm, state, profile, opts) {
   }
   // When Rig drives raw bones, do NOT humanoid.update() — that copies
   // normalised (identity after resetChain) over our raw poses and kills them.
+  // ASTRA_ROOM_NORMALIZED_BONES: also skip here. resetChain has just zeroed
+  // the normalised arms to a T-pose identity; a copy now would stamp that
+  // onto the mesh. One sync, after every writer, lives in VrmDriver.update.
   if (!opts.rig) {
     const humanoid = vrm.humanoid;
     if (humanoid) {
@@ -1021,17 +1057,17 @@ function applyVrmGait(vrm, state, profile, opts) {
   vrm.scene.updateWorldMatrix(true, true);
   /* Lab tap A: thigh locals as the FK pass left them, before any IK. */
   if (typeof window !== "undefined" && window.__gaitDebug && window.__gaitDebug.tap) {
-    const _l = raw(vrm, "leftUpperLeg"), _r = raw(vrm, "rightUpperLeg");
+    const _l = poseNode(vrm, "leftUpperLeg"), _r = poseNode(vrm, "rightUpperLeg");
     window.__gaitDebug.A = [_l && _l.quaternion.toArray(), _r && _r.quaternion.toArray()];
   }
   if (wi > 0.04 && pose.walkBlend > 0.05) {
     const forward = new THREE.Vector3(Math.sin(opts.yaw), 0, Math.cos(opts.yaw));
-    const lUp = raw(vrm, "leftUpperLeg");
-    const lLo = raw(vrm, "leftLowerLeg");
-    const lFt = raw(vrm, "leftFoot");
-    const rUp = raw(vrm, "rightUpperLeg");
-    const rLo = raw(vrm, "rightLowerLeg");
-    const rFt = raw(vrm, "rightFoot");
+    const lUp = poseNode(vrm, "leftUpperLeg");
+    const lLo = poseNode(vrm, "leftLowerLeg");
+    const lFt = poseNode(vrm, "leftFoot");
+    const rUp = poseNode(vrm, "rightUpperLeg");
+    const rLo = poseNode(vrm, "rightLowerLeg");
+    const rFt = poseNode(vrm, "rightFoot");
     /* THE IK WEIGHT MUST NEVER DIP AT A SEAM. stanceWeight reaches zero at
      * the phase wrap exactly where swingWeight starts from zero, so at every
      * heel strike the max() below collapsed to the 0.55*wi floor for a few
@@ -1079,7 +1115,7 @@ function applyVrmGait(vrm, state, profile, opts) {
   };
   /* Lab tap B: thigh locals as applyVrmGait returns them. */
   if (typeof window !== "undefined" && window.__gaitDebug && window.__gaitDebug.tap) {
-    const _l = raw(vrm, "leftUpperLeg"), _r = raw(vrm, "rightUpperLeg");
+    const _l = poseNode(vrm, "leftUpperLeg"), _r = poseNode(vrm, "rightUpperLeg");
     window.__gaitDebug.B = [_l && _l.quaternion.toArray(), _r && _r.quaternion.toArray()];
   }
   if (state.poseBlend < 0.98) {

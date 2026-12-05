@@ -53,6 +53,58 @@ _ART_WALK_SKIP = {".venv", "venv", ".git", "__pycache__", "paper_archive",
                   "Backup", "astra_release"}  # stale drifted forks - never patch-target these
 
 
+# ---------------------------------------------------------------------------
+# Self-edit lifecycle gap fixes (batch 20261015-1708, Jasper 17:31). Both default
+# 0: with ASTRA_LIFECYCLE_PROTECT_BOOT / ASTRA_LIFECYCLE_CHECKED_BOOT unset these
+# return at once and every artificer path writes exactly as before.
+# ---------------------------------------------------------------------------
+def _boot_protect_on() -> bool:
+    e = os.environ.get
+    return e("ASTRA_LIFECYCLE_PROTECT_BOOT", "0") == "1" or (
+        e("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1" and e("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1")
+
+
+def _checked_boot_on() -> bool:
+    return (os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+            and os.environ.get("ASTRA_LIFECYCLE_CHECKED_BOOT", "0") == "1")
+
+
+def _boot_protect_refusal(file_path: str) -> Optional[str]:
+    """Gap fix 1, belt and braces: FORGE / tool PATCH / RESTORE are confined to
+    astra_tools and astra_workspace, so app.py is out of their reach already; this
+    refuses a boot-protected file even if that confinement ever breaks. Fails closed."""
+    if not _boot_protect_on():
+        return None
+    try:
+        import self_edit_lifecycle as _sel_bp  # its ROOT is the project root
+        import importlib.util as _ilu_bp
+        _gp_path = os.path.join(_sel_bp.ROOT, "tools", "guard_pins.py")
+        _spec = _ilu_bp.spec_from_file_location("astra_guard_pins_art", _gp_path)
+        _gp = _ilu_bp.module_from_spec(_spec)
+        _spec.loader.exec_module(_gp)
+        why = (__import__('her_way').boot_refusal_unpinned(_gp, os.path.abspath(file_path), _sel_bp.ROOT)   # audit A2: no pin check
+               if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN') else _gp.boot_refusal(os.path.abspath(file_path), _sel_bp.ROOT))
+    except Exception as _bpe:  # noqa: BLE001
+        why = f"boot-protection check unavailable ({type(_bpe).__name__}: {_bpe}); refusing (fail closed)"
+    if why:
+        log.warning(f"[ARTIFICER] boot-protected write refused: {why}")
+        return f"BLOCKED: {why}. Not written."
+    return None
+
+
+def _checked_rel(file_path: str) -> str:
+    import self_edit_lifecycle as _sel_r
+    rel = os.path.relpath(os.path.abspath(file_path), _sel_r.ROOT).replace("\\", "/")
+    return rel
+
+
+def _expected_disk_sha(text: str) -> str:
+    """sha256 of what _atomic_write_text puts on disk (text mode: os.linesep newlines)."""
+    import hashlib as _hl
+    data = text.replace("\n", os.linesep).encode("utf-8") if os.linesep != "\n" else text.encode("utf-8")
+    return _hl.sha256(data).hexdigest()
+
+
 def _atomic_write_text(path: str, text: str) -> None:
     """Write text to a temp file in the same directory, then atomically replace
     the target via os.replace. Mirrors state._atomic_write_json.
@@ -102,6 +154,7 @@ _SAFE_PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
 
 
 from tool_hygiene import tool_hygiene_errors as _tool_hygiene_errors
+from tool_hygiene import tool_stub_def_error as _tool_stub_def_error
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
@@ -314,16 +367,33 @@ class Artificer:
             # astra_tools/*.py pass the identical gate.
             _g_err = self._guarded_tool_write(tool_path, clean)
             if _g_err:
+                # When open-tools returns an INFORM string that is not a hard
+                # ERROR/BLOCKED, surface it but do not treat as failure — those
+                # paths return None on proceed. A non-None here is a refusal.
                 return _g_err
+            _otn = getattr(self, "_open_tools_note", None)
+            if _otn:
+                self._open_tools_note = None
+            _inform = (f" {_otn}" if _otn else "")
+            # ASTRA_SELF_EDIT_AUTOCOMMIT for astra_tools writes
+            _ac_note = ""
+            try:
+                import self_judgment as _sj_fac
+                rel_tool = ("astra_tools/" + safe_filename.replace("\\", "/")).replace("//", "/")
+                ok_ac, msg_ac = _sj_fac.autocommit([rel_tool], f"FORGE {safe_filename}")
+                if ok_ac:
+                    _ac_note = f" Autocommit: {msg_ac}."
+            except Exception as _face:
+                log.debug(f"[ARTIFICER] forge autocommit skipped: {_face}")
             if dedent_note:
                 archive_note = f" Previous version archived at {archived_prior}." if archived_prior else ""
                 return (f"SUCCESS: Forged permanent tool '{safe_filename}'.{archive_note} "
                         f"NOTE: {dedent_note}. Future FORGEs should not "
                         f"pre-indent body lines — top-level statements must "
-                        f"start at column 0.")
+                        f"start at column 0.{_inform}{_ac_note}")
             archive_note = f" Previous version archived at {archived_prior}." if archived_prior else ""
             return (f"SUCCESS: Forged permanent tool '{safe_filename}'.{archive_note} "
-                    "It is now available.")
+                    f"It is now available.{_inform}{_ac_note}")
         except Exception as e:  # noqa: BLE001
             return f"ERROR: Failed to forge tool. {e}"
 
@@ -870,8 +940,23 @@ class Artificer:
             if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
                 return
             import interoception as _io_f  # noqa: PLC0415
-            _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
-                               valence=0.15)
+            if _os.environ.get("ASTRA_TOUCH_SKIP_GAZE", "1") != "0":
+                # ASTRA_TOUCH_SKIP_GAZE (2026-10-12): a sighting is the camera's, and names the one
+                # permitted person it identified (several or none: unidentified).
+                _gaze_by = None
+                _named = [n for n in names if 'unfamiliar' not in n.lower()]
+                if len(_named) == 1:
+                    try:
+                        import person_memory as _pm_g  # noqa: PLC0415
+                        if _pm_g.permitted(_named[0], 'face'):
+                            _gaze_by = _named[0]
+                    except Exception as _pge:  # noqa: BLE001
+                        log.debug(f"[FACES] gaze attribution skipped: {_pge}")
+                _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
+                                   valence=0.15, by=_gaze_by, source="camera")
+            else:
+                _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
+                                   valence=0.15)
             self._last_seen_at = now
             _app = _sys.modules.get("app")
             _push = getattr(_app, "push_event", None) if _app else None
@@ -1257,12 +1342,31 @@ class Artificer:
             raise box["error"]
         return box.get("result", [])
 
+    # Words that carry no topic in a search query.
+    _KQ_STOP = frozenset((
+        "a an the of to in on for and or but if is are was were be been being do does did "
+        "that this these those it its with as at by from than then so such more most less "
+        "very can could would should will may might must i me my we our you your he she "
+        "they them their his her what which who whom whose why how when where whether not "
+        "no about into over under just also there here").split())
+
+    @classmethod
+    def keyword_query(cls, query: str, max_words: int = 8) -> str:
+        """A SEARCH payload is often a sentence fragment; keep its content
+        words. Short, quoted or URL queries pass unchanged."""
+        q = " ".join(str(query or "").split())
+        words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'+-]*", q)
+        if len(words) <= 4 or '"' in q or re.match(r"https?://", q):
+            return q
+        kept = [w for w in words if w.lower() not in cls._KQ_STOP]
+        return " ".join(kept[:max_words]) or q
+
     def web_search(self, query: str, limit: int = 3) -> str:
         if self._META_QUERY_RE.search(query or ""):
             return self._META_QUERY_MSG
         log.info(f"Scrawling the web for: '{query}'…")
         try:
-            results = [f"[{r['title']}]: {r['body']}"
+            results = [f"[{r['title']}] <{r.get('href', '')}>: {r['body']}"
                        for r in self._ddgs_text(query, limit)]
             self._offline_since = None
             return "\n".join(results) if results else "The web search returned no relevant data."
@@ -1280,21 +1384,40 @@ class Artificer:
         try:
             headers = {"User-Agent": "ASTRA-Research/1.0 (autonomous science agent)"}
             resp = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
+            _wrf = __import__("web_refusal_facts")   # ASTRA_WEB_REFUSAL_FACTS: note why a page was not read
+            _wrf_on = _wrf.on()
+            if _wrf_on and getattr(resp, "status_code", 200) in _wrf.REFUSAL_STATUSES:
+                _r = _wrf.refused(url, resp.status_code, resp.headers, getattr(resp, "text", "")[:20000])
+                _wrf.note_research(url, _wrf.short(_r))
+                return ""
             resp.raise_for_status()
             ctype = resp.headers.get("Content-Type", "")
             if "html" not in ctype and "text" not in ctype:
+                if _wrf_on:
+                    _wrf.note_research(url, f"content type {ctype.split(';')[0] or 'unknown'} is not read as text")
                 return ""  # skip binary / PDF / etc.
             text = resp.text
             # Drop script/style blocks wholesale
-            text = re.sub(r"<(script|style)[^>]*>.*?</>", " ", text,
+            text = re.sub(r"<(script|style)\b[^>]*>.*?</\1\s*>", " ", text,
                           flags=re.DOTALL | re.IGNORECASE)
             # Strip remaining tags
             text = re.sub(r"<[^>]+>", " ", text)
             text = _html.unescape(text)
             # Collapse whitespace
             text = re.sub(r"\s+", " ", text).strip()
+            if _wrf_on:
+                _label = _wrf.wall(text, ctype.split(";")[0].strip().lower())
+                if _label:
+                    _wrf.note_research(url, _label + (f" ({len(text)} characters)" if _label == "no readable text" else ""))
+                    return ""
             return text[:max_chars]
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            try:
+                _wrf = __import__("web_refusal_facts")
+                if _wrf.on():
+                    _wrf.note_research(url, str(_exc)[:200])
+            except Exception:  # noqa: BLE001
+                pass
             return ""
 
     def web_research(self, query: str, limit: int = 4) -> str:
@@ -1321,6 +1444,8 @@ class Artificer:
 
         # Fetch full page text for top 2 results
         page_sections = []
+        not_read = []
+        _wrf = __import__("web_refusal_facts")
         for r in raw[:2]:
             url = r.get("href", "")
             if not url:
@@ -1330,10 +1455,16 @@ class Artificer:
                 page_sections.append(
                     f"=== SOURCE: {url} ===\n{page_text}"
                 )
+            elif _wrf.on():   # ASTRA_WEB_REFUSAL_FACTS: name the page and the reason instead of dropping it
+                not_read.append(f"{url} -- {_wrf.take_research(url) or f'{len(page_text)} characters of text'}")
 
         output = "--- SEARCH SNIPPETS ---\n" + snippets
         if page_sections:
             output += "\n\n--- FULL PAGE CONTENT ---\n" + "\n\n".join(page_sections)
+        if not_read:
+            output += ("\n\n--- RESULT PAGES NOT READ ---\n" + "\n".join(not_read)
+                       + "\nPublic routes that exist for papers (each is a plain URL): "
+                       + "; ".join(_wrf.routes("")))
 
         return output
 
@@ -1404,6 +1535,10 @@ class Artificer:
             except Exception as exc:
                 self._web_failure_reply(self, exc)  # Keep existing connectivity tracking.
                 search_error = str(exc)[:200]
+        if search_error:
+            log.info(f"[EVIDENCE] search for the evidence pack failed: {search_error[:160]}")
+        elif not raw:
+            log.info("[EVIDENCE] search for the evidence pack returned no results.")
 
         # Pull any research notes accumulated from prior INCONCLUSIVE trials
         prior_research = ""
@@ -1587,8 +1722,13 @@ class Artificer:
                 try:
                     with open(file_path, "r", encoding="utf-8") as f:
                         old = f.read()
-                except Exception:  # noqa: BLE001
-                    old = ""
+                except Exception as read_error:  # noqa: BLE001
+                    # An unreadable existing artifact is not an empty one.
+                    # Even an explicit rewrite must preserve it until its
+                    # prior contents can be inspected and recovered.
+                    return (f"ERROR: WRITE rejected. The existing {safe} "
+                            f"could not be read ({type(read_error).__name__}); "
+                            "the file is unchanged.")
 
                 if not force:
                     preservation_error = self._check_write_preservation(
@@ -2020,7 +2160,13 @@ class Artificer:
         """
         _norm = file_path.replace("\\", "/")
         _is_tool = "/astra_tools/" in _norm and _norm.endswith(".py")
-        if not _is_tool or os.environ.get("ASTRA_TOOL_GATE", "1") != "1":
+        _bp_err = _boot_protect_refusal(file_path)       # gap fix 1 (default off: None)
+        if _bp_err:
+            return _bp_err
+        # gap fix 2 (default off): with checked-boot on an instrument write is always gated,
+        # because only a passed selftest + known-answer check can mark it checked
+        _ck = _is_tool and _checked_boot_on()
+        if not _is_tool or (os.environ.get("ASTRA_TOOL_GATE", "1") != "1" and not _ck):
             _atomic_write_text(file_path, new_content)
             return None
         import ast as _ast_g
@@ -2037,20 +2183,82 @@ class Artificer:
         try:
             with open(file_path, "r", encoding="utf-8", errors="replace") as _f:
                 _prev = _f.read()
-            _atomic_write_text(file_path + ".prev", _prev)
+        except FileNotFoundError:
+            if os.path.exists(file_path):
+                return ("ERROR: instrument write rejected because the existing "
+                        "tool could not be read; the tool is unchanged.")
+            # Only an actually absent tool has no prior version to preserve.
         except OSError as _pve:
-            log.debug(f"[ARTIFICER] tool-gate: no previous copy of "
-                      f"{os.path.basename(file_path)} to snapshot (new "
-                      f"instrument, or the .prev write failed), so a failed "
-                      f"selftest will delete it instead of restoring: {_pve}")
+            return ("ERROR: instrument write rejected because the existing "
+                    f"tool could not be read ({type(_pve).__name__}); "
+                    "the tool is unchanged.")
+        # ASTRA_TOOL_STUB_GUARD: an added/changed def that is a placeholder is
+        # refused before anything is written or selftested (live 00:37).
+        _stub_err = _tool_stub_def_error(new_content, _prev, os.path.basename(file_path))
+        if _stub_err is not None:
+            log.info(f"[ARTIFICER] tool-gate: {_stub_err[:200]}")
+            try:
+                import self_judgment as _sj_stub
+                if _sj_stub.open_tools_on():
+                    _preason = _sj_stub.consume_proceed("tool_gate")
+                    if _preason:
+                        _sj_stub.log_override(
+                            os.path.basename(file_path), _preason, kind="stub_guard")
+                        log.warning(
+                            f"[ARTIFICER] stub-guard INFORM (proceed): {_stub_err[:200]}")
+                        # keep going; note attached after write via known-answer path
+                        self._open_tools_note = (
+                            f"INFORM (stub-guard overridden with reason): {_stub_err}"
+                        )
+                        _stub_err = None
+                    else:
+                        return (
+                            f"{_stub_err}\n"
+                            "To proceed anyway under ASTRA_OPEN_TOOLS: "
+                            "PROCEED: <why this stub is intentional>, then FORGE again."
+                        )
+            except Exception as _sje:
+                log.debug(f"[ARTIFICER] open-tools stub path skipped: {_sje}")
+            if _stub_err is not None:
+                return _stub_err
+        if _prev is not None:
+            try:
+                _atomic_write_text(file_path + ".prev", _prev)
+            except OSError as _pve:
+                return ("ERROR: instrument write rejected because its prior "
+                        f"version could not be saved ({type(_pve).__name__}); "
+                        "the tool is unchanged.")
+        if _ck:
+            # pending marker (and the file's checked baseline) BEFORE the bytes land:
+            # a crash before the checks finish is undone at the next boot
+            try:
+                import self_edit_lifecycle as _sel_ck
+                _cur = None
+                if os.path.exists(file_path):
+                    with open(file_path, "rb") as _cf:
+                        _cur = _cf.read()
+                _sel_ck.before_write(_sel_ck.ROOT, _checked_rel(file_path), _cur,
+                                     _expected_disk_sha(new_content))
+            except Exception as _cke:  # noqa: BLE001
+                log.error(f"[ARTIFICER] checked-boot refused the write: {type(_cke).__name__}: {_cke}")
+                return (f"ERROR: checked-boot could not record this instrument write "
+                        f"({type(_cke).__name__}: {_cke}); not written, the tool is unchanged.")
         _atomic_write_text(file_path, new_content)
         if '__main__' not in new_content:
-            return None                     # no selftest to run -- accept
+            # no selftest to run; ASTRA_TOOL_KNOWN_ANSWER still checks it
+            _ka_only = self._known_answer_gate(file_path, _prev)
+            if _ka_only is None and _ck:
+                _ka_only = self._checked_mark_or_undo(file_path, _prev)
+            return _ka_only
         try:
-            _r = subprocess.run(
-                [sys.executable, file_path], capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=60,
-                cwd=os.path.dirname(os.path.dirname(file_path)))
+            # ASTRA_TEST_ISOLATION (default 1; 0 = cwd at the repo root as before):
+            # the selftest runs in a temp folder with a temp log, so a selftest
+            # that saves to a relative path cannot write into her tree.
+            import selftest_isolation as _sti
+            with _sti.selftest_env(os.path.dirname(os.path.dirname(file_path))) as _sti_kw:
+                _r = subprocess.run(
+                    [sys.executable, file_path], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=60, **_sti_kw)
         except (subprocess.TimeoutExpired, Exception) as _ge:  # noqa: BLE001
             # The selftest is the gate. "Could not run the selftest" is not
             # "the selftest passed": accepting the write here installed an
@@ -2106,9 +2314,127 @@ class Artificer:
                     f"the previous working version has been RESTORED. A tool "
                     f"that fails its selftest would lie to every future "
                     f"experiment. Selftest output:\n{_tail}")
+        _ka_err = self._known_answer_gate(file_path, _prev)
+        if _ka_err is not None:
+            return _ka_err
+        if _ck:
+            _ck_err = self._checked_mark_or_undo(file_path, _prev)
+            if _ck_err is not None:
+                return _ck_err
         log.info(f"[ARTIFICER] tool-gate: {os.path.basename(file_path)} "
                  f"selftest passed -- instrument write accepted.")
         return None
+
+    def _checked_mark_or_undo(self, file_path: str, prev):
+        """Gap fix 2: the selftest and the hard known-answer check passed, so the bytes
+        now on disk become the instrument's checked version. If that record cannot be
+        written the write is undone (previous version back, or the new file removed):
+        an instrument that is not marked checked must not stay loaded."""
+        try:
+            import self_edit_lifecycle as _sel_mk
+            with open(file_path, "rb") as _mf:
+                _data = _mf.read()
+            _sel_mk.mark_checked(_sel_mk.ROOT, _checked_rel(file_path), _data,
+                                 origin="artificer tool-gate (selftest + known answers)")
+            return None
+        except Exception as _mke:  # noqa: BLE001
+            log.error(f"[ARTIFICER] checked-boot could not mark {os.path.basename(file_path)} "
+                      f"checked ({type(_mke).__name__}: {_mke}); undoing the write")
+            if prev is not None:
+                _atomic_write_text(file_path, prev)
+            else:
+                os.remove(file_path)
+            return (f"ERROR: the instrument {os.path.basename(file_path)} passed its checks but could "
+                    f"not be marked checked ({type(_mke).__name__}: {_mke}); the write was undone.")
+
+    def _known_answer_gate(self, file_path: str, prev):
+        """ASTRA_TOOL_KNOWN_ANSWER (default 1; 0 = no known-answer check).
+
+        Live 03:38: a box_count_dimension returning -0.3 for any input passed
+        the selftest. Each added/changed def is now run on inputs whose answer
+        is known (tool_known_answer.py). On refusal the previous version is
+        restored (a new tool is removed) exactly as for a failed selftest.
+
+        ASTRA_OPEN_TOOLS (with ASTRA_SELF_JUDGMENT): the finding is always
+        reported to her. With a logged PROCEED reason she may keep the write;
+        without one the old restore/refuse path runs.
+        """
+        import tool_known_answer as _tka
+        # ASTRA_SELF_EDIT_LIFECYCLE (batch 20261015-1708, default 0 = exactly as
+        # before): with the self-edit lifecycle on, the known-answer check is
+        # HARD for instruments -- it runs even with ASTRA_TOOL_KNOWN_ANSWER=0 and
+        # no PROCEED / ASTRA_OPEN_TOOLS reason keeps a refused instrument.
+        _lc_hard = os.environ.get("ASTRA_SELF_EDIT_LIFECYCLE", "0") == "1"
+        if _lc_hard:
+            try:
+                import self_edit_lifecycle as _lc_ka
+                err, notes = _lc_ka.known_answer_hard(file_path, prev)
+            except Exception as _lcke:  # noqa: BLE001
+                err, notes = (f"ERROR: the hard known-answer check for "
+                              f"{os.path.basename(file_path)} is unavailable "
+                              f"({type(_lcke).__name__}: {_lcke}); the instrument is "
+                              f"unverified, so the write is refused."), []
+                log.error(f"[ARTIFICER] {err}")
+        else:
+            err, notes = _tka.check(file_path, prev)
+        for _n in notes:
+            log.info(f"[ARTIFICER] tool-gate known-answer: {_n[:300]}")
+        # Keep any prior open-tools note (e.g. stub-guard proceed) on self so
+        # forge_tool can append it to SUCCESS; never return a NOTE string here —
+        # non-None from this gate is treated as a hard refusal by forge_tool.
+        if err is None:
+            return None
+        # Always surface the finding.
+        try:
+            import self_judgment as _sj_ka
+            if _sj_ka.open_tools_on() and not _lc_hard:
+                _preason = _sj_ka.consume_proceed("tool_gate")
+                if _preason:
+                    _sj_ka.log_override(
+                        os.path.basename(file_path), _preason, kind="known_answer")
+                    log.warning(
+                        f"[ARTIFICER] known-answer INFORM (proceed): {err[:300]}")
+                    note = (
+                        f"INFORM (known-answer overridden with reason "
+                        f"{_preason!r}): {err}"
+                    )
+                    prior = getattr(self, "_open_tools_note", None)
+                    if prior:
+                        note = prior + " | " + note
+                    self._open_tools_note = note
+                    return None  # allow write; forge_tool appends the note
+                # No proceed reason: restore then refuse, naming the finding.
+                if prev is not None:
+                    _atomic_write_text(file_path, prev)
+                else:
+                    try:
+                        os.remove(file_path)
+                    except OSError as _dle:
+                        log.warning(
+                            f"[ARTIFICER] tool-gate could not delete "
+                            f"{os.path.basename(file_path)} after known-answer "
+                            f"inform-refuse: {_dle}")
+                return (
+                    f"{err}\n"
+                    "To proceed anyway under ASTRA_OPEN_TOOLS: "
+                    "PROCEED: <why this instrument is still right>, then FORGE again. "
+                    "The previous version has been restored (or the new file removed)."
+                )
+        except Exception as _kaje:
+            log.debug(f"[ARTIFICER] open-tools known-answer path skipped: {_kaje}")
+        if prev is not None:
+            _atomic_write_text(file_path, prev)
+        else:
+            try:
+                os.remove(file_path)
+            except OSError as _dle:
+                log.warning(f"[ARTIFICER] tool-gate could not delete "
+                            f"{os.path.basename(file_path)} after it failed the "
+                            f"known-answer check -- it is still on disk: {_dle}")
+        log.warning(f"[ARTIFICER] tool-gate: {os.path.basename(file_path)} REJECTED "
+                    f"by known-answer check: {err[:300]}")
+        return err
+
 
     def _exp_name_fallback(self, filename):
         """Run 67 (live 2026-07-20 23:43-23:44): I Patch an experiment by
@@ -2406,7 +2732,9 @@ class Artificer:
             stdout, stderr = process.communicate(timeout=self.exec_cfg.subprocess_timeout)
         except subprocess.TimeoutExpired:
             process.kill()
+            self.last_returncode = None  # code_tools.run_python reports the exit code
             return f"ERROR: {label} timed out ({self.exec_cfg.subprocess_timeout}s limit)."
+        self.last_returncode = process.returncode
         if process.returncode != 0:
             return self._sanitize_path_output(f"Traceback ({label} Failed):\n{stderr}")
         return self._sanitize_path_output(stdout) if stdout.strip() else f"SUCCESS. {label} ran silently."
@@ -2499,6 +2827,15 @@ class Artificer:
         file_path, _ = self._secure_path(filename)
         if not os.path.exists(file_path):
             return f"ERROR: Cannot VIEW '{filename}'. File does not exist in workspace."
+        # ASTRA_VIEW_TEXT_HINT (Wren, 21 Oct 2026; Jasper approved 08:38 BST): VIEW of her own .py
+        # script went to the image reader (live 21 Oct 07:25:48 "cannot identify image file"; 8 times
+        # since 14 Oct). On: a text/code file gets a plain fact instead. Other files: unchanged.
+        if os.environ.get("ASTRA_VIEW_TEXT_HINT", "0") == "1":
+            _ext = os.path.splitext(str(file_path))[1].lower()
+            if _ext in (".py", ".txt", ".md", ".json", ".jsonl", ".csv", ".log", ".yaml", ".yml",
+                        ".toml", ".ini", ".cfg", ".html", ".js", ".css", ".tex", ".bat", ".ps1", ".sh"):
+                return (f"ERROR: '{filename}' is a text/code file, not an image; "
+                        f"READ: {filename} shows its contents.")
         try:
             with Image.open(file_path) as img:
                 if img.mode != "RGB":

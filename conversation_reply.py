@@ -13,9 +13,34 @@ PROTOCOL = ('For conversation, write the next one to three complete sentences. '
             'If you are waiting for the user to answer a question, finish with DONE. '
             'Do not add repeated greetings, repeated offers of help, or filler to prolong a reply. '
             'Do not describe this protocol to the user.')
-_DONE = re.compile(r'(?m)(?:^\s*|(?<=[.!?])\s+)DONE[.!]?(?=\s|$)')
+# DONE may follow whatever closes the sentence: a bracket, a quote or an emphasis mark ('...demand?) DONE', '...it?"* DONE'). A lookbehind must be fixed width, so one to three closers are spelled out.
+# The same closers end a sentence in _SENTENCE_END below.
+_CLOSERS = r'''\)\]"'\u201d\u2019*_'''
+_DONE = re.compile(r'(?m)(?:^\s*|(?<=[.!?])\s+|(?<=[.!?][' + _CLOSERS + r'])\s+|(?<=[.!?][' + _CLOSERS + r']{2})\s+|(?<=[.!?][' + _CLOSERS + r']{3})\s+)DONE[.!]?(?=\s|$)')
 _MORE = re.compile(r'^\s*MORE\b[:.\-\s]*')   # the model's answer to the status question: work remains (the token is upper case: "More coffee would help." is speech)
-_SENTENCE_END = re.compile(r'''[.!?]["'\u201d\u2019\)\]]*(?=\s|$)''')
+_SENTENCE_END = re.compile(r'''[.!?][''' + _CLOSERS + r''']*(?=\s|$)''')
+# ASTRA_CONTINUATION_PREAMBLE_STRIP (default on): a follow-up generation sometimes opens with a
+# label about itself ("Here's the completed thought:"). It is not speech. Only follow-up
+# generations are checked, only at their start, and only a label that ends with a colon.
+_PREAMBLE = re.compile(r"(?:(?:okay|ok|sure|alright)[,.!]?\s+)?(?:here(?:'|\u2019)s|here\s+is|this\s+is)\s+"
+                       r"(?:(?:the|my)\s+)?(?:(?:completed?|full|finished|whole|continued|corrected)\s+)?"
+                       r"(?:thought|sentence|reply|answer|response|continuation|rest(?:\s+of\s+(?:it|(?:the|my)\s+\w+))?)"
+                       r"(?:\s+(?:in\s+full|completed|continued))?\s*:\s*", re.I)
+
+
+def preamble_strip_on():
+    return os.environ.get('ASTRA_CONTINUATION_PREAMBLE_STRIP', '1') != '0'
+
+
+def strip_preamble(text):
+    """Remove a leading self-label from a follow-up generation; a leading MORE stays."""
+    text = str(text or '')
+    if not preamble_strip_on():
+        return text
+    more = _MORE.match(text)
+    head = text[:more.end()] if more else ''
+    label = _PREAMBLE.match(text, len(head))
+    return head + text[label.end():] if label else text
 
 
 def _speech_key(sentence):
@@ -119,6 +144,10 @@ class SentenceDelivery:
         more = _MORE.match(text)
         if more:
             text = text[more.end():]     # the model's "MORE" answer to the status question is a control word, as in finish()
+        if self.previous_parts and preamble_strip_on():
+            label = _PREAMBLE.match(text)
+            if label:
+                text = text[label.end():]   # a follow-up's self-label is never spoken (ASTRA_CONTINUATION_PREAMBLE_STRIP)
         # A continuation can restart an entire earlier chunk. Hold its matching
         # prefix until it diverges; finish() already rejects the exact repeat.
         # Do not deduplicate sentences inside the current chunk: repetition can
@@ -170,8 +199,12 @@ def continuation_budget():
         return 3
 
 
-def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=None, on_status=None, composed_first=False, polish=True):
+def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=None, on_status=None, composed_first=False, polish=True, complete_first=False):
     """Return all spoken text and an explicit completion status.
+
+    complete_first delivers a caller-validated, bounded answer as data. It
+    ends with complete_answer, without interpreting data as MORE/DONE or
+    producing another model completion.
 
     A guard stop, empty generation or failure never counts as model completion.
     Continuations have no tools: they cannot silently repeat an external action.
@@ -229,20 +262,25 @@ def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=
         if raw and is_stand_in(raw):
             status = 'generation_failed'
             break
-        more = _MORE.match(raw or '')
+        complete_answer = index == 0 and complete_first
+        complete_emissions_from = len(delivery.round_sentences) if delivery else 0
+        more = None if complete_answer else _MORE.match(raw or '')
         more_remains = bool(more)
         if more:
             raw = raw[more.end():]
-        done = _DONE.search(raw)
+        done = None if complete_answer else _DONE.search(raw)
         visible = raw[:done.start()] if done else raw
-        composed = (index == 0 and composed_first) or not polish
-        visible = _visible_reply(visible, plain_ok=not composed)
+        composed = complete_answer or (index == 0 and composed_first) or not polish
+        if not complete_answer:
+            visible = _visible_reply(visible, plain_ok=not composed)
         previous_draft = draft
         if done and not visible and draft:
             visible = draft  # DONE can finalize a short answer without punctuation.
         draft = ''
-        if not done:
+        if not done and not complete_answer:
             visible, draft = _complete_prose(visible)
+            if draft and re.fullmatch(r'[\W_]*DONE[\W_]*', draft):     # whatever shape hid the control word from _DONE, a remainder that is only DONE is the model finishing, not a draft to rewrite
+                draft, done = '', True
         if draft and draft == previous_draft and not visible:
             status = 'repeated_output'
             break
@@ -251,7 +289,7 @@ def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=
             break
         visible = novel_tail(' '.join(parts), visible)
         # the FINAL chunk of the reply loses a trailing run of service-desk offers (reply_polish); a chunk that is not final (a cut-off draft, a status repair still to come) does not
-        final_chunk = done or (not draft and not more_remains and os.environ.get('ASTRA_REPLY_STATUS_REPAIR', '0') != '1')
+        final_chunk = complete_answer or done or (not draft and not more_remains and os.environ.get('ASTRA_REPLY_STATUS_REPAIR', '0') != '1')
         offer_only_tail = False
         if visible and final_chunk and not composed:
             visible, dropped = reply_polish.drop_tail_offer(visible, user_text, keep_one=not parts)
@@ -274,10 +312,18 @@ def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=
                     emit(sentence)
                     consumed = end.end()
                 pending_voice = pending_voice[consumed:].strip()
-        if done:
+        if done or complete_answer:
+            if complete_answer and cancelled and cancelled():
+                if parts:
+                    parts[-1] = ' '.join(delivery.round_sentences[complete_emissions_from:]) if delivery else ''
+                status = 'interrupted'
+                break
             if emit and pending_voice and not (cancelled and cancelled()):
                 emit(pending_voice)
-            status = 'done'
+            status = ('interrupted' if cancelled and cancelled() else 'complete_answer') if complete_answer else 'done'
+            if complete_answer and status == 'interrupted':
+                if parts:
+                    parts[-1] = ' '.join(delivery.round_sentences[complete_emissions_from:]) if delivery else ''
             break
         if not visible and not draft and not offer_only_tail:
             status = 'empty_output'
@@ -303,19 +349,26 @@ def finish(llm, user_text, system, first, emit=None, cancelled=None, max_rounds=
         try:
             if delivery:
                 delivery.reset(parts)
+            no_label = preamble_strip_on()
             raw = llm.query(
                 'Your reply so far is in the assistant message. Is it finished? '
                 'If it is finished, return exactly DONE and nothing else; finishing with nothing more to add is allowed. '
-                'If more remains, return MORE and then only your next sentences. Do not restart or repeat your answer.'
+                + ('If more remains, return MORE and then only your next sentences, with no label or introduction. '
+                   if no_label else 'If more remains, return MORE and then only your next sentences. ')
+                + 'Do not restart or repeat your answer.'
                 + ('\nUnfinished draft (not spoken): '+json.dumps(draft)
-                   + '\nWrite this sentence in full, from its beginning. Do not return only its ending. Then continue or finish with DONE.'
+                   + ('\nWrite this sentence in full, from its beginning, with no label or introduction. '
+                      'Do not return only its ending. Then continue or finish with DONE.'
+                      if no_label else
+                      '\nWrite this sentence in full, from its beginning. Do not return only its ending. Then continue or finish with DONE.')
                    if draft else ''),
                 system=system + '\n' + PROTOCOL,
                 history=[{'role': 'user', 'content': user_text},
                          {'role': 'assistant', 'content': ' '.join(parts)}],
-                temp=0, max_tokens=192, allow_type_fallback=False,
+                temp=0, max_tokens=(int(os.environ['ASTRA_CONTINUATION_TOKENS']) if os.environ.get('ASTRA_CONTINUATION_TOKENS', '').strip().isdigit() else 192), allow_type_fallback=False,
                 **({'on_delta':delivery.feed} if delivery else {}),
                 **({'cancelled': cancelled} if cancelled else {})) or ''
+            raw = strip_preamble(raw)   # follow-up generations only (ASTRA_CONTINUATION_PREAMBLE_STRIP)
         except Exception:
             if delivery and delivery.round_sentences:
                 # A failed generation can already have sent complete sentences.

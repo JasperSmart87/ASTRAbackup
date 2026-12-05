@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import os
 import re
 import socket
 import threading
@@ -89,33 +90,67 @@ def _public_url(url):
     return url
 
 
+_CHROME_TAGS = ('nav', 'header', 'footer', 'aside')
+_DOC_HREF = re.compile(r"\.(?:pdf|docx)\b|/(?:pdf|abs)/\d{4}\.\d{4,5}", re.I)
+
+
 class _PageText(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.hidden = []
         self.parts = []
+        # ASTRA_PAGE_SKIP_CHROME (default on): text inside nav/header/footer/aside is kept
+        # apart (menus, sidebars, language lists); links and images are collected as before.
+        self.skip_chrome = os.environ.get('ASTRA_PAGE_SKIP_CHROME', '1') != '0'
+        self.chrome = []
+        self.content_parts = []
         self.links = []
         self.images = []
+        self._link_href = None
 
     def handle_starttag(self, tag, attrs):
         if tag == 'img' and not self.hidden and len(self.images) < 12:
             attrs = dict(attrs)
             if attrs.get('src'):
-                self.images.append({'url':attrs['src'],'alt':attrs.get('alt','')[:160]})
+                self.images.append({'url':attrs['src'],'alt':(attrs.get('alt') or '')[:160]})  # <img alt> with no value parses as None
         if tag == 'a' and not self.hidden:
             href = dict(attrs).get('href')
             if href and len(self.links) < 60:
                 self.links.append(href)
+                self._link_href = href
         if tag in ('script', 'style', 'noscript', 'template', 'svg'):
             self.hidden.append(tag)
+        elif self.skip_chrome and tag in _CHROME_TAGS:
+            self.chrome.append(tag)
 
     def handle_endtag(self, tag):
+        if tag == 'a' and self._link_href:
+            if os.environ.get('ASTRA_FILE_LINK_TEXT', '0').strip() == '1' and _DOC_HREF.search(self._link_href):
+                note = '-> ' + self._link_href
+                self.parts.append(note)
+                if not self.chrome:
+                    self.content_parts.append(note)
+            self._link_href = None
         if tag in self.hidden:
             del self.hidden[self.hidden.index(tag):]
+        if tag in self.chrome:
+            del self.chrome[self.chrome.index(tag):]
 
     def handle_data(self, data):
         if not self.hidden:
             self.parts.append(data)
+            if not self.chrome:
+                self.content_parts.append(data)
+
+    def text(self):
+        """Page text; without the page chrome when that leaves a real body (an unclosed
+        <nav> or <header> would otherwise swallow the page, so then the full text stands)."""
+        full = ' '.join(self.parts)
+        if self.skip_chrome:
+            content = ' '.join(self.content_parts)
+            if len(content.strip()) >= max(400, len(full.strip()) // 5):
+                return content
+        return full
 
 
 def fetch_page(url, *, timeout=PAGE_SECONDS):
@@ -135,9 +170,19 @@ def fetch_page(url, *, timeout=PAGE_SECONDS):
                 if response.is_redirect:
                     url = urljoin(url, response.headers.get('Location', ''))
                     continue
+                _wrf = __import__('web_refusal_facts')   # ASTRA_WEB_REFUSAL_FACTS: refusals as facts, JSON/XML, walls
+                _wrf_on = _wrf.on()
+                if _wrf_on and response.status_code in _wrf.REFUSAL_STATUSES:
+                    try:
+                        _body = next(response.iter_content(chunk_size=20000), b'').decode(
+                            response.encoding or 'utf-8', errors='replace')
+                    except Exception:  # noqa: BLE001
+                        _body = ''
+                    return {**_wrf.refused(url, response.status_code, response.headers, _body), 'retrieved_at': _now()}
                 response.raise_for_status()
                 content_type = response.headers.get('Content-Type', '').split(';')[0].lower()
-                if content_type not in ('text/html', 'application/xhtml+xml', 'text/plain'):
+                if content_type not in ('text/html', 'application/xhtml+xml', 'text/plain') and not (
+                        _wrf_on and _wrf.accepts(content_type)):
                     return {'status': 'unsupported_content', 'final_url': url,
                             'content_type': content_type, 'retrieved_at': _now()}
                 body = bytearray()
@@ -154,14 +199,19 @@ def fetch_page(url, *, timeout=PAGE_SECONDS):
                 text = body.decode(encoding, errors='replace')
                 links = []
                 images = []
-                if content_type != 'text/plain':
+                if content_type != 'text/plain' and not (_wrf_on and _wrf.accepts(content_type)):
                     parser = _PageText()
                     parser.feed(text)
-                    text = ' '.join(parser.parts)
+                    text = parser.text()
                     links = list(dict.fromkeys(canonical_url(urljoin(url, link)) for link in parser.links))
                     links = [link for link in links if link]
                     images = [{'url':canonical_url(urljoin(url, item['url'])),'alt':item['alt']} for item in parser.images]
                     images = [item for item in images if item['url']]
+                if _wrf_on:
+                    _label = _wrf.wall(re.sub(r'\s+', ' ', text).strip(), content_type)
+                    if _label:
+                        return {**_wrf.blocked(url, _label, re.sub(r'\s+', ' ', text).strip(), response.status_code),
+                                'content_type': content_type, 'retrieved_at': _now()}
                 return {'status': 'read', 'final_url': url, 'retrieved_at': _now(),
                         'content_type': content_type, 'download_truncated': truncated, 'links': links, 'images':images,
                         'text': re.sub(r'\s+', ' ', text).strip()}
@@ -279,7 +329,16 @@ def ground_ruling(pack, verdict_raw, verdict, history):
     quote_match = re.search(r'^QUOTE:[ \t]*(.+)$', verdict_raw, re.MULTILINE)
     source = pack.readable_sources.get(source_match.group(1)) if source_match else None
     quote = re.sub(r'\s+', ' ', quote_match.group(1)).strip().strip('"“”') if quote_match else ''
-    if not source or not 20 <= len(quote) <= 180 or not any(quote in p['text'] for p in source['passages']):
+    if os.environ.get('ASTRA_JURIST_QUOTE_LOOSE', '1') != '0':
+        # ASTRA_JURIST_QUOTE_LOOSE (default on): the spaces the page reader leaves beside
+        # punctuation ('matter , formed') are not a quote difference; every word must still
+        # match. Same comparison as the web answer's excerpt check (web_answer._loose).
+        from web_answer import _loose
+        wanted = _loose(quote)
+        matched = bool(source) and any(wanted in _loose(p['text']) for p in source['passages'])
+    else:
+        matched = bool(source) and any(quote in p['text'] for p in source['passages'])
+    if not source or not 20 <= len(quote) <= 180 or not matched:
         return 'INCONCLUSIVE', 'The ruling lacked a matching quotation from a fetched source page.'
     # Vessel keeps the first 500 characters. Put the source and receipt before commentary.
     receipt = (f"[{source['id']}] {source['final_url']} | "

@@ -1,2 +1,0 @@
-{"ts": 1788836878.939, "kind": "verifier", "source": "local", "prompt": 671, "completion": 2, "total": 673, "max_out": 192, "working": 8192, "remain": 7519, "session_total": 673, "session_calls": 1}
-{"ts": 1788836927.463, "kind": "verifier", "source": "local", "prompt": 883, "completion": 27, "total": 910, "max_out": 192, "working": 8192, "remain": 7282, "session_total": 1583, "session_calls": 2}

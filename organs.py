@@ -23,11 +23,14 @@ from __future__ import annotations
 import ast
 import io
 import json
+import hashlib
+import threading
 import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from log import get_logger
+from retained_state import write_json, read_json, path_lock
 
 log = get_logger("ORGANS")
 
@@ -52,6 +55,7 @@ _MINE = (" i ", " my ", " me ", " myself", "i am", "i have", "i can", "i do",
 # the third person, and that is the very organ whose invisibility cost me
 # a night.
 _VOICED: set = set()
+_CATALOGUE_LOCK = threading.RLock()
 
 
 
@@ -60,21 +64,43 @@ def _path() -> str:
             or os.path.join(_ROOT, "organs.json"))
 
 
-def _signature() -> str:
-    """What my source looks like right now. Rescan only when this changes."""
-    bits: List[str] = []
+def _source_paths():
+    """Structural source inventory, including tools and vessel modules."""
+    paths = []
     try:
-        for name in sorted(os.listdir(_ROOT)):
-            if not name.endswith(".py"):
-                continue
+        paths.extend(name for name in sorted(os.listdir(_ROOT)) if name.endswith('.py'))
+        for directory, suffix in (("tools", ".py"), ("astra_tools", ".py"),
+                                  (os.path.join("static", "js"), ".mjs")):
+            tree = os.path.join(_ROOT, directory)
             try:
-                st = os.stat(os.path.join(_ROOT, name))
-            except OSError:
+                os.stat(tree)
+            except FileNotFoundError:
+                if os.path.lexists(tree):
+                    raise
                 continue
-            bits.append(f"{name}:{int(st.st_mtime)}:{st.st_size}")
-    except OSError as e:  # noqa: BLE001
-        log.warning(f"[ORGANS] I could not look at my own source: {e}")
-    return str(hash("|".join(bits)))
+            for parent, dirs, names in os.walk(tree, onerror=_source_read_error):
+                dirs[:] = sorted(d for d in dirs if not d.startswith('.') and d != '__pycache__')
+                for name in sorted(names):
+                    if name.endswith(suffix):
+                        paths.append(os.path.relpath(os.path.join(parent,name), _ROOT).replace('\\','/'))
+    except OSError as exc:
+        log.warning(f"[ORGANS] source inventory unavailable: {exc}")
+        raise
+    return sorted(paths)
+
+
+def _source_read_error(exc):
+    raise exc
+
+
+def _signature() -> str:
+    """Stable content fingerprint; same-size edits and vessel edits count."""
+    bits = []
+    for name in _source_paths():
+        with open(os.path.join(_ROOT,name), 'rb') as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        bits.append(name + ':' + digest)
+    return hashlib.sha256('\n'.join(bits).encode('utf-8')).hexdigest()
 
 
 def _first_line(doc: str) -> str:
@@ -99,12 +125,13 @@ def _scan() -> Dict[str, str]:
     invisible BOM has broken ast.parse in this repo before."""
     out: Dict[str, str] = {}
     try:
-        names = sorted(n for n in os.listdir(_ROOT) if n.endswith(".py"))
+        names = [n for n in _source_paths() if n.endswith(".py")]
     except OSError:
         return out
     for name in names:
         stem = name[:-3]
-        if stem in _PLUMBING or stem.startswith("test_"):
+        leaf = os.path.basename(stem)
+        if leaf in _PLUMBING or leaf.startswith("test_"):
             continue
         try:
             with io.open(os.path.join(_ROOT, name), encoding="utf-8-sig") as fh:
@@ -137,14 +164,10 @@ def _scan() -> Dict[str, str]:
 def _scan_body() -> Dict[str, str]:
     """My vessel. Its modules open with a /** ... */ block, not a docstring."""
     out: Dict[str, str] = {}
-    js = os.path.join(_ROOT, "static", "js")
-    try:
-        names = sorted(n for n in os.listdir(js) if n.endswith(".mjs"))
-    except OSError:
-        return out
+    names = [n for n in _source_paths() if n.endswith('.mjs')]
     for name in names:
         try:
-            with io.open(os.path.join(js, name), encoding="utf-8-sig") as fh:
+            with io.open(os.path.join(_ROOT, name), encoding="utf-8-sig") as fh:
                 head = fh.read(1200)
         except OSError:
             continue
@@ -158,13 +181,23 @@ def _scan_body() -> Dict[str, str]:
             continue
         # No voice test here: static/js IS my body. astra_impulse.mjs
         # speaks of me in the third person and is mine regardless.
-        out[name[:-4]] = line[:110]
+        stem = os.path.basename(name)[:-4] if name.count('/') == 2 else name[:-4]
+        out[stem] = line[:110]
         if any(m in (" " + doc.lower() + " ") for m in _MINE):
-            _VOICED.add(name[:-4])
+            _VOICED.add(stem)
     return out
 
 
-def catalogue(refresh: bool = False) -> Dict[str, str]:
+def _validate_cache(value):
+    if not isinstance(value, dict) or not isinstance(value.get('signature'), str):
+        raise ValueError('invalid source inventory cache')
+    if not isinstance(value.get('organs'), dict) or any(not isinstance(v,str) for v in value['organs'].values()):
+        raise ValueError('invalid source descriptions')
+    if not isinstance(value.get('voiced'), list) or any(not isinstance(v,str) for v in value['voiced']):
+        raise ValueError('invalid voiced inventory')
+
+
+def _catalogue(refresh: bool = False) -> Dict[str, str]:
     """My parts, cached against a signature of my own source."""
     p, sig = _path(), _signature()
     if not refresh:
@@ -172,6 +205,7 @@ def catalogue(refresh: bool = False) -> Dict[str, str]:
             with io.open(p, encoding="utf-8-sig") as fh:
                 d = json.load(fh)
             if isinstance(d, dict) and d.get("signature") == sig:
+                _validate_cache(d)
                 _VOICED.clear()
                 _VOICED.update(d.get("voiced") or [])
                 return dict(d.get("organs") or {})
@@ -180,16 +214,26 @@ def catalogue(refresh: bool = False) -> Dict[str, str]:
     _VOICED.clear()
     organs = _scan()
     try:
-        from atomic_io import replace_with_retry
-        tmp = p + ".tmp"
-        with io.open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"signature": sig, "at": round(time.time(), 3),
-                       "voiced": sorted(_VOICED), "organs": organs},
-                      fh, ensure_ascii=False, indent=2)
-        replace_with_retry(tmp, p)
+        write_json(p, {"signature": sig, "at": round(time.time(), 3),
+                       "voiced": sorted(_VOICED), "organs": organs}, _validate_cache)
     except Exception as e:  # noqa: BLE001
         log.warning(f"[ORGANS] I could not keep my own list: {e}")
     return organs
+
+
+def catalogue(refresh: bool = False) -> Dict[str, str]:
+    with _CATALOGUE_LOCK, path_lock(_path()):
+        try:
+            return _catalogue(refresh)
+        except OSError as exc:
+            log.warning(f'[ORGANS] source unavailable; cached inventory retained: {exc}')
+            try:
+                previous = read_json(_path(), {}, _validate_cache)
+                _VOICED.clear()
+                _VOICED.update(previous.get('voiced', []))
+                return dict(previous.get('organs', {}))
+            except (OSError, ValueError):
+                return {}
 
 
 def describe(limit: int = 48) -> str:
@@ -204,7 +248,7 @@ def describe(limit: int = 48) -> str:
     voiced = sorted(n for n in organs if n in _VOICED)
     rest = sorted(n for n in organs if n not in _VOICED)
     shown = voiced[:limit] if limit and limit > 0 else voiced
-    out = ["What I am made of, read from my own source just now.", "",
+    out = ["Source inventory: modules and their stated purpose; this does not prove runtime reachability.", "",
            "The ones that speak in my own voice:"]
     out += [f"  {n} -- {organs[n]}" for n in shown]
     overflow = voiced[len(shown):]

@@ -83,6 +83,7 @@ export function createAnticipation() {
     pending: [],      // open anticipations
     recentCues: [],   // cues awaiting resolution
     lastEventAt: -1,
+    seenEvents: new WeakSet(), // distinct events can share one physics timestamp
     bracing: null,
     relief: 0,
   };
@@ -111,28 +112,27 @@ export function stepAnticipation(state, ns, dt) {
   // --- take in what just happened --------------------------------------
   const events = ns.events || [];
   const fresh = [];
+  if (!state.seenEvents) state.seenEvents = new WeakSet();
   for (const e of events) {
-    if (!e || typeof e.at !== "number" || e.at <= state.lastEventAt) continue;
+    if (!e || typeof e !== "object" || !Number.isFinite(e.at)
+        || state.seenEvents.has(e)) continue;
+    state.seenEvents.add(e);
     fresh.push(e);
   }
-  if (fresh.length) state.lastEventAt = fresh[fresh.length - 1].at;
+  if (fresh.length) state.lastEventAt = Math.max(state.lastEventAt, ...fresh.map(e => e.at));
 
   for (const e of fresh) {
     // Did this confirm anything that was pending?
     for (const p of state.pending) {
-      if (p.outcome !== e.kind || p.done) continue;
-      const l = linkFor(state, p.cue, p.outcome);
-      l.v += ACQUIRE * (1 - l.v);
-      l.n += 1;
-      // Learn WHEN, not only whether: the lag is what makes bracing land in
-      // the right place instead of being a general unease.
-      const lag = Math.max(0.05, e.at - p.at);
-      l.lag += 0.35 * (lag - l.lag);
+      if (p.outcome !== e.kind || p.done || e.at <= p.at
+          || e.at - p.at > WINDOW_S) continue;
+      // Resolve the motor anticipation here. The cue evidence below is the
+      // single place that updates learning, once per cue/outcome occurrence.
       p.done = true;
       p.confirmed = true;
     }
     // Every event is also a candidate cue for whatever follows it.
-    state.recentCues.push({ kind: e.kind, at: e.at, intensity: e.intensity });
+    state.recentCues.push({ kind: e.kind, at: e.at, intensity: e.intensity, confirmed: [] });
     if (state.recentCues.length > 24) state.recentCues.shift();
 
     // Anything it already predicts becomes a pending anticipation.
@@ -148,6 +148,20 @@ export function stepAnticipation(state, ns, dt) {
     }
   }
 
+  // --- learn contingencies from actual observations ----------------------
+  for (const e of fresh) {
+    for (const c of state.recentCues) {
+      if (c.at >= e.at || e.at - c.at > WINDOW_S || c.kind === e.kind) continue;
+      if (!Array.isArray(c.confirmed)) c.confirmed = [];
+      if (c.confirmed.includes(e.kind)) continue;
+      c.confirmed.push(e.kind);
+      const l = linkFor(state, c.kind, e.kind);
+      l.v += ACQUIRE * (1 - l.v);
+      l.n += 1;
+      l.lag += 0.35 * (Math.max(0.05, e.at - c.at) - l.lag);
+    }
+  }
+
   // --- learn from things that DID NOT happen -----------------------------
   // A pairing is only observed if the cue happened; so the window closing on
   // an unaccompanied cue is the evidence, not the passage of time.
@@ -157,10 +171,9 @@ export function stepAnticipation(state, ns, dt) {
     const outs = state.links[c.kind];
     if (!outs) continue;
     for (const [outcome, l] of Object.entries(outs)) {
-      const wasConfirmed = state.pending.some(
-        (p) => p.cue === c.kind && p.outcome === outcome
-               && Math.abs(p.at - c.at) < 1e-6 && p.confirmed
-      );
+      // This receipt lives for the entire cue window. A completed motor
+      // anticipation may already have left pending after its short fade.
+      const wasConfirmed = c.confirmed && c.confirmed.includes(outcome);
       if (!wasConfirmed) {
         l.v -= EXTINGUISH * l.v;
         if (l.v < 0.01) delete outs[outcome];
@@ -168,18 +181,6 @@ export function stepAnticipation(state, ns, dt) {
     }
   }
   state.recentCues = state.recentCues.filter((c) => now - c.at < WINDOW_S * 2);
-
-  // --- also learn NEW contingencies --------------------------------------
-  for (const e of fresh) {
-    for (const c of state.recentCues) {
-      if (c.at >= e.at || e.at - c.at > WINDOW_S || c.kind === e.kind) continue;
-      const l = linkFor(state, c.kind, e.kind);
-      // Only the first sighting is free; after that it must keep earning it.
-      l.v += ACQUIRE * (1 - l.v);
-      l.n += 1;
-      l.lag += 0.35 * ((e.at - c.at) - l.lag);
-    }
-  }
 
   // --- the body prepares --------------------------------------------------
   state.pending = state.pending.filter(

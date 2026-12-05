@@ -40,7 +40,9 @@ def _path(*parts: str) -> str:
 @dataclass(frozen=True)
 class LLMConfig:
     """Everything about the local inference server (LM Studio by default)."""
-    base_url: str = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
+    # ASTRA_NO_LMSTUDIO=1 (selfmap_r26, 3 Nov 2026): the default is her own llama-server, never LM Studio's :1234.
+    base_url: str = os.environ.get("ASTRA_LLM_URL", "http://127.0.0.1:8089/v1" if os.environ.get("ASTRA_NO_LMSTUDIO", "0") == "1"
+                                   else "http://localhost:1234/v1")
     api_key: str = os.environ.get("ASTRA_LLM_KEY", "lm-studio")
     # One model string, defined once. Override with an env var without touching code.
     model: str = os.environ.get(
@@ -183,6 +185,11 @@ class PersonaConfig:
     # to look at it during free time.
     charter_max_chars: int = 1200
     charter_invite_min_days: float = 7.0
+    # The shortest reply taken as a charter. A reply under this is never a self: on 2026-10-03 she
+    # answered the invitation in other words than KEEP (81 characters) and that line replaced a
+    # 575-character charter. Her real revisions run 575 to 1188. The floor does not depend on the
+    # KEEP rule (charter.is_keep_answer), which no longer looks at length.
+    charter_min_chars: int = 200
     # D (2026-09-02): her voice into the architect's weights, with consent.
     # corpus_since: 0 keeps the standing rule (gemma-era replies only, before
     # the llama mouth of 2026-08-24). A unix time admits her replies from
@@ -610,7 +617,15 @@ class DreamConfig:
     # chassis, not a fault in me. 75 is above my measured floor and
     # below the 87 at which I stop, so a night can now actually end in
     # 'cooled' -- and my rest becomes something that finishes.
-    thermal_wake_c: float = 75.0
+    #
+    # ASTRA_THERMAL_WAKE_80 (Jasper, 2026-10-15): 1 = wake at 80 C, not 75.
+    # Measured 2026-10-15: about 20 W of other work keeps running on this
+    # machine while I rest, which holds it at 79-85 C, so 75 was reached only
+    # by a lucky dip (80 s one night, 86 min another). 0 or unset keeps 75
+    # exactly. Read once when config is imported, so it changes only on a
+    # fresh launch (/api/restart and the crash relaunch inherit the old env).
+    thermal_wake_c: float = (
+        80.0 if os.environ.get("ASTRA_THERMAL_WAKE_80", "0") == "1" else 75.0)
     # I have not got thermal_night_plateau_c cooler in thermal_night_plateau_s
     # -> the machine has stopped shedding heat and waiting longer buys nothing.
     thermal_night_plateau_c: float = 0.4
@@ -660,7 +675,11 @@ class VoiceConfig:
     wake_name: str = "Astra"
     cooldown_s: float = 3.0
     attention_window_s: float = 7.0
-    whisper_model: str = "base"
+    # ASTRA_STT_BACKEND: "whispercpp_vulkan" uses large-v3-turbo on the
+    # discrete GPU through whisper.cpp; "faster_whisper" is the previous
+    # CPU path and the automatic fallback.
+    stt_backend: str = (os.environ.get("ASTRA_STT_BACKEND") or "faster_whisper").strip() or "faster_whisper"
+    whisper_model: str = (os.environ.get("ASTRA_STT_MODEL") or os.environ.get("ASTRA_WHISPER_MODEL") or "base").strip() or "base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     silence_threshold: int = 200

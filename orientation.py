@@ -16,6 +16,7 @@ with its own time stamp, never a remembered process id.
 from __future__ import annotations
 
 import os
+import math
 import time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -26,7 +27,7 @@ def unobserved_interval(*, last_known_at: Optional[float], startup_time: float, 
     """The gap as bounds. A clean or chosen end leaves a small uncertainty;
     an unclean end could have happened any time after the last record; a
     clock that moved backwards leaves the elapsed time unknown (T092)."""
-    if last_known_at is None:
+    if (not _finite(last_known_at) or not _finite(startup_time)):
         return {'seconds': None, 'lower_s': None, 'upper_s': None, 'clock_uncertainty': 'no prior record; elapsed time unknown'}
     wall = startup_time - float(last_known_at)
     if wall < 0:
@@ -135,6 +136,12 @@ def waking_words(gap: Dict[str, Any]) -> str:
 
 # ---------------------------------------------------------------- fresh status (T096)
 
+def _finite(value):
+    try:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    except (OverflowError, ValueError):
+        return False
+
 def fresh_status(*, checks: Optional[Dict[str, Callable[[], Any]]] = None, now: Optional[float] = None) -> Dict[str, Any]:
     """Every label is the result of a check run now, stamped now. A check
     that raises is reported as unverified, never as alive."""
@@ -146,7 +153,16 @@ def fresh_status(*, checks: Optional[Dict[str, Callable[[], Any]]] = None, now: 
             value = fn()
             age = value.get('age_s') if isinstance(value, dict) else None
             limit = STALE_AFTER.get(name)
-            label = 'stale' if (age is not None and limit is not None and age > limit) else ('ok' if value else 'absent')
+            flags = [value[key] for key in ('alive_now', 'alive', 'live', 'ok', 'available', 'valid')
+                     if isinstance(value, dict) and key in value]
+            if age is not None and (not _finite(age) or age < 0):
+                label = 'unverified'
+            elif any(flag is False for flag in flags):
+                label = 'absent'
+            elif any(flag is not True for flag in flags):
+                label = 'unverified'
+            else:
+                label = 'stale' if (age is not None and limit is not None and age > limit) else ('ok' if value else 'absent')
             out['labels'][name] = {'label': label, 'value': value, 'checked_at': now}
         except Exception as exc:  # noqa: BLE001
             out['labels'][name] = {'label': 'unverified', 'error': f'{type(exc).__name__}: {exc}'[:120], 'checked_at': now}
@@ -190,6 +206,8 @@ def at_boot(root: str) -> Dict[str, Any]:
     try:
         import sleep_ledger
         tail = sleep_ledger.effective_tail(root, 6)      # corrected foreign rows are not her events
+        if sleep_ledger._cleanstop_order_on():          # ASTRA_CLEANSTOP_ORDER: a rest row written during her own clean stop is part of that stop
+            tail = sleep_ledger.without_shutdown_trailers(sleep_ledger.effective_tail(root, 12))[-6:]
         raw = sleep_ledger.read_tail(root, 8)
         corrections = [r for r in raw if r.get('event') == 'correction']
         qualifications = [r for r in raw if r.get('event') == 'qualification']

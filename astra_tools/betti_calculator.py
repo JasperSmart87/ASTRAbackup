@@ -1,4 +1,4 @@
-"""Betti numbers via ripser when available; topology.dominant_b0 fallback."""
+"""Scale-specific Betti counts and explicit persistence/component summaries."""
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -16,75 +16,84 @@ except ImportError:
 MAX_BETTI_POINTS = int(__import__("os").environ.get("ASTRA_BETTI_MAX_POINTS", "2500"))
 
 
-def compute_betti(point_cloud, max_dim: int = 1, threshold: float = -1.0) -> Dict[str, Any]:
-    """
-    Compute Betti numbers from a point cloud.
+def compute_betti(point_cloud, max_dim: int = 1, threshold: float = -1.0,
+                  *, filtration_scale: float | None = None) -> Dict[str, Any]:
+    """Persistence features, with Betti counts only at an explicit scale.
 
-    Returns dict with betti0, betti1, method ('ripser'|'proxy'), optional error.
-    Point clouds larger than MAX_BETTI_POINTS are randomly subsampled (seeded)
-    so a call cannot burn a full cycle on a guaranteed timeout (Ticket 13).
+    Ripser's filtration parameter is a maximum edge distance in the point
+    cloud metric, not a ball radius. At a chosen scale, a class is present
+    exactly when birth <= scale < death. A nonnegative legacy threshold
+    supplies that scale when filtration_scale is omitted; -1 keeps the full
+    filtration without inventing an observation scale. Unspecified counts
+    and dimensions not computed are None, rather than an unmeasured zero.
+    Oversized clouds are deterministically subsampled and disclosed.
     """
-    arr = np.asarray(point_cloud, dtype=float)
-    if arr.ndim != 2:
-        return {"error": f"Expected 2D array, got shape {arr.shape}", "method": "error",
-                "betti0": 0, "betti1": 0}
+    unknown = {"betti0": None, "betti1": None}
+    try:
+        arr = np.asarray(point_cloud, dtype=float)
+        dimension = int(max_dim)
+        cutoff = float(threshold)
+        scale = (float(filtration_scale) if filtration_scale is not None
+                 else cutoff if cutoff >= 0 else None)
+        if arr.ndim != 2 or not arr.shape[0] or not arr.shape[1]:
+            raise ValueError(f"Expected nonempty 2D point array, got shape {arr.shape}")
+        if not np.all(np.isfinite(arr)):
+            raise ValueError("Point coordinates must be finite")
+        if dimension < 0 or not np.isfinite(cutoff):
+            raise ValueError("max_dim must be nonnegative and threshold finite")
+        if scale is not None and (not np.isfinite(scale) or scale < 0):
+            raise ValueError("filtration_scale must be finite and nonnegative")
+        if scale is not None and cutoff >= 0 and scale > cutoff:
+            raise ValueError("filtration_scale exceeds the computed threshold")
+    except (TypeError, ValueError, OverflowError) as exc:
+        return {**unknown, "error": str(exc), "method": "error"}
 
-    _subsampled = False
-    _n_in = int(arr.shape[0])
-    if _n_in > MAX_BETTI_POINTS:
-        rng = np.random.default_rng(0)
-        idx = rng.choice(_n_in, size=MAX_BETTI_POINTS, replace=False)
+    n_in = int(arr.shape[0])
+    provenance = {"filtration_scale": scale,
+                  "scale_semantics": "maximum metric edge distance; birth <= scale < death"}
+    if n_in > MAX_BETTI_POINTS:
+        idx = np.random.default_rng(0).choice(n_in, size=MAX_BETTI_POINTS, replace=False)
         arr = arr[idx]
-        _subsampled = True
+        provenance.update(subsampled_from=n_in, subsampled_to=MAX_BETTI_POINTS)
 
+    backend_error = None
     if _RIPSER_OK:
         try:
-            kwargs = {"maxdim": int(max_dim)}
-            if threshold > 0:
-                kwargs["thresh"] = threshold
-            result = _ripser_mod.ripser(arr, **kwargs)
-            diagrams = result["dgms"]
-
-            def _count_finite(dgm):
-                return int(np.sum(np.isfinite(dgm[:, 1]))) if len(dgm) > 0 else 0
-
-            betti0 = len(diagrams[0]) if len(diagrams) > 0 else 0
-            betti1 = _count_finite(diagrams[1]) if len(diagrams) > 1 else 0
-            out = {"betti0": betti0, "betti1": betti1, "method": "ripser", "diagrams": diagrams}
-            if _subsampled:
-                out["subsampled_from"] = _n_in
-                out["subsampled_to"] = MAX_BETTI_POINTS
-                out["note"] = (
-                    f"point cloud subsampled {_n_in}->{MAX_BETTI_POINTS} "
-                    f"(ripser timeout guard; ASTRA_BETTI_MAX_POINTS to change)"
-                )
+            kwargs = {"maxdim": dimension}
+            if cutoff >= 0:
+                kwargs["thresh"] = cutoff
+            diagrams = _ripser_mod.ripser(arr, **kwargs)["dgms"]
+            counts = {str(i): int(len(dgm)) for i, dgm in enumerate(diagrams)}
+            finite_counts = {str(i): int(np.sum(np.isfinite(dgm[:, 1])))
+                             for i, dgm in enumerate(diagrams)}
+            out = {**unknown, **provenance, "method": "ripser", "diagrams": diagrams,
+                   "persistence_feature_counts": counts,
+                   "finite_death_feature_counts": finite_counts}
+            if scale is not None:
+                for i in (0, 1):
+                    if i < len(diagrams):
+                        dgm = diagrams[i]
+                        out[f"betti{i}"] = int(np.sum((dgm[:, 0] <= scale)
+                                                     & (scale < dgm[:, 1])))
+            else:
+                out["note"] = "Specify filtration_scale to measure Betti counts at a chosen scale."
             return out
-        except Exception as e:  # noqa: BLE001
-            pass  # fall through to proxy
+        except Exception as exc:  # noqa: BLE001
+            backend_error = f"{type(exc).__name__}: {exc}"
 
-    # Proxy: Betti-0 only via topology.dominant_b0
+    # The proxy estimates dominant components across radii. It cannot certify
+    # Betti counts at the caller's filtration scale or an unmeasured H1 zero.
     try:
         from astra_tools.topology import dominant_b0
-    except Exception:
-        try:
-            from topology import dominant_b0  # sibling import
-        except Exception as e:  # noqa: BLE001
-            return {
-                "error": (
-                    "ripser not installed and topology.dominant_b0 unavailable. "
-                    "INSTALL: ripser  OR  use astra_tools.topology.dominant_b0"
-                ),
-                "method": "error",
-                "betti0": 0,
-                "betti1": 0,
-            }
-    b0 = int(dominant_b0(arr))
-    return {
-        "betti0": b0,
-        "betti1": 0,
-        "method": "proxy",
-        "note": "Betti-1 requires ripser (pip install ripser). Betti-0 via dominant_b0.",
-    }
+        b0 = int(dominant_b0(arr))
+        return {**unknown, **provenance, "method": "proxy",
+                "dominant_components_proxy": b0,
+                "backend_error": backend_error,
+                "note": "Dominant-component proxy only; scale-specific Betti counts require ripser."}
+    except Exception as exc:  # noqa: BLE001
+        return {**unknown, **provenance, "method": "error",
+                "error": f"No persistence backend or component proxy: {type(exc).__name__}: {exc}",
+                "backend_error": backend_error}
 
 
 # legacy alias

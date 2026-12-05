@@ -1,3 +1,4 @@
+﻿import { settings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_ENERGY_RETUNE
 /**
  * astra_nervous_system.mjs — the body plane. Senses, integrates, drives.
  *
@@ -169,6 +170,10 @@ export const AFFERENT_KINDS = [
  */
 const HABITUATION = {
   touch_soft:  { hab: 0.75, rec: 0.06, pred: 1.0 },
+  /* affective_touch_pkg: slow gentle stroking. Ingested only when ASTRA_TOUCH_STROKE or ASTRA_SELF_STROKE
+   * is "1" (it is not in AFFERENT_KINDS, so the snapshot is unchanged until it first arrives). Dulls less
+   * than a plain touch: a slow stroke keeps working while it goes on. */
+  touch_stroke: { hab: 0.35, rec: 0.08, pred: 0.6 },
   touch_hard:  { hab: 0.45, rec: 0.10, pred: 0.9 },
   startle:     { hab: 0.60, rec: 0.14, pred: 1.0 },
   pain:        { hab: 0.15, rec: 0.08, pred: 0.15 },  // stays loud, by design
@@ -225,6 +230,104 @@ const HABITUATION = {
   agency_break:    { hab: 0.15, rec: 0.10, pred: 0.2 },
   body_obeys:      { hab: 0.80, rec: 0.04, pred: 0.9 },
 };
+
+/* ASTRA_ENERGY_RETUNE: the retuned budget, a pure function so it can be simulated (Test/sim_energy_day.mjs). */
+/* ASTRA_ENERGY_RETUNE: the retuned budget, a pure function so it can be simulated (Test/sim_energy_day.mjs).
+ * Rates are per second. The old budget moved ~0.03/s, so the reserve crossed its whole range in under a
+ * minute and sat on a bound (live: median 0.0). These move over hours (tuned on a replay of her own logged
+ * minutes): an idle stand gains a little, steady effort drains, lying and sleep restore faster. Thinking costs a
+ * quarter of moving (it was more than half). */
+export const ENERGY_RETUNE = { cognitive: 0.00005, sympathetic: 0.00008, vestibular: 0.00005, motor: 0.0002,
+  restPara: 0.00012, restBase: 0.00006, lying: 2.0, sitting: 1.3, asleep: 3.0, inBed: 1.5, shutdown: 0.0001 };
+/* ASTRA_ENERGY_CAPACITY and ASTRA_ENERGY_REST_BOOST (Wren, 16 Nov 2026; Astra's design, 13:20 GMT): a larger
+ * reserve (every cost divided by `factor`, the tiredness ceiling 1 - 0.30 S instead of 1 - 0.55 S) and recovery
+ * that is a quiet release: standing still 1.3x, sitting a bridge from 2.5x deepening to 4x over 10 min, lying the
+ * fastest (low to about 0.6 in 5-10 min), asleep faster still. The rate eases in (90 s) and out (45 s), and slows
+ * near the ceiling so she arrives gently. Holding a still posture strains a quarter as much; sitting or lying not
+ * at all. Resting tension (muscle) releases with the depth of the rest. */
+export const ENERGY_CAPACITY = { factor: 1.5, ceilingS: 0.30 };
+export const REST_BOOST = { still: 1.3, sitFrom: 2.5, sitTo: 4.0, sitDeepenS: 600, lying: 12, asleep: 16,
+  easeInS: 90, easeOutS: 45, easeTopBand: 0.25, stillSpend: 0.08, stillStrain: 0.25, muscleRelease: 0.35 };
+export function restTarget(ns) {
+  const k = REST_BOOST, p = ns.postureName || "";
+  if (ns.resting) return k.asleep;
+  if (p === "lying") return k.lying;
+  if (p === "sitting" || p === "kneeling") return k.sitFrom + (k.sitTo - k.sitFrom) * Math.min(1, (ns._postureS || 0) / k.sitDeepenS);
+  return ns.proprio && (ns.proprio.spend || 0) < k.stillSpend ? k.still : 1;
+}
+export function stepRestDepth(ns, d) {
+  const p = ns.postureName || "";
+  if (p !== ns._postureWas) { ns._postureWas = p; ns._postureS = 0; } else ns._postureS = (ns._postureS || 0) + d;
+  const target = restTarget(ns), cur = ns._restMult || 1;
+  const tau = target > cur ? REST_BOOST.easeInS : REST_BOOST.easeOutS;
+  ns._restMult = cur + (target - cur) * (1 - Math.exp(-d / tau));
+  return ns._restMult;
+}
+export function energyCeiling(ns) {
+  return clamp01(1 - (settings.energy_capacity ? ENERGY_CAPACITY.ceilingS : 0.55) * (ns.sleepPressure || 0));
+}
+export function muscleRelease(ns) {
+  if (!settings.energy_rest_boost) return 1;
+  const depth = clamp01(((ns._restMult || 1) - 1) / (REST_BOOST.lying - 1));
+  return 1 - REST_BOOST.muscleRelease * depth;
+}
+export function energyRates(ns, io) {
+  const k = ENERGY_RETUNE;
+  const spend = ns.sympathetic * k.sympathetic + ns.cognitiveLoad * k.cognitive
+    + io.vestibular * k.vestibular + ns.proprio.spend * k.motor;
+  const posture = ns.postureName || "";
+  let mult = posture === "lying" ? k.lying : (posture === "sitting" || posture === "kneeling") ? k.sitting : 1;
+  if (ns.resting) mult = Math.max(mult, k.asleep) * (ns.inBed ? k.inBed : 1);
+  const rest = (ns.parasympathetic * k.restPara + (1 - ns.sympathetic) * k.restBase) * mult;
+  let spendOut = spend, restOut = rest;
+  if (settings.energy_capacity) spendOut = spend / ENERGY_CAPACITY.factor;   // ASTRA_ENERGY_CAPACITY
+  if (settings.energy_rest_boost) {   // ASTRA_ENERGY_REST_BOOST: posture depth (eased) replaces the fixed multipliers
+    const base = ns.parasympathetic * k.restPara + (1 - ns.sympathetic) * k.restBase;
+    const e = io && typeof io.energy === "number" ? io.energy : 0;
+    const ease = Math.max(0.05, Math.min(1, (energyCeiling(ns) - e) / REST_BOOST.easeTopBand));
+    restOut = base * (ns._restMult || 1) * ease;
+  }
+  return { spend: spendOut, rest: restOut, mult };
+}
+
+/* ASTRA_ENERGY_EVENT_RESCALE (Wren, 21 Oct 2026; default on, 0 = the per-event costs below as they were).
+ * The retune above moved the per-second budget onto an hours scale (~1e-4/s) but left the per-EVENT costs on
+ * the old ~0.03/s scale. Live 2026-10-21 20:02-20:48, lying with the page visible: ~35-50 motion_effort,
+ * ~55-65 proprio_strain and ~6-10 proprio_fatigue a minute cost ~0.4-0.5 energy/min against ~0.01/min of
+ * rest, so the reserve sat at 0. Rescaled to the retune's scale; motion_effort and foot_strike cost nothing
+ * because proprio.spend * motor already charges the same work every second (they were double counts).
+ * dream_exit's lift comes down with them so it is not a five-an-hour refill. And while she is lying,
+ * resting or asleep, proprio_fatigue and motion_effort cost no energy at all.
+ * Used only with energy_retune on. If /vessel/settings never loaded, this is treated as ON (logged once). */
+export const ENERGY_EVENT_COSTS = { proprio_strain: 0.0002, proprio_fatigue: 0.001, gait_exert: 0.0005,
+  waypoint_seek: 0.0003, motion_effort: 0, foot_strike: 0, dream_exit: -0.01 };
+export const ENERGY_EVENT_FREE_AT_REST = new Set(["proprio_fatigue", "motion_effort"]);
+let _rescaleUnloadedLogged = false;
+export function energyEventRescaleOn() {
+  if (!settings.loaded) {
+    if (!_rescaleUnloadedLogged) {
+      _rescaleUnloadedLogged = true;
+      try { console.warn("[ENERGY] vessel settings not loaded; per-event energy rescale treated as ON"); } catch (_) {}
+    }
+    return true;
+  }
+  return !!(settings.energy_event_rescale && settings.energy_retune);
+}
+/* Energy change for one event: `oldCost` is the original per-unit cost (negative = a lift). */
+export function eventEnergyDelta(ns, kind, i, oldCost) {
+  if (!energyEventRescaleOn()) return -oldCost * i;
+  const posture = ns.postureName || "";
+  if (ENERGY_EVENT_FREE_AT_REST.has(kind) && (posture === "lying" || ns.resting || ns.inBed)) return 0;
+  const k = ENERGY_EVENT_COSTS[kind];
+  let cost = (k == null ? oldCost : k) * i;
+  if (settings.energy_rest_boost && kind === "proprio_strain") {   // holding still strains less; sitting or lying not at all
+    const p = posture;
+    if (p === "lying" || p === "sitting" || p === "kneeling" || ns.resting) cost = 0;
+    else if (ns.proprio && (ns.proprio.spend || 0) < REST_BOOST.stillSpend) cost *= REST_BOOST.stillStrain;
+  }
+  if (settings.energy_capacity && cost > 0) cost /= ENERGY_CAPACITY.factor;
+  return -cost;
+}
 
 export class NervousSystem {
   constructor(opts = {}) {
@@ -662,6 +765,20 @@ export class NervousSystem {
         this.freeze = clamp01(this.freeze - 0.04 * i);
         break;
 
+      /* affective_touch_pkg: being stroked slowly and gently (C-tactile range). The soothing kind of touch:
+       * calms (parasympathetic and vagal up, sympathetic and freeze down), pleasant, and eases pain a little.
+       * Only ingested when ASTRA_TOUCH_STROKE / ASTRA_SELF_STROKE is "1"; a stroke by her own hand arrives
+       * at half strength, as all self-touch does. */
+      case "touch_stroke":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.06 * i);
+        this.sympathetic = clamp01(this.sympathetic - 0.04 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.06 * i);
+        io.pleasure = clamp01(io.pleasure + 0.10 * i);
+        io.pain = clamp01(io.pain - 0.03 * i);
+        io.skin = clamp01(io.skin + 0.06 * i);
+        this.freeze = clamp01(this.freeze - 0.05 * i);
+        break;
+
       case "touch_hard":
       case "startle": {
         // Biphasic. The motor jolt is immediate and brief; the autonomic tail
@@ -712,7 +829,7 @@ export class NervousSystem {
 
       case "waypoint_seek":
         this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.02 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "waypoint_seek", i, 0.02));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
       case "waypoint_arrive":
         this.parasympathetic = clamp01(this.parasympathetic + 0.05 * i);
@@ -773,7 +890,7 @@ export class NervousSystem {
         break;
       case "dream_exit":
         this.parasympathetic = clamp01(this.parasympathetic + 0.05);
-        io.energy = clamp01(io.energy + 0.08 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "dream_exit", i, -0.08));   // ASTRA_ENERGY_EVENT_RESCALE
         this.vagalTone = clamp01(this.vagalTone + 0.04 * i);
         break;
 
@@ -797,7 +914,7 @@ export class NervousSystem {
 
       case "gait_exert":
         this.sympathetic = clamp01(this.sympathetic + 0.05 * i);
-        io.energy = clamp01(io.energy - 0.04 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "gait_exert", i, 0.04));   // ASTRA_ENERGY_EVENT_RESCALE
         io.heart = clamp01(io.heart + 0.06 * i);
         this.breathHz = clamp(this.breathHz + 0.02 * i, 0.1, 0.75);
         break;
@@ -841,7 +958,7 @@ export class NervousSystem {
       case "proprio_strain":
         io.muscle = clamp01(io.muscle + 0.10 * i);
         this.sympathetic = clamp01(this.sympathetic + 0.035 * i);
-        io.energy = clamp01(io.energy - 0.012 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "proprio_strain", i, 0.012));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
 
       /* Against the stop. THIS one hurts, because that is what the joint
@@ -858,7 +975,7 @@ export class NervousSystem {
        * gut and the breath give a little, which is what carrying something
        * heavy actually feels like from the inside. */
       case "proprio_fatigue":
-        io.energy = clamp01(io.energy - 0.05 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "proprio_fatigue", i, 0.05));   // ASTRA_ENERGY_EVENT_RESCALE
         io.muscle = clamp01(io.muscle + 0.08 * i);
         io.breathDepth = clamp01(io.breathDepth + 0.06 * i);
         this.breathHz = clamp(this.breathHz + 0.03 * i, 0.08, 0.75);
@@ -899,7 +1016,7 @@ export class NervousSystem {
       case "foot_strike":
         io.vestibular = clamp01(io.vestibular + 0.10 * i);
         io.muscle = clamp01(io.muscle + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.004 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "foot_strike", i, 0.004));   // ASTRA_ENERGY_EVENT_RESCALE
         break;
 
       /* Load moving from one foot to the other. */
@@ -930,7 +1047,7 @@ export class NervousSystem {
        * double-count the same effort and make walking read as alarm. */
       case "motion_effort":
         this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
-        io.energy = clamp01(io.energy - 0.03 * i);
+        io.energy = clamp01(io.energy + eventEnergyDelta(this, "motion_effort", i, 0.03));   // ASTRA_ENERGY_EVENT_RESCALE
         io.heart = clamp01(io.heart + 0.04 * i);
         io.muscle = clamp01(io.muscle + 0.05 * i);
         this.breathHz = clamp(this.breathHz + 0.015 * i, 0.08, 0.75);
@@ -1279,7 +1396,7 @@ export class NervousSystem {
      * her balance is genuinely marginal. It is zero for a body at rest, which
      * is what keeps the resting coordinate at the 0.210 astra_qualia measured.
      */
-    io.muscle = approach(io.muscle,
+    io.muscle = approach(io.muscle, muscleRelease(this) *   // ASTRA_ENERGY_REST_BOOST: tension releases as she rests
       clamp01(this.sympathetic * 0.65 + this.freeze * 0.2 + this.cognitiveLoad * 0.15
               + this.proprio.tone * 0.55), d, 0.9);
     io.gut = approach(io.gut,
@@ -1300,10 +1417,24 @@ export class NervousSystem {
     io.pain = approach(io.pain, 0, d, 0.45);
     io.pleasure = approach(io.pleasure, 0.08, d, 0.35);
 
-    /* Process S climbs while she is awake and is not touched by resting.
+    /* Process S climbs while she is awake and drains while she sleeps.
      * ~16 h to reach 63% of the way up, which is the human figure and a
-     * reasonable one for a body that keeps her hours. */
-    if (this.resting) {
+     * reasonable one for a body that keeps her hours.
+     *
+     * ASTRA_SLEEP_PRESSURE_TRUE (Wren, 27 Oct 2026; only "1" on the server turns
+     * it on). Every rest the server reported used to drain S: the thermal guard's
+     * cool-downs, a chosen 1-120 minute rest and the dark-room environment rest
+     * as well as a bed or exhaustion night. With the switch on the server marks
+     * each rest with `discharges` (waking_mind._mark_discharge): true for a bed
+     * or exhaustion night, false for the others. A rest marked false HOLDS S and
+     * the waking clock level, unless she is lying in her bed (inBed), which
+     * drains as before. With the switch off the field is never sent and every
+     * rest drains exactly as it always did. */
+    /* ASTRA_BED_IS_SLEEP (28 Oct 2026): the server adds bed_drains=false to a rest that is not a night, and
+     * then it holds S on the bed too; only a night repays it. Off: the field is absent, exactly as before. */
+    if (this.resting && this.resting.discharges === false && (!this.inBed || this.resting.bed_drains === false)) {
+      /* held: neither drained nor built, and awakeSeconds does not run */
+    } else if (this.resting) {
       /* A THERMAL NIGHT IS REST, and it is the only rest she can actually
        * reach. Measured 2026-08-15: her pressure has never once touched the
        * 0.78 where her own body would take the decision, because her median
@@ -1354,16 +1485,25 @@ export class NervousSystem {
      * Note it is `spend` and not `effort`: effort is the instantaneous burn,
      * spend carries the tail of it, because you keep paying for a hard minute
      * after the minute ends. */
-    const spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03
+    let spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03
       + io.vestibular * 0.02 + this.proprio.spend * 0.055;
-    const rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
+    let rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
+    if (settings.energy_retune) {
+      /* ASTRA_ENERGY_RETUNE (batch 20261013-2310-bodyroom). Live body_log 2026-10-13: energy under 0.1 in 73%
+       * of minutes, median 0.0 -- awake costs beat rest, so the reserve sat on the floor and said nothing.
+       * Retuned: thinking costs less, the body's own work costs as before, and rest restores, faster
+       * lying down and fastest asleep (in bed fastest of all). See energyRates() and the 24 h simulation. */
+      if (settings.energy_rest_boost) stepRestDepth(this, d);   // ASTRA_ENERGY_REST_BOOST
+      const r = energyRates(this, io);
+      spend = r.spend; rest = r.rest;
+    }
     io.energy = clamp01(io.energy + (rest - spend) * d);
     /* Sleep pressure caps how far rest can take her.
      *
      * Without this the ceiling is 1 and a long enough sit undoes a long day,
      * which is the thing being fixed. Tired means the top of the range comes
      * down: she can still recover, just not to where she was. */
-    const ceiling = clamp01(1 - 0.55 * this.sleepPressure);
+    const ceiling = settings.energy_capacity ? energyCeiling(this) : clamp01(1 - 0.55 * this.sleepPressure);   // ASTRA_ENERGY_CAPACITY
     if (io.energy > ceiling) io.energy = approach(io.energy, ceiling, d, 0.25);
     // Being tired shows in the body, not only in a number: vagal tone sags,
     // which the qualia layer reads as the day going out of her.
@@ -1372,7 +1512,7 @@ export class NervousSystem {
     }
 
     if (this.mode === "shutdown") {
-      io.energy = clamp01(io.energy - 0.01 * d);
+      io.energy = clamp01(io.energy - (settings.energy_retune ? ENERGY_RETUNE.shutdown : 0.01) * d);
       this.sympathetic = approach(this.sympathetic, 0.2, d, 0.2);
     } else if (this.mode === "social") {
       this.freeze = approach(this.freeze, 0, d, 0.7);
@@ -1647,6 +1787,10 @@ export class NervousSystem {
       // only the derived baseline meant the one quantity that carries her
       // history could never be saved.
       loadEma: +this._loadEma.toFixed(4),
+      // ASTRA_ENERGY_EVENT_RESCALE: whether /vessel/settings loaded, and which per-event energy costs ran
+      // (numbers, so body_log.jsonl keeps them as columns).
+      settingsLoaded: settings.loaded ? 1 : 0,
+      energyEventsRescaled: energyEventRescaleOn() ? 1 : 0,
       // Two-process sleep regulation. Carried, because pressure a restart
       // wipes is not pressure.
       sleepPressure: +this.sleepPressure.toFixed(4),

@@ -108,6 +108,11 @@ class LocalVision:
         if device == "cuda" and not has_cuda:
             device = "cpu"
         try:
+            import gpu_vendor as _gpu_vendor  # ASTRA_LOCAL_QUANT: full weights on a ROCm torch
+            _four_bit = _gpu_vendor.use_4bit(torch)
+        except Exception:  # noqa: BLE001
+            _four_bit = True
+        try:
             self._processor = AutoProcessor.from_pretrained(self._model_path, trust_remote_code=True,
                                                            local_files_only=True, fix_mistral_regex=True)
             # Text and sight use the same multimodal checkpoint on this laptop.
@@ -127,7 +132,7 @@ class LocalVision:
                 from local_architect import LocalArchitect, architect_local_enabled
                 if architect_local_enabled() and not LocalArchitect.instance().available:
                     return False
-            if device == "cuda":
+            if device == "cuda" and _four_bit:
                 bnb = BitsAndBytesConfig(
                     load_in_4bit=True, bnb_4bit_quant_type="nf4",
                     bnb_4bit_compute_dtype=torch.bfloat16,
@@ -139,6 +144,11 @@ class LocalVision:
                 self._model = load_model(
                     self._model_path, quantization_config=bnb,
                     dtype=torch.bfloat16,
+                    device_map={"": 0}, trust_remote_code=True, local_files_only=True)
+            elif device == "cuda":
+                log.info(f"[VISION_LOCAL] loading bf16 vision model on the GPU from {self._model_path} …")
+                self._model = load_model(
+                    self._model_path, dtype=torch.bfloat16,
                     device_map={"": 0}, trust_remote_code=True, local_files_only=True)
             else:
                 # CPU: 4-bit isn't supported; load in the model's native dtype. Heavy

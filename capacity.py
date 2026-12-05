@@ -21,10 +21,14 @@ from pathlib import Path
 
 
 def _int(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
     try:
         v = int(value)
+        if isinstance(value, float) and value != v:
+            return None
         return v if v > 0 else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -59,6 +63,9 @@ def model_supported(model_dir=None):
     except Exception as exc:  # noqa: BLE001
         out['status'] = f'unknown: config.json not readable ({type(exc).__name__})'
         return out
+    if not isinstance(cfg, dict):
+        out['status'] = 'unknown: config.json is not an object'
+        return out
     text = (cfg.get('text_config') if isinstance(cfg.get('text_config'), dict) else cfg)
     out['tokens'] = _int(text.get('max_position_embeddings')) or _int(cfg.get('max_position_embeddings'))
     rope = text.get('rope_scaling') if isinstance(text.get('rope_scaling'), dict) else {}
@@ -91,10 +98,16 @@ def active_context():
         except Exception:  # noqa: BLE001
             base = ''
         loaded_ctx, max_ctx = _llm._loaded_context(base)
-        if loaded_ctx:
-            return {'tokens': int(loaded_ctx), 'status': 'reported', 'backend': 'LM Studio', 'source': '/api/v0/models loaded_context_length',
+        loaded_tokens = _int(loaded_ctx)
+        import model_server as _ms  # noqa: PLC0415
+        if _ms.owns(base):
+            backend, src = 'own llama-server', '/props default_generation_settings.n_ctx'
+        else:
+            backend, src = 'LM Studio', '/api/v0/models loaded_context_length'
+        if loaded_tokens is not None:
+            return {'tokens': loaded_tokens, 'status': 'reported', 'backend': backend, 'source': src,
                     'backend_max_context': _int(max_ctx), 'loaded': True}
-        return {'tokens': None, 'status': 'unknown: no loaded model reported', 'backend': 'LM Studio', 'source': '/api/v0/models', 'loaded': False}
+        return {'tokens': None, 'status': 'unknown: no loaded model reported', 'backend': backend, 'source': src.split(' ')[0], 'loaded': False}
     except Exception as exc:  # noqa: BLE001
         return {'tokens': None, 'status': f'unknown: {type(exc).__name__}', 'backend': 'LM Studio'}
 

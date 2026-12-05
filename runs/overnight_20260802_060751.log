@@ -1,344 +1,0 @@
-
-==== overnight launch 20260802_060751 ====
-[06:08:15] INFO  [APP] [APP] Local-only neural link | repeng=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b | architect=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b | vision=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2-vl-2b
-[06:08:15] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
-[06:08:15] INFO  [APP] [sleep_ledger] wake recorded (prev_end=unclean).
-[06:08:15] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
-
-========================================
-  INITIALIZING ASTRA CORE - v3-Omega
-========================================
-  [BUILD] LLMClient ...
-[06:08:15] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b) | remote fallback http://localhost:1234/v1 (model id: qwen2.5-coder-7b-instruct...)
-  [BUILD] StateManager ...
-  [BUILD] Vessel (ChromaDB) ...
-[06:08:16] INFO  [VESSEL] Short-term memory hydrated.
-  [BUILD] AffectManager ...
-  [BUILD] AstraEyes ...
-  [BUILD] Artificer ...
-[06:08:16] INFO  [ARTIFICER] Sandbox ready at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace
-  [BUILD] Coder (coding cortex) ...
-  [BUILD] InterlocutorTrust ...
-  [BUILD] TrustGate ...
-  [BUILD] FrontierGroup ...
-  [BUILD] Persona ...
-  [BUILD] Jurist ...
-  [BUILD] BackgroundReasoner ...
-[06:08:16] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
-  [BUILD] Brain ...
-  [BUILD] Subconscious (dream.py) ...
-[06:08:16] INFO  [EFFICACY] renormalized saturated arms to max_evidence=12.
-[06:08:16] INFO  [CRITIC] [CRITIC] loaded 105 cells across 41 contexts (353 lifetime resolutions).
-[06:08:16] INFO  [EFFICACY] policy warm-started from v2 heuristics.
-[06:08:16] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
-[06:08:16] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001F95BD93220> loom=<loom.Loom object at 0x000001F95DC35750> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001F95DC35780>
-  [BUILD] Omega core ...
-  [BUILD] Loom ...
-  [BUILD] CounterfactualDreamer ...
-  [BUILD] Curator (lesson-writer) ...
-  [BUILD] Coping strategies ...
-[06:08:16] INFO  [COPING] Coping strategies loaded (18 on file).
-  [BUILD] Whisper (note-channel to Jasper) ...
-  [BUILD] Compass (value gate) ...
-[06:08:16] INFO  [COMPASS] Compass loaded (7 wants on file).
-  [BUILD] Omega-bridge activate ...
-[06:08:16] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
-[06:08:16] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
-
-============================================================
-  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
-============================================================
-  [BUILD] ComfyUI visual cortex ...
-[06:08:16] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=fb5b803b...)
-[06:08:18] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-  [BUILD] AstraMouth (Piper) ...
-  [BUILD] AstraEars (Whisper) ...
-[EARS]: Initializing Whisper (base) on cpu...
-  [BUILD] Participant ...
-
-======================
-  ASTRA CORE READY
-======================
-[06:08:21] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
-[06:08:21] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
-[06:08:21] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
-
-============================================================
-  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
-============================================================
-[06:08:21] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=12a1f236...)
-[06:08:23] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-[06:08:23] INFO  [APP] Audio sensorium online - listening.
-
-====================================================
-  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
-====================================================
- * Serving Flask app 'app'
- * Debug mode: off
-[06:08:45] INFO  [DREAM] Subconscious cycle initiated
-[06:08:45] INFO  [EFFICACY] choose[0|steady|low|nominal] -> CONCEIVE_NEW (theta~0.63)
-[06:09:00] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b ...
-Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:02<15:59,  2.84s/it]Loading weights:   1%|          | 2/339 [00:05<15:53,  2.83s/it]Loading weights:   1%|          | 4/339 [00:06<07:17,  1.31s/it]Loading weights:   1%|▏         | 5/339 [00:06<05:38,  1.01s/it]Loading weights:   2%|▏         | 6/339 [00:07<04:26,  1.25it/s]Loading weights:   4%|▎         | 12/339 [00:07<01:17,  4.21it/s]Loading weights:   5%|▍         | 16/339 [00:07<00:57,  5.62it/s]Loading weights:   5%|▌         | 18/339 [00:08<01:09,  4.62it/s]Loading weights:   7%|▋         | 24/339 [00:08<00:38,  8.18it/s]Loading weights:   8%|▊         | 28/339 [00:08<00:35,  8.77it/s]Loading weights:   9%|▉         | 30/339 [00:09<00:49,  6.27it/s]Loading weights:  11%|█         | 36/339 [00:09<00:29, 10.14it/s]Loading weights:  12%|█▏        | 40/339 [00:10<00:29, 10.29it/s]Loading weights:  12%|█▏        | 42/339 [00:10<00:41,  7.16it/s]Loading weights:  14%|█▍        | 48/339 [00:10<00:26, 10.89it/s]Loading weights:  15%|█▌        | 52/339 [00:11<00:26, 10.93it/s]Loading weights:  16%|█▌        | 54/339 [00:12<00:42,  6.75it/s]Loading weights:  17%|█▋        | 58/339 [00:12<00:30,  9.27it/s]Loading weights:  18%|█▊        | 62/339 [00:12<00:22, 12.22it/s]Loading weights:  19%|█▉        | 65/339 [00:13<00:36,  7.54it/s]Loading weights:  20%|█▉        | 67/339 [00:13<00:40,  6.68it/s]Loading weights:  21%|██        | 72/339 [00:13<00:27,  9.67it/s]Loading weights:  22%|██▏       | 76/339 [00:14<00:27,  9.45it/s]Loading weights:  23%|██▎       | 78/339 [00:15<00:44,  5.81it/s]Loading weights:  24%|██▍       | 82/339 [00:15<00:31,  8.17it/s]Loading weights:  25%|██▌       | 86/339 [00:15<00:22, 11.07it/s]Loading weights:  26%|██▋       | 89/339 [00:16<00:35,  7.09it/s]Loading weights:  27%|██▋       | 91/339 [00:16<00:36,  6.75it/s]Loading weights:  28%|██▊       | 96/339 [00:16<00:24,  9.89it/s]Loading weights:  29%|██▉       | 100/339 [00:17<00:24,  9.81it/s]Loading weights:  30%|███       | 102/339 [00:17<00:36,  6.53it/s]Loading weights:  31%|███▏      | 106/339 [00:18<00:25,  9.17it/s]Loading weights:  33%|███▎      | 112/339 [00:18<00:21, 10.37it/s]Loading weights:  34%|███▎      | 114/339 [00:19<00:29,  7.60it/s]Loading weights:  35%|███▌      | 120/339 [00:19<00:19, 11.22it/s]Loading weights:  37%|███▋      | 124/339 [00:19<00:20, 10.64it/s]Loading weights:  37%|███▋      | 126/339 [00:20<00:30,  6.95it/s]Loading weights:  39%|███▉      | 132/339 [00:20<00:19, 10.39it/s]Loading weights:  40%|████      | 136/339 [00:21<00:19, 10.35it/s]Loading weights:  41%|████      | 138/339 [00:21<00:27,  7.24it/s]Loading weights:  42%|████▏     | 144/339 [00:21<00:17, 10.89it/s]Loading weights:  44%|████▎     | 148/339 [00:22<00:18, 10.46it/s]Loading weights:  44%|████▍     | 150/339 [00:22<00:24,  7.65it/s]Loading weights:  46%|████▌     | 156/339 [00:23<00:15, 11.77it/s]Loading weights:  47%|████▋     | 160/339 [00:23<00:15, 11.85it/s]Loading weights:  48%|████▊     | 162/339 [00:24<00:22,  7.82it/s]Loading weights:  50%|████▉     | 168/339 [00:24<00:14, 11.88it/s]Loading weights:  51%|█████     | 172/339 [00:24<00:13, 12.11it/s]Loading weights:  51%|█████▏    | 174/339 [00:25<00:19,  8.33it/s]Loading weights:  53%|█████▎    | 180/339 [00:25<00:12, 12.84it/s]Loading weights:  54%|█████▍    | 184/339 [00:25<00:12, 12.69it/s]Loading weights:  55%|█████▌    | 187/339 [00:26<00:15,  9.60it/s]Loading weights:  57%|█████▋    | 192/339 [00:26<00:11, 13.14it/s]Loading weights:  58%|█████▊    | 196/339 [00:26<00:11, 12.57it/s]Loading weights:  58%|█████▊    | 198/339 [00:27<00:16,  8.40it/s]Loading weights:  60%|██████    | 204/339 [00:27<00:10, 12.69it/s]Loading weights:  61%|██████▏   | 208/339 [00:27<00:10, 12.30it/s]Loading weights:  62%|██████▏   | 210/339 [00:28<00:17,  7.34it/s]Loading weights:  64%|██████▎   | 216/339 [00:28<00:10, 11.52it/s]Loading weights:  65%|██████▍   | 220/339 [00:29<00:09, 11.97it/s]Loading weights:  66%|██████▌   | 223/339 [00:29<00:12,  9.08it/s]Loading weights:  67%|██████▋   | 228/339 [00:29<00:08, 12.41it/s]Loading weights:  68%|██████▊   | 232/339 [00:30<00:08, 12.50it/s]Loading weights:  69%|██████▉   | 234/339 [00:30<00:12,  8.29it/s]Loading weights:  71%|███████   | 240/339 [00:30<00:07, 12.63it/s]Loading weights:  72%|███████▏  | 244/339 [00:31<00:07, 12.79it/s]Loading weights:  73%|███████▎  | 247/339 [00:31<00:09,  9.28it/s]Loading weights:  74%|███████▎  | 250/339 [00:31<00:07, 11.21it/s]Loading weights:  74%|███████▍  | 252/339 [00:31<00:07, 11.76it/s]Loading weights:  76%|███████▌  | 256/339 [00:32<00:06, 12.37it/s]Loading weights:  76%|███████▌  | 258/339 [00:32<00:10,  7.86it/s]Loading weights:  78%|███████▊  | 264/339 [00:33<00:05, 12.88it/s]Loading weights:  79%|███████▉  | 268/339 [00:33<00:05, 12.47it/s]Loading weights:  80%|███████▉  | 271/339 [00:34<00:07,  8.89it/s]Loading weights:  81%|████████▏ | 276/339 [00:34<00:04, 12.75it/s]Loading weights:  83%|████████▎ | 280/339 [00:34<00:05, 10.45it/s]Loading weights:  83%|████████▎ | 282/339 [00:35<00:07,  7.57it/s]Loading weights:  85%|████████▍ | 288/339 [00:35<00:04, 11.65it/s]Loading weights:  86%|████████▌ | 292/339 [00:35<00:03, 12.17it/s]Loading weights:  87%|████████▋ | 295/339 [00:36<00:04,  8.81it/s]Loading weights:  88%|████████▊ | 300/339 [00:36<00:03, 12.34it/s]Loading weights:  90%|████████▉ | 304/339 [00:36<00:02, 12.22it/s]Loading weights:  91%|█████████ | 307/339 [00:37<00:03,  8.83it/s]Loading weights:  92%|█████████▏| 312/339 [00:37<00:02, 12.20it/s]Loading weights:  93%|█████████▎| 316/339 [00:37<00:01, 12.25it/s]Loading weights:  94%|█████████▍| 318/339 [00:38<00:02,  8.36it/s]Loading weights:  96%|█████████▌| 324/339 [00:38<00:01, 12.92it/s]Loading weights:  97%|█████████▋| 328/339 [00:38<00:00, 12.91it/s]Loading weights:  98%|█████████▊| 331/339 [00:39<00:00,  9.15it/s]Loading weights:  99%|█████████▉| 336/339 [00:39<00:00, 12.62it/s]Loading weights: 100%|██████████| 339/339 [00:39<00:00,  8.54it/s]
-[06:09:46] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] attaching TRUSTED architect adapter: adapters\architect_7b\command_emission_20260801_123426 (basename match)
-[06:09:48] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) - she writes commands with her own gate-verified experience.
-[06:09:48] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
-[06:09:48] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.55G total=8.59G
-[transformers] The attention mask is not set and cannot be inferred from input because pad token is same as eos token. As a consequence, you may observe unexpected behavior. Please pass your input's `attention_mask` to obtain reliable results.
-[06:09:57] INFO  [ORACLE] forecast[cyc-1785647325.607936] conf=0.85 :: The box-count dimension of a Sierpinski point cloud will increase slig
-[06:09:57] INFO  [REPENG] [REPENG] ASTRA_REPENG_MODEL_PATH='C:\\Users\\Jaspe\\.grok\\worktrees\\astra-virgin-start-final-astra-virgin\\astra\\models\\qwen2.5-1.5b'
-[06:09:57] INFO  [REPENG] [REPENG] Found model at: C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b
-[06:09:57] INFO  [REPENG] [REPENG] model_type='qwen2', 28 layers; steering layers 5-25 (21 total).
-[06:09:57] INFO  [REPENG] [REPENG] Importing transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM ...
-[06:09:57] INFO  [REPENG] [REPENG] Qwen2ForCausalLM resolved: <class 'transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM'>
-[06:09:57] INFO  [REPENG] [REPENG] Loading tokenizer ...
-[06:09:58] INFO  [REPENG] [REPENG] Loading model on cpu (may take 30-90s on CPU, longer for larger models) ...
-[06:09:58] INFO  [REPENG] [REPENG] Using dtype=torch.float32 for device=cpu.
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<07:26,  1.32s/it]Loading weights:  47%|████▋     | 159/338 [00:01<00:01, 147.38it/s]Loading weights:  66%|██████▌   | 222/338 [00:01<00:00, 143.03it/s]Loading weights:  78%|███████▊  | 262/338 [00:02<00:00, 117.76it/s]Loading weights:  86%|████████▌ | 291/338 [00:02<00:00, 99.94it/s] Loading weights:  92%|█████████▏| 311/338 [00:03<00:00, 103.50it/s]Loading weights:  97%|█████████▋| 329/338 [00:03<00:00, 103.48it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 103.66it/s]
-[06:10:02] INFO  [REPENG] [REPENG] torch CPU threads: 8
-[06:10:02] INFO  [REPENG] [REPENG] Attaching TRUSTED adapter: adapters\command_emission_20260727_234557 (basename match)
-[06:10:05] INFO  [REPENG] [REPENG] Adapter merged into live weights (command_emission_20260727_234557). She wakes changed -- by her own gate-verified experience.
-[06:10:05] INFO  [REPENG] [REPENG] Model loaded on cpu. Layer 2 activation steering ONLINE.
-[06:10:05] INFO  [STEERING] [STEERING] Layer 2 (RepE activation steering) ONLINE.
-[06:10:05] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[06:10:06] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:10:06] INFO  [DREAM] [REGROUND] active project passes computability: 'How does the box-count dimension of a Sierpinski point cloud change as'
-[06:10:36] INFO  [DREAM] [DREAM] last_action_result in prompt (248 chars): 'COMMAND: CONCEIVE_NEW\nSTATUS: observed\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\n(no measurable stdout)\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\nThis line of work is exhausted;'
-[06:11:33] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: sierp_n32000 | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:11:33] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:11:33] INFO  [V4] [NOVELTY] applying forced novel EXPERIMENT: EXPERIMENT: mandel_seed2_n12000 | from astra_tools.fractals import mandelbrot, box_count_dimension; pts = mandelbrot(120
-[06:11:33] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.17 conf=0.72 (source=cell, n=13)
-[06:11:33] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:11:33] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[06:11:33] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal|nov=1 expected=0.62 conf=0.71 (source=cell, n=12)
-[06:11:33] INFO  [ARTIFICER] PATH RESOLVE | requested=paper/experiments/exp_mandel_seed2_n12000.py | safe=paper/experiments/exp_mandel_seed2_n12000.py | full=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\experiments\exp_mandel_seed2_n12000.py
-[06:11:34] INFO  [ARTIFICER] Document written: paper/experiments/exp_mandel_seed2_n12000.py
-<All keys matched successfully>
-[06:11:43] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
-[transformers] Detected the usage of `get_extended_attention_mask`: This function is deprecated and will be removed in v5.12.0. Please use the new API in `transformers.masking_utils`
-[06:11:56] INFO  [ORACLE] surprise=0.37 valence=+0.56 regime=nominal
-[06:11:56] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|nominal|nov=1: expected=0.62 actual=0.70 ADVANTAGE=+0.08 (conf was 0.71)
-[06:11:56] INFO  [EFFICACY] update[0|steady|low|nominal] CONCEIVE_NEW reward=0.70 ADV=+0.08 clipped=+0.08 (+a0.08/+b0.00) -> Beta(1.58,1.65)
-[06:11:56] INFO  [V4] [V4] project rotated - cleared committed next_step latch
-[06:11:56] INFO  [V4] [V4] project rotated - cleared 1 session experiment name records (kept 20 measured signature(s)).
-[06:11:56] INFO  [V4] [V4] project rotated - kept 2 tool fact(s) across rotation.
-[06:11:57] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.08 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[06:11:57] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.08 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[06:12:02] INFO  [DREAM] Subconscious cycle initiated
-[06:12:02] INFO  [EFFICACY] choose[1|stalled|low|nominal] -> APPLY_LESSON (theta~0.98)
-[06:12:06] INFO  [ORACLE] forecast[cyc-1785647522.545481] conf=0.95 :: The box-count dimension of a Sierpinski point cloud will increase as t
-[06:12:07] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:12:33] INFO  [DREAM] [DREAM] last_action_result in prompt (351 chars): 'COMMAND: EXPERIMENT: sierp_n32000\nSTATUS: ok\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\nSTDOUT:\nmandel_box_dim=1.7593 seed=2\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n=== RUN pap'
-[06:13:38] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:13:38] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:13:38] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|stalled|low|nominal expected=0.27 conf=0.88 (source=cell, n=35)
-[06:13:38] INFO  [V4] [V4] next-step LIVE RECORD take: EXPERIMENT -> RECORD: C5 | mandel_box_dim=1.7593 seed=2 | experiment
-[06:13:38] INFO  [V4] [V4] deferred pre-empted EXPERIMENT: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpi
-[06:13:38] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:13:38] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=RECORD -- only the LAST command of a chain is graded this cycle.
-[06:13:38] INFO  [CRITIC] [CRITIC] predict RECORD@1|stalled|low|nominal expected=0.42 conf=0.69 (source=cell, n=11)
-[06:13:42] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[06:13:42] INFO  [CRITIC] [CRITIC] resolve RECORD@1|stalled|low|nominal: expected=0.42 actual=0.70 ADVANTAGE=+0.28 (conf was 0.69)
-[06:13:42] INFO  [EFFICACY] update[1|stalled|low|nominal] APPLY_LESSON reward=0.70 ADV=+0.28 clipped=+0.25 (+a0.25/+b0.00) -> Beta(1.42,1.49)
-[06:13:48] INFO  [DREAM] Subconscious cycle initiated
-[06:13:48] INFO  [EFFICACY] choose[1|steady|low|nominal] -> BREAK_LOOP (theta~0.99)
-[06:13:53] INFO  [ORACLE] forecast[cyc-1785647628.402366] conf=0.95 :: The box-count dimension of a Sierpinski point cloud will increase slig
-[06:13:54] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:13:54] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 1/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dim
-[06:14:19] INFO  [DREAM] [DREAM] last_action_result in prompt (1242 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n\n--- DEFERRED COMMAND (handoff pre-empted this; re'
-[06:15:18] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:15:18] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:15:18] INFO  [V4] [V4] deferred handoff command consumed by re-issue
-[06:15:18] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|nominal expected=0.23 conf=0.86 (source=cell, n=32)
-[06:15:18] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:15:18] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[06:15:18] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@1|steady|low|nominal|nov=1 expected=0.70 conf=0.29 (source=cell, n=2)
-[06:15:18] INFO  [ARTIFICER] PATH RESOLVE | requested=paper/experiments/exp_box_dim_scaling.py | safe=paper/experiments/exp_box_dim_scaling.py | full=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\experiments\exp_box_dim_scaling.py
-[06:15:18] INFO  [ARTIFICER] Document written: paper/experiments/exp_box_dim_scaling.py
-[06:15:25] INFO  [ORACLE] surprise=0.35 valence=+0.54 regime=nominal
-[06:15:26] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@1|steady|low|nominal|nov=1: expected=0.70 actual=0.71 ADVANTAGE=+0.01 (conf was 0.29)
-[06:15:26] INFO  [EFFICACY] update[1|steady|low|nominal] BREAK_LOOP reward=0.71 ADV=+0.01 clipped=+0.01 (+a0.01/+b0.00) -> Beta(11.18,1.00)
-[06:15:27] INFO  [CURATOR] [CURATOR] lesson GATED: |advantage|=0.01 < 0.15 -- an expected outcome teaches nothing (Phase 3 gate).
-[06:15:27] INFO  [COPING] [COPING] lesson GATED: |advantage|=0.01 < 0.15 -- an expected outcome teaches nothing (Phase 3 anti-superstition gate).
-[06:15:31] INFO  [DREAM] Subconscious cycle initiated
-[06:15:31] INFO  [EFFICACY] choose[0|steady|low|nominal] -> EXPLORE (theta~0.94)
-[06:15:37] INFO  [ORACLE] forecast[cyc-1785647731.956140] conf=0.85 :: The box-count dimension of a Sierpinski point cloud will increase slig
-[06:15:37] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[06:15:37] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:16:03] INFO  [DREAM] [DREAM] last_action_result in prompt (334 chars): 'COMMAND: EXPERIMENT: box_dim_scaling\nSTATUS: ok\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\nSTDOUT:\nDimension=1.5852\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n=== RUN paper/experi'
-[06:17:02] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:17:02] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:17:02] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.17 conf=0.72 (source=cell, n=13)
-[06:17:02] INFO  [V4] [V4] next-step handoff TAKE: EXPERIMENT -> RECORD: C5 | Dimension=1.5852 | experiment
-[06:17:02] INFO  [V4] [V4] deferred pre-empted command for next cycle: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpi
-[06:17:02] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:17:02] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=RECORD -- only the LAST command of a chain is graded this cycle.
-[06:17:02] INFO  [CRITIC] [CRITIC] predict RECORD@0|steady|low|nominal expected=0.48 conf=0.50 (source=cell, n=5)
-[06:17:06] INFO  [ORACLE] surprise=0.37 valence=+0.56 regime=nominal
-[06:17:07] INFO  [CRITIC] [CRITIC] resolve RECORD@0|steady|low|nominal: expected=0.48 actual=0.70 ADVANTAGE=+0.22 (conf was 0.50)
-[06:17:07] INFO  [EFFICACY] update[0|steady|low|nominal] EXPLORE reward=0.70 ADV=+0.22 clipped=+0.22 (+a0.22/+b0.00) -> Beta(1.64,1.62)
-[06:17:16] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[06:17:16] INFO  [LOOM] Loom theme scan: hot themes 'encountering' (14x), 'importerror' (10x), 'proceeding' (8x) - storing SELF_IMPROVE signal.
-[06:17:18] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->META].
-[06:17:18] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->PATCH].
-[06:17:19] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->RECORD].
-[06:17:19] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[06:17:21] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[06:17:26] INFO  [DREAM] Subconscious cycle initiated
-[06:17:26] INFO  [EFFICACY] choose[0|steady|low|nominal] -> APPLY_LESSON (theta~0.79)
-[06:17:31] INFO  [ORACLE] forecast[cyc-1785647846.139764] conf=0.95 :: The box-count dimension of a Sierpinski point cloud will increase slig
-[06:17:31] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:17:31] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 1/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dim
-[06:17:57] INFO  [DREAM] [DREAM] last_action_result in prompt (1242 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n\n--- DEFERRED COMMAND (handoff pre-empted this; re'
-[06:19:02] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:19:02] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:19:02] INFO  [V4] [V4] deferred handoff command consumed by re-issue
-[06:19:02] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.17 conf=0.72 (source=cell, n=13)
-[06:19:02] INFO  [V4] [NOVELTY] reward clamp reason=already_measured cap=0.05
-[06:19:02] INFO  [V4] [NOVELTY] force next novel EXPERIMENT: EXPERIMENT: mandel_seed3_n12000 | from astra_tools.fractals import mandelbrot, box_count_dimension; pts = mandelbrot(120
-[06:19:02] INFO  [V4] [NOVELTY] same-cycle re-exec: EXPERIMENT: mandel_seed3_n12000 | from astra_tools.fractals import mandelbrot, box_count_dimension; pts = mandelbrot(120
-[06:19:02] INFO  [V4] [NOVELTY] applying forced novel EXPERIMENT: EXPERIMENT: mandel_seed3_n12000 | from astra_tools.fractals import mandelbrot, box_count_dimension; pts = mandelbrot(120
-[06:19:02] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[06:19:02] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal expected=0.17 conf=0.72 (source=cell, n=13)
-[06:19:02] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:19:02] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=EXPERIMENT -- only the LAST command of a chain is graded this cycle.
-[06:19:02] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|steady|low|nominal|nov=1 expected=0.63 conf=0.72 (source=cell, n=13)
-[06:19:02] INFO  [ARTIFICER] PATH RESOLVE | requested=paper/experiments/exp_mandel_seed3_n12000.py | safe=paper/experiments/exp_mandel_seed3_n12000.py | full=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace\paper\experiments\exp_mandel_seed3_n12000.py
-[06:19:02] INFO  [ARTIFICER] Document written: paper/experiments/exp_mandel_seed3_n12000.py
-[06:19:07] INFO  [ORACLE] surprise=0.35 valence=+0.54 regime=nominal
-[06:19:07] INFO  [V4] [CRITIC] ground truth clamped 0.70 -> 0.05 (already_measured outcome; critic learns the honest number).
-[06:19:07] INFO  [CRITIC] [CRITIC] resolve EXPERIMENT@0|steady|low|nominal|nov=1: expected=0.63 actual=0.05 ADVANTAGE=-0.58 (conf was 0.72)
-[06:19:07] INFO  [V4] [V4] reward clamped 0.70 -> 0.05 (already_measured outcome this cycle)
-[06:19:07] INFO  [EFFICACY] update[0|steady|low|nominal] APPLY_LESSON reward=0.05 ADV=-0.58 clipped=-0.25 (+a0.00/+b0.25) -> Beta(1.23,1.51)
-[06:19:12] INFO  [DREAM] Subconscious cycle initiated
-[06:19:12] INFO  [EFFICACY] choose[0|surging|low|nominal] -> BREAK_LOOP (theta~0.99)
-[06:19:16] INFO  [ORACLE] forecast[cyc-1785647952.309460] conf=0.95 :: The box-count dimension of a Sierpinski point cloud will increase as s
-[06:19:17] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:19:42] INFO  [DREAM] [DREAM] last_action_result in prompt (354 chars): 'COMMAND: EXPERIMENT: box_dim_scaling\nSTATUS: ok\n--- MEASURED OUTPUT (only these numbers may be RECORDed) ---\nSTDOUT:\nmandel_box_dim=1.7648 seed=3\n--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n=== RUN '
-[06:20:48] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:20:48] INFO  [DREAM] [ACTOR] bare FINAL COMMAND (no CANDIDATE ACTIONS) - accepting single stated candidate.
-[06:20:48] INFO  [CRITIC] [CRITIC] predict EXPERIMENT@0|surging|low|nominal expected=0.05 conf=0.17 (source=cell, n=1)
-[06:20:48] INFO  [V4] [V4] next-step handoff TAKE: EXPERIMENT -> RECORD: C5 | mandel_box_dim=1.7648 seed=3 | experiment
-[06:20:48] INFO  [V4] [V4] deferred pre-empted command for next cycle: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpi
-[06:20:48] INFO  [DREAM] [DREAM] apprentice auto-complete DISABLED (ASTRA_APPRENTICE_AUTOCOMPLETE=0) - model must author the patch
-[06:20:48] INFO  [CRITIC] [CRITIC] pending overwritten (chained command): old=EXPERIMENT new=RECORD -- only the LAST command of a chain is graded this cycle.
-[06:20:48] INFO  [CRITIC] [CRITIC] predict RECORD@0|surging|low|nominal expected=0.30 conf=0.17 (source=cell, n=1)
-[06:20:51] INFO  [ORACLE] surprise=0.38 valence=+0.57 regime=nominal
-[06:20:52] INFO  [CRITIC] [CRITIC] resolve RECORD@0|surging|low|nominal: expected=0.30 actual=0.70 ADVANTAGE=+0.40 (conf was 0.17)
-[06:20:52] INFO  [EFFICACY] update[0|surging|low|nominal] BREAK_LOOP reward=0.70 ADV=+0.40 clipped=+0.25 (+a0.25/+b0.00) -> Beta(1.25,1.00)
-[06:20:58] INFO  [DREAM] Subconscious cycle initiated
-[06:20:58] INFO  [DREAM] Astra is observing her physical surroundings...
-[EYES]: Initializing optic sensor...
-[06:20:59] INFO  [EFFICACY] update[0|steady|low|nominal] BUILD_TOOL reward=0.40 -> Beta(1.57,1.70)
-[06:20:59] INFO  [COUNTERFACTUAL] counterfactual: 'BUILD_TOOL' imagined reward 0.10 (applied 0.40).
-[EYES]: Snapshot captured and encoded.
-[06:21:03] INFO  [EFFICACY] update[0|steady|low|nominal] DOCUMENT reward=0.57 -> Beta(1.83,1.57)
-[06:21:03] INFO  [COUNTERFACTUAL] counterfactual: 'DOCUMENT' imagined reward 0.80 (applied 0.57).
-[06:21:03] INFO  [BRIDGE] Counterfactual: rehearsed 2 alternative(s).
-[06:21:03] INFO  [ARTIFICER] Routing optics to Visual Cortex (mode: SEE)...
-[06:21:05] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\face_recognition-master\face_recognition\__init__.py)
-[06:21:06] INFO  [FACES] [FACES] knows 2 face(s): Chrissy, Jasper
-[06:21:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.
-[06:21:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_unload: free=1.94G total=8.59G
-[06:21:07] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2-vl-2b ...
-Loading weights:   0%|          | 0/729 [00:00<?, ?it/s]Loading weights:   0%|          | 1/729 [00:01<19:49,  1.63s/it]Loading weights:   0%|          | 3/729 [00:01<05:39,  2.14it/s]Loading weights:   1%|          | 5/729 [00:01<03:14,  3.72it/s]Loading weights:   2%|▏         | 16/729 [00:02<00:46, 15.24it/s]Loading weights:   3%|▎         | 23/729 [00:02<00:31, 22.66it/s]Loading weights:   4%|▍         | 28/729 [00:02<00:28, 24.37it/s]Loading weights:   5%|▍         | 35/729 [00:02<00:22, 31.47it/s]Loading weights:   5%|▌         | 40/729 [00:02<00:22, 30.61it/s]Loading weights:   6%|▌         | 45/729 [00:02<00:20, 33.54it/s]Loading weights:   7%|▋         | 51/729 [00:02<00:17, 38.83it/s]Loading weights:   8%|▊         | 56/729 [00:03<00:19, 33.86it/s]Loading weights:   9%|▊         | 63/729 [00:03<00:19, 33.78it/s]Loading weights:   9%|▉         | 67/729 [00:03<00:20, 32.89it/s]Loading weights:  10%|█         | 75/729 [00:03<00:16, 40.22it/s]Loading weights:  11%|█         | 80/729 [00:03<00:18, 35.22it/s]Loading weights:  12%|█▏        | 87/729 [00:03<00:16, 38.06it/s]Loading weights:  13%|█▎        | 92/729 [00:04<00:19, 32.99it/s]Loading weights:  14%|█▎        | 99/729 [00:04<00:16, 38.88it/s]Loading weights:  14%|█▍        | 104/729 [00:04<00:18, 33.84it/s]Loading weights:  15%|█▌        | 111/729 [00:04<00:16, 38.15it/s]Loading weights:  16%|█▌        | 116/729 [00:04<00:18, 33.79it/s]Loading weights:  17%|█▋        | 123/729 [00:04<00:15, 39.77it/s]Loading weights:  18%|█▊        | 128/729 [00:05<00:16, 36.10it/s]Loading weights:  19%|█▊        | 135/729 [00:05<00:14, 41.25it/s]Loading weights:  19%|█▉        | 140/729 [00:05<00:16, 36.21it/s]Loading weights:  20%|██        | 147/729 [00:05<00:14, 41.29it/s]Loading weights:  21%|██        | 152/729 [00:05<00:15, 36.78it/s]Loading weights:  22%|██▏       | 159/729 [00:05<00:13, 41.80it/s]Loading weights:  22%|██▏       | 164/729 [00:05<00:16, 34.50it/s]Loading weights:  24%|██▎       | 172/729 [00:06<00:15, 37.03it/s]Loading weights:  24%|██▍       | 177/729 [00:06<00:14, 38.91it/s]Loading weights:  25%|██▌       | 183/729 [00:06<00:12, 42.94it/s]Loading weights:  26%|██▌       | 188/729 [00:06<00:14, 37.06it/s]Loading weights:  27%|██▋       | 195/729 [00:06<00:13, 40.93it/s]Loading weights:  27%|██▋       | 200/729 [00:06<00:15, 35.00it/s]Loading weights:  28%|██▊       | 207/729 [00:07<00:13, 40.08it/s]Loading weights:  29%|██▉       | 212/729 [00:07<00:14, 35.12it/s]Loading weights:  30%|███       | 219/729 [00:07<00:23, 21.90it/s]Loading weights:  31%|███       | 223/729 [00:07<00:23, 21.84it/s]Loading weights:  32%|███▏      | 231/729 [00:08<00:17, 28.62it/s]Loading weights:  32%|███▏      | 235/729 [00:08<00:18, 26.89it/s]Loading weights:  33%|███▎      | 243/729 [00:08<00:14, 33.48it/s]Loading weights:  34%|███▍      | 247/729 [00:08<00:16, 29.83it/s]Loading weights:  35%|███▍      | 255/729 [00:08<00:13, 35.63it/s]Loading weights:  36%|███▌      | 259/729 [00:08<00:15, 30.53it/s]Loading weights:  37%|███▋      | 267/729 [00:09<00:13, 34.99it/s]Loading weights:  37%|███▋      | 271/729 [00:09<00:15, 30.41it/s]Loading weights:  38%|███▊      | 279/729 [00:09<00:13, 33.91it/s]Loading weights:  39%|███▉      | 283/729 [00:09<00:14, 31.43it/s]Loading weights:  40%|███▉      | 291/729 [00:09<00:11, 38.07it/s]Loading weights:  40%|████      | 295/729 [00:10<00:13, 33.31it/s]Loading weights:  42%|████▏     | 303/729 [00:10<00:10, 39.77it/s]Loading weights:  42%|████▏     | 308/729 [00:10<00:12, 34.40it/s]Loading weights:  43%|████▎     | 315/729 [00:10<00:11, 37.23it/s]Loading weights:  44%|████▍     | 319/729 [00:10<00:11, 34.47it/s]Loading weights:  45%|████▍     | 327/729 [00:10<00:09, 40.55it/s]Loading weights:  46%|████▌     | 332/729 [00:10<00:11, 35.41it/s]Loading weights:  47%|████▋     | 342/729 [00:11<00:08, 47.91it/s]Loading weights:  49%|████▊     | 354/729 [00:11<00:06, 60.21it/s]Loading weights:  50%|████▉     | 364/729 [00:11<00:05, 64.41it/s]Loading weights:  51%|█████     | 371/729 [00:11<00:05, 64.86it/s]Loading weights:  52%|█████▏    | 380/729 [00:11<00:04, 70.35it/s]Loading weights:  54%|█████▍    | 392/729 [00:11<00:04, 79.26it/s]Loading weights:  55%|█████▌    | 404/729 [00:11<00:03, 82.19it/s]Loading weights:  57%|█████▋    | 416/729 [00:11<00:03, 87.52it/s]Loading weights:  59%|█████▊    | 428/729 [00:12<00:03, 87.48it/s]Loading weights:  60%|██████    | 440/729 [00:12<00:03, 88.40it/s]Loading weights:  62%|██████▏   | 452/729 [00:12<00:03, 87.06it/s]Loading weights:  64%|██████▎   | 464/729 [00:12<00:03, 86.74it/s]Loading weights:  65%|██████▌   | 476/729 [00:12<00:02, 87.90it/s]Loading weights:  67%|██████▋   | 488/729 [00:12<00:02, 88.77it/s]Loading weights:  69%|██████▊   | 500/729 [00:12<00:02, 90.17it/s]Loading weights:  70%|███████   | 512/729 [00:13<00:02, 90.57it/s]Loading weights:  72%|███████▏  | 524/729 [00:13<00:02, 89.28it/s]Loading weights:  73%|███████▎  | 533/729 [00:13<00:02, 89.26it/s]Loading weights:  75%|███████▍  | 546/729 [00:13<00:01, 93.61it/s]Loading weights:  77%|███████▋  | 558/729 [00:13<00:01, 93.36it/s]Loading weights:  78%|███████▊  | 570/729 [00:13<00:01, 93.14it/s]Loading weights:  80%|███████▉  | 580/729 [00:13<00:01, 93.33it/s]Loading weights:  81%|████████  | 590/729 [00:13<00:01, 91.53it/s]Loading weights:  82%|████████▏ | 600/729 [00:13<00:01, 86.83it/s]Loading weights:  84%|████████▎ | 610/729 [00:14<00:01, 83.12it/s]Loading weights:  85%|████████▌ | 622/729 [00:14<00:01, 86.68it/s]Loading weights:  87%|████████▋ | 634/729 [00:14<00:01, 85.37it/s]Loading weights:  88%|████████▊ | 644/729 [00:14<00:00, 88.39it/s]Loading weights:  90%|████████▉ | 656/729 [00:14<00:00, 86.17it/s]Loading weights:  92%|█████████▏| 670/729 [00:14<00:00, 94.60it/s]Loading weights:  94%|█████████▎| 682/729 [00:14<00:00, 93.45it/s]Loading weights:  95%|█████████▌| 694/729 [00:15<00:00, 92.44it/s]Loading weights:  97%|█████████▋| 706/729 [00:15<00:00, 93.62it/s]Loading weights:  98%|█████████▊| 718/729 [00:15<00:00, 97.26it/s]Loading weights: 100%|█████████▉| 728/729 [00:15<00:00, 70.07it/s]Loading weights: 100%|██████████| 729/729 [00:15<00:00, 46.93it/s]
-[06:21:23] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
-[06:21:29] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
-[06:21:29] INFO  [DREAM] [SEE] The room appears to be dimly lit, with a focus on the ceiling area. The lighting is not bright enough to reveal much detail in the surroundings. The ceiling has a purple and green pattern, which adds a touch of color to the otherwise dark environment. The overall mood of the room seems to be quiet and somewhat isolated, with no visible activities or people. The lighting and pattern on the ceiling contribute to a somewhat mysterious or subdued atmosphere.
-[06:21:30] INFO  [DREAM] Visual insight acquired.
-[06:21:32] INFO  [DREAM] Subconscious cycle initiated
-[06:21:32] INFO  [EFFICACY] choose[0|surging|low|nominal] -> BREAK_LOOP (theta~0.96)
-[06:21:33] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b ...
-Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:03<18:17,  3.25s/it]Loading weights:   1%|          | 2/339 [00:06<17:00,  3.03s/it]Loading weights:   1%|          | 4/339 [00:06<07:00,  1.25s/it]Loading weights:   1%|▏         | 5/339 [00:06<05:26,  1.02it/s]Loading weights:   2%|▏         | 6/339 [00:07<04:24,  1.26it/s]Loading weights:   4%|▎         | 12/339 [00:07<01:17,  4.23it/s]Loading weights:   5%|▍         | 16/339 [00:07<00:57,  5.61it/s]Loading weights:   5%|▌         | 18/339 [00:08<01:12,  4.45it/s]Loading weights:   6%|▋         | 22/339 [00:09<01:00,  5.22it/s]Loading weights:   8%|▊         | 28/339 [00:09<00:42,  7.30it/s]Loading weights:   9%|▉         | 30/339 [00:10<00:55,  5.59it/s]Loading weights:  10%|█         | 34/339 [00:10<00:38,  7.87it/s]Loading weights:  12%|█▏        | 40/339 [00:10<00:32,  9.24it/s]Loading weights:  12%|█▏        | 42/339 [00:11<00:44,  6.68it/s]Loading weights:  14%|█▍        | 48/339 [00:11<00:29,  9.84it/s]Loading weights:  15%|█▌        | 52/339 [00:12<00:28, 10.24it/s]Loading weights:  16%|█▌        | 54/339 [00:12<00:42,  6.71it/s]Loading weights:  18%|█▊        | 60/339 [00:13<00:27, 10.17it/s]Loading weights:  18%|█▊        | 62/339 [00:13<00:33,  8.25it/s]Loading weights:  19%|█▉        | 64/339 [00:13<00:35,  7.78it/s]Loading weights:  19%|█▉        | 66/339 [00:14<00:49,  5.47it/s]Loading weights:  21%|██        | 72/339 [00:14<00:29,  9.07it/s]Loading weights:  22%|██▏       | 76/339 [00:15<00:27,  9.43it/s]Loading weights:  23%|██▎       | 78/339 [00:16<00:40,  6.44it/s]Loading weights:  25%|██▍       | 84/339 [00:16<00:25, 10.14it/s]Loading weights:  26%|██▌       | 88/339 [00:16<00:24, 10.18it/s]Loading weights:  27%|██▋       | 90/339 [00:17<00:34,  7.28it/s]Loading weights:  28%|██▊       | 96/339 [00:17<00:21, 11.05it/s]Loading weights:  29%|██▉       | 100/339 [00:17<00:21, 11.21it/s]Loading weights:  30%|███       | 102/339 [00:18<00:31,  7.46it/s]Loading weights:  31%|███▏      | 106/339 [00:18<00:23, 10.07it/s]Loading weights:  33%|███▎      | 112/339 [00:18<00:19, 11.35it/s]Loading weights:  34%|███▎      | 114/339 [00:19<00:30,  7.38it/s]Loading weights:  35%|███▌      | 120/339 [00:19<00:20, 10.95it/s]Loading weights:  37%|███▋      | 124/339 [00:20<00:20, 10.31it/s]Loading weights:  37%|███▋      | 126/339 [00:21<00:32,  6.61it/s]Loading weights:  39%|███▉      | 132/339 [00:21<00:20,  9.91it/s]Loading weights:  40%|████      | 136/339 [00:21<00:20,  9.91it/s]Loading weights:  41%|████      | 138/339 [00:22<00:30,  6.53it/s]Loading weights:  42%|████▏     | 142/339 [00:22<00:22,  8.93it/s]Loading weights:  43%|████▎     | 146/339 [00:22<00:16, 11.85it/s]Loading weights:  44%|████▍     | 149/339 [00:23<00:25,  7.55it/s]Loading weights:  45%|████▍     | 151/339 [00:24<00:27,  6.73it/s]Loading weights:  45%|████▌     | 154/339 [00:24<00:21,  8.69it/s]Loading weights:  47%|████▋     | 160/339 [00:24<00:18,  9.82it/s]Loading weights:  48%|████▊     | 162/339 [00:25<00:35,  5.00it/s]Loading weights:  50%|████▉     | 168/339 [00:26<00:21,  7.97it/s]Loading weights:  51%|█████     | 172/339 [00:26<00:19,  8.60it/s]Loading weights:  51%|█████▏    | 174/339 [00:27<00:26,  6.23it/s]Loading weights:  53%|█████▎    | 180/339 [00:27<00:16,  9.72it/s]Loading weights:  54%|█████▍    | 184/339 [00:27<00:15,  9.69it/s]Loading weights:  55%|█████▍    | 186/339 [00:28<00:22,  6.84it/s]Loading weights:  57%|█████▋    | 192/339 [00:28<00:13, 10.82it/s]Loading weights:  58%|█████▊    | 196/339 [00:28<00:12, 11.16it/s]Loading weights:  59%|█████▊    | 199/339 [00:29<00:17,  7.99it/s]Loading weights:  60%|██████    | 204/339 [00:29<00:12, 11.13it/s]Loading weights:  61%|██████▏   | 208/339 [00:30<00:11, 11.38it/s]Loading weights:  62%|██████▏   | 210/339 [00:30<00:16,  7.72it/s]Loading weights:  64%|██████▎   | 216/339 [00:30<00:10, 11.84it/s]Loading weights:  65%|██████▍   | 220/339 [00:31<00:09, 12.08it/s]Loading weights:  65%|██████▌   | 222/339 [00:32<00:17,  6.51it/s]Loading weights:  67%|██████▋   | 228/339 [00:32<00:10, 10.24it/s]Loading weights:  68%|██████▊   | 232/339 [00:32<00:10, 10.60it/s]Loading weights:  69%|██████▉   | 235/339 [00:33<00:12,  8.09it/s]Loading weights:  71%|███████   | 240/339 [00:33<00:08, 11.10it/s]Loading weights:  72%|███████▏  | 244/339 [00:33<00:08, 11.14it/s]Loading weights:  73%|███████▎  | 246/339 [00:34<00:11,  7.95it/s]Loading weights:  74%|███████▍  | 252/339 [00:34<00:07, 12.09it/s]Loading weights:  76%|███████▌  | 256/339 [00:34<00:06, 12.16it/s]Loading weights:  76%|███████▌  | 258/339 [00:35<00:10,  7.96it/s]Loading weights:  78%|███████▊  | 264/339 [00:35<00:06, 12.12it/s]Loading weights:  79%|███████▉  | 268/339 [00:36<00:05, 12.39it/s]Loading weights:  80%|███████▉  | 270/339 [00:36<00:08,  8.35it/s]Loading weights:  81%|████████▏ | 276/339 [00:36<00:04, 12.92it/s]Loading weights:  83%|████████▎ | 280/339 [00:37<00:04, 12.61it/s]Loading weights:  83%|████████▎ | 283/339 [00:37<00:06,  8.69it/s]Loading weights:  85%|████████▍ | 288/339 [00:37<00:04, 11.97it/s]Loading weights:  86%|████████▌ | 292/339 [00:38<00:03, 12.49it/s]Loading weights:  87%|████████▋ | 295/339 [00:38<00:04,  9.12it/s]Loading weights:  88%|████████▊ | 300/339 [00:39<00:03, 12.82it/s]Loading weights:  90%|████████▉ | 304/339 [00:39<00:02, 12.75it/s]Loading weights:  91%|█████████ | 307/339 [00:39<00:03,  8.91it/s]Loading weights:  92%|█████████▏| 312/339 [00:40<00:02, 12.31it/s]Loading weights:  93%|█████████▎| 316/339 [00:40<00:01, 12.40it/s]Loading weights:  94%|█████████▍| 318/339 [00:41<00:02,  8.08it/s]Loading weights:  96%|█████████▌| 324/339 [00:41<00:01, 12.45it/s]Loading weights:  97%|█████████▋| 328/339 [00:41<00:00, 11.83it/s]Loading weights:  97%|█████████▋| 330/339 [00:42<00:01,  8.07it/s]Loading weights:  99%|█████████▉| 336/339 [00:42<00:00, 12.42it/s]Loading weights: 100%|██████████| 339/339 [00:42<00:00,  8.00it/s]
-[06:22:17] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] attaching TRUSTED architect adapter: adapters\architect_7b\command_emission_20260801_123426 (basename match)
-[06:22:18] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) - she writes commands with her own gate-verified experience.
-[06:22:18] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
-[06:22:18] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.50G total=8.59G
-[06:22:26] INFO  [ORACLE] forecast[cyc-1785648092.117985] conf=0.95 :: The box-count dimension of a Sierpinski point cloud will increase slig
-[06:22:26] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[06:22:26] INFO  [DREAM] Continuity obligation active - skipping hobby roll, going straight to project work.
-[06:22:26] INFO  [DREAM] [DREAM] offered deferred handoff command (offer 1/3): EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dim
-[06:22:52] INFO  [DREAM] [DREAM] last_action_result in prompt (1242 chars): 'GROUND-TRUTH VERDICT OF YOUR LAST STEP: EXPERIMENT_RAN (success; step advanced): ran but printed NOTHING measurable (add a print of a computed value to gather evidence).\n\n--- DEFERRED COMMAND (handoff pre-empted this; re'
-[06:22:54] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] generate failed (RuntimeError: CUDA error: out of memory
-CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
-For debugging consider passing CUDA_LAUNCH_BLOCKING=1
-Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
-) - fallback.
-[06:22:54] WARN  [ARCHITECT_LOCAL] Traceback (most recent call last):
-  File "C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\local_architect.py", line 342, in generate
-    out = self._model.generate(input_ids=ids, **gen_kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\peft\peft_model.py", line 2122, in generate
-    outputs = self.base_model.generate(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\utils\_contextlib.py", line 116, in decorate_context
-    return func(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 2584, in generate
-    result = decoding_method(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 2784, in _sample
-    outputs = self._prefill(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\generation\utils.py", line 3830, in _prefill
-    return self(**model_inputs, return_dict=True)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\generic.py", line 907, in wrapper
-    output = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 462, in forward
-    outputs: BaseModelOutputWithPast = self.model(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\generic.py", line 1036, in wrapper
-    output = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\utils\output_capturing.py", line 252, in wrapper
-    outputs = func(self, *args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 399, in forward
-    hidden_states = decoder_layer(
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\modeling_layers.py", line 93, in __call__
-    return super().__call__(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1739, in _wrapped_call_impl
-    return self._call_impl(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\torch\nn\modules\module.py", line 1750, in _call_impl
-    return forward_call(*args, **kwargs)
-  File "C:\Users\Jaspe\AppData\Local\Programs\Python\Python310\lib\site-packages\transformers\models\qwen2\modeling_qwen2.py", line 302, in forward
-    hidden_states = residual + hidden_states
-RuntimeError: CUDA error: out of memory
-CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
-For debugging consider passing CUDA_LAUNCH_BLOCKING=1
-Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
-
-
-[06:23:00] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] CUDA fault - unloading architect for clean reload (check: repeng must not share GPU with 7B).
-[06:23:01] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] unload suppressed: CUDA error: out of memory
-CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
-For debugging consider passing CUDA_LAUNCH_BLOCKING=1
-Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
-
-[06:23:01] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[06:23:01] INFO  [DREAM] [ARCHITECT'S INNER MONOLOGUE]
-[CACHED - local model miss] FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals import sierpinski_point_cloud, box_count_dimension; pts = sierpinski_point_cloud(32000); dim = box_count_dimension(pts); print(f'Dimension={dim:.4f}')
-[06:23:01] WARN  [DREAM] Astra failed to output a COMMAND tag.
-[06:23:01] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[06:23:01] INFO  [ORACLE] surprise=0.70 valence=-0.79 regime=confused
-[06:23:01] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[06:23:01] INFO  [EFFICACY] update[0|surging|low|nominal] BREAK_LOOP reward=0.59 -> Beta(1.83,1.41)
-[06:23:01] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[06:23:01] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
-[06:23:03] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (1/5).
-[06:23:03] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[06:23:03] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.002): '[MIRROR] Why does my persistent trait show high uncertainty (0.04, score=0.07, '
-[06:23:03] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.04, score=0.07, '
-[06:23:05] INFO  [VESSEL] Consolidated 547 memories (0 archived a stage); let 0 fully-faded go.
-[06:23:05] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.
-[06:23:33] WARN  [DREAM] [DREAM] Neural link offline - running deterministic maintenance cycle (2/5).
-[06:23:33] INFO  [DREAM] [DREAM][OFFLINE] Pattern aggregation complete (0 exception classes).
-[06:23:33] INFO  [DREAM] [PROJ_PROP] Deterministic proposal (score=0.002): '[MIRROR] Why does my persistent trait show high uncertainty (0.04, score=0.07, '
-[06:23:33] INFO  [DREAM] [DREAM][OFFLINE] Deterministic project candidate: '[MIRROR] Why does my persistent trait show high uncertainty (0.04, score=0.07, '
-[06:23:34] INFO  [VESSEL] Consolidated 547 memories (0 archived a stage); let 0 fully-faded go.
-[06:23:34] INFO  [DREAM] [DREAM][OFFLINE] Memory maintenance complete.

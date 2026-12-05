@@ -68,11 +68,98 @@ def _to_rgb_uint8(img):
     return _np.ascontiguousarray(arr)
 
 
+FACE_MAX_EDGE = 720
+
+
+def fit_for_faces(frame, max_edge: int = FACE_MAX_EDGE):
+    """Downscale a large frame for the face detector. Works at any input size.
+
+    Returns (frame, scale_to_original) so box coordinates can be mapped back.
+    scale_to_original is 1.0 when no resize happened.
+    """
+    if frame is None:
+        return None, 1.0
+    try:
+        shape = frame.shape
+        if len(shape) < 2:
+            return frame, 1.0
+        height, width = int(shape[0]), int(shape[1])
+        edge = max(height, width)
+        limit = int(max_edge) if max_edge else FACE_MAX_EDGE
+        if limit <= 0 or edge <= limit:
+            return frame, 1.0
+        scale = edge / float(limit)
+        new_w = max(1, int(round(width / scale)))
+        new_h = max(1, int(round(height / scale)))
+        try:
+            import cv2
+            resized = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+        except Exception:
+            return frame, 1.0
+        return resized, (width / float(new_w))
+    except Exception:
+        return frame, 1.0
+
+
+def scale_boxes(boxes, scale_to_original: float):
+    """Map (top, right, bottom, left) boxes from a resized frame back to the original."""
+    try:
+        s = float(scale_to_original)
+    except (TypeError, ValueError):
+        return list(boxes or [])
+    if not boxes or abs(s - 1.0) < 1e-9:
+        return [tuple(box) for box in boxes]
+    out = []
+    for box in boxes:
+        out.append(tuple(int(round(float(v) * s)) for v in box))
+    return out
+
+
 _fr = None                   # lazily imported face_recognition module
 _fr_failed = False
 _known_encodings: list = []
 _known_names: List[str] = []
 _loaded = False
+
+# ---- ASTRA_FACE_OOM_BACKOFF (Wren, 21 Oct 2026; Jasper approved 11:00) ----
+# 20 Oct: 25 "bad allocation" warnings, one per frame, while memory was short. On: an out-of-memory failure
+# pauses face reading 5 s, doubling each time it happens again (cap 5 min); one log line per step; the first
+# success resets it. While paused identify() returns [] -- the same answer as any failure, so callers see no
+# new shape. Off: every frame tries and warns, as before.
+import time as _oom_time
+
+_OOM_FIRST_S = 5.0
+_OOM_CAP_S = 300.0
+_oom = {"until": 0.0, "delay": 0.0, "steps": 0}
+
+
+def _oom_on() -> bool:
+    return os.environ.get("ASTRA_FACE_OOM_BACKOFF", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+def _is_oom(error) -> bool:
+    if isinstance(error, MemoryError):
+        return True
+    text = str(error).lower()
+    return "bad allocation" in text or "bad_alloc" in text or "out of memory" in text
+
+
+def _oom_paused() -> bool:
+    return _oom["steps"] > 0 and _oom_time.monotonic() < _oom["until"]
+
+
+def _oom_step(error) -> None:
+    _oom["delay"] = _OOM_FIRST_S if _oom["steps"] == 0 else min(_OOM_CAP_S, _oom["delay"] * 2.0)
+    _oom["steps"] += 1
+    _oom["until"] = _oom_time.monotonic() + _oom["delay"]
+    log.warning(f"[FACES] identify out of memory ({type(error).__name__}: {str(error)[:80]}); "
+                f"face reading paused {_oom['delay']:.0f}s (step {_oom['steps']}, ASTRA_FACE_OOM_BACKOFF)")
+
+
+def _oom_reset() -> None:
+    if _oom["steps"]:
+        log.info(f"[FACES] face reading back after {_oom['steps']} out-of-memory pause(s)")
+    _oom.update(until=0.0, delay=0.0, steps=0)
 
 
 def _lib():
@@ -187,6 +274,8 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
     fr = _lib()
     if fr is None or frame_bgr is None:
         return []
+    if _oom_on() and _oom_paused():
+        return []
     _load_known()
     try:
         import numpy as _np
@@ -199,8 +288,11 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
             rgb = _to_rgb_uint8(frame_bgr)
         if rgb is None:
             return []
+        rgb, _scale = fit_for_faces(rgb)
         locs = fr.face_locations(rgb)
         if not locs:
+            if _oom_on():
+                _oom_reset()
             return []
         encs = fr.face_encodings(rgb, locs)
         landmarks = fr.face_landmarks(rgb)
@@ -219,8 +311,13 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
                     looking = gaze_centered(lm["left_eye"], lm["right_eye"],
                                             lm["nose_tip"])
             out.append((name, looking))
+        if _oom_on():
+            _oom_reset()
         return out
     except Exception as e:  # noqa: BLE001
+        if _oom_on() and _is_oom(e):
+            _oom_step(e)
+            return []
         log.warning(f"[FACES] identify suppressed: {e}")
         return []
 
@@ -255,8 +352,43 @@ def _decode_b64(base64_jpeg: str):
         return None
 
 
+def _enroll_consent_on() -> bool:
+    """ASTRA_ENROLL_CONSENT_CHECK: unset/0 = off (today); 1/on/yes/true = check. Default off in code."""
+    return os.environ.get("ASTRA_ENROLL_CONSENT_CHECK", "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _may_enroll_face(name: str):
+    """Same rule as person_memory.enroll_face: a person profile with biometric face consent.
+
+    Reads the book under people._LOCK (an RLock, so a caller already holding it is safe).
+    Does not use profile(), whose Discord view omits consent fields.
+    Returns (True, canonical_name) or (False, honest reason).
+    """
+    try:
+        import people as _people
+        import person_memory as _pm
+        with _people._LOCK:
+            try:
+                key, entry = _pm._find(_people._load(), name)
+            except ValueError:
+                return False, "I do not have a person by that name, so I cannot have their permission"
+            try:
+                _pm._human_reference(entry)
+            except ValueError:
+                return False, "biometric enrollment is for person profiles, not agent representations"
+            if entry.get("biometric_consent", {}).get("face") is not True:
+                return False, "they have not given permission to keep a face reference"
+            return True, key
+    except Exception as error:  # noqa: BLE001
+        return False, f"I could not check whether they have given permission ({type(error).__name__})"
+
+
 def enroll_b64(name: str, base64_jpeg: str) -> bool:
     """Learn one face, because somebody told me whose it is.
+
+    When ASTRA_ENROLL_CONSENT_CHECK is on, this refuses (and logs why) unless the
+    named person has biometric face consent, matching person_memory.enroll_face.
+    Off, a write is still not loaded for recognition without that consent (_load_known).
 
     Until now the only way I could come to know a face was for a person to
     drop a named jpg into known_faces/ while I was not running. So a name I
@@ -275,6 +407,15 @@ def enroll_b64(name: str, base64_jpeg: str) -> bool:
                    if c.isalnum() or c in " _-")[:40].strip()
     if not name:
         return False
+    if _enroll_consent_on():
+        # build 80 (ASTRA_ENROLL_CONSENT_CHECK): the same rule as person_memory.enroll_face.
+        # Off (unset/0): today's unguarded write. _load_known already ignores an unconsented jpg;
+        # this refuses to write one. There is no in-tree caller (the /people upload path uses
+        # enroll_face, which already checks). A second check on a consented person is a no-op.
+        ok, why = _may_enroll_face(name)
+        if not ok:
+            log.info(f"[FACES] I did not learn {name}: {why}.")
+            return False
     fr = _lib()
     if fr is None:
         log.debug("[FACES] I cannot learn a face without my eyes' library.")

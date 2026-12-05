@@ -51,7 +51,10 @@ def heard(line: str):
     b._maybe_record_user_directive(line)
     if not b.vessel.stored:
         return None
-    return b.vessel.stored[0].split("USER DIRECTIVE:", 1)[-1].strip()
+    content = b.vessel.stored[0]
+    if not content.startswith("USER DIRECTIVE:"):
+        return None
+    return content.split("USER DIRECTIVE:", 1)[1].strip()
 
 
 class HisRealWords(unittest.TestCase):
@@ -73,13 +76,16 @@ class HisRealWords(unittest.TestCase):
             "listen and find yourself")
 
     def test_you_should_try_to(self):
-        self.assertEqual(
+        # The retained condition is conversational data, not automatic work.
+        self.assertIsNone(
             heard("good, you get that is about what is happing to you now, "
                   "right now you should try the learn what these feelings "
                   "actually are, if im going to be weird about it the id say "
                   "you need to feel the texture of it to get a sense of "
-                  "whats going on inside you"),
-            "learn what these feelings actually are")
+                  "whats going on inside you"))
+        self.assertEqual(heard("you should try to learn what these feelings "
+                              "actually are"),
+                         "learn what these feelings actually are")
 
 
 class ShapesHeUses(unittest.TestCase):
@@ -155,11 +161,10 @@ class TheCaptureIsOneThought(unittest.TestCase):
                                "can talk about hands"),
                          "learn to paint faces")
 
-    def test_cuts_at_a_comma_that_opens_an_aside(self):
-        self.assertEqual(
+    def test_condition_is_not_cut_into_unconditional_authority(self):
+        self.assertIsNone(
             heard("i want you to learn deduction, but only if you feel like "
-                  "it"),
-            "learn deduction")
+                  "it"))
 
     def test_keeps_a_comma_that_is_part_of_the_ask(self):
         self.assertEqual(heard("i want you to learn to paint faces, then "

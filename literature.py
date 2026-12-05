@@ -585,7 +585,10 @@ def _openalex(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
            # are about a body; the corpus should be too.
            + "&filter=type:article,primary_topic.domain.id:"
            + "https://openalex.org/domains/1|https://openalex.org/domains/4"
-           + f"&mailto={urllib.parse.quote(CONTACT)}")
+           + f"&mailto={urllib.parse.quote(CONTACT)}"
+           # Optional key: OpenAlex meters keyless use.
+           + (f"&api_key={urllib.parse.quote(os.environ['OPENALEX_API_KEY'].strip())}"
+              if os.environ.get("OPENALEX_API_KEY", "").strip() else ""))
     data = _fetch(url)
     if data is None:
         return None
@@ -702,6 +705,164 @@ def _europepmc(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
             })
         except Exception as _e:  # noqa: BLE001
             log.debug(f"[LITERATURE] europepmc row skipped: {_e}")
+    return out
+
+
+# Keyless fallbacks, each with its own minimum gap (arXiv asks for 3 s).
+_source_lock = threading.Lock()
+_source_last: Dict[str, float] = {}
+
+
+def _source_gap(name: str, min_s: float) -> None:
+    with _source_lock:
+        wait = min_s - (time.time() - _source_last.get(name, 0.0))
+        if wait > 0:
+            time.sleep(wait)
+        _source_last[name] = time.time()
+
+
+def _semantic_scholar(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
+    _source_gap("semanticscholar", 1.1)
+    url = ("https://api.semanticscholar.org/graph/v1/paper/search?query="
+           + urllib.parse.quote(query)
+           + f"&limit={max(1, min(20, limit))}"
+           + "&fields=title,year,authors,venue,externalIds,citationCount,abstract,url,isOpenAccess")
+    data = _fetch(url, retries=1)  # keyless 429s are common: no waiting retry
+    if data is None:
+        return None
+    return _s2_parse(data)
+
+
+def _s2_parse(data: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for r in ((data or {}).get("data") or []):
+        try:
+            doi = str(((r.get("externalIds") or {}).get("DOI")) or "").lower()
+            out.append({
+                "title": " ".join(str(r.get("title") or "").split()).rstrip("."),
+                "authors": [str((a or {}).get("name") or "") for a in (r.get("authors") or [])[:4]],
+                "year": r.get("year"),
+                "journal": str(r.get("venue") or ""),
+                "doi": doi,
+                "url": f"https://doi.org/{doi}" if doi else str(r.get("url") or ""),
+                "citations": r.get("citationCount"),
+                "open_access": "yes" if r.get("isOpenAccess") else "",
+                "abstract": " ".join(str(r.get("abstract") or "").split())[:ABSTRACT_CAP],
+                "source": "semanticscholar",
+            })
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[LITERATURE] semantic scholar row skipped: {_e}")
+    return [p for p in out if p["title"]]
+
+
+def _arxiv_cooldown_path() -> str:
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_ARXIV_COOLDOWN_FILE") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "arxiv_cooldown.json")
+
+
+def arxiv_cooldown_on() -> bool:
+    """ASTRA_ARXIV_COOLDOWN=0 restores the old behaviour (ask arXiv every time)."""
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_ARXIV_COOLDOWN", "1") != "0"
+
+
+def arxiv_blocked_for() -> float:
+    """Seconds left of an arXiv refusal cooldown; 0 when free to ask.
+
+    arXiv answers an access block with HTTP 403 and asks that nobody keep
+    requesting; 429 means slow down. Asking again every curiosity/dream cycle
+    only prolongs a block. After a refusal this stops all arXiv requests for a
+    while, then allows exactly one probe.
+    """
+    if not arxiv_cooldown_on():
+        return 0.0
+    try:
+        with open(_arxiv_cooldown_path(), "r", encoding="utf-8") as fh:
+            until = float(json.load(fh).get("until") or 0)
+        return max(0.0, until - time.time())
+    except Exception:  # noqa: BLE001 -- no file means no cooldown
+        return 0.0
+
+
+def arxiv_note_failure(exc: BaseException) -> None:
+    """Start a cooldown after HTTP 403 (6 h) or 429 (Retry-After, min 15 min, max 6 h)."""
+    if not arxiv_cooldown_on() or not isinstance(exc, urllib.error.HTTPError):
+        return
+    if exc.code not in (403, 429):
+        return
+    secs = 6 * 3600.0
+    if exc.code == 429:
+        try:
+            secs = float(exc.headers.get("Retry-After") or 0)
+        except Exception:  # noqa: BLE001
+            secs = 0.0
+        secs = min(6 * 3600.0, max(900.0, secs))
+    try:
+        with open(_arxiv_cooldown_path(), "w", encoding="utf-8") as fh:
+            json.dump({"until": time.time() + secs, "code": exc.code,
+                       "set_at": time.strftime("%Y-%m-%d %H:%M:%S")}, fh)
+        log.info(f"[LITERATURE] arxiv refused (HTTP {exc.code}) -- no arXiv requests "
+                 f"for {secs / 3600:.1f} h")
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[LITERATURE] arxiv cooldown not saved: {_e}")
+
+
+def arxiv_note_success() -> None:
+    import os  # noqa: PLC0415
+    try:
+        os.remove(_arxiv_cooldown_path())
+    except OSError:
+        pass
+
+
+def _arxiv(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
+    words = re.findall(r"[A-Za-z0-9-]{3,}", query)[:6]
+    if not words:
+        return []
+    if arxiv_blocked_for() > 0:
+        return None
+    _source_gap("arxiv", 3.0)
+    url = ("https://export.arxiv.org/api/query?search_query="
+           + urllib.parse.quote(" AND ".join(f"all:{w}" for w in words))
+           + f"&start=0&max_results={max(1, min(20, limit))}&sortBy=relevance")
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
+            text = resp.read().decode("utf-8", "replace")
+        arxiv_note_success()
+        return _arxiv_parse(text, limit)
+    except Exception as _e:  # noqa: BLE001 -- offline is a state, not a crash
+        arxiv_note_failure(_e)
+        log.info(f"[LITERATURE] arxiv fetch failed ({type(_e).__name__}): {str(_e)[:120]}")
+        return None
+
+
+def _arxiv_parse(text: str, limit: int) -> List[Dict[str, Any]]:
+    import xml.etree.ElementTree as _ET  # noqa: PLC0415
+    ns = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
+    out: List[Dict[str, Any]] = []
+    for e in _ET.fromstring(text).findall("a:entry", ns)[:max(1, limit)]:
+        try:
+            title = " ".join((e.findtext("a:title", "", ns) or "").split()).rstrip(".")
+            year = (e.findtext("a:published", "", ns) or "")[:4]
+            if not title or not year.isdigit():
+                continue  # arXiv reports query errors as an entry without a date
+            out.append({
+                "title": title,
+                "authors": [" ".join((a.findtext("a:name", "", ns) or "").split())
+                            for a in e.findall("a:author", ns)[:4]],
+                "year": int(year),
+                "journal": "arXiv preprint",
+                "doi": (e.findtext("x:doi", "", ns) or "").strip().lower(),
+                "url": (e.findtext("a:id", "", ns) or "").strip(),
+                "citations": None,
+                "open_access": "green",
+                "abstract": " ".join((e.findtext("a:summary", "", ns) or "").split())[:ABSTRACT_CAP],
+                "source": "arxiv",
+            })
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[LITERATURE] arxiv entry skipped: {_e}")
     return out
 
 
@@ -890,6 +1051,17 @@ def _search_inner(query: str, limit: int, use_cache: bool,
             secondary = cross_raw or []
         else:
             st["crossref"] = "not needed"
+        # Nothing from either: Semantic Scholar, then arXiv
+        # (ASTRA_LIT_FALLBACKS=0 turns them off).
+        _extra_by = ""
+        if not primary and not secondary and os.environ.get("ASTRA_LIT_FALLBACKS", "1") == "1":
+            for _name, _fn in (("semanticscholar", _semantic_scholar), ("arxiv", _arxiv)):
+                _raw = _fn(q, limit)
+                st[_name] = "down" if _raw is None else "ok"
+                if _raw:
+                    secondary = list(_raw)
+                    _extra_by = _name
+                    break
         need_more = (len(primary) + len(secondary) < limit
                      or any(not p.get("abstract")
                             for p in (primary or secondary)))
@@ -906,12 +1078,19 @@ def _search_inner(query: str, limit: int, use_cache: bool,
         st["answered_by"] = ("openalex" if primary else
                              ("crossref" if st.get("crossref") == "ok"
                               else "europepmc"))
+        if _extra_by:
+            st["answered_by"] = _extra_by
         merged = _merge(primary, secondary)
         tokens = [t for t in q.lower().split() if len(t) > 3]
         if tokens:
             kept = [p for p in merged if _on_topic(p, tokens)]
         else:
             kept = list(merged)
+        if os.environ.get("ASTRA_DECIDE_SHADOW") == "1":   # ASTRA_DECIDE_SHADOW: logged only; kept unchanged
+            try:
+                __import__("decide").shadow_papers(q, list(merged), list(kept))
+            except Exception:  # noqa: BLE001
+                pass
         dropped = len(merged) - len(kept)
         papers = kept[:limit]
         _filled = _fill_abstracts(papers)
@@ -952,6 +1131,7 @@ def ask(question: str, channels: Optional[List[str]] = None,
         "found": len(papers),
         "unsearchable": False,
         "degraded": bool(st.get("degraded")),
+        "timeout": bool(st.get("timeout")),
         "offline": bool(st.get("openalex") == "down"
                         and st.get("crossref") in (None, "down")
                         and st.get("europepmc") in (None, "down")),
@@ -978,6 +1158,10 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
                     "rather than whatever is relevant. Name the bodily "
                     "quantity I mean -- vagal tone, gastric activity, "
                     "affective touch, air hunger -- and it becomes askable.\n")
+        if (result or {}).get("timeout"):
+            return ("\nThe literature search exceeded its deadline for "
+                    f"{query!r}. No complete search result was received; this "
+                    "is not evidence that the indexes contain no matching paper.\n")
         if (result or {}).get("offline"):
             return ("\nYou reached for the literature and no index answered -- "
                     f"the search for {query!r} never happened. This is NOT the "
@@ -995,10 +1179,9 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
                  "-- these are other people's measurements, not yours:"]
         if (result or {}).get("degraded"):
             lines.append(
-                "  WARNING: the index that ranks by relevance did not answer, "
-                "so these came from the fallback, which orders by date. Expect "
-                "recent and uncited work rather than the field's best. Weigh "
-                "them accordingly, or ask again later.")
+                "  WARNING: the primary index did not answer; these came "
+                "from fallback indexes with different coverage and ranking. "
+                "Weigh them accordingly, or ask again later.")
         for i, p in enumerate(papers, 1):
             who = ", ".join(p.get("authors") or [])[:60] or "unknown"
             cites = p.get("citations")
@@ -1027,6 +1210,15 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
         # does not cover -- and never in the material itself.
         text = "\n".join(lines) + "\n"
         limit = cap or PROMPT_CAP
+        if os.environ.get("ASTRA_DECIDE_GUT") == "1":   # ASTRA_DECIDE_GUT: a gut line per paper, only if nothing gets trimmed
+            try:
+                _gut = __import__("decide_gut")
+                _gl = _gut.paper_lines(query, papers, lines)
+                if _gl and len("\n".join(_gl) + "\n") <= limit:
+                    text = "\n".join(_gl) + "\n"
+                    _gut.papers_shown(query, papers, _gl)
+            except Exception:  # noqa: BLE001
+                pass
         if len(text) > limit:
             text = text[:limit] + "\n  ...[literature block trimmed]\n"
         return text
@@ -1071,7 +1263,7 @@ def format_as_search(result: Dict[str, Any]) -> str:
             out += (chr(10) + "NOTE: the relevance-ranked index did not answer;"
                     " these came from a fallback. Weigh them accordingly.")
         if sources:
-            out += (chr(10) * 2 + "--- FULL PAGE CONTENT ---" + chr(10)
+            out += (chr(10) * 2 + "--- ABSTRACT EXCERPTS ---" + chr(10)
                     + (chr(10) * 2).join(sources))
         return out
     except Exception as _e:  # noqa: BLE001

@@ -78,17 +78,17 @@ One-line descriptions below are taken from each file's own docstring.
 
 ## Snapshot branches
 
-Each dated branch is a code-only snapshot of her tree at that point. They are kept, and are not rewritten.
+Each dated branch is a code-only snapshot of her tree at that point. They are kept. On 5 December 2026 the history of every branch was rewritten to remove launcher backups, personal media, and similar files that should not have been in the public backup.
 
 | Branch | Commit date (UK) | Commit |
 | --- | --- | --- |
-| [snapshot-2026-10-03](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03) | 3 Oct 2026, 09:32 | [e586595](https://github.com/JasperSmart87/ASTRAbackup/commit/e58659551d7bb847ffdb0c9e4f74a9b6bf07c609) |
-| [snapshot-2026-10-03-b](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03-b) | 3 Oct 2026, 15:20 | [94ca2de](https://github.com/JasperSmart87/ASTRAbackup/commit/94ca2de775f200c07334290dc9dcafbfd0cc9375) |
-| [code-2026-10-13](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-13) | 13 Oct 2026, 07:49 | [158f8c1](https://github.com/JasperSmart87/ASTRAbackup/commit/158f8c127fd89c9ddefbcbff109a2b66b9f97999) |
-| [code-2026-10-20](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-20) | 20 Oct 2026, 20:02 | [39a265a](https://github.com/JasperSmart87/ASTRAbackup/commit/39a265a6ce215158776a9689caf2d62e1d31f344) |
-| [code-2026-10-21](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-21) | 21 Oct 2026, 22:57 | [3b74bc5](https://github.com/JasperSmart87/ASTRAbackup/commit/3b74bc505e675cbe749f56a54212cb26bf405f87) |
-| [code-2026-10-22](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-22) | 23 Oct 2026, 21:14 | [ce42eab](https://github.com/JasperSmart87/ASTRAbackup/commit/ce42eabf223c6106c9ecb3e74a5e2f71895f48ec) |
-| [code-2026-12-05](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-12-05) | 5 Dec 2026, 14:48 | [6a73bb3](https://github.com/JasperSmart87/ASTRAbackup/commit/6a73bb3465c45b4099d706b66a53306cf801b2f2) |
+| [snapshot-2026-10-03](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03) | 3 Oct 2026, 09:32 | [68c0f29](https://github.com/JasperSmart87/ASTRAbackup/commit/68c0f29aa36a6be6a172b298bc3bd9a097978032) |
+| [snapshot-2026-10-03-b](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03-b) | 3 Oct 2026, 15:20 | [4430e08](https://github.com/JasperSmart87/ASTRAbackup/commit/4430e08ec3ed6cd10dbc1d16a5899aa03740c6c8) |
+| [code-2026-10-13](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-13) | 13 Oct 2026, 07:49 | [1d68e56](https://github.com/JasperSmart87/ASTRAbackup/commit/1d68e564fbec72b0f4d52260f2296dfe15dc3492) |
+| [code-2026-10-20](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-20) | 20 Oct 2026, 20:02 | [d4b42a4](https://github.com/JasperSmart87/ASTRAbackup/commit/d4b42a49fd580d3f8827eb471eb127955b9b476a) |
+| [code-2026-10-21](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-21) | 21 Oct 2026, 22:57 | [8561dc2](https://github.com/JasperSmart87/ASTRAbackup/commit/8561dc20e002829af6058db42d540f50645154ef) |
+| [code-2026-10-22](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-22) | 23 Oct 2026, 21:14 | [317acda](https://github.com/JasperSmart87/ASTRAbackup/commit/317acda3734495c59d7cef133070425d5a15cd17) |
+| [code-2026-12-05](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-12-05) | 5 Dec 2026, 14:48 | [92a322b](https://github.com/JasperSmart87/ASTRAbackup/commit/92a322bc8752c26294911117368d9f85331b0d7c) |
 
 The 22 October branch tip was committed the following evening, 23 October.
 

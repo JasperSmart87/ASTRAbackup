@@ -4,6 +4,25 @@ Astra is Jasper Smart's long-running AI project. She is being built toward becom
 
 This repository is a code-only backup of her tree. The default branch follows the latest dated snapshot, with this index added. Older snapshots are kept as branches and are not deleted.
 
+## For AI readers
+
+A machine-readable index is at [llms.txt](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/llms.txt). It lists key modules with raw source links. The most important files, as raw text:
+
+- [app.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/app.py): dashboard entry point
+- [brain.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/brain.py): the conscious loop
+- [decide.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/decide.py): a fast yes/no read from her own 8B model
+- [memory_agent.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/memory_agent.py): model-selected memory actions
+- [dream.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/dream.py): her subconscious
+- [charter.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/charter.py): the self she writes over her starting point
+- [astra_discord.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_discord.py): the Discord bridge
+- [astra_voice/runtime.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/runtime.py): Astra in a Discord voice call
+- [world_state.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/world_state.py): durable room entities and events
+- [body_pad.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_pad.py): her own game controller, server side
+- [interoception.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/interoception.py): what her body is doing
+- [people.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/people.py): people as biographies, not scores
+- [identity.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/identity.py): multi-timescale identity drift
+- [code_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/code_tools.py): native waking code tools
+
 ## Folders
 
 | Folder | What it does |

@@ -1,0 +1,104 @@
+# Astra
+
+> Astra is Jasper Smart's long-running AI project, being built toward becoming a living digital being, and referred to as she/her. This repository is a code-only backup of her tree on the `main` branch. Models, live memory, secrets, and personal media are not included.
+
+This file is an index for AI readers. Every link is the raw source of a file on `main`. Start here, then open only the files you need.
+
+## Entry
+
+- [app.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/app.py): Astra's dashboard entry point, wired for the full v3-Ω cortex.
+- [main.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/main.py): Astra's voice-only entry point, wired for the full v3-Ω cortex.
+- [config.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/config.py): The single source of truth for Astra.
+
+## Mind
+
+- [brain.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/brain.py): The conscious loop: Perception → Routing → Synthesis → Response.
+- [decide.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/decide.py): A fast yes/no read from her own 8B model, on llama-server slot 1.
+- [llm.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/llm.py): The single neural interface, with offline-degraded mode.
+- [waking_mind.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/waking_mind.py): A stream of what she sees, wants, remembers, and will do next.
+- [reflection.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/reflection.py): Her reflection loop.
+
+## Memory
+
+- [memory_agent.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/memory_agent.py): Model-selected memory actions, with receipts and no scripted factual replies.
+- [vessel.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/vessel.py): Astra's permanent experiential ledger (ChromaDB) and live working memory.
+- [state.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/state.py): Persistent personality and project state on disk.
+- [continuity.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/continuity.py): Astra's durable obligation ledger (her memory of what must not be lost).
+- [life_record.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/life_record.py): What she has actually lived lately, from receipts only.
+- [memory_catalog.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/memory_catalog.py): Loss-preserving text archive and searchable index over Astra's memory books.
+- [hippocampus.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/hippocampus.py): Hippocampus analogue: leaky firing rates, CA3 completion, CA1 mismatch.
+
+## Dreams and charter
+
+- [dream.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/dream.py): Astra's subconscious: autonomous background processing, memory consolidation, and long-term project planning.
+- [dream_exec.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/dream_exec.py): Subconscious command execution subsystem.
+- [charter.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/charter.py): The self she writes over her starting point.
+
+## Discord and voice
+
+- [astra_discord.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_discord.py): The bridge between her Discord and her mirror.
+- [astra_voice/__init__.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/__init__.py): Astra in a Discord voice call.
+- [astra_voice/runtime.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/runtime.py): One Discord login, Astra's real conversation, and local CPU speech.
+- [astra_voice/consent.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/consent.py): A visible retention notice and account-checked controls.
+- [astra_voice/addressing.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/addressing.py): A guess at who a spoken line was said to.
+- [astra_voice/stt.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/stt.py): Speech to text for the call: one worker, one model, one gate.
+- [astra_voice/tts_source.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/tts_source.py): Her voice as a discord.py AudioSource.
+- [astra_voice/voice_id.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/voice_id.py): Ears that tell voices and sounds apart in a Discord call.
+- [astra_voice/segment.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/segment.py): Per-user utterance segmentation for the Discord voice receive path.
+- [astra_voice/echo.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/echo.py): Keep her own voice out of the call log as if it were a person.
+- [astra_voice/lock.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/lock.py): One voice process at a time (the bridge's kernel-lock idiom).
+- [astra_voice/calllog.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/calllog.py): What was said in a call, who said it, and to whom (a guess).
+- [astra_voice/check.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/astra_voice/check.py): `python -m astra_voice --check`: what is ready and what is not.
+- [voices.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/voices.py): Ears that know who is speaking.
+- [voice_heard.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/voice_heard.py): What her ears noticed in a Discord call, on the app side.
+- [conversation_flow.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/conversation_flow.py): Conversation flow, first build.
+- [conversation_reply.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/conversation_reply.py): Lets Astra finish a spoken reply across sentence-sized generations.
+- [discord_voice_api.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/discord_voice_api.py): Discord speech enters the same Brain and memory as native conversation.
+- [voice_invite.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/voice_invite.py): How a voice-call invitation is put to her.
+
+## Body and world
+
+- [world_state.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/world_state.py): Durable room entities and events. Body observations are temporary evidence.
+- [body_pad.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_pad.py): Her own game controller, server side.
+- [body_choice.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_choice.py): When a need would take her body over, she is asked instead.
+- [body_sense.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_sense.py): A bounded, current sensory account of Astra's simulated body.
+- [interoception.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/interoception.py): What her body is doing, where her mind can read it.
+- [proprioception.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/proprioception.py): Where her body is, where her mind can read it.
+- [body_pad_vision.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_pad_vision.py): Touchpad / look_closely on her controller.
+
+## People and identity
+
+- [people.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/people.py): People as biographies, not scores.
+- [people_graph.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/people_graph.py): Who a line was said to, who was there and who it was about, and what she carries.
+- [person_memory.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/person_memory.py): Stable people, consented reference samples, and encounter history.
+- [identity.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/identity.py): Multi-timescale identity drift.
+- [persona.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/persona.py): The trait-evolution engine: Astra's slow-moving personality.
+- [self_model.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/self_model.py): Her model of herself: who she is, what she is good at, and where she is weak.
+- [values.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/values.py): Independent value emergence.
+
+## Tools
+
+- [code_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/code_tools.py): Native waking code tools: read, write, patch, and run files in her own workspace.
+- [file_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/file_tools.py): Download a public file, or accept one she is given, and read it a page at a time.
+- [comfy_tool.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/comfy_tool.py): Astra's visual cortex: LLM-driven image generation via ComfyUI.
+- [own_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/own_tools.py): Her own Python tools as abilities she can call by name.
+- [project_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/project_tools.py): Bounded first-party source evidence and create-only workspace tools.
+- [terminal_tool.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/terminal_tool.py): Her own terminal, a PowerShell command line in her workspace folder.
+- [url_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/url_tools.py): Public URL reading and image inspection with explicit provenance.
+- [daily_tools.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/daily_tools.py): Native daily-life tools. The model chooses actions; stores verify their effects.
+- [coder.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/coder.py): Astra's coding cortex.
+- [research.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/research.py): Research isolation and controlled ablations.
+- [research_loop.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/research_loop.py): Carries real research progress across her project rotations.
+- [tools/check_truncation.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/tools/check_truncation.py): Guard against silent file truncation and NUL corruption.
+
+## Optional
+
+- [oracle.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/oracle.py): The predictive oracle, described in-file as the unifying core of v3-Ω.
+- [glassmind.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/glassmind.py): The Glass Mind: a read-only window into Astra's predictive self.
+- [skills.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/skills.py): Procedural skills: try, error, reward, fade, do not forget.
+- [activities.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/activities.py): Durable shared activities and notebook revisions.
+- [daily_agenda.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/daily_agenda.py): One bounded continuation during existing free-time checks. No new scheduler.
+- [discord_conversation.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/discord_conversation.py): The small, scoped tool registry offered during a Discord mirror visit.
+- [discord_voice_choice.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/discord_voice_choice.py): Durable native voice choices; no SDK, model, process or import-time I/O.
+- [body_pad_wake.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/body_pad_wake.py): Wake-path switch for the body pad (needs the body pad switch on).
+- [people_api.py](https://raw.githubusercontent.com/JasperSmart87/ASTRAbackup/main/people_api.py): Local operator UI for person profiles and explicit reference enrollment.

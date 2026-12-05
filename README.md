@@ -2,7 +2,7 @@
 
 Astra is Jasper Smart's long-running AI project. She is being built toward becoming a living digital being, and she is referred to as she/her.
 
-This repository is a code-only backup of her tree. The default branch follows the latest dated snapshot, with this index added. Older snapshots are kept as branches and are not deleted.
+This repository is a code-only backup of her tree. The default branch follows the latest dated snapshot, with this index added. Older snapshots are kept as tags and are not deleted.
 
 ## For AI readers
 
@@ -95,11 +95,11 @@ One-line descriptions below are taken from each file's own docstring.
 | `comfy_tool.py` | Astra's visual cortex: LLM-driven image generation via ComfyUI. |
 | `glassmind.py` | The Glass Mind: a read-only window into Astra's predictive self. |
 
-## Snapshot branches
+## Snapshot tags
 
-Each dated branch is a code-only snapshot of her tree at that point. They are kept. On 5 December 2026 the history of every branch was rewritten to remove launcher backups, personal media, and similar files that should not have been in the public backup.
+Each dated tag is a code-only snapshot of her tree at that point. They are kept. On 5 December 2026 the history of every branch was rewritten to remove launcher backups, personal media, and similar files that should not have been in the public backup.
 
-| Branch | Commit date (UK) | Commit |
+| Tag | Commit date (UK) | Commit |
 | --- | --- | --- |
 | [snapshot-2026-10-03](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03) | 3 Oct 2026, 09:32 | [68c0f29](https://github.com/JasperSmart87/ASTRAbackup/commit/68c0f29aa36a6be6a172b298bc3bd9a097978032) |
 | [snapshot-2026-10-03-b](https://github.com/JasperSmart87/ASTRAbackup/tree/snapshot-2026-10-03-b) | 3 Oct 2026, 15:20 | [4430e08](https://github.com/JasperSmart87/ASTRAbackup/commit/4430e08ec3ed6cd10dbc1d16a5899aa03740c6c8) |
@@ -109,7 +109,9 @@ Each dated branch is a code-only snapshot of her tree at that point. They are ke
 | [code-2026-10-22](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-10-22) | 23 Oct 2026, 21:14 | [317acda](https://github.com/JasperSmart87/ASTRAbackup/commit/317acda3734495c59d7cef133070425d5a15cd17) |
 | [code-2026-12-05](https://github.com/JasperSmart87/ASTRAbackup/tree/code-2026-12-05) | 5 Dec 2026, 14:48 | [92a322b](https://github.com/JasperSmart87/ASTRAbackup/commit/92a322bc8752c26294911117368d9f85331b0d7c) |
 
-The 22 October branch tip was committed the following evening, 23 October.
+The 22 October snapshot tip was committed the following evening, 23 October.
+
+Earlier work branches are kept as tags: [archive/claude-optimistic-sagan-8d37s5](https://github.com/JasperSmart87/ASTRAbackup/tree/archive/claude-optimistic-sagan-8d37s5), [archive/claude-scg-hmh-cost-reduction-sd04ij](https://github.com/JasperSmart87/ASTRAbackup/tree/archive/claude-scg-hmh-cost-reduction-sd04ij), [archive/cursor-staged-command-recovery-bf23](https://github.com/JasperSmart87/ASTRAbackup/tree/archive/cursor-staged-command-recovery-bf23), and [archive/master](https://github.com/JasperSmart87/ASTRAbackup/tree/archive/master).
 
 ## What is not in this repository
 

@@ -437,8 +437,83 @@ def birth_domain(name: str, how: str = "", missing: str = "",
     return dict(rec)
 
 
-def observe_how(look: str, title: str = "", sitting_id: str = "") -> Dict[str, Any]:
+def _word_in(blob: str, needle: str) -> bool:
+    """watch_music_pkg: needle as a whole word or phrase (plural / -ed / -ing allowed): 'pan' is not 'panel'."""
+    return re.search(r"(?<![a-z0-9])" + re.escape(needle) + r"(?:s|es|ed|ing)?(?![a-z0-9])", blob) is not None
+
+
+def _observe_how_words(look: str, title: str = "", sitting_id: str = "") -> Dict[str, Any]:
+    """ASTRA_SKILL_WORD_MATCH: observe_how with whole-word matching; the title is not used to pick a domain
+    (a title saying 'cooking up' is not cooking). The how-methods still read look and title."""
+    look_l = str(look or "").lower()
+    blob = (look_l + " " + str(title or "")).lower()
+    how_name = ""
+    for needles, method, _m in _HOW:
+        if any(_word_in(blob, n) for n in needles):
+            how_name = method
+            observe_familiarity(method, sitting_id or title or method)
+            break
+    domain = ""
+    missing = ""
+    for needles, dname, miss in _DOMAIN:
+        if any(_word_in(look_l, n) for n in needles):
+            domain = dname
+            missing = miss
+            break
+    if not domain:
+        domain = _slug(title or look or "watched")
+    rec = birth_domain(domain, how=how_name, missing=missing, title=title)
+    return {"how": how_name, "domain": rec.get("name"), "missing": rec.get("missing")}
+
+
+_LOOK_SEEN: Dict[str, set] = {}   # watch_music2_pkg: look_id -> what that look already noted
+
+
+def _observe_how_no_title(look: str, title: str = "", sitting_id: str = "", look_id: str = "") -> Dict[str, Any]:
+    """ASTRA_SKILL_NO_TITLE: how and domain come from what was seen, never from the window title.
+
+    Hashtags are removed from the look, and a needle that also appears in the window title cannot pick
+    a how or a domain (the vision model reads the title off the page: "cooking up", "YouTube"). No match:
+    no domain at all -- no domain is made from a slug of the title or the look. One look (look_id, the
+    frames of one sequence) notes each how and each domain at most once."""
+    look_l = re.sub(r"#\w+", " ", str(look or "").lower())
+    title_l = str(title or "").lower()
+    seen = _LOOK_SEEN.setdefault(look_id, set()) if look_id else set()
+    if look_id and len(_LOOK_SEEN) > 64:
+        for old in list(_LOOK_SEEN)[:-64]:
+            _LOOK_SEEN.pop(old, None)
+
+    def _hit(n):
+        return _word_in(look_l, n) and not _word_in(title_l, n)
+
+    how_name = ""
+    for needles, method, _m in _HOW:
+        if any(_hit(n) for n in needles):
+            how_name = method
+            if ("how", method) not in seen:
+                seen.add(("how", method))
+                observe_familiarity(method, sitting_id or method)
+            break
+    domain = ""
+    missing = ""
+    for needles, dname, miss in _DOMAIN:
+        if any(_hit(n) for n in needles):
+            domain = dname
+            missing = miss
+            break
+    if not domain or ("domain", domain) in seen:
+        return {"how": how_name, "domain": domain, "missing": missing, "noted": False}
+    seen.add(("domain", domain))
+    rec = birth_domain(domain, how=how_name, missing=missing, title=title)
+    return {"how": how_name, "domain": rec.get("name"), "missing": rec.get("missing"), "noted": True}
+
+
+def observe_how(look: str, title: str = "", sitting_id: str = "", look_id: str = "") -> Dict[str, Any]:
     """From a look: method familiarity and/or a new domain. Any sitting."""
+    if os.environ.get("ASTRA_SKILL_NO_TITLE", "0") == "1":   # watch_music2_pkg
+        return _observe_how_no_title(look, title, sitting_id, look_id)
+    if os.environ.get("ASTRA_SKILL_WORD_MATCH", "0") == "1":   # watch_music_pkg
+        return _observe_how_words(look, title, sitting_id)
     blob = (str(look or "") + " " + str(title or "")).lower()
     how_name = ""
     for needles, method, _m in _HOW:

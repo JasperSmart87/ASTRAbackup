@@ -23,13 +23,18 @@ import discord_voice_state as state
 import turn_journal as journal
 from discord_voice_text import cap_reply, cap_chars
 from log import get_logger
+from env_switch import switch_on
+from astra_voice.latency_fix import APP_CANCELS, latency_fix_on, poll_lock, valid_cancel_token
 
 log = get_logger("VOICE_TURN")
 
 
 def _switch(name):
-    """Wren switches default off: unset or 0 = exactly the old behaviour."""
-    return _os.environ.get(name, '0').strip().lower() in ('1', 'on', 'true', 'yes')
+    """Wren switches default off: unset or 0 = exactly the old behaviour.
+
+    Truthy values are 1/on/yes/true (shared via env_switch.switch_on).
+    """
+    return switch_on(name)
 
 
 def _turn_lock_wait_s():
@@ -179,12 +184,24 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
         _prio_counted = False
         _wait = 0.2
         _asked = _time.monotonic()
+        _cancel_token = valid_cancel_token(body.get("cancel_token")) if latency_fix_on() else None
         if _prio:
             import chat_priority as _chat_prio  # noqa: PLC0415
             _prio_counted = _chat_prio.arrive()
             _wait = _turn_lock_wait_s()
         try:
-            _got = cognitive_lock.acquire(timeout=_wait)
+            if _cancel_token:
+                _state = poll_lock(cognitive_lock, _wait, lambda: APP_CANCELS.is_cancelled(_cancel_token))
+                _got = _state == "ok"
+                if _state == "superseded":
+                    with receipts_lock:
+                        receipts.pop(key, None)
+                    if _cancel_token:
+                        APP_CANCELS.finish(_cancel_token)
+                    log.info(f"[VOICE_TURN] line {turn_id} superseded while waiting for the cognitive lock")
+                    return jsonify(status="superseded", reply="", spoken_reply="", turn_id=turn_id)
+            else:
+                _got = cognitive_lock.acquire(timeout=_wait)
         finally:
             if _prio:
                 _chat_prio.admitted(_prio_counted)
@@ -197,6 +214,13 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
             return jsonify(status="busy"), 202
         if _prio and _time.monotonic() - _asked >= 1.0:
             log.info(f"[VOICE_TURN] line {turn_id} waited {_time.monotonic() - _asked:.1f}s for the cognitive lock")
+        if _cancel_token and APP_CANCELS.is_cancelled(_cancel_token):
+            cognitive_lock.release()
+            with receipts_lock:
+                receipts.pop(key, None)
+            APP_CANCELS.finish(_cancel_token)
+            log.info(f"[VOICE_TURN] line {turn_id} superseded after acquiring the cognitive lock")
+            return jsonify(status="superseded", reply="", spoken_reply="", turn_id=turn_id)
         result = {"status": "failed", "reply": "", "spoken_reply": "", "turn_id": turn_id}
         capture = None
         brain = None
@@ -245,6 +269,20 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                     voice_turn_ctx = voice_lean.payload(call_lines)
                     voice_turn_ctx['previous'] = voice_lean.recent(session) if voice_lean.no_repeat_on() else []
                     voice_turn_ctx['speaker'], voice_turn_ctx['speaker_display'] = speaker, name
+                    import voice_heard  # noqa: PLC0415 -- WAK-44: what her ears noticed, and arrivals
+                    voice_turn_ctx['session'] = session
+                    try:   # WAK-44: people enrolled before ECAPA get their print from their consented samples (once)
+                        import voices as _voices  # noqa: PLC0415
+                        if _voices.backend() == 'ecapa':
+                            _voices._migrate_once()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    _heard = voice_heard.clean_heard(body.get('heard'))
+                    if _heard:
+                        voice_turn_ctx['heard'] = _heard
+                    _arrived = voice_heard.clean_arrived(body.get('arrived'))
+                    if _arrived:
+                        voice_turn_ctx['arrived'] = voice_heard.arrivals(_arrived)
                     if voice_lean.group_roster_on():
                         # ASTRA_GROUP_ROSTER: everyone in the call and why this line is taken as said to me
                         voice_turn_ctx['roster'] = voice_lean.clean_roster(body.get('roster'))
@@ -259,16 +297,34 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                     if __import__('her_way').on('ASTRA_VOICE_HOLD_REST'):   # audit E1: the rest of her last reply, held
                         voice_turn_ctx['held'] = voice_lean.held(session)
                     with voice_lean.use(voice_turn_ctx):
+                        def _turn_cancelled():
+                            if not authenticated_context(token, session, context):
+                                return True
+                            return bool(_cancel_token and APP_CANCELS.is_cancelled(_cancel_token))
                         reply, verdict = brain.think(admitted_text, speaker=speaker, how_known=how, speak_early=False,
-                                                    cancelled=lambda: not authenticated_context(token,session,context),
+                                                    cancelled=_turn_cancelled,
                                                     dialogue_context=context)
+                if _cancel_token and APP_CANCELS.is_cancelled(_cancel_token):
+                    composed = str(reply or '')
+                    result.update(status="superseded", reply="", spoken_reply="")
+                    log.info(f"[VOICE_TURN] line {turn_id} superseded during or after thinking")
+                    try:
+                        journal.approve_voice(capture, composed_response=composed, spoken_text='',
+                                              status='cancelled',
+                                              authenticated=lambda: authenticated_context(token,session,context))
+                    except Exception:
+                        pass
+                    return jsonify(result)
                 composed = str(reply or '')
                 reply = composed.strip()
                 if voice_lean.gen_tokens_max():
                     reply = voice_lean.drop_unfinished(reply)   # ASTRA_VOICE_GEN_TOKENS: no half sentence at the budget
                 result["status"] = "answered"
                 result["verdict"] = str(verdict or "")[:32]
-                if reply and reply_allowed(reply):
+                __import__('voice_heard').note_threads(speaker, how, text, body.get('heard_as'))   # WAK-44
+                if (reply and reply_allowed(reply)
+                        and not (__import__('group_social').join_in_voice_on()
+                                 and __import__('group_social').is_silence(reply))):   # ASTRA_JOIN_IN_VOICE: she chose silence
                     result["reply"] = reply
                     result["spoken_reply"] = cap_chars(cap_reply(reply))   # ASTRA_VOICE_SPOKEN_CAP (120 chars)
                     people.spoke(speaker)
@@ -306,6 +362,8 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                     and getattr(brain,'_active_turn_journal_id',None) == capture['journal_id']):
                 brain._active_turn_journal_id = None
             cognitive_lock.release()
+            if _cancel_token:
+                APP_CANCELS.finish(_cancel_token)
             with receipts_lock:
                 receipts[key] = (fingerprint, result)
             if _prio and result.get('status') not in ('answered', 'already_delivered', 'processing'):
@@ -315,7 +373,90 @@ def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, rep
                                if result.get('status') == 'expired' else ''))
             elif _prio and result.get('status') == 'answered' and not result.get('spoken_reply'):
                 log.info(f"[VOICE_TURN] line {turn_id} answered but nothing to speak (empty, or not a reply of mine)")
+        try:   # WAK-44: a voice she chose to remember, after the person's yes: the bridge sends its audio
+            _reqs = __import__('voice_heard').take_requests(session)
+            if _reqs:
+                result = dict(result, remember=_reqs)
+        except Exception:  # noqa: BLE001
+            pass
         return jsonify(result)
+
+    @blueprint.post("/api/discord/voice/remember")
+    def voice_remember():
+        """WAK-44: the in-memory audio of one voice she chose to remember, for a ticket her remember_voice issued
+        after the person's yes in this call. Saved through person_memory.enroll_voice (consent re-checked there)."""
+        if request.content_length is None or request.content_length > 1_600_000:
+            return jsonify(error="voice sample too large"), 413
+        body = request.get_json(silent=True)
+        if not _local_request() or not isinstance(body, dict):
+            return jsonify(error="local JSON request required"), 403
+        session = body.get("session_id")
+        if not isinstance(session, str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}', session):
+            return jsonify(error='invalid voice session'), 400
+        token = request.headers.get("X-Astra-Voice", "")
+        if not state.authenticated(token, session, root=root):
+            return jsonify(error="voice call expired or unauthorized"), 403
+        ticket, voice, b64 = body.get("ticket"), body.get("voice"), body.get("wav_b64")
+        if (not isinstance(ticket, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", ticket)
+                or not isinstance(voice, str) or not re.fullmatch(r"voice [0-9]{1,3}", voice)
+                or not isinstance(b64, str)):
+            return jsonify(error="invalid remember request"), 400
+        import base64
+        import binascii
+        try:
+            wav = base64.b64decode(b64, validate=True)
+        except (binascii.Error, ValueError):
+            return jsonify(error="invalid audio encoding"), 400
+        import voice_heard  # noqa: PLC0415
+        out = voice_heard.redeem(session, ticket, voice, wav)
+        return jsonify(out), (200 if out.get("status") in ("saved", "not_saved") else 409)
+
+    @blueprint.post("/api/discord/voice/cancel")
+    def voice_cancel():
+        """ASTRA_VOICE_LATENCY_FIX: mark an in-flight turn superseded. No-op if the switch is off."""
+        if request.content_length is not None and request.content_length > 4096:
+            return jsonify(error="cancel too large"), 413
+        body = request.get_json(silent=True)
+        if not _local_request() or not isinstance(body, dict):
+            return jsonify(error="local JSON request required"), 403
+        session = body.get("session_id")
+        if not isinstance(session, str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}', session):
+            return jsonify(error='invalid voice session'), 400
+        token = request.headers.get("X-Astra-Voice", "")
+        if not state.authenticated(token, session, root=root):
+            return jsonify(error="voice call expired or unauthorized"), 403
+        cancel_token = valid_cancel_token(body.get("cancel_token"))
+        if not cancel_token:
+            return jsonify(error="invalid cancel token"), 400
+        if not latency_fix_on():
+            return jsonify(accepted=True, cancelled=False, reason="switch_off")
+        APP_CANCELS.cancel(cancel_token)
+        log.info(f"[VOICE_TURN] cancel accepted for token ending {cancel_token[-12:]}")
+        return jsonify(accepted=True, cancelled=True)
+
+    @blueprint.post("/api/discord/voice/hold")
+    def voice_hold():
+        """ASTRA_VOICE_FIRST (3 Dec 2026): someone in her call is talking or waiting for her reply; for `seconds`
+        (0..60) her background model work (solo turns, dream) waits or yields to the call. Never drops it."""
+        if request.content_length is not None and request.content_length > 1024:
+            return jsonify(error="hold too large"), 413
+        body = request.get_json(silent=True)
+        if not _local_request() or not isinstance(body, dict):
+            return jsonify(error="local JSON request required"), 403
+        session = body.get("session_id")
+        if not isinstance(session, str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}', session):
+            return jsonify(error='invalid voice session'), 400
+        token = request.headers.get("X-Astra-Voice", "")
+        if not state.authenticated(token, session, root=root):
+            return jsonify(error="voice call expired or unauthorized"), 403
+        seconds = body.get("seconds")
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+            return jsonify(error="seconds must be a number"), 400
+        import chat_priority as _cp_hold  # noqa: PLC0415
+        if not _cp_hold.voice_first_on():
+            return jsonify(accepted=True, held=0.0, reason="switch_off")
+        held = _cp_hold.voice_hold(seconds)
+        return jsonify(accepted=True, held=held)
 
     @blueprint.post("/api/discord/voice/delivery")
     def voice_delivery():

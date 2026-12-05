@@ -71,6 +71,9 @@ def _tool_name(receipt):
 
 
 def _actor(source):
+    _lab = __import__('body_labels').actor(source)   # ASTRA_BODY_LABELS (None when off or not one of the four)
+    if _lab:
+        return _lab
     if source == 'body_automatic':
         return 'controller (automatic), not a native choice'
     if source == 'astra_choice':
@@ -242,6 +245,15 @@ def _reading(sensations, source, now=None, words=False):
     import body_sense  # noqa: PLC0415
     if skeletal.get('available') and body_sense.posture_settled_on():
         _posture(out, skeletal)
+    if skeletal.get('available') and isinstance(skeletal.get('hands'), dict) and skeletal['hands'].get('words'):   # fix176 ASTRA_BODY_STATE_VIEW
+        out['hands'] = skeletal['hands']['words']
+    try:   # fix176 ASTRA_MOVE_INTENT: my last announced moves, intent -> expected -> what happened
+        import move_intent as _mi  # noqa: PLC0415
+        _mf = _mi.fact_lines(now)
+        if _mf:
+            out['my_recent_moves'] = _mf
+    except Exception:  # noqa: BLE001
+        pass
     if words:
         _wordify(out, skeletal, internal)
     shared = sensations.get('turn_snapshot') if isinstance(sensations, dict) else None

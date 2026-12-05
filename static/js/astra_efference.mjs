@@ -395,6 +395,8 @@ export class Efference {
     this.alien = 0;
     /** Commands that went out and were not answered. */
     this.unanswered = 0;
+    /** Per channel, how much of what was asked did not arrive (ASTRA_REFLEX_STUCK_RELEASE reads the worst). */
+    this.shortBy = {};
     /** Per-frame predicted magnitude, for attenuation. */
     this.predictedness = 0;
     /** How far below her own usual agency she is right now. See `step`. */
@@ -614,7 +616,8 @@ export class Efference {
       if (driveSq > 1e-4) {
         const shortfall = Math.abs(pred) - mag;
         if (shortfall > MOTION_FLOOR) unansweredSum += shortfall * conf;
-      }
+        this.shortBy[o.key] = shortfall > MOTION_FLOOR ? shortfall * conf : 0;
+      } else this.shortBy[o.key] = 0;
     }
 
     if (!observedCount) { this._decayCommands(); return this; }
@@ -873,6 +876,13 @@ export class Efference {
   }
 
   /** Whichever channel the model is currently worst at, for the event tag. */
+  /** ASTRA_REFLEX_STUCK_RELEASE: the unanswered signal and the channel most short of what was asked. */
+  stuckChannel() {
+    let worst = 0, key = null;
+    for (const k in this.shortBy) if (this.shortBy[k] > worst) { worst = this.shortBy[k]; key = k; }
+    return { value: this.unanswered, key };
+  }
+
   _worstChannel() {
     let worst = 0, key = null;
     for (const o of OBSERVED) {

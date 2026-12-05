@@ -135,7 +135,17 @@ def facts_block(available, now=None, rows=None):
 
 
 def park_unmoved(available, now=None, rows=None):
-    """Park (never edit) activities acted on park_after() times at one revision. Returns the ids parked now."""
+    """Park (never edit) activities acted on park_after() times at one revision. Returns the ids parked now.
+    repeat_fix_r13: the r13 turn linking (ASTRA_SOLO_LINK_FULL) is never used to park; counts here are as before."""
+    try:
+        _sus = __import__('repeat_fix').suspended()
+    except Exception:  # noqa: BLE001
+        return _park_unmoved(available, now, rows)
+    with _sus:
+        return _park_unmoved(available, now, rows)
+
+
+def _park_unmoved(available, now=None, rows=None):
     if not on() or os.environ.get('ASTRA_ACTIVITY_PARK', '0').strip() != '1' or __import__('her_way').on('ASTRA_NO_STEP_PARK'):
         return []   # audit B6: no parking after 5 steps
     now = time.time() if now is None else now

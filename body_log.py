@@ -162,10 +162,23 @@ def _note_locked(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row[_k] = round(float(_v), 4)
             _sup = _pr.get("support") or {}
-            for _k in ("xcomMargin", "left", "right", "contactCount"):
+            for _k in ("xcomMargin", "left", "right", "contactCount", "walkMargin"):
                 _v = _sup.get(_k)
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row["support_" + _k] = round(float(_v), 4)
+            # ASTRA_SELF_SUPPORT_LOG: which part rests on which (selfsup_*). Estimates only; nothing applies them.
+            _ss = _pr.get("selfSupport")
+            if isinstance(_ss, dict):
+                row["selfsup_n"] = int(_ss.get("n") or 0)
+                for _own, _kv in (_ss.get("kinds") or {}).items():
+                    if not isinstance(_kv, dict):
+                        continue
+                    if _kv.get("kind"):
+                        row[f"selfsup_{_own}_kind"] = str(_kv.get("kind"))[:32]
+                    for _f in ("press", "up", "held", "relief"):
+                        _v = _kv.get(_f)
+                        if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                            row[f"selfsup_{_own}_{_f}"] = round(float(_v), 3)
             _pos = _pr.get("posture") or {}
             if _pos.get("name"):
                 row["posture"] = _pos.get("name")

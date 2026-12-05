@@ -270,6 +270,12 @@ def harvest_arc(*, context: str, final_command: str, outcome: str,
             return None
         if not is_productive_command(final_command):
             return None
+        if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+            import evidence_link as _et
+            if _et.context_is_placeholder(context):
+                return None
+            if isinstance(state, dict) and _et.context_is_placeholder(str(state.get("situation") or "")):
+                state = {key: value for key, value in state.items() if key != "situation"}
         if reward is not None and not _is_num(reward):
             return None
         provenance = {"verification": "executor_result",

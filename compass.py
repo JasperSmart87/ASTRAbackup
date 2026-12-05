@@ -298,6 +298,15 @@ class Compass:
         if not wants:
             return "  (compass is empty — no wants currently named.)"
 
+        if __import__("choice_runs").on("ASTRA_PLAIN_FACT_TEXT"):
+            # her-choice-runs item 7: Jasper's rule in his words, labelled as his; the wants and their questions as
+            # listed. The code-written self-test order ("ask myself ... choose differently") is gone.
+            lines = ['Jasper\'s rule: "If you want to receive X, you must be willing to extend X."',
+                     "Wants in the compass (compass_wants.json) and the question each one asks:", ""]
+            for w in wants:
+                lines.append(f"  ◆ {w['gate']}")
+                lines.append(f"      (want: {w['want']})")
+            return "\n".join(lines)
         lines = [
             "The rule beneath every value here is:",
             '  "If I want to receive X, I must be willing to extend X right now."',

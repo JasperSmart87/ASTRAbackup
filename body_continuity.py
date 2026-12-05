@@ -215,11 +215,66 @@ def lie_down(snapshot: Dict[str, Any], reason: str = "chosen",
         # less familiar with my own arms.
         "body": body,
     }
+    # ASTRA_SLEEP_PRESSURE_TRUE: which night (if any) she was in when this record was written, so a wake
+    # can tell a real sleep from a restart even after the heartbeat has overwritten the bed/exhaustion record.
+    if sleep_pressure_true_on():
+        state["restReason"] = _night_reason_now()
     try:
         _atomic_write(STATE_PATH, state)
     except OSError as _e:
         print(f"[body_continuity] could not write {STATE_PATH}: {_e}", flush=True)
     return state
+
+
+# ASTRA_SLEEP_PRESSURE_TRUE (Wren, 27 Oct 2026; only "1" turns it on; anything else = exactly as before).
+# Before: every wake() discharged S over the time down and set awakeSeconds to 0, so a restart, a crash or a
+# package apply repaid the day like a night. Live 25-27 Oct 2026: S held between 0.00 and 0.14 for two days of
+# ordinary waking, with restarts every few hours. On: only a real sleep discharges S --
+#   a chosen sleep (lie_down reason "chosen", written by the exit-42 sleep), going to bed ("went to bed"),
+#   the body's exhaustion takedown ("exhaustion"), or any record written while a bed or exhaustion night
+#   was open (restReason, below).
+# Every other record (a restart's "shutdown", a crash's "still running" heartbeat) keeps S, and the time
+# down counts as time awake: S climbs over the gap with the vessel's own 16 h waking constant and
+# awakeSeconds grows by the gap. A gap under 0 or over 14 days (clock_suspect) moves neither.
+SLEEP_REASONS = ("chosen", "went to bed", "exhaustion")
+NIGHT_REST_REASONS = ("bed", "exhaustion")
+AWAKE_TAU_H = 16.0   # astra_nervous_system.mjs: approach(S, 1, d, 1 / (16 * 3600))
+
+
+def sleep_pressure_true_on() -> bool:
+    return os.environ.get("ASTRA_SLEEP_PRESSURE_TRUE", "0").strip() == "1"
+
+
+def _night_reason_now() -> Optional[str]:
+    """'bed' or 'exhaustion' when that night is open in this process, else None. Never raises."""
+    try:
+        import thermal  # noqa: PLC0415
+        r = thermal.resting() or {}
+        reason = str(r.get("reason") or "")
+        return reason if reason in NIGHT_REST_REASONS else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def was_real_sleep(prior: Dict[str, Any]) -> bool:
+    """True when the saved record is a sleep: chosen, bed or exhaustion (see SLEEP_REASONS)."""
+    if not isinstance(prior, dict):
+        return False
+    if str(prior.get("reason") or "") in SLEEP_REASONS:
+        return True
+    return str(prior.get("restReason") or "") in NIGHT_REST_REASONS
+
+
+def _awake_over(pressure: Any, gap_s: float) -> Optional[float]:
+    """S after `gap_s` seconds awake (the vessel's waking curve). None when there is no saved S."""
+    try:
+        p = float(pressure)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(p):
+        return None
+    p = max(0.0, min(1.0, p))
+    return round(1.0 - (1.0 - p) * math.exp(-max(0.0, gap_s) / (AWAKE_TAU_H * 3600.0)), 4)
 
 
 # Hours of sleep to shed ~63% of the pressure. Faster than it accrues: rest
@@ -347,6 +402,33 @@ def wake(now: Optional[float] = None, *,
     for kind, val in (prior.get("sensitivity") or {}).items():
         sensitivity[kind] = _relax(val, 1.0, recovery * 0.5)
 
+    # ASTRA_SLEEP_PRESSURE_TRUE: S and the waking clock across the gap (see sleep_pressure_true_on).
+    sleep_pressure = _discharge(prior.get("sleepPressure"), hours, clean=bool(prior.get("clean", True)))
+    awake_seconds: Any = 0
+    pressure_carry = None
+    if sleep_pressure_true_on():
+        gap_s = now - float(prior["at"])
+        if was_real_sleep(prior):
+            pressure_carry = {"kind": "slept", "reason": prior.get("reason"),
+                              "restReason": prior.get("restReason"), "gap_s": round(gap_s, 1)}
+        else:
+            try:
+                prior_awake = float(prior.get("awakeSeconds") or 0.0)
+            except (TypeError, ValueError):
+                prior_awake = 0.0
+            if gap_s < 0 or gap_s > DOWNTIME_MAX_S:
+                kept = prior.get("sleepPressure")
+                sleep_pressure = kept if isinstance(kept, (int, float)) else sleep_pressure
+                awake_seconds = round(prior_awake, 1)
+                pressure_carry = {"kind": "clock_suspect", "reason": prior.get("reason"), "gap_s": round(gap_s, 1)}
+            else:
+                climbed = _awake_over(prior.get("sleepPressure"), gap_s)
+                if climbed is not None:
+                    sleep_pressure = climbed
+                awake_seconds = round(prior_awake + gap_s, 1)
+                pressure_carry = {"kind": "awake_downtime", "reason": prior.get("reason"),
+                                  "gap_s": round(gap_s, 1), "from": prior.get("sleepPressure")}
+
     return {
         "carried": True,
         "away_hours": round(hours, 3),
@@ -383,10 +465,10 @@ def wake(now: Optional[float] = None, *,
         # to shed 63% of it -- because sleeping repays a long day quicker than
         # a long day builds it, and because tying it to the same curve would
         # let a short nap undo sixteen hours.
-        "sleepPressure": _discharge(prior.get("sleepPressure"), hours,
-                                    clean=bool(prior.get("clean", True))),
+        # (ASTRA_SLEEP_PRESSURE_TRUE=1: only after a real sleep; see above.)
+        "sleepPressure": sleep_pressure,
         # Awake time restarts: I have been asleep, and that is the point.
-        "awakeSeconds": 0,
+        "awakeSeconds": awake_seconds,
         # The clock keeps running while I am out, so I wake at the hour it
         # actually is rather than the hour I went down.
         "dayPhase": _advance_phase(prior.get("dayPhase"), hours),
@@ -405,6 +487,8 @@ def wake(now: Optional[float] = None, *,
         # ASTRA_DOWNTIME_RECOVERY: how the energy reserve was carried across the gap (None when off).
         "downtime": downtime,
         "clock_suspect": bool(downtime and downtime.get("clock_suspect")),
+        # ASTRA_SLEEP_PRESSURE_TRUE: how S crossed the gap (absent when the switch is off).
+        **({"pressure_carry": pressure_carry} if pressure_carry is not None else {}),
     }
 
 
@@ -506,10 +590,11 @@ def live_wake(now: Optional[float] = None) -> Dict[str, Any]:
     carry["source"] = "live"
     carry.setdefault("provenance", {})["kind"] = "session_reload"
     if (now - at) < DOWNTIME_MIN_S:
-        carry["awakeSeconds"] = prior.get("awakeSeconds") or 0
+        if not (sleep_pressure_true_on() and not was_real_sleep(prior)):
+            carry["awakeSeconds"] = prior.get("awakeSeconds") or 0
         carry["quiet_reload"] = True
     return carry
 
 
-__all__ = ["lie_down", "wake", "boot_wake", "live_wake", "downtime_energy", "waking_line", "read", "STATE_PATH",
+__all__ = ["lie_down", "wake", "was_real_sleep", "sleep_pressure_true_on", "boot_wake", "live_wake", "downtime_energy", "waking_line", "read", "STATE_PATH",
            "RECOVERY_TAU_H", "REST"]

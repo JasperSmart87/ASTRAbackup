@@ -14,6 +14,7 @@ Pure stdlib + re; no LLM. Wired from activate (quality clamp + preflight).
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from typing import Iterable, List, Optional, Sequence, Set, Tuple
 from experiment_receipts import checked_report_receipt
@@ -263,6 +264,7 @@ def should_block_experiment(
     history: Sequence[str],
     ran_keys: Iterable[str] = (),
     prior_names: Optional[dict] = None,
+    measured: Optional[dict] = None,
 ) -> Optional[str]:
     """Hard preflight: near-identical successful experiment already done.
 
@@ -275,6 +277,15 @@ def should_block_experiment(
     raw = str(command or "")
     if not raw.upper().lstrip().startswith("EXPERIMENT"):
         return None
+    if os.environ.get("ASTRA_NOVELTY_INFORMATION_GAIN", "0").strip() == "1" and isinstance(measured, dict):
+        import learning_progress as _lp
+        _prior = list(measured.get("prior") or [])
+        _value = measured.get("value")
+        if _value is not None and not _lp.outcome_novel(_prior, float(_value)):
+            _fact = _lp.information_gain_fact(_prior, float(_value))
+            if os.environ.get("ASTRA_NOVELTY_IG_BLOCK", "0").strip() == "1":
+                return _fact
+            return None
     sig = experiment_body_signature(raw)
     prior = history_experiment_signatures(history)
     # Historical bare fingerprints support repetition policy only, never a

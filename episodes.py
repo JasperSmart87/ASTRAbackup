@@ -22,6 +22,7 @@ import math
 from copy import deepcopy
 import re
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -42,15 +43,18 @@ class EpisodeError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS episodes (episode_id TEXT PRIMARY KEY, started REAL, source TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS beliefs (belief_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS counterfactuals (id TEXT PRIMARY KEY, created_at REAL, episode_id TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS consolidation (name TEXT PRIMARY KEY, cursor INTEGER, updated_at REAL)')
     db.execute('CREATE TABLE IF NOT EXISTS observation_versions (episode_id TEXT, revision INTEGER, recorded_at REAL, data TEXT NOT NULL, PRIMARY KEY(episode_id, revision))')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 

@@ -205,7 +205,8 @@ def _make_enforce(core: V4Core):
         if verb == "PATCH":
             target = str(command).split(":", 1)[-1].split("|", 1)[0].strip()
             if (_exp_key(target) in core.retired_experiments
-                    and directive.mode != "repair"):
+                    and directive.mode != "repair"
+                    and not __import__("choice_runs").on("ASTRA_NO_RETIREMENT")):  # her-choice-runs item 5
                 # In repair mode we MUST allow PATCH so a broken/retired
                 # experiment script can actually be fixed. Outside repair
                 # mode it is still wasted effort to patch a retired script.
@@ -693,7 +694,8 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
                     + d.legal_moves_line() + _pi_hint)
     if verb in ("EXPERIMENT", "PATCH"):
         target = _payload_of(command).split("|", 1)[0].strip()
-        if _exp_key(target) in core.retired_experiments:
+        if (_exp_key(target) in core.retired_experiments
+                and not __import__("choice_runs").on("ASTRA_NO_RETIREMENT")):  # her-choice-runs item 5
             # Task-21 fix: PATCH is allowed on retired experiments in repair
             # mode so a broken script can actually be fixed. Mirror the bridge
             # enforcement condition exactly so _predict_refusal stays a strict
@@ -1012,6 +1014,10 @@ def _wrap_executor(core: V4Core) -> None:
 
         command = _set_exec(sanitizer.clean_command(command))
         _vr = __import__('her_way').on('ASTRA_VERB_RUNS')   # audit B1 (23 Oct 2026): her verb runs; none of the rewrites below
+        # ASTRA_HER_COMMAND_LANDS (staged 24 Oct 2026; 0 = as before): an EXPERIMENT she wrote runs as
+        # written even when it repeats an earlier tool/params signature (the novelty reward cap still
+        # grades it), and no novelty substitute replaces it before or after it runs.
+        _hcl = __import__('her_way').on('ASTRA_HER_COMMAND_LANDS')
         # ADVICE_FOR_GROK_RUN17 §2.1: novelty grades the *executed* command.
         # Handoff TAKE rewrites EXPERIMENT→RECORD locally; without this, clamp
         # still saw the proposed EXPERIMENT and zeroed a good RECORD.
@@ -1091,7 +1097,7 @@ def _wrap_executor(core: V4Core) -> None:
             # 3x without applying. Novel EXPERIMENT force must break thrash.
             if _fn and not _fn.upper().startswith("EXPERIMENT:"):
                 log.info(f"[NOVELTY] force file ignored (not EXPERIMENT): {_fn[:80]!r}")
-            if _fn.upper().startswith("EXPERIMENT:") and not _vr:
+            if _fn.upper().startswith("EXPERIMENT:") and not _vr and not _hcl:
                 # Live 2026-08-02: force file may still hold an already-known n
                 # (n32000). Re-scale until novel before applying.
                 _fn_try = _fn
@@ -1604,13 +1610,14 @@ def _wrap_executor(core: V4Core) -> None:
             # idea re-hypothesized after every rotation. The family ledger
             # persists; past SATURATION restatements with no drafted section,
             # the only exits are VERIFY, DRAFT, or a genuinely new question.
-            _meta = _meta_claim_rejection(text)
+            _let = __import__("choice_runs").on("ASTRA_GATES_LET_RUN")  # her-choice-runs item 8
+            _meta = None if _let else _meta_claim_rejection(text)
             if _meta is not None:
                 log.info("[V4] meta-claim refused (plan, not claim).")
                 return _meta
             sat = families.note_hypothesis(core, text)
             v4_state.save(core)
-            if sat is not None:
+            if sat is not None and not _let:
                 log.info("[V4] hypothesis family saturated - restatement refused.")
                 return sat
             dup = _duplicate_claim(core, text)
@@ -1649,7 +1656,8 @@ def _wrap_executor(core: V4Core) -> None:
             payload = _payload_of(command)
             name_binding = payload.split("|", 1)[0].strip()
             name, _bind_sep, claim_binding = name_binding.partition("@")
-            if _exp_key(name) in core.retired_experiments:
+            if (_exp_key(name) in core.retired_experiments
+                    and not __import__("choice_runs").on("ASTRA_NO_RETIREMENT")):  # her-choice-runs item 5
                 return (f"[RETIRED] '{name}' has already been downgraded to a "
                         f"Limitation {RETIREMENT_DOWNGRADES}+ times this session and "
                         f"will not run again, even after patches. The Limitation is "
@@ -1735,6 +1743,9 @@ def _wrap_executor(core: V4Core) -> None:
                     except Exception:  # noqa: BLE001
                         _astra_silent_note('activate._wrap_executor.v4_exec', 1691)
                     # fall through — do not block
+                elif _hcl:
+                    log.info(f"[HER_COMMAND_LANDS] '{name}' repeats a run this "
+                             f"session; it runs as she wrote it.")
                 else:
                     # True re-run of same tools/params (or empty-body re-run).
                     # If already RECORDed, stop demanding RECORD again.
@@ -1794,7 +1805,10 @@ def _wrap_executor(core: V4Core) -> None:
                     ran_keys=getattr(core, "ran_signatures", ()) or (),
                     prior_names=getattr(core, "ran_signature_names", None),
                 )
-                if _block and not _rebind_ok:
+                if _block and not _rebind_ok and _hcl:
+                    log.info(f"[HER_COMMAND_LANDS] repeat signature; her EXPERIMENT "
+                             f"runs as written ({str(_block)[:90]})")
+                elif _block and not _rebind_ok:
                     return _block
             except Exception:  # noqa: BLE001
                 _astra_silent_note('activate._wrap_executor.v4_exec', 1757)
@@ -1935,7 +1949,11 @@ def _wrap_executor(core: V4Core) -> None:
                 core.downgrade_counts[tally_key] = (
                     core.downgrade_counts.get(tally_key, 0) + 1)
                 v4_state.save(core)
-                if core.downgrade_counts[tally_key] >= RETIREMENT_DOWNGRADES:
+                if __import__("choice_runs").on("ASTRA_NO_RETIREMENT"):
+                    # her-choice-runs item 5: the count, as a fact; nothing is retired or refused
+                    retire_note = (f"\n[DOWNGRADES] '{name}': downgraded to a Limitation "
+                                   f"{core.downgrade_counts[tally_key]} time(s) this session.")
+                elif core.downgrade_counts[tally_key] >= RETIREMENT_DOWNGRADES:
                     core.retired_experiments.add(tally_key)
                     core.retired_experiments.add(_exp_key(name))
                     v4_state.save(core)
@@ -2075,7 +2093,15 @@ def _wrap_executor(core: V4Core) -> None:
                 log.info(f"[NOVELTY] reward clamp reason={reason} cap={_cap:.2f}")
                 # Live 2026-08-01: thrash on same sierp_n8000. After already_
                 # measured, force a scaled-n EXPERIMENT next cycle.
-                if reason in (
+                _hcl_q = __import__('her_way').on('ASTRA_HER_COMMAND_LANDS')
+                if _hcl_q and reason in (
+                    "already_measured",
+                    "known_result",
+                    "repeat_experiment_signature",
+                ):
+                    log.info(f"[HER_COMMAND_LANDS] {reason}: her own result "
+                             f"stands; no substitute EXPERIMENT this cycle or next.")
+                if not _hcl_q and reason in (
                     "already_measured",
                     "known_result",
                     "repeat_experiment_signature",

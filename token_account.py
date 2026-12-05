@@ -41,6 +41,27 @@ def _count(value: Any, name: str, *, minimum: int = 0) -> int:
 
 
 WORKING = _count(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"), 'working context', minimum=1)
+
+# ASTRA_FIT_MEASURED (fit_shed.py, Wren 2026-12-01): odysseus_evidence.query_tools sets this, for one model call
+# only, after her own tokenizer measured that the whole input fits the real context. It is a window in this
+# module's estimate units, so fit_messages/cap_output do not cut what was measured to fit. 0 (default) = unchanged.
+import contextlib as _contextlib
+import contextvars as _contextvars
+_MEASURED_WORKING = _contextvars.ContextVar('astra_measured_working', default=0)
+
+
+@_contextlib.contextmanager
+def measured_working(window):
+    token = _MEASURED_WORKING.set(int(window or 0))
+    try:
+        yield
+    finally:
+        _MEASURED_WORKING.reset(token)
+
+
+def _widen(working):
+    extra = _MEASURED_WORKING.get()
+    return max(working, extra) if extra else working
 RESERVE_MIN = 192
 LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "token_ledger.jsonl")
@@ -114,7 +135,7 @@ def estimate_messages(messages: Optional[List[Dict[str, Any]]]) -> int:
 
 
 def cap_output(prompt_tok: int, requested: int, working: int = WORKING) -> int:
-    working = _count(working, 'working context', minimum=1)
+    working = _widen(_count(working, 'working context', minimum=1))   # ASTRA_FIT_MEASURED
     prompt_tok = _count(prompt_tok, 'prompt estimate')
     want = _count(requested, 'requested output', minimum=1)
     room = working - prompt_tok - 16
@@ -135,7 +156,7 @@ def fit_messages(
     to the generation backend. Oversize immutable input never reaches generation.
     """
     from odysseus_evidence import _groups, ContextBudgetError
-    working = _count(working, 'working context', minimum=1)
+    working = _widen(_count(working, 'working context', minimum=1))   # ASTRA_FIT_MEASURED
     reserve = _count(reserve, 'answer/schema reserve', minimum=1)
     budget = working - reserve - 16
     if budget < 1:

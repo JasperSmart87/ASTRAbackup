@@ -212,7 +212,11 @@ def _save(d: Dict[str, Any]) -> None:
             json.dump(d, fh, indent=2, ensure_ascii=False)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, STATE_PATH)
+        try:   # fix: Windows refuses the replace while another reader has people.json open; the shared helper retries (atomic_io, 18 Nov 2026)
+            from atomic_io import replace_with_retry as _replace
+        except ImportError:
+            _replace = os.replace
+        _replace(tmp, STATE_PATH)
     finally:
         if tmp is not None:
             try:

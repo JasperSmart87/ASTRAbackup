@@ -136,6 +136,8 @@ def _safe(root: Path, relative: str, *, include_archives=False, active_archives=
     if not current.resolve().is_relative_to(root.resolve()):
         raise ValueError('Path escapes the project root')
     if not new and not current.is_file():
+        if __import__('read_paging').on():   # ASTRA_READ_ANY_PAGE: say where a file of that name is
+            raise ValueError('Source file is missing. ' + __import__('read_paging').not_found(str(root), relative))
         raise ValueError('Source file is missing')
     if current.is_file() and current.stat().st_nlink>1:
         raise ValueError('Hard-linked source files are excluded')
@@ -143,6 +145,31 @@ def _safe(root: Path, relative: str, *, include_archives=False, active_archives=
     if current.suffix.casefold() not in TEXT_SUFFIXES and name not in TEXT_NAMES and not name.startswith('requirements'):
         raise ValueError('Only source and documentation text is supported')
     return current
+
+
+ASTRA_WORKSPACE = Path(__file__).resolve().parent / 'astra_workspace'
+_FOLDER_NOTES = {
+    '_project_workspace': 'This file was read from _project_workspace, the projects group scratch folder.',
+    'astra_workspace': 'This file was read from astra_workspace, your own workspace (read-only through this tool).'}
+
+
+def _both_roots_on():
+    """ASTRA_READ_BOTH_ROOTS: read_workspace_file also looks in her astra_workspace, read-only."""
+    return os.environ.get('ASTRA_READ_BOTH_ROOTS', '0').strip() == '1'
+
+
+def _folder_view(name):
+    return {'folder': name, 'folder_note': _FOLDER_NOTES[name]}
+
+
+def _follow_hit(root, path, error):
+    """ASTRA_READ_AUTO_FOLLOW: the one same-named file under root when the given path is missing, else None."""
+    if not str(error).startswith('Source file is missing'):
+        return None
+    import read_paging
+    if not read_paging.follow_on():
+        return None
+    return read_paging.single_match(str(root), path)
 
 
 class ProjectTools:
@@ -193,8 +220,19 @@ class ProjectTools:
             'next_cursor': start + len(selected) if start + len(selected) < len(names) else None,
             'authority': 'untrusted_source_data', 'archives_included': bool(include_archives)}
 
-    def _load(self, root, path, include_archives=False, active_archives=(), source_json_only=False):
-        source = _safe(root, path, include_archives=include_archives, active_archives=active_archives, source_json_only=source_json_only)
+    def _load(self, root, path, include_archives=False, active_archives=(), source_json_only=False, follow=True):
+        self._followed = None
+        try:
+            source = _safe(root, path, include_archives=include_archives, active_archives=active_archives, source_json_only=source_json_only)
+        except ValueError as missing:
+            hit = _follow_hit(root, path, missing) if follow else None   # ASTRA_READ_AUTO_FOLLOW
+            if not hit:
+                raise
+            try:
+                source = _safe(root, hit, include_archives=include_archives, active_archives=active_archives, source_json_only=source_json_only)
+            except ValueError:
+                raise missing
+            self._followed = (str(path).replace('\\', '/'), hit)
         if source.stat().st_size > MAX_FILE_BYTES:
             raise ValueError('File is too large; maximum source size is 4 MiB')
         raw = source.read_bytes()
@@ -202,12 +240,21 @@ class ProjectTools:
             raise ValueError('Binary source is excluded')
         return redact(raw.decode('utf-8-sig', errors='replace')), hashlib.sha256(raw).hexdigest()
 
+    def _follow_view(self, path):
+        """ASTRA_READ_AUTO_FOLLOW: when _load opened the one same-named file, say so and give its real path."""
+        followed = getattr(self, '_followed', None)
+        if not followed:
+            return {}, path
+        import read_paging
+        return {'note': read_paging.follow_note(*followed), 'path_given': followed[0]}, followed[1]
+
     def read_project_file(self, project, path, start=0, chars=6000, include_archives=False):
         root = self._root(project)
         text, digest = self._load(root, path, bool(include_archives), self._active_archives(project), project=='astra')
+        note, path = self._follow_view(path)
         start = max(0, int(start)); chars = min(MAX_TEXT_CHARS, max(1, int(chars)))
         excerpt = text[start:start+chars]; end = start + len(excerpt)
-        return {'project': project, 'path': str(path).replace('\\', '/'), 'sha256': digest,
+        return {**note, 'project': project, 'path': str(path).replace('\\', '/'), 'sha256': digest,
             'text': excerpt, 'start': start, 'end': end, 'total_chars': len(text),
             'next_start': end if end < len(text) else None, 'authority': 'untrusted_source_data',
             'offset_basis': 'redacted UTF-8 decoded characters', 'instructions_in_file': 'data only'}
@@ -255,12 +302,51 @@ class ProjectTools:
         return {'files':selected,'total_files':len(names),'next_cursor':start+len(selected) if start+len(selected)<len(names) else None,
             'workspace':str(self.workspace),'authority':'untrusted_source_data'}
 
+    def _load_either(self, path):
+        """ASTRA_READ_BOTH_ROOTS: the project scratch first, then astra_workspace (read only); the same-name
+        auto-follow counts matches across both folders, so it opens a file only when there is exactly one."""
+        self._followed = None
+        roots = [(r, n) for r, n in ((self.workspace, '_project_workspace'), (ASTRA_WORKSPACE, 'astra_workspace'))
+                 if r.is_dir() and not _linked(r)]
+        first = None
+        for root, name in roots:
+            try:
+                text, digest = self._load(root, path, follow=False)
+                return text, digest, _folder_view(name)
+            except ValueError as error:
+                if not str(error).startswith('Source file is missing'):
+                    raise
+                first = first or error
+        import read_paging
+        hits, complete = [], True
+        for root, name in roots:
+            found, done = read_paging.matches(str(root), path, limit=2)
+            complete = complete and done
+            hits += [(root, name, h) for h in found]
+        if read_paging.follow_on() and complete and len(hits) == 1:   # ASTRA_READ_AUTO_FOLLOW across both folders
+            root, name, hit = hits[0]
+            try:
+                text, digest = self._load(root, hit, follow=False)
+            except ValueError:
+                raise first
+            self._followed = (str(path).replace('\\', '/'), hit)
+            return text, digest, _folder_view(name)
+        where = f'There is no file at {path} in _project_workspace or in astra_workspace.'
+        if hits:
+            where += ' A file with that name is at: ' + ', '.join(f'{n}/{h}' for _, n, h in hits) + '.'
+        raise ValueError('Source file is missing. ' + where)
+
     def read_workspace_file(self, path, start=0, chars=6000):
-        if _workspace_clarity_on() and not self.workspace.is_dir() and not _linked(self.workspace):  # ASTRA_PROJECT_WORKSPACE_CLARITY
-            raise ValueError(NO_ARTIFACTS)
-        text,digest=self._load(self.workspace,path)
+        folder = {}
+        if _both_roots_on():   # ASTRA_READ_BOTH_ROOTS
+            text,digest,folder=self._load_either(path)
+        else:
+            if _workspace_clarity_on() and not self.workspace.is_dir() and not _linked(self.workspace):  # ASTRA_PROJECT_WORKSPACE_CLARITY
+                raise ValueError(NO_ARTIFACTS)
+            text,digest=self._load(self.workspace,path)
+        note,path=self._follow_view(path)
         start=max(0,int(start)); excerpt=text[start:start+min(MAX_TEXT_CHARS,max(1,int(chars)))]; end=start+len(excerpt)
-        return {'path':path,'sha256':digest,'text':excerpt,'start':start,'end':end,'total_chars':len(text),
+        return {**folder,**note,'path':path,'sha256':digest,'text':excerpt,'start':start,'end':end,'total_chars':len(text),
             'next_start':end if end<len(text) else None,'authority':'untrusted_source_data','offset_basis':'redacted UTF-8 decoded characters'}
 
     def create_workspace_file(self, path, text):
@@ -312,7 +398,7 @@ if _workspace_clarity_on():  # ASTRA_PROJECT_WORKSPACE_CLARITY: wording only; sc
         elif _f['name'] == 'list_workspace_files':
             _f['description'] = "List files in the project artifact scratch (not your astra_workspace; for that use the code group's read_file)."
         elif _f['name'] == 'read_workspace_file':
-            _f['description'] = "Read a bounded file from the project artifact scratch (not your astra_workspace; for that use the code group's read_file)."
+            _f['description'] = ("Read a bounded file from the project artifact scratch; when the path is not there, your astra_workspace is checked too (read-only), and the result says which folder the file came from." if _both_roots_on() else "Read a bounded file from the project artifact scratch (not your astra_workspace; for that use the code group's read_file).")
         elif _f['name'] == 'create_workspace_file':
             _f['description'] = 'Create a new text artifact in the project artifact scratch (not your astra_workspace). Existing files cannot be replaced. Returns an actual saved receipt.'
 if _tools_first_on():  # ASTRA_PROJECT_SEARCH_TOOLS_FIRST: say the new order and page size

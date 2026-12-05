@@ -21,6 +21,7 @@ KNOWN_VERBS = frozenset({
     "RUN", "PYTHON", "EXECUTE_TOOL", "MYTOOL", "GOAL",
     "CONTINUITY",
     "REFLECT", "ENSHRINE", "DISTILL", "CONCEIVE", "WHISPER", "WANT",
+    "SKILL_GOAL",
     "READ", "GREP", "LINT", "DOCS", "SEARCH",
     "RESEARCH", "TEST", "VIEW", "DEBUG",
     "EXPERIMENT", "HYPOTHESIZE", "RECORD", "CITE", "VERIFY",
@@ -582,6 +583,14 @@ def _preflight_single_command(
                         "(history-echo shape, not a pipe)."
                     ],
                 )
+        # ASTRA_EXP_NAME_ONLY_FACT (exp_preflight_fix_pkg; only "1"): a name-only EXPERIMENT that found no
+        # same-named candidate and no experiment file gets one plain fact, not the pipe-count line.
+        if cmd.verb == "EXPERIMENT" and os.environ.get("ASTRA_EXP_NAME_ONLY_FACT") == "1":
+            try:
+                import exp_name_only as _xno_f  # noqa: PLC0415
+                return PreflightResult(False, _xno_f.no_code_fact(cmd.payload, workspace))
+            except Exception:  # noqa: BLE001 -- the old line if the fact cannot be built
+                pass
         return PreflightResult(False, f"{cmd.verb} requires pipe-separated arguments.")
     # ADVICE_FOR_GROK_RUN12 §4.1: refuse multi-experiment batch shells
     if cmd.verb == "EXPERIMENT":
@@ -598,14 +607,38 @@ def _preflight_single_command(
         # (`; for`, undefined names, syntax) into one refusal — not one
         # bug per cycle.
         _exp_body = _pl.split("|", 1)[1].strip() if "|" in _pl else _pl
-        if _exp_body and len(_exp_body) > 8:
+        # ASTRA_EXP_PATH_NOT_CODE (exp_preflight_fix_pkg; only "1"): a body that is a path or a run line
+        # ("paper/experiments/exp_x.py") names a file to run; it is not parsed as Python here. Live
+        # 29 Oct 16:28:03: the path was read as code and 'paper', 'experiments', 'exp_verify_n_2048'
+        # were reported undefined.
+        _xno_path = False
+        if os.environ.get("ASTRA_EXP_PATH_NOT_CODE") == "1":
+            try:
+                import exp_name_only as _xno_p  # noqa: PLC0415
+                _xno_path = _xno_p.is_run_body(_exp_body)
+            except Exception:  # noqa: BLE001
+                _xno_path = False
+        if _exp_body and len(_exp_body) > 8 and not _xno_path:
             try:
                 from dream_exec import (
                     collect_experiment_static_issues as _batch_iss,
                     format_experiment_static_batch as _batch_fmt,
                 )
                 _iss = _batch_iss(_exp_body)
+                if _iss and "|" in _pl:   # ASTRA_EXP_AUTO_REPAIR: a mechanical slip is repaired, not refused
+                    try:
+                        import exp_auto_repair as _ear  # noqa: PLC0415
+                        _fixed, _notes = _ear.repair(_exp_body, _batch_iss)
+                        if _notes:
+                            return PreflightResult(
+                                True,
+                                replacement="EXPERIMENT: " + _pl.split("|", 1)[0].strip() + " | " + _fixed,
+                                warnings=["EXPERIMENT repaired before running: " + "; ".join(_notes)])
+                    except Exception:  # noqa: BLE001 -- the refusal below stands
+                        pass
                 if _iss:
+                    if os.environ.get("ASTRA_EXP_HELP_RELEVANT") == "1":
+                        return PreflightResult(False, _batch_fmt(_iss, body=_exp_body))
                     return PreflightResult(False, _batch_fmt(_iss))
             except Exception:
                 # Fallback: keep the run13 `; for` guard alone
@@ -731,6 +764,16 @@ def _preflight_single_command(
             if (_pt and not _file_exists(workspace, _pt)
                     and not _closest_workspace_file(workspace, _pt)
                     and not _si_inflight_target(_pt)):
+                _root_rel = _root_file_of(_pt) if os.environ.get("ASTRA_ROOT_PATCH_TRUE", "0") == "1" else ""
+                if _root_rel:   # root_patch_msg (ASTRA_ROOT_PATCH_TRUE): her own root file, not a phantom
+                    _why = cmd.args[1].strip() if len(cmd.args) > 1 and cmd.args[1].strip() else "<what is wrong>"
+                    return PreflightResult(
+                        False,
+                        f"PATCH target '{_pt}' is one of my own root files ({_root_rel}); "
+                        f"PATCH edits files in my sandbox workspace, and there is no "
+                        f"sandbox copy of it. To change my own file, use: "
+                        f"SELF_IMPROVE: {_root_rel} | {_why}",
+                    )
                 return PreflightResult(
                     False,
                     f"PATCH target '{_pt}' does not exist and has no close match — "
@@ -751,7 +794,7 @@ def _preflight_single_command(
             )
 
     _stale = _web_query_novelty_block(cmd, history)
-    if _stale is not None:
+    if _stale is not None and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN"):  # her-choice-runs item 8
         return PreflightResult(
             False,
             f"This {cmd.verb} contains NO new concepts -- nearly every content "
@@ -939,6 +982,11 @@ def lift_bare_verb_command(raw: str) -> Optional[str]:
             continue        # ASTRA_LIFT_SKIP_HEADINGS: "HYPOTHESIS:" alone is a section heading, not a command
         verb = m.group(1).upper()
         if verb in KNOWN_VERBS or verb in VERB_SYNONYMS or verb in SCRIPT_ALIAS_VERBS:
+            _tw = __import__("tool_words")   # ASTRA_LIFT_UPPERCASE_VERB (Wren, 18 Nov 2026; off = as before)
+            if not _tw.lift_verb_written_ok(m.group(1)):
+                continue
+            if _tw.lift_uppercase():
+                __import__("logging").getLogger("COMMAND_MODEL").info("[LIFT] lifted a bare command line: %r", stripped[:120])
             return stripped
     return None
 
@@ -1199,6 +1247,24 @@ def _si_inflight_target(pt: str) -> bool:
         return bool(head) and os.path.basename(head) == os.path.basename(tgt)
     except Exception:  # noqa: BLE001
         return False
+
+
+def _root_file_of(pt: str) -> str:
+    """root_patch_msg (ASTRA_ROOT_PATCH_TRUE, default 0): the forward-slash path of `pt`
+    when it names an existing file at the csm ROOT (same root as _si_inflight_target),
+    else ''. Relative paths only; absolute paths and '..' are never resolved."""
+    try:
+        clean = str(pt or "").strip().strip("\"'` ").replace("\\", "/")
+        if clean.startswith("./"):
+            clean = clean[2:]
+        if not clean or os.path.isabs(clean) or clean.startswith("/") or ":" in clean \
+                or ".." in clean.split("/"):
+            return ""
+        root = (os.environ.get("ASTRA_SI_SNAPSHOT_ROOT")
+                or os.path.dirname(os.path.abspath(__file__)))
+        return clean if os.path.isfile(os.path.join(root, *clean.split("/"))) else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _boot_protected_target(target: str) -> str:

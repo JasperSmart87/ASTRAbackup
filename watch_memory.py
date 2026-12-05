@@ -73,11 +73,30 @@ def video_key(title: str) -> str:
     if not value or value in {"youtube", "google chrome", "microsoft edge", "mozilla firefox", "brave",
                               "the screen", "screen", "video", "a video", "browser", "new tab"}:
         return ""
+    try:  # ASTRA_WATCH_MEDIA_IDENTITY: a player name is not a video identity
+        import watch_understand as _wu  # noqa: PLC0415
+        if _wu.identity_on() and _wu.is_generic_player(value):
+            return ""
+    except Exception as e:  # noqa: BLE001
+        log.debug("[WATCH_IDENTITY] check skipped: " + str(e)[:120])
     return value[:240]
 
 
+def _plain_title(title) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", str(title or "").casefold(), flags=re.UNICODE).split())
+
+
 def _event_video_key(event: Dict[str, Any]) -> str:
-    return str(event.get("video_key") or video_key(
+    stored = str(event.get("video_key") or "")
+    if stored:
+        try:  # ASTRA_WATCH_MEDIA_IDENTITY: read old generic rows unmerged; never rewrite them
+            import watch_understand as _wu  # noqa: PLC0415
+            if _wu.identity_on() and _wu.is_generic_player(stored):
+                return ""
+        except Exception as e:  # noqa: BLE001
+            log.debug("[WATCH_IDENTITY] stored-key check skipped: " + str(e)[:120])
+        return stored
+    return str(video_key(
         event.get("video_title") or event.get("current_window_title") or event.get("title") or ""))
 
 
@@ -145,6 +164,8 @@ def _update_video_entry(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "audio_gap_count": event.get("audio_gap_count", 0),
             "audio_gap_seconds": event.get("audio_gap_seconds", 0),
             "picture": str(event.get("picture") or "")[:MAX_LINE],
+            **({"media_file": str(event.get("media_file"))[:200]} if event.get("media_file") else {}),
+            **({"gist": str((event.get("gist") or {}).get("text") or "")[:1400]} if event.get("gist") else {}),
         })
         viewings = viewings[-40:]
         started = [float(x) for x in (prior.get("first_watched"), event.get("started"))
@@ -159,6 +180,10 @@ def _update_video_entry(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "latest_session_id": sid,
             "session_ids": sessions[-40:],
             "viewings": viewings,
+            **({"media_file": str(event.get("media_file") or prior.get("media_file"))[:200]}
+               if (event.get("media_file") or prior.get("media_file")) else {}),
+            **({"latest_gist": str((event.get("gist") or {}).get("text") or prior.get("latest_gist") or "")[:1400]}
+               if (event.get("gist") or prior.get("latest_gist")) else {}),
             "continuity": "This video was watched again. Compare each viewing's captured evidence; "
                           "update an interpretation only when the newer evidence supports it.",
         }
@@ -263,6 +288,14 @@ def start(title: str = "", hwnd: int = 0, cues: Optional[Dict[str, Any]] = None,
         cue = dict(cues or {})
         opening_title = str(title or cue.get("title") or "the screen")[:160]
         key = video_key(opening_title)
+        media_file = ""
+        if not key:
+            try:  # ASTRA_WATCH_MEDIA_IDENTITY: key a player sitting on the file Windows opened
+                import watch_understand as _wu  # noqa: PLC0415
+                if _wu.identity_on() and _wu.is_generic_player(_plain_title(opening_title)):
+                    key, media_file = _wu.resolve_key(_plain_title(opening_title), now, now, video_key)
+            except Exception as e:  # noqa: BLE001
+                log.warn("[WATCH_IDENTITY] start resolve skipped: " + str(e)[:160])
         prior_sessions = [event for event in events(limit=200)
                           if key and _event_video_key(event) == key]
         session_id_value = str(uuid.uuid4())
@@ -288,6 +321,9 @@ def start(title: str = "", hwnd: int = 0, cues: Optional[Dict[str, Any]] = None,
             "watch_count": len(prior_sessions) + 1 if key else 1,
             "prior_video_sessions": [str(event.get("id") or "") for event in prior_sessions[-40:]],
         }
+        if media_file:
+            new_session["media_file"] = media_file
+            new_session["video_title"] = os.path.splitext(media_file)[0][:160]
         _save_live(new_session)
         _session = new_session
         return dict(_session)
@@ -511,7 +547,11 @@ def note(line: str, expected_session=None, captured_at=None, title=None, sequenc
         _save_live(_session)
     try:
         import skills as _sk  # noqa: PLC0415
-        _sk.observe_how(text, title=title, sitting_id=sid)
+        if os.environ.get("ASTRA_SKILL_NO_TITLE", "0") == "1":   # watch_music2_pkg: the frames of one look note once
+            _look_id = sid + ":" + (str((sequence or {}).get('start')) if sequence else str(round(at, 3)))
+            _sk.observe_how(text, title=title, sitting_id=sid, look_id=_look_id)
+        else:
+            _sk.observe_how(text, title=title, sitting_id=sid)
     except Exception:
         _astra_note_catch('watch_memory.note.skills', 507)   # ASTRA_CATCH_REPAIR_LOG
     return True
@@ -541,6 +581,37 @@ def _finish_unlocked() -> Dict[str, Any]:
         audio_gaps = [r for r in rows if r.get('kind') == 'audio_gap']
         sess['audio_gap_count'] = len(audio_gaps)
         sess['audio_gap_seconds'] = round(sum(float(r.get('duration_s') or 0) for r in audio_gaps), 2)
+    try:  # ASTRA_WATCH_MEDIA_IDENTITY: re-check at finish, when the whole sitting is known
+        import watch_understand as _wu  # noqa: PLC0415
+        if _wu.identity_on() and not sess.get('media_file'):
+            raw = _plain_title(sess.get('title') or sess.get('current_window_title'))
+            if _wu.is_generic_player(raw) or _wu.is_generic_player(str(sess.get('video_key') or '')):
+                key, media = _wu.resolve_key(raw if _wu.is_generic_player(raw) else str(sess.get('video_key')),
+                                             started, now, video_key)
+                sess['video_key'] = key
+                if media:
+                    sess['media_file'] = media
+                    sess['video_title'] = os.path.splitext(media)[0][:160]
+                    prior_rows = [e for e in events(limit=200)
+                                  if e.get('id') != sess.get('id') and _event_video_key(e) == key]
+                    sess['prior_video_sessions'] = [str(e.get('id') or '') for e in prior_rows[-40:]]
+                    sess['watch_count'] = len(prior_rows) + 1
+                else:
+                    sess['prior_video_sessions'] = []
+                    sess['watch_count'] = 1
+    except Exception as e:  # noqa: BLE001
+        log.warn('[WATCH_IDENTITY] finish resolve skipped: ' + str(e)[:160])
+    try:  # ASTRA_WATCH_GIST: one short evidence digest, made once at the end of the sitting
+        import watch_understand as _wu  # noqa: PLC0415
+        if _wu.gist_on():
+            if sess.get('assembled_dialogue'):
+                sess['assembled_dialogue'] = _wu.collapse_music_lines(sess['assembled_dialogue'])
+            if saved['total_events']:
+                made = _wu.gist(watch_timeline.all_events(sess['id']), sess)
+                if made:
+                    sess['gist'] = made
+    except Exception as e:  # noqa: BLE001
+        log.warn('[WATCH_GIST] finish gist skipped: ' + str(e)[:160])
     if sess.get('video_key'):
         prior = list(sess.get('prior_video_sessions') or [])
         sid = str(sess.get('id') or '')
@@ -552,6 +623,8 @@ def _finish_unlocked() -> Dict[str, Any]:
             'continuity': 'This video may have been watched before. Compare the timestamped viewings; '
                           'do not replace older evidence with a newer interpretation without support.',
         }
+        if sess.get('gist'):
+            sess['video_entry']['latest_gist'] = str(sess['gist'].get('text') or '')[:1400]
     sess["n_heard"] = int(sess.get("n_heard") or len(sess.get("heard") or []))
     try:  # ASTRA_WATCH_PRESENT: save who was actually there, not just "viewer"
         import watch_presence as _wp  # noqa: PLC0415
@@ -1123,7 +1196,7 @@ def recent_finished_evidence(max_age=86400):
         heard = event.get('heard') or []
         key = _event_video_key(event)
         entry = next((item for item in video_entries() if item.get('video_key') == key), None)
-        return {
+        out = {
             'status':'archived_session', 'session_id':event.get('id'),
             'started':event.get('started'), 'ended':ended,
             'window_title':event.get('current_window_title') or event.get('title'),
@@ -1139,7 +1212,28 @@ def recent_finished_evidence(max_age=86400):
             'guidance':'Watch has stopped. These are saved samples, not current perception or a full video transcript. '
                        'Use them for questions about the video just watched. A saved session exists even if its content is insufficient to answer. '
                        'The title identifies the source; it does not establish the claims in it.'}
+        return _understand_view(out, event, entry)
     return {}
+
+
+def _understand_view(out, event, entry):
+    """ASTRA_WATCH_GIST: add the saved digest and show repeated music tags once. Off: unchanged."""
+    try:
+        import watch_understand as _wu  # noqa: PLC0415
+        if not _wu.gist_on():
+            return out
+        heard = _wu.collapse_heard(event.get('heard') or [])[-4:]
+        out['heard'] = [{'text':str(x.get('text') or '')[:400], 'label':x.get('label'),
+                         **({'repeats':x['repeats']} if x.get('repeats') else {})} for x in heard]
+        text = (event.get('gist') or {}).get('text') or (entry or {}).get('latest_gist')
+        if text:
+            out['gist'] = str(text)[:1400]
+            out['gist_provenance'] = (event.get('gist') or {}).get('provenance') or 'Saved Watch digest.'
+        if event.get('media_file'):
+            out['media_file'] = str(event.get('media_file'))[:200]
+    except Exception as e:  # noqa: BLE001
+        log.warn('[WATCH_GIST] evidence view skipped: ' + str(e)[:160])
+    return out
 
 
 def strict_route_on() -> bool:
@@ -1166,7 +1260,16 @@ _STRONG_WATCH = re.compile(
 def strong_watch_cue(text) -> bool:
     """ASTRA_WATCH_STRICT_ROUTE: an explicit reference to a video in this text. Never raises."""
     t = _STRONG_WATCH_PERSON.sub(" ", str(text or ""))
-    return bool(_STRONG_WATCH.search(t))
+    if _STRONG_WATCH.search(t):
+        return True
+    try:  # ASTRA_REPLY_FRESH_WATCH: "what you last watched" is a video reference
+        if os.environ.get("ASTRA_REPLY_FRESH_WATCH", "0").strip() == "1":
+            import reply_fresh as _rf  # noqa: PLC0415
+            if _rf.last_watched_cue(t):
+                return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
 
 
 def title_named(text) -> bool:
@@ -1198,6 +1301,13 @@ def _find_session(question):
     text=str(question or '')
     if re.search(r'\b(?:just|latest|last|most recent|this|currently)\s+(?:watched\s+)?(?:video|clip|film|watch)\b|\b(?:video|clip|film)\s+(?:you\s+)?just\s+watched\b|\bwhat\s+(?:did|do)\s+(?:i|we|you)\s+think\b.*\bjust\s+watched\b|\b(?:you\s+saw\s+it|we\s+(?:just\s+)?watched\s+it|you\s+watched\s+it)\b',text,re.I):
         return candidates[0]
+    try:  # ASTRA_REPLY_FRESH_WATCH: "last watched" picks the newest sitting
+        if os.environ.get('ASTRA_REPLY_FRESH_WATCH', '0').strip() == '1':
+            import reply_fresh as _rf  # noqa: PLC0415
+            if _rf.last_watched_cue(text):
+                return candidates[0]
+    except Exception:  # noqa: BLE001
+        pass
     terms=watch_narrative._words(text)-set('remember recall watched viewing session earlier previous old other another'.split())
     if not terms:
         return candidates[0]
@@ -1417,6 +1527,15 @@ def read_history(offset=0, question="", session_id=None, narrative_budget=None):
         # complete.  The excerpt is bounded for local-model latency; the
         # completeness flag tells the model when to page the saved record.
         result['recorded_dialogue'] = watch_narrative.dialogue_excerpt(rows, max_chars=10000)
+        try:  # ASTRA_WATCH_GIST: repeated music tags shown once with a count
+            import watch_understand as _wu  # noqa: PLC0415
+            if _wu.gist_on():
+                result['recorded_dialogue'] = _wu.collapse_music_lines(result['recorded_dialogue'])
+                gists = [str(item.get('gist', {}).get('text') or '') for item in video_sessions if item.get('gist')]
+                if gists:
+                    result['saved_gists'] = gists[-4:]
+        except Exception as e:  # noqa: BLE001
+            log.warn('[WATCH_GIST] history view skipped: ' + str(e)[:160])
         result['recorded_dialogue_chars'] = len(dialogue)
         result['recorded_dialogue_lines'] = len(dialogue.splitlines()) if dialogue else 0
         result['narrative'] = watch_narrative.build(
@@ -1482,13 +1601,13 @@ def context_for_question(question):
         if history.get('found'):
             packet['requested_record']={k:history[k] for k in (
                 'session_id','title','active','video_key','viewing_count','viewing_session_ids',
-                'video_entry','recorded_dialogue','recorded_dialogue_chars','recorded_dialogue_lines',
+                'video_entry','saved_gists','recorded_dialogue','recorded_dialogue_chars','recorded_dialogue_lines',
                 'dialogue_excerpt_complete','dialogue_guidance','session_overview','narrative',
                 'total_events','next_offset','guidance','discussion_layers','discussion_guidance') if k in history}
             if history.get('narrative'):
                 packet['requested_record'] = {**history['narrative'],
                     **{k:history[k] for k in ('session_id','title','active','video_key','viewing_count',
-                                               'viewing_session_ids','video_entry','recorded_dialogue',
+                                               'viewing_session_ids','video_entry','saved_gists','recorded_dialogue',
                                                'recorded_dialogue_chars','recorded_dialogue_lines',
                                                'dialogue_excerpt_complete','dialogue_guidance','session_overview',
                                                'total_events','next_offset','guidance','discussion_layers',

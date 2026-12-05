@@ -217,6 +217,21 @@ def parse_turn(row):
         return out
     m = _FOCUS.search(req)
     touched = None if m else _touched(row)
+    if not m and __import__('repeat_fix').link_full_on():   # repeat_fix_r13 (ASTRA_SOLO_LINK_FULL): full name, else its canvas
+        _hit = __import__('repeat_fix').link_item(row)
+        if _hit:
+            out.update(title=_hit.get('title') or '', ref=_hit.get('id'), rev=_hit.get('revision'), family=_family(_hit))
+            return out
+    if not m and not touched and __import__('repeat_fix').on('ASTRA_SOLO_CANVAS_REF'):   # repeat_fix_r12: a canvas titled as an offered activity is that activity
+        _rf = __import__('repeat_fix')
+        try:
+            _i = req.index(_MARK) + len(_MARK)
+            _hit = _rf.match_title(_rf.canvas_of(row), json.JSONDecoder().raw_decode(req[_i:])[0])
+        except ValueError:
+            _hit = None
+        if _hit:
+            out.update(title=_hit.get('title') or '', ref=_hit.get('id'), rev=_hit.get('revision'), family=_family(_hit))
+            return out
     if not m and not touched:
         canvas = _canvas_title(row)
         if canvas:
@@ -236,6 +251,8 @@ def parse_turn(row):
         item = next((c for c in choices if isinstance(c, dict) and c.get('title') == out['title']), None)
     else:
         item = next((c for c in choices if isinstance(c, dict) and str(c.get('id') or '').startswith(touched)), None)
+        if item is None and __import__('repeat_fix').on('ASTRA_SOLO_CANVAS_REF'):   # repeat_fix_r12: read_activity named the title, not the id
+            item = __import__('repeat_fix').match_title(touched, choices)
         if item is None:
             return out
         out['title'] = item.get('title') or ''
@@ -385,7 +402,9 @@ def _topic(item, now):
 def cadence_due(available, now=None, turns=None):
     """The reason this quiet turn is a free choice on the cadence, or None."""
     now = time.time() if now is None else now
-    turns = history(now) if turns is None else turns
+    if turns is None:   # repeat_fix_r13: the r13 linking never changes when a free choice comes
+        with __import__('repeat_fix').suspended():
+            turns = history(now)
     n = every()
     since_free = 0
     turns = [t for t in turns if t['kind'] != 'paint']   # paint-impulse sittings are not quiet turns
@@ -454,7 +473,9 @@ def save_state(rows, now, kinds=None):
 def tire(space, now=None, turns=None, items=None):
     """ASTRA_SOLO_SATIATION: lower each offered activity's workspace priority by its tiredness."""
     now = time.time() if now is None else now
-    turns = history(now) if turns is None else turns
+    if turns is None:   # repeat_fix_r13: the r13 linking moves no priority unless audit B6 already keeps tiredness a fact
+        with __import__('repeat_fix').suspended(not __import__('her_way').on('ASTRA_NO_SATIATION_REORDER')):
+            turns = history(now)
     if items is None:
         import activities  # noqa: PLC0415
         items = {i['id']: i for i in activities.listing()}

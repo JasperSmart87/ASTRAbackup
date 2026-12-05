@@ -18,6 +18,32 @@ def on():
     return os.environ.get('ASTRA_ACTIVITY_TITLE_CHOICES', '0').strip() == '1'
 
 
+def id_list_on():
+    """ASTRA_ACTIVITY_ID_LIST (Wren, 4 Nov 2026; only "1"): her activity lists and the duplicate-title refusal show each
+    activity's id with when it was created and how old it is. Facts only; nothing is picked, merged, renamed or deleted."""
+    return os.environ.get('ASTRA_ACTIVITY_ID_LIST', '0').strip() == '1'
+
+
+def age(ts, now=None):
+    try:
+        s = max(0.0, float(now if now is not None else time.time()) - float(ts))
+    except Exception:  # noqa: BLE001
+        return 'age unknown'
+    if s < 3600:
+        return f'{int(s // 60)} min old'
+    if s < 172800:
+        return f'{int(s // 3600)} h old'
+    return f'{int(s // 86400)} days old'
+
+
+def created_tag(item, now=None):
+    """'03 Nov 21:10 GMT, 10 h old' -- the created time and age of one activity."""
+    ts = (item or {}).get('created_at')
+    if not ts:
+        return 'created time unknown'
+    return f'{_when(ts)}, {age(ts, now)}'
+
+
 def _when(ts):
     try:
         t = time.localtime(float(ts))
@@ -73,7 +99,7 @@ def choice_message(identity, matches, activities, speaker=''):
             count = 'notebook entries ' + (str(n) if n is not None else 'unknown')
             tail = (', last entry: "' + last + '"') if last else ', notebook empty'
             lines.append('- id {}: created {}, state {}, revision {}, {}{}'.format(
-                item['id'], _when(item.get('created_at')), item.get('state'), item.get('revision'), count, tail))
+                item['id'], (created_tag(item) if id_list_on() else _when(item.get('created_at'))), item.get('state'), item.get('revision'), count, tail))
         if len(matches) > MAX_LISTED:
             lines.append(f'- and {len(matches) - MAX_LISTED} more with this title (list_activities shows every id).')
         return '\n'.join(lines)

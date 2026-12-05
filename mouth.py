@@ -593,6 +593,15 @@ class AstraMouth:
         text = re.sub(r"\[\[.*?\]\]", "", text)
         for _pat, _sound in self._VOCAL:
             text = _pat.sub(_sound, text)
+        if os.environ.get("ASTRA_FORMAT_MARKS", "0") == "1":
+            # format_marks_pkg (Jasper, 29 Oct): nothing between *...* is said -- the whole span goes, a short
+            # *word* included; an unmatched * from a cut clause is handled safely. The sound directions just
+            # above (*laughs* -> a laugh) are performed sounds, not words read out, and stay as they were.
+            try:
+                import format_marks as _fm_m  # noqa: PLC0415
+                text = _fm_m.unspoken(text)
+            except Exception:  # noqa: BLE001
+                text = re.sub(r"\*+[^*]*?\*+", " ", text)   # format_marks.py absent: still never read a span
         if os.environ.get("ASTRA_SPEAK_EMPHASIS", "1") != "0":
             text = re.sub(r"\*(.*?)\*", self._emphasis_or_drop, text)
         else:
@@ -635,6 +644,18 @@ class AstraMouth:
             # tone.py is optional too, and piper_length_scale reads state that may
             # not exist yet; returning the empty arg list below leaves piper at its
             # default rate, which is the correct uncoloured voice.
+            pass
+        # Feeling-voice map is last and only when nothing stronger already chose a rate.
+        # Her body, heard-tone, and her own stage directions win over this.
+        try:
+            import emotions_express as _ee  # noqa: PLC0415
+            if _ee.voice_on():
+                lab = _ee.current_label()
+                if lab:
+                    ls, _pitch = _ee.voice_params(lab)
+                    if abs(ls - 1.0) > 0.01:
+                        return ["--length_scale", f"{ls:.3f}"]
+        except Exception:
             pass
         return []
 
@@ -888,6 +909,17 @@ class AstraMouth:
         _base = self._length_scale_args()
         _chosen = getattr(self, "_tone_now", [])
         cmd.extend(self._tone_args(_chosen, _base) if _chosen else _base)
+        if not _chosen:
+            try:
+                import emotions_express as _ee  # noqa: PLC0415
+                if _ee.voice_on():
+                    lab = _ee.current_label()
+                    if lab:
+                        _ls, _pitch = _ee.voice_params(lab)
+                        if abs(_pitch) >= 0.5:
+                            self._pitch_now = max(-2.0, min(2.0, float(_pitch)))
+            except Exception:
+                pass
         if os.path.exists(self.config):
             cmd.extend(["--config", self.config])
         return cmd

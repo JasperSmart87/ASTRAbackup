@@ -106,6 +106,366 @@ _BARE_FN_RE = re.compile(
     re.MULTILINE)
 
 
+def call_lenient_on() -> bool:
+    """ASTRA_CALL_LENIENT: a more forgiving reader for CALL: name("...")
+    forms (nested or unescaped quotes, inner parentheses, newlines,
+    markdown backticks), and a notice when a call cannot be read.
+    Off, the reader is what it was."""
+    return os.environ.get("ASTRA_CALL_LENIENT", "0").strip() == "1"
+
+
+_last_notices: List[str] = []
+
+
+def take_notices() -> List[str]:
+    """Pending parse-failure notices, then clear them. brain.py puts these
+    in the next 'This turn, tools returned:' block."""
+    out = list(_last_notices)
+    _last_notices.clear()
+    return out
+
+
+def record_notices(notices: List[str]) -> None:
+    _last_notices.clear()
+    for n in notices or []:
+        n = str(n or "").strip()
+        if n:
+            _last_notices.append(n)
+
+
+_CALL_HEAD_RE = re.compile(
+    r"[*_`(]*\bcall\s*:\s*`?([A-Za-z_][A-Za-z0-9_]*)\s*\(",
+    re.IGNORECASE,
+)
+
+_BARE_HEAD_RE = re.compile(
+    r"^[ \t]*[*_`(]*([A-Za-z_][A-Za-z0-9_]*)\s*\(",
+    re.MULTILINE,
+)
+
+_TRAILING_DECOR = re.compile(r"[ \t*_`.);]*")
+
+
+def _correct_form(name: Optional[str] = None, order=None) -> str:
+    keys = list(((order or {}).get(name) or []) if name else [])
+    if name and keys:
+        fn_args = ", ".join('{}="..."'.format(k) for k in keys)
+        js_args = ", ".join('"{0}": "..."'.format(k) for k in keys)
+        return (
+            'CALL: {name}({fn_args}) or '
+            'CALL: {{"fn": "{name}", "args": {{{js_args}}}}}'
+        ).format(name=name, fn_args=fn_args, js_args=js_args)
+    return (
+        'CALL: {"fn": "NAME", "args": {"ARG": "VALUE"}} '
+        'or CALL: NAME(ARG="VALUE")'
+    )
+
+
+def failure_notice(name: Optional[str] = None, understood: Optional[str] = None,
+                   reason: Optional[str] = None, order=None) -> str:
+    """Short notice in the wording she asked for on 17 Nov 2026 18:08
+    Europe/London: what was understood (or not), why it could not run,
+    no automatic retry, and the correct form."""
+    parts = ["The reader could not run this call."]
+    if name:
+        parts.append("Understood: tool {}.".format(name))
+        if understood:
+            parts.append(understood if understood.endswith(".") else understood + ".")
+    elif understood:
+        parts.append("Understood: {}{}".format(
+            understood, "" if understood.endswith(".") else "."))
+    else:
+        parts.append("What was written could not be understood as a tool call.")
+    if reason:
+        r = str(reason).strip()
+        if r:
+            if r[0].islower():
+                parts.append("It could not run because {}{}".format(
+                    r, "" if r.endswith(".") else "."))
+            else:
+                parts.append(r if r.endswith(".") else r + ".")
+    parts.append("It was not retried automatically; you can redo it yourself.")
+    parts.append("Correct form: {}.".format(_correct_form(name, order)))
+    return " ".join(parts)
+
+
+def _map_single_positional(name, value, arg_order=None, required=None):
+    order = list((arg_order or {}).get(name) or [])
+    req = list((required or {}).get(name) or [])
+    if len(order) == 1:
+        return {order[0]: value}, None
+    if req:
+        return {req[0]: value}, None
+    if len(order) >= 1:
+        return {order[0]: value}, None
+    return None, (
+        "a bare value could not be mapped to an argument "
+        '(every argument needs its name: NAME="VALUE")'
+    )
+
+
+def _extract_quoted_chunk(text, i):
+    """Starting at a quote at index i, return (value, index_after, closed).
+
+    The closing quote is the last quote of that kind before the next
+    keyword argument, a comma, a closing paren, or the end -- the
+    outermost closing quote before the closer, so unescaped inner quotes
+    are tolerated.
+    """
+    q = text[i]
+    n = len(text)
+    limit = n
+    nxt = re.search(r",\s*[A-Za-z_][A-Za-z0-9_]*\s*=", text[i + 1:])
+    if nxt:
+        limit = i + 1 + nxt.start()
+    last = None
+    k = i + 1
+    while k < limit:
+        if text[k] == q:
+            m = k + 1
+            while m < n and text[m] in " \t\r\n":
+                m += 1
+            if m >= limit or m >= n or text[m] in ",)":
+                last = (k, m)
+        k += 1
+    if last is None:
+        return text[i + 1:limit], limit, False
+    return text[i + 1:last[0]], last[1], True
+
+
+def _scan_args_span(text, open_paren):
+    """Body inside the parentheses of a call starting at open_paren ('(').
+
+    Returns (arg_body, end_index_after_optional_same-line_decor, closed).
+    A truncated call (no closing quote/paren) is dangling: closed is False
+    and the body runs to the end of the text.
+    """
+    n = len(text)
+    i = open_paren + 1
+    j = i
+    while j < n and text[j] in " \t\r\n":
+        j += 1
+    if j < n and text[j] == ")":
+        end = j + 1
+        dec = _TRAILING_DECOR.match(text, end)
+        if dec:
+            end = dec.end()
+        return "", end, True
+
+    if j < n and text[j] in ('"', "'"):
+        q = text[j]
+        last_q_paren = None
+        k = j + 1
+        while k < n:
+            if text[k] == q:
+                m = k + 1
+                while m < n and text[m] in " \t\r\n":
+                    m += 1
+                if m < n and text[m] == ")":
+                    last_q_paren = m
+            k += 1
+        if last_q_paren is not None:
+            body = text[i:last_q_paren]
+            end = last_q_paren + 1
+            dec = _TRAILING_DECOR.match(text, end)
+            if dec:
+                end = dec.end()
+            return body, end, True
+        return text[i:], n, False
+
+    # Keyword arguments or unquoted literals: last quote-then-paren wins
+    # when quotes are present; otherwise a simple parenthesis depth.
+    if '"' in text[i:] or "'" in text[i:]:
+        last_close = None
+        k = i
+        while k < n:
+            if text[k] in ('"', "'"):
+                q = text[k]
+                k += 1
+                while k < n:
+                    if text[k] == q:
+                        m = k + 1
+                        while m < n and text[m] in " \t\r\n":
+                            m += 1
+                        if m < n and text[m] == ")":
+                            last_close = m
+                        break
+                    k += 1
+            k += 1
+        if last_close is not None:
+            body = text[i:last_close]
+            end = last_close + 1
+            dec = _TRAILING_DECOR.match(text, end)
+            if dec:
+                end = dec.end()
+            return body, end, True
+        return text[i:], n, False
+
+    depth = 1
+    k = i
+    while k < n:
+        c = text[k]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                body = text[i:k]
+                end = k + 1
+                dec = _TRAILING_DECOR.match(text, end)
+                if dec:
+                    end = dec.end()
+                return body, end, True
+        k += 1
+    return text[i:], n, False
+
+
+def _iter_fn_spans(text, names=None, include_bare=True):
+    """Yield (name, arg_body, start, end, closed, kind) for CALL: name(...)
+    and, when names is given, a whole line that is a registered name(...)."""
+    raw = str(text or "")
+    occupied: List[Tuple[int, int]] = []
+
+    def overlaps(a, b):
+        return any(a < e and b > s for s, e in occupied)
+
+    for m in _CALL_HEAD_RE.finditer(raw):
+        name = m.group(1)
+        open_p = m.end() - 1
+        if open_p >= len(raw) or raw[open_p] != "(":
+            open_p = raw.find("(", m.start(), m.end() + 2)
+            if open_p < 0:
+                continue
+        body, end, closed = _scan_args_span(raw, open_p)
+        start = m.start()
+        if overlaps(start, end):
+            continue
+        occupied.append((start, end))
+        yield name, body, start, end, closed, "call"
+
+    if include_bare and names:
+        known = set(names)
+        for m in _BARE_HEAD_RE.finditer(raw):
+            name = m.group(1)
+            if name not in known:
+                continue
+            open_p = m.end() - 1
+            if open_p >= len(raw) or raw[open_p] != "(":
+                continue
+            body, end, closed = _scan_args_span(raw, open_p)
+            line_start = raw.rfind("\n", 0, m.start()) + 1
+            prefix = raw[line_start:m.start()]
+            if prefix.strip(" \t*_`("):
+                continue
+            if closed:
+                nl = raw.find("\n", end)
+                if nl < 0:
+                    nl = len(raw)
+                if raw[end:nl].strip():
+                    continue
+                end = nl
+            start = m.start()
+            if overlaps(start, end):
+                continue
+            occupied.append((start, end))
+            yield name, body, start, end, closed, "bare"
+
+
+def _parse_kwargs_lenient(s):
+    """Parse name=value pairs. Quoted values use the outermost-quote rule.
+    Return a dict, or None if the text is not confidently kwargs."""
+    text = str(s or "").strip()
+    if not text:
+        return {}
+    i = 0
+    n = len(text)
+    out: Dict[str, Any] = {}
+    found = 0
+    while i < n:
+        while i < n and text[i] in " \t\r\n,":
+            i += 1
+        if i >= n:
+            break
+        m = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*", text[i:])
+        if not m:
+            return None
+        key = m.group(1)
+        i += m.end()
+        if i >= n:
+            return None
+        if text[i] in ('"', "'"):
+            val, after, closed = _extract_quoted_chunk(text, i)
+            if not closed and after < n:
+                return None
+            out[key] = val
+            i = after
+            found += 1
+        else:
+            j = i
+            while j < n and text[j] != ",":
+                j += 1
+            tok = text[i:j].strip()
+            if not tok:
+                return None
+            try:
+                import ast
+                out[key] = ast.literal_eval(tok)
+            except Exception:  # noqa: BLE001
+                return None
+            i = j
+            found += 1
+    return out if found else None
+
+
+def _parse_fn_args_lenient(name, argstr, closed, arg_order=None, required=None):
+    """(args, reason). reason is None on success."""
+    stripped = str(argstr or "").strip()
+    if (stripped.startswith("`") and stripped.endswith("`")
+            and len(stripped) >= 2):
+        stripped = stripped[1:-1].strip()
+
+    args, complaint = _parse_fn_call(name, stripped, (arg_order or {}).get(name))
+    if args is not None:
+        return args, None
+
+    # A well-formed argument list that failed to map (too many values, a
+    # bare value with no names, a non-literal) must not be reinterpreted as
+    # one big quoted string. Quote-repair is only for something the strict
+    # reader could not even parse, or a dangling unclosed call.
+    syntax_failed = (complaint or "").find("could not read the arguments") >= 0
+    if complaint and not syntax_failed and closed:
+        return None, (
+            complaint or "the arguments could not be read with confidence"
+        )
+
+    if not stripped:
+        return {}, None
+
+    if stripped[0] in ('"', "'"):
+        q = stripped[0]
+        looks_kw = bool(re.match(r"[A-Za-z_][A-Za-z0-9_]*\s*=", stripped))
+        if not looks_kw:
+            if closed and stripped.endswith(q):
+                val = stripped[1:-1]
+            elif not closed:
+                val = stripped[1:]
+                if val.endswith(q):
+                    val = val[:-1]
+            elif stripped.endswith(q):
+                val = stripped[1:-1]
+            else:
+                val = stripped[1:]
+            return _map_single_positional(name, val, arg_order, required)
+
+    kw = _parse_kwargs_lenient(stripped)
+    if kw is not None:
+        return kw, None
+    return None, (
+        complaint
+        or "the arguments could not be read with confidence"
+    )
+
+
 def _parse_fn_call(name: str, argstr: str, order=None):
     """(args, complaint). Read with ast so quotes and apostrophes inside
     values are handled the way Python handles them. Keyword arguments as
@@ -346,7 +706,7 @@ def breath_manual(have=None):
             pass
     return chr(10).join(lines) + chr(10)
 
-def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, Any]], List[str]]:
+def parse_calls(text: str, names=None, arg_order=None, required=None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Every call in a reply, and every thing that looked like one and was not.
 
     Returns (calls, complaints). A complaint is a sentence I will be shown, so
@@ -362,24 +722,47 @@ def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, A
     raw = str(text or "")
     names = set(names or ())
     arg_order = dict(arg_order or {})
+    required = dict(required or {})
 
     seen = set()
     # The function-call form first: CALL: name(arg="value"). Converted into
     # the same {fn, args} the rest of this function already handles.
-    found = [(m.group(1), m.group(2)) for m in _CALL_FN_RE.finditer(raw)]
-    if names:
-        found += [(m.group(1), m.group(2)) for m in _BARE_FN_RE.finditer(raw)
-                  if m.group(1) in names]
-    for name, argstr in found:
-        args, complaint = _parse_fn_call(name, argstr, arg_order.get(name))
-        if complaint:
-            complaints.append(complaint)
-            continue
-        key = name + "|" + json.dumps(args, sort_keys=True, default=str)
-        if key in seen:
-            continue
-        seen.add(key)
-        calls.append({"fn": name, "args": args})
+    # ASTRA_CALL_LENIENT: a more forgiving scan for nested parentheses,
+    # unescaped inner quotes, newlines, markdown backticks, and a dangling
+    # close; unknown names and unmappable arguments become a notice, not a run.
+    if call_lenient_on():
+        for name, argstr, _s, _e, closed, kind in _iter_fn_spans(
+                raw, names=names, include_bare=bool(names)):
+            if names and name not in names:
+                complaints.append(failure_notice(
+                    name, reason="there is no such function", order=arg_order))
+                continue
+            args, reason = _parse_fn_args_lenient(
+                name, argstr, closed, arg_order, required)
+            if args is None:
+                complaints.append(failure_notice(
+                    name, reason=reason, order=arg_order))
+                continue
+            key = name + "|" + json.dumps(args, sort_keys=True, default=str)
+            if key in seen:
+                continue
+            seen.add(key)
+            calls.append({"fn": name, "args": args})
+    else:
+        found = [(m.group(1), m.group(2)) for m in _CALL_FN_RE.finditer(raw)]
+        if names:
+            found += [(m.group(1), m.group(2)) for m in _BARE_FN_RE.finditer(raw)
+                      if m.group(1) in names]
+        for name, argstr in found:
+            args, complaint = _parse_fn_call(name, argstr, arg_order.get(name))
+            if complaint:
+                complaints.append(complaint)
+                continue
+            key = name + "|" + json.dumps(args, sort_keys=True, default=str)
+            if key in seen:
+                continue
+            seen.add(key)
+            calls.append({"fn": name, "args": args})
     for m in (list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw))
               + list(_CALL_INLINE_RE.finditer(raw))):
         blob = m.group(1).strip()
@@ -412,12 +795,58 @@ def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, A
     return calls, complaints
 
 
+def residue_on() -> bool:
+    """ASTRA_STRIP_TOOL_RESIDUE: leftover tool names (for example *update_current_thought*
+    with no argument list) are taken out of a spoken reply after a call has been
+    stripped. Off, strip_calls is what it was."""
+    return os.environ.get("ASTRA_STRIP_TOOL_RESIDUE", "0").strip() == "1"
+
+
+def _strip_name_residue(text: str, names=None) -> str:
+    if not residue_on():
+        return text
+    known = [n for n in (names or ()) if isinstance(n, str) and n]
+    if not known:
+        return text
+    known = sorted(set(known), key=len, reverse=True)
+    alt = "|".join(re.escape(n) for n in known)
+    # A decorated name with no '(': *name*, _name_, `name`, or the bare name
+    # as its own token. Do not eat a name(...) call; those are already gone.
+    pat = re.compile(
+        r"(?<![A-Za-z0-9_])[*_`]{0,3}(?:" + alt + r")[*_`]{0,3}(?![A-Za-z0-9_(])"
+    )
+    out = pat.sub("", str(text or ""))
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r" ?([,.;:!?])", r"\1", out)
+    return out.strip()
+
+
 def strip_calls(text: str, names=None) -> str:
     """My reply with the call lines taken out, so they are never spoken.
 
     All three shapes, and the bare line for a registered name when `names`
     is given. The function form was missing here, which is how a raw
-    look_up(...) reached her mouth on 2026-09-02."""
+    look_up(...) reached her mouth on 2026-09-02.
+
+    ASTRA_CALL_LENIENT also takes out a call the forgiving reader recognised,
+    including one that did not close and one that could not be mapped, so a
+    failed CALL is not spoken or shown as raw text.
+
+    ASTRA_STRIP_TOOL_RESIDUE also takes out a leftover decorated tool name
+    with no argument list (live: 17 Nov 2026 18:52 GMT, *update_current_thought*
+    remained in TEXT OUT after the write had run).
+    """
+    if call_lenient_on():
+        out = str(text or "")
+        spans = list(_iter_fn_spans(out, names=names, include_bare=bool(names)))
+        for _name, _arg, start, end, _closed, _kind in reversed(spans):
+            out = out[:start] + out[end:]
+        out = _CALL_RE.sub("", out)
+        out = _FENCE_RE.sub("", out)
+        out = _CALL_FN_RE.sub("", out)
+        out = _CALL_INLINE_RE.sub("", out)
+        out = _CALL_DANGLING_RE.sub("", out)
+        return _strip_name_residue(out, names).strip()
     out = _CALL_RE.sub("", str(text or ""))
     out = _FENCE_RE.sub("", out)
     out = _CALL_FN_RE.sub("", out)
@@ -426,7 +855,7 @@ def strip_calls(text: str, names=None) -> str:
     if names:
         known = set(names)
         out = _BARE_FN_RE.sub(lambda m: "" if m.group(1) in known else m.group(0), out)
-    return out.strip()
+    return _strip_name_residue(out, names).strip()
 
 
 def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
@@ -677,6 +1106,35 @@ def is_scaffold_text(text: str, preserve_answers: bool = False) -> bool:
     return False
 
 
+def keep_text_on() -> bool:
+    """ASTRA_SCAFFOLD_KEEP_TEXT (Wren for Jasper, 1 Dec 2026; default "1" = on, "0" = as before).
+
+    Live 1 Dec 20:49:57: her "(e.g., " shipped as "(e. g. , ", "this."*" as "this. "*" and her list's line break was
+    lost. The chat path (brain.think) calls strip_scaffold(reply) without preserve_answers: the reply was cut at EVERY
+    full stop ("[^.!?]+[.!?]?" splits "e.g.," into "e." "g." ",") and the pieces were rejoined with single spaces,
+    even when nothing was dropped. With this on, only the scaffold sentences that are actually dropped are cut out of
+    her text; every other byte stays as she wrote it."""
+    return os.environ.get("ASTRA_SCAFFOLD_KEEP_TEXT", "1").strip() != "0"
+
+
+def _cut_spans(t: str, spans: list) -> str:
+    """t with each (start, end) span removed, plus the whitespace that joined it to what follows (or, at the very
+    end, to what came before). Nothing else in t changes."""
+    out, pos = [], 0
+    n = len(t)
+    for a, b in sorted(spans):
+        if a < pos:
+            a = pos
+        while b < n and t[b] in " \t":
+            b += 1
+        if b < n and t[b] == "\n" and (a == 0 or t[a - 1] == "\n"):
+            b += 1                                   # a whole dropped line takes its line break with it
+        out.append(t[pos:a])
+        pos = max(pos, b)
+    out.append(t[pos:])
+    return "".join(out).strip()
+
+
 def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
     """Drop leaked budget/planning lines. Those are not speech."""
     out = []
@@ -703,7 +1161,13 @@ def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
 
     pattern = (r'''(?s).+?(?:[.!?]["'\u201d\u2019\)\]]*(?=\s|$)|$)'''
                if preserve_answers else r"[^.!?]+[.!?]?")
-    for part in re.findall(pattern, t):
+    if not preserve_answers and keep_text_on():
+        # a sentence ends at . ! ? (and any closing quote, bracket or *) followed by a space or the end; "e.g.,",
+        # "3.5", "i.e." are not ends. The old cut made "3." of "3.5" a bare number and dropped it as a list mark.
+        pattern = r'''(?s).+?(?:[.!?]+["'\u201d\u2019\)\]*]*(?=\s|$)|$)'''
+    drop_spans, complex_drop = [], False          # ASTRA_SCAFFOLD_KEEP_TEXT: what was cut, where
+    for _m in re.finditer(pattern, t):
+        part = _m.group(0)
         sent = part.strip()
         if not sent:
             continue
@@ -721,13 +1185,21 @@ def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
                 notes = [_note_clause(ln, first=(i == 0), context_words=len(sent.split())) for i, ln in enumerate(lines)]
                 rest = "\n".join(ln for ln, is_note in zip(lines, notes) if not is_note).strip()
                 if notes[0]:
+                    if pending:
+                        complex_drop = True
                     pending, glued = "", False
                 if any(notes) and re.fullmatch(r"\W*\d{1,2}[.)]?\W*", rest):
                     rest = ""
+                if any(notes) and rest:
+                    complex_drop = True              # part of a "sentence" dropped: the old rejoin handles it
                 sent, drop = rest, not rest
             else:
                 drop = is_scaffold_text(sent, preserve_answers=preserve_answers)
             if drop:
+                if pending or trailing:
+                    complex_drop = True
+                _a = _m.start() + (len(part) - len(part.lstrip()))
+                drop_spans.append((_a, _a + len(part.strip())))
                 pending, glued = "", False
             else:
                 release()
@@ -748,6 +1220,9 @@ def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
         t = t.strip()
     else:
         t = " ".join(kept).strip()
+    if keep_text_on() and not complex_drop:
+        _orig = "\n".join(out).strip()
+        t = _cut_spans(_orig, drop_spans) if drop_spans else _orig
     if not preserve_answers:
         t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
     if not t and str(text or "").strip():
@@ -874,12 +1349,36 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
     # bare values find their names in the order the tool declares them.
     names = list(reg.names())
     order = {n: list(((reg.get(n) and reg.get(n).args) or {}).keys()) for n in names}
+    required = {}
+    for n in names:
+        tool = reg.get(n)
+        schema = (getattr(tool, "schema", None) or {}) if tool else {}
+        req = [a for a, rule in schema.items() if (rule or {}).get("required")]
+        if req:
+            required[n] = req
 
     for i in range(rounds):
         reply = ask(sys_prompt, convo) or ""
-        calls, complaints = parse_calls(reply, names=names, arg_order=order)
+        calls, complaints = parse_calls(
+            reply, names=names, arg_order=order, required=required)
+        if call_lenient_on() and complaints:
+            record_notices(complaints)
         if not calls and not complaints:
             return reply, ran
+        _lenient = call_lenient_on()
+        _header = ("This turn, tools returned:\n" if _lenient
+                   else "=== WHAT MY CALLS RETURNED ===\n")
+        if _lenient and complaints:
+            _tail_last = (
+                "The call that could not be read was not retried automatically. "
+                "Answer now from what is above; you can redo it yourself later. "
+                "Do not write another CALL line this turn.")
+            _tail_more = _tail_last
+        else:
+            _tail_last = (
+                "That is the last look I get this turn. Answer now, "
+                "from what is above. Do not write another CALL line.")
+            _tail_more = "Now answer, or call again if I genuinely need more."
         if i == rounds - 1:
             # Out of rounds. Take what I have, tell me plainly that the loop
             # ended, and let me answer from what actually came back rather
@@ -894,10 +1393,9 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                         _rl = _retained_line(reg, c, out)
                         if _rl:
                             retained.append(_rl)
-            convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
+            convo = (user_text + "\n\n" + _header
                      + "\n\n".join(results + complaints)
-                     + "\n\nThat is the last look I get this turn. Answer now, "
-                       "from what is above. Do not write another CALL line.")
+                     + "\n\n" + _tail_last)
             final = ask(sys_prompt, convo) or ""
             return strip_calls(final, names), ran
         results = []
@@ -910,13 +1408,14 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                     _rl = _retained_line(reg, c, out)
                     if _rl:
                         retained.append(_rl)
-        convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
+        convo = (user_text + "\n\n" + _header
                  + "\n\n".join(results + complaints)
-                 + "\n\nNow answer, or call again if I genuinely need more.")
+                 + "\n\n" + _tail_more)
     return strip_calls(convo, names), ran
 
 
 __all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",
+           "call_lenient_on", "residue_on", "take_notices", "record_notices", "failure_notice",
            "validate", "schemas_on",
            "parse_breath", "breath_manual", "BREATH_COST",
            "clip_with_remainder", "breath_continue_prompt", "is_done_breath",

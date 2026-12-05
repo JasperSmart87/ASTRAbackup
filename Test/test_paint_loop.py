@@ -51,12 +51,15 @@ def _drive(monkeypatch, replies, max_rounds=6):
         if cmd == "consider":
             return CONSIDER_ANSWER + MENU
         if cmd == "undo":
+            if state["strokes"]:   # like the brush: the stroke comes off the canvas
+                state["strokes"].pop()
             return "Took back the last stroke (line)." + MENU
         if cmd == "abandon":
             state["open"] = False
             return ("Canvas abandoned unsaved (1 stroke(s) discarded). "
                     "Nothing was written.")
         if cmd == "stroke":
+            state["strokes"].append({"kind": args[1] if len(args) > 1 else "line"})   # it goes on the canvas
             return "Laid a line." + MENU
         if cmd == "save":
             state["open"] = False

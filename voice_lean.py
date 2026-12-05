@@ -214,6 +214,11 @@ def clean_lines(value):
             if not isinstance(item["to"], str) or len(item["to"]) > 80:
                 raise ValueError("invalid recent_call line")
             line["to"] = " ".join(item["to"].split())
+        if "voice" in item:   # WAK-44: whose voice the line seemed to be (voice_heard; ASTRA_VOICE_PERCEPTS)
+            import voice_heard  # noqa: PLC0415
+            note = voice_heard.clean_voice_note(item["voice"])
+            if note:
+                line["voice"] = note
         out.append(line)
     return out
 
@@ -245,6 +250,21 @@ _WHY = {"name_in_first_words": "they said my name", "name_at_end": "they said my
         "name_sentence_start": "they said my name", "name_sentence_end": "they said my name",
         "alias_name_sentence_start": "they said my name", "alias_name_sentence_end": "they said my name",
         "mention_alone_with_her": "they named me and only I am here to hear it"}
+
+
+def join_reason(v):
+    """ASTRA_JOIN_IN_VOICE: 'open_question' or 'call_for_help' when this line was taken although it was not said to
+    her (astra_voice _address_fallback marks it join_in_<reason>); '' otherwise (always, with the switch off)."""
+    r = str((v or {}).get("said_reason") or "")
+    return r[8:] if r in ("join_in_open_question", "join_in_call_for_help") and \
+        os.environ.get("ASTRA_JOIN_IN_VOICE", "0").strip().lower() in ("1", "on", "yes", "true") else ""
+
+
+GROUP_DIRECTIVE_JOIN = ("\nVOICE CALL: I am speaking aloud in a live Discord voice call. The evidence item "
+                        "voice_call.recent_lines holds the most recent call lines, oldest first, each written "
+                        "'speaker to listener: words'; 'me' is me. The last line was NOT said to me in particular: "
+                        "it was put to the whole call, so I may answer in a few natural spoken sentences, or say "
+                        "nothing by replying only [stay quiet]. Saying nothing is always fine.")
 
 
 def group_roster_on():
@@ -292,7 +312,8 @@ def group_lines(v):
             head = speaker + (" to " + listener if listener else ", not clearly to anyone")
         else:
             head = speaker
-        out.append(head + ": " + str(line.get("text") or ""))
+        out.append(head + ": " + str(line.get("text") or "")
+                   + (" [voice: %s]" % line["voice"] if line.get("voice") else ""))   # WAK-44
     return out
 
 
@@ -317,6 +338,13 @@ def group_line(v):
     now = group_now(v)
     roster = [now] + [n for n in group_roster(v) if n != now]
     why = _WHY.get(str((v or {}).get("said_reason") or ""), "my best guess from the words and timing")
+    if join_reason(v):   # ASTRA_JOIN_IN_VOICE: not said to me; she may answer or say nothing
+        return ("\nTHE CALL: people in this voice call: %s. %s said this line to the call, not to me in particular "
+                "(%s). If asked who is speaking or what their name is, say %s. My camera does not show this call: I do "
+                "not see anyone in it, so I do not mention my camera, sightings or how anyone looks or sounds unless "
+                "asked about the room." % (", ".join(roster), now,
+                                           "it " + ("asked everyone" if join_reason(v) == "open_question" else "called for help"),
+                                           now.split(" (")[0]))
     return ("\nTHE CALL: people in this voice call: %s. Speaking to me now: %s; this line was said to me (%s). "
             "If asked who is speaking or what their name is, say %s. My camera does not show this call: I do not "
             "see anyone in it, so I do not mention my camera, sightings or how anyone looks or sounds unless asked "
@@ -1254,7 +1282,7 @@ def prompt_block(value=None):
         if group_roster_on():
             now = group_now(v).split(" (")[0]
             out += ("\nVoice call evidence: " + json.dumps({"voice_call": evidence_item(v)}, ensure_ascii=False)
-                    + _directive(GROUP_DIRECTIVE % (now, now), v))
+                    + _directive((GROUP_DIRECTIVE_JOIN if join_reason(v) else GROUP_DIRECTIVE % (now, now)), v))
         else:
             out += ("\nVoice call evidence: " + json.dumps({"voice_call": evidence_item(v)}, ensure_ascii=False)
                     + _directive(DIRECTIVE, v))
@@ -1466,10 +1494,11 @@ def check_and_rewrite(llm, user_text, reply, receipts=None):
 
 
 def evidence_item(value):
+    import voice_heard  # noqa: PLC0415 -- WAK-44: what my ears noticed; {} when nothing
     if group_roster_on():
-        return {"recent_lines": group_lines(value), "my_own_side": value.get("own") or ""}
+        return {"recent_lines": group_lines(value), "my_own_side": value.get("own") or "", **voice_heard.evidence(value)}
     return {"recent_lines": value.get("call_lines_called") or value.get("call_lines") or [],
-            "my_own_side": value.get("own") or ""}
+            "my_own_side": value.get("own") or "", **voice_heard.evidence(value)}
 
 
 def avoid_directive(value):

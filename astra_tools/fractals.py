@@ -97,13 +97,103 @@ def _largest_k(n_pts: int) -> int:
     return k
 
 
-def box_count_dimension(points: np.ndarray, k_min: int = 2, k_max: int = 7) -> float:
+class _KMaxDefault(int):
+    """The k_max default. Reads as 7, the old default; see box_count_dimension."""
+
+    def __repr__(self) -> str:
+        return "7"
+
+
+_K_MAX_DEFAULT = _KMaxDefault(7)
+# ASTRA_BOXCOUNT_OCCUPANCY (staged 26 Oct 2026 by Wren; opt-in, unset/0 = the body below exactly as it was).
+# With it on, "under-sampled" is judged from the boxes the points actually fill (at least
+# _BOXCOUNT_MIN_PER_BOX points per filled box at the finest scale), not from 8 * 2**k_max, and
+# leaving k_max out measures over every scale the points can support.
+_BOXCOUNT_MIN_PER_BOX = 4
+_BOXCOUNT_K_CAP = 16
+
+
+def _boxcount_occupancy_on() -> bool:
+    import os as _bc_os
+
+    return _bc_os.environ.get("ASTRA_BOXCOUNT_OCCUPANCY", "0").strip() == "1"
+
+
+def _box_counts(norm: np.ndarray, k: int) -> int:
+    nbox = 2 ** int(k)
+    bins = np.clip((norm * nbox).astype(np.int64), 0, nbox - 1)
+    return int(len(np.unique(bins[:, 0] * nbox + bins[:, 1])))
+
+
+def _box_count_by_occupancy(pts: np.ndarray, norm: np.ndarray, k_min, k_max) -> float:
+    n_pts = int(pts.shape[0])
+    k_min = int(k_min)
+    auto = k_max is None or isinstance(k_max, _KMaxDefault)
+    top = _BOXCOUNT_K_CAP if auto else int(k_max)
+    if top <= k_min:
+        raise ValueError(f"box_count_dimension needs k_max > k_min, got k_min={k_min}, k_max={top}.")
+    counts = {}
+    supported = None
+    for k in range(k_min, top + 1):
+        counts[k] = _box_counts(norm, k)
+        if n_pts / counts[k] >= _BOXCOUNT_MIN_PER_BOX:
+            supported = k
+        else:
+            break
+    if auto:
+        k_hi = supported
+    else:
+        k_hi = top if supported is not None and supported >= top else None
+    if k_hi is None or k_hi <= k_min:
+        k_bad = max(counts)
+        per = n_pts / counts[k_bad]
+        seen = ", ".join(f"k={k}: {c}" for k, c in sorted(counts.items()))
+        msg = (
+            f"under-sampled: at k={k_bad} ({2 ** k_bad}x{2 ** k_bad} boxes) the {n_pts} points fill "
+            f"{counts[k_bad]} boxes, about {per:.1f} points per box; below {_BOXCOUNT_MIN_PER_BOX} per box "
+            f"most boxes hold one point, finer boxes stop finding new cells and the slope bends down, "
+            f"so the number would read too low. Boxes filled: {seen}. "
+        )
+        if supported is not None and supported > k_min:
+            msg += (
+                f"With these {n_pts} points k_max={supported} is the finest scale that still measures "
+                f"(box_count_dimension(points, k_max={supported}), or leave k_max out); more points "
+                f"let finer scales in."
+            )
+        else:
+            msg += (
+                f"{n_pts} points are too few to fit a slope from k_min={k_min}: generate more points "
+                f"or pass a smaller k_min."
+            )
+        raise ValueError(msg)
+    ks = np.arange(k_min, k_hi + 1)
+    x = ks * np.log(2.0)
+    y = np.log(np.maximum([counts[k] for k in ks], 1.0))
+    slope, _ = np.polyfit(x, y, 1)
+    return float(slope)
+
+
+def box_count_dimension(points: np.ndarray, k_min: int = 2, k_max: int | None = _K_MAX_DEFAULT) -> float:
     """Minkowski–Bouligand box-count dimension estimate for 2D point clouds.
 
     Validity: raise ValueError with a reason she can act on.
     Under-sampled clouds return a confident wrong number if allowed to run.
+
+    Boxes are 2**k per side for k = k_min .. k_max. With ASTRA_BOXCOUNT_OCCUPANCY=1 a scale is
+    under-sampled when its filled boxes hold fewer than 4 points each on average, and leaving
+    k_max out (or k_max=None) uses every scale from k_min up to the finest one the points support.
     """
     pts = np.asarray(points, dtype=float)
+    if _boxcount_occupancy_on():
+        k_min = int(k_min)
+        if pts.ndim != 2 or pts.shape[1] < 2:
+            raise ValueError(
+                f"box_count_dimension needs shape (n,2), got {getattr(pts, 'shape', None)}"
+            )
+        lo = pts.min(axis=0)
+        hi = pts.max(axis=0)
+        span = np.maximum(hi - lo, 1e-12)
+        return _box_count_by_occupancy(pts, (pts - lo) / span, k_min, k_max)
     k_max = int(k_max)
     k_min = int(k_min)
     if pts.ndim != 2 or pts.shape[1] < 2:

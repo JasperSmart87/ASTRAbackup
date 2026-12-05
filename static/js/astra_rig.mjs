@@ -18,6 +18,7 @@
  * Character space: +Z forward, +Y up, +X to the character's left.
  */
 import * as THREE from "three";
+import { normalizedBonesOn } from "/static/js/astra_vrm_humanoid.mjs";
 
 /* ------------------------------------------------------------------ *
  * Bone naming
@@ -399,7 +400,23 @@ export class Rig {
    * arms hanging close to the body with a soft elbow, narrow stance.
    */
   _buildRestCorrections() {
+    // ASTRA_ROOM_NORMALIZED_BONES: identity rest is VRM 1.0 T-pose (left arm
+    // along +X, right along -X). Measuring bone-to-child at construction can
+    // see a hanging *position* (copied from the raw bind) with an identity
+    // *rotation*, so _aim writes an identity correction and pose(0) is a
+    // T-pose. Hang is a fixed roll about character forward (Z): 75 deg leaves
+    // ~15 deg of easy abduction. Right-hand rule: -75 takes +X toward -Y.
+    // Off: keep the measured _aim from the raw rest, as today.
+    const nbHang = normalizedBonesOn();
+    const NB_ARM_HANG_ROLL = 75 * Math.PI / 180;
     for (const side of ["left", "right"]) {
+      if (nbHang) {
+        const roll = side === "left" ? -NB_ARM_HANG_ROLL : NB_ARM_HANG_ROLL;
+        for (const suffix of ["Arm", "ForeArm", "Hand"]) {
+          const rec = this.records.get(side + suffix);
+          if (rec) rec.correction.setFromAxisAngle(AX_Z, roll);
+        }
+      } else {
       // Upper arm: hang down, ~9° out from the body.
       this._aim(side + "Arm", side + "ForeArm", (out) =>
         DOWN.clone().addScaledVector(out, 0.16).addScaledVector(AX_Z, -0.02)
@@ -421,6 +438,7 @@ export class Rig {
       this._aim(side + "Hand", this._handAxisRef(this.bones[side + "Hand"]), (out) =>
         DOWN.clone().addScaledVector(out, 0.10).addScaledVector(AX_Z, 0.20)
       );
+      } // end !nbHang measured arm/hand aim
       // Thigh: straight down, nudged toward the centreline for a narrow stance.
       this._aim(side + "UpLeg", side + "Leg", (out) =>
         DOWN.clone().addScaledVector(out, -0.045)

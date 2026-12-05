@@ -91,6 +91,7 @@ def _public_url(url):
 
 
 _CHROME_TAGS = ('nav', 'header', 'footer', 'aside')
+_DOC_HREF = re.compile(r"\.(?:pdf|docx)\b|/(?:pdf|abs)/\d{4}\.\d{4,5}", re.I)
 
 
 class _PageText(HTMLParser):
@@ -105,6 +106,7 @@ class _PageText(HTMLParser):
         self.content_parts = []
         self.links = []
         self.images = []
+        self._link_href = None
 
     def handle_starttag(self, tag, attrs):
         if tag == 'img' and not self.hidden and len(self.images) < 12:
@@ -115,12 +117,20 @@ class _PageText(HTMLParser):
             href = dict(attrs).get('href')
             if href and len(self.links) < 60:
                 self.links.append(href)
+                self._link_href = href
         if tag in ('script', 'style', 'noscript', 'template', 'svg'):
             self.hidden.append(tag)
         elif self.skip_chrome and tag in _CHROME_TAGS:
             self.chrome.append(tag)
 
     def handle_endtag(self, tag):
+        if tag == 'a' and self._link_href:
+            if os.environ.get('ASTRA_FILE_LINK_TEXT', '0').strip() == '1' and _DOC_HREF.search(self._link_href):
+                note = '-> ' + self._link_href
+                self.parts.append(note)
+                if not self.chrome:
+                    self.content_parts.append(note)
+            self._link_href = None
         if tag in self.hidden:
             del self.hidden[self.hidden.index(tag):]
         if tag in self.chrome:
@@ -160,9 +170,19 @@ def fetch_page(url, *, timeout=PAGE_SECONDS):
                 if response.is_redirect:
                     url = urljoin(url, response.headers.get('Location', ''))
                     continue
+                _wrf = __import__('web_refusal_facts')   # ASTRA_WEB_REFUSAL_FACTS: refusals as facts, JSON/XML, walls
+                _wrf_on = _wrf.on()
+                if _wrf_on and response.status_code in _wrf.REFUSAL_STATUSES:
+                    try:
+                        _body = next(response.iter_content(chunk_size=20000), b'').decode(
+                            response.encoding or 'utf-8', errors='replace')
+                    except Exception:  # noqa: BLE001
+                        _body = ''
+                    return {**_wrf.refused(url, response.status_code, response.headers, _body), 'retrieved_at': _now()}
                 response.raise_for_status()
                 content_type = response.headers.get('Content-Type', '').split(';')[0].lower()
-                if content_type not in ('text/html', 'application/xhtml+xml', 'text/plain'):
+                if content_type not in ('text/html', 'application/xhtml+xml', 'text/plain') and not (
+                        _wrf_on and _wrf.accepts(content_type)):
                     return {'status': 'unsupported_content', 'final_url': url,
                             'content_type': content_type, 'retrieved_at': _now()}
                 body = bytearray()
@@ -179,7 +199,7 @@ def fetch_page(url, *, timeout=PAGE_SECONDS):
                 text = body.decode(encoding, errors='replace')
                 links = []
                 images = []
-                if content_type != 'text/plain':
+                if content_type != 'text/plain' and not (_wrf_on and _wrf.accepts(content_type)):
                     parser = _PageText()
                     parser.feed(text)
                     text = parser.text()
@@ -187,6 +207,11 @@ def fetch_page(url, *, timeout=PAGE_SECONDS):
                     links = [link for link in links if link]
                     images = [{'url':canonical_url(urljoin(url, item['url'])),'alt':item['alt']} for item in parser.images]
                     images = [item for item in images if item['url']]
+                if _wrf_on:
+                    _label = _wrf.wall(re.sub(r'\s+', ' ', text).strip(), content_type)
+                    if _label:
+                        return {**_wrf.blocked(url, _label, re.sub(r'\s+', ' ', text).strip(), response.status_code),
+                                'content_type': content_type, 'retrieved_at': _now()}
                 return {'status': 'read', 'final_url': url, 'retrieved_at': _now(),
                         'content_type': content_type, 'download_truncated': truncated, 'links': links, 'images':images,
                         'text': re.sub(r'\s+', ' ', text).strip()}

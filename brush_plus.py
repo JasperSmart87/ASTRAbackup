@@ -91,8 +91,60 @@ def neutral_on():
     return True
 
 
+CURVE_OLD = "(4+ points: smooth curve through them)"
+
+
+def curve_words():
+    """ASTRA_BRUSH_COUNT_FACT: the curve as brush.py draws it. 6 numbers are read first by brush.py's own form, a curve
+    that bends toward the middle point; 8, 10, 12 ... are drawn through every point only with ASTRA_BRUSH_ALL_POINTS."""
+    w = "(6 numbers: start, a point it bends toward, end"
+    if os.environ.get("ASTRA_BRUSH_ALL_POINTS", "0").strip().lower() in ("1", "on", "true", "yes"):
+        w += "; 8, 10, 12 ...: a smooth curve through every point"
+    return w + ")"
+
+
 def forms():
-    return FORMS_NEUTRAL if neutral_on() else FORMS
+    f = FORMS_NEUTRAL if neutral_on() else FORMS
+    if os.environ.get("ASTRA_BRUSH_COUNT_FACT", "0").strip() == "1":   # fix_r23
+        f = f.replace(CURVE_OLD, curve_words())
+    if os.environ.get("ASTRA_WASH_FORMS", "0").strip().lower() in ("1", "on", "true", "yes"):
+        # ASTRA_WASH_FORMS (Wren, 25 Oct 2026; default 0): each form is a stroke; say so, and show the wash as
+        # it runs. 25 Oct 16:35 she sent `wash lightblue 170` as written here and it was refused as no command.
+        f = f.replace("STROKES I CAN USE (", "STROKES I CAN USE -- each runs as EXECUTE_TOOL: brush.py | stroke "
+                      "<one of these> (", 1)
+        f = f.replace("  wash <colour> 60 | ", "  wash <colour> <alpha 0-255> | ", 1)
+        f += ("  EXECUTE_TOOL: brush.py | stroke wash <colour> <alpha 0-255>   (covers the whole canvas; "
+              "alpha may also be 0-1)\n")
+    if os.environ.get("ASTRA_BRUSH_HER_VALUES", "0").strip().lower() in ("1", "on", "true", "yes"):
+        # ASTRA_BRUSH_HER_VALUES (Wren, 25 Oct 2026; default 0): numbers in place of the <...> number forms; the
+        # colour stays <colour>. 19:54-19:55 she wrote `<2>`, `<10>`, `<3>` after these forms and the menu's [<width>].
+        f = f.replace("stroke <one of these> (", "stroke and then one of these (", 1)
+        f = f.replace("  wash <colour> <alpha 0-255> | ", "  wash <colour> 60 | ", 1)
+        f = f.replace("stroke wash <colour> <alpha 0-255>   (covers the whole canvas; alpha may also be 0-1)",
+                      "stroke wash <colour> 60   (alpha 0-255, or 0-1; covers the whole canvas)", 1)
+    if alpha_on():   # ASTRA_BRUSH_ALPHA
+        f = f.replace("  any stroke: alpha=0.5 blur=2", "  any stroke: alpha=<0..1> blur=2", 1)
+        f = f.replace("ellipse 80 80 30 15 <colour> alpha=0.6", "ellipse 80 80 30 15 <colour> alpha=<0..1>", 1)
+        f = f.replace("ellipse 80 80 30 15 gold alpha=0.6", "ellipse 80 80 30 15 gold alpha=<0..1>", 1)
+        f += ALPHA_FORMS
+    return f
+
+
+# ASTRA_BRUSH_ALPHA (fix_r24, 2 Nov 2026; default 0 = as before): rgba(r,g,b,a) is one colour even with commas or
+# spaces in it, #rgba / #rrggbbaa keep their opacity, and the help shows opacity as values to choose, not numbers.
+def alpha_on():
+    return os.environ.get("ASTRA_BRUSH_ALPHA", "0").strip() == "1"
+
+
+ALPHA_FORMS = ("  opacity: alpha=<0..1> (or <0..255>, or <0..100>%) on any stroke, or a colour carrying it: "
+               "rgba(<r>,<g>,<b>,<0..1>), #rrggbbaa, #rgba\n"
+               "  (1, 255 or 100% is solid; the values in <...> are mine to choose, none is a fixed number)\n")
+
+
+def _alpha_norm(text):
+    """`rgba( 0, 0, 255, 0.2 )` -> `rgba(0,0,255,0.2)`, so it is read as one colour."""
+    return re.sub(r"(?i)\b(rgba?)\s*\(([^()]*)\)", lambda m: m.group(1) + "(" + re.sub(r"\s+", "", m.group(2)) + ")",
+                  str(text))
 
 
 def _own_colours():
@@ -146,6 +198,63 @@ def _no_colour(name):
                    "neither, so it was not painted.".format(name))
 
 
+# ASTRA_STROKE_REFUSAL_COUNTS (Wren, 27 Oct 2026; staged, default off): an odd count for line/curve/bezier was
+# refused as "bezier got an odd count of coordinates (7): every point is an x and a y" and a short arc as
+# "arc needs cx cy r start_angle end_angle", without her numbers or which one was left over / missing. With the
+# switch at exactly "1" both refusals list the numbers, say how they were read and what the shape takes, and end
+# "Nothing was painted; no number was dropped or moved." Facts only; nothing is drawn differently. Off: the old text.
+def _refusal_counts_on():
+    return os.environ.get("ASTRA_STROKE_REFUSAL_COUNTS", "0").strip() == "1"
+
+
+def _gn(v):
+    return "{:g}".format(float(v))
+
+
+_TAKES = {
+    "line": "4 numbers (two points: a straight line), or 6, 8, 10 ... (a path of straight pieces through every point)",
+    "curve": "4 numbers (two points, drawn straight), 6 (start x y, a control point x y that it bends toward, then end "
+             "x y), or 8, 10, 12 ... (a smooth curve through every point)",
+    "bezier": "4 numbers (two points, drawn straight), 6 (start, one control point, end: a quadratic curve), 8 (start, "
+              "two control points, end: a cubic curve), or 10, 12, 14 ... (a smooth curve through every point)",
+}
+
+
+def _odd_count_text(shape, pts, P):
+    where = "before the colour" if list(pts) == list(P.pre) else "as coordinates"
+    full = len(pts) // 2
+    pairs = " ".join("{},{}".format(_gn(pts[i]), _gn(pts[i + 1])) for i in range(0, len(pts) - 1, 2))
+    return ("{s} got {n} numbers {w} ({lst}). Points are read as x y pairs from the first number, so these are "
+            "{k} point{pl} ({pairs}) and the last number, {last}, is left without a pair. {s} takes {takes}, then a "
+            "colour, then an optional width. Nothing was painted; no number was dropped or moved.").format(
+                s=shape, n=len(pts), w=where, lst=" ".join(_gn(v) for v in pts), k=full, pl="" if full == 1 else "s",
+                pairs=pairs, last=_gn(pts[-1]), takes=_TAKES.get(shape, "an even count of numbers"))
+
+
+_ARC_FIELDS = ("cx", "cy", "r", "start", "end")
+
+
+def _arc_short_text(nums, P):
+    where = "before the colour" if list(nums) == list(P.pre) else "for its numbers"
+    got = ", ".join("{} {}".format(f, _gn(v)) for f, v in zip(_ARC_FIELDS, nums))
+    miss = list(_ARC_FIELDS[len(nums):])
+    miss_txt = miss[0] if len(miss) == 1 else ", ".join(miss[:-1]) + " and " + miss[-1]
+    text = ("arc got {n} number{pl} {w}{lst}{read}; {m} {isare} missing. arc takes 5 numbers before the colour -- "
+            "cx cy r start end: the centre x y, the radius, then the start and end angles in degrees -- then a "
+            "colour, then an optional width.").format(
+                n=len(nums), pl="" if len(nums) == 1 else "s", w=where,
+                lst=" ({})".format(" ".join(_gn(v) for v in nums)) if nums else "",
+                read=", read in order as {}".format(got) if nums else "", m=miss_txt,
+                isare="is" if len(miss) == 1 else "are")
+    post = list(getattr(P, "post", []) or [])
+    if post and where == "before the colour":
+        text += (" The number{pl} after the colour ({lst}) {isare} not part of cx cy r start end: after the colour, "
+                 "the first number is read as the width.").format(pl="" if len(post) == 1 else "s",
+                                                 lst=" ".join(_gn(v) for v in post),
+                                                 isare="is" if len(post) == 1 else "are")
+    return text + " Nothing was painted; no number was dropped or moved."
+
+
 DEFAULTS = []   # what the last parse filled in because the stroke did not say (22 Oct 2026); brush.py names them
 AREA_ASK = ("a gradient needs its area, and none was given: the box x1 y1 x2 y2 before the colours "
             "(gradient 0 0 400 100 <colour1> <colour2>), or region=x1,y1,x2,y2, or the word whole for the whole "
@@ -162,6 +271,13 @@ def colour(tok):
     low = s.lower()
     if low in ("transparent", "clear", "none"):
         return ("#000000", 0)
+    if alpha_on():   # ASTRA_BRUSH_ALPHA: #rgba / #rrggbbaa keep their opacity
+        hm = re.fullmatch(r"#([0-9a-fA-F]{4}|[0-9a-fA-F]{8})", s)
+        if hm:
+            h = hm.group(1).lower()
+            if len(h) == 4:
+                h = "".join(ch * 2 for ch in h)
+            return ("#" + h[:6], int(h[6:], 16))
     m = re.fullmatch(r"(\d{1,3})%\s*(.+)", s)
     if m:
         c = colour(m.group(2))
@@ -263,6 +379,8 @@ def nums_in(s):
 
 class Parsed(object):
     def __init__(self, text):
+        if alpha_on():   # ASTRA_BRUSH_ALPHA
+            text = _alpha_norm(text)
         self.text = text
         self.kv = {}
         self.pre = []        # numbers before the first colour
@@ -323,6 +441,11 @@ class Parsed(object):
                 seen_colour = True
                 i += got[1]
                 continue
+            if alpha_on() and re.match(r"(?i)rgba?\(", val) and colour(val):   # ASTRA_BRUSH_ALPHA: one colour
+                self.colours.append(colour(val))
+                seen_colour = True
+                i += 1
+                continue
             if "gradient" in val.lower() and not re.fullmatch(r"(?i)[a-z_-]*gradient[a-z_-]*", val):
                 # linear_gradient(green,blue), linear_gradient_to_#0000FF, gradient:green->blue
                 for p in re.split(r"[\s,;:()\[\]_>]+|-(?=[#a-zA-Z])", val):
@@ -378,6 +501,9 @@ class Parsed(object):
         for k in keys:
             if k in self.kv:
                 v = self.kv[k]
+                if alpha_on() and re.match(r"(?i)\s*rgba?\(", v) and colour(v):   # ASTRA_BRUSH_ALPHA
+                    out.append(colour(v))
+                    continue
                 g = re.fullmatch(r"\s*(?:linear[_-]?gradient|gradient|radial[_-]?gradient)\s*\((.*)\)\s*", v, re.I)
                 parts = re.split(r"[,\s]+", g.group(1) if g else v.strip("[](){}"))
                 for p in parts:
@@ -848,6 +974,8 @@ def shape_ops(shape, P, width, height):
         if len(pts) < 4:
             raise Refusal("{} needs at least two points (x y x y), e.g. {}".format(shape, _example(shape)))
         if len(pts) % 2:
+            if _refusal_counts_on():   # ASTRA_STROKE_REFUSAL_COUNTS
+                raise Refusal(_odd_count_text(shape, pts, P))
             raise Refusal("{} got an odd count of coordinates ({}): every point is an x and a y".format(shape, len(pts)))
         cols = _need_colour(P, shape)
         kind = "path"
@@ -935,6 +1063,8 @@ def shape_ops(shape, P, width, height):
         if st is not None and en is not None:
             nums = nums[:3] + [st, en]
         if len(nums) < 5:
+            if _refusal_counts_on():   # ASTRA_STROKE_REFUSAL_COUNTS
+                raise Refusal(_arc_short_text(nums, P))
             raise Refusal("arc needs cx cy r start_angle end_angle, e.g. {}".format(_example("arc")))
         cols = _need_colour(P, "arc")
         x, y, rr, a0, a1 = nums[:5]

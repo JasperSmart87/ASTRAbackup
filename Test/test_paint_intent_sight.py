@@ -71,9 +71,12 @@ def test_not_when_newest_block_is_another_tool(monkeypatch):
 
 def test_context_budget_gate(monkeypatch):
     monkeypatch.setenv('ASTRA_PAINT_SEE_CANVAS', '1')
+    monkeypatch.setattr(ps, '_working', lambda: 16384)   # pinned: the live window is env-driven (32k from 1 Dec 2026)
     m = _msgs()
     assert ps.attach_to_tools(m, 16000, 400, image=IMG) is m      # 16000 + 400 + 121 > 16368
     assert ps.attach_to_tools(m, 15000, 400, image=IMG) is not m
+    monkeypatch.setattr(ps, '_working', lambda: 32768)   # the same request fits a 32k window
+    assert ps.attach_to_tools(m, 16000, 400, image=IMG) is not m
 
 
 def test_vram_gate(monkeypatch):

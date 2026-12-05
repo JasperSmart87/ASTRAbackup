@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time as _time
 
 _lock = threading.Lock()
 _waiting = 0
@@ -27,6 +28,7 @@ def arrive() -> bool:
         return False
     with _lock:
         _waiting += 1
+    _lock_wait_watch()   # ASTRA_LOCK_WAIT_STACK (fix172): no-op unless on
     return True
 
 
@@ -40,7 +42,42 @@ def admitted(counted: bool) -> None:
 
 
 def waiting() -> bool:
-    return enabled() and _waiting > 0
+    return enabled() and (_waiting > 0 or voice_held())
+
+
+# ---- ASTRA_VOICE_FIRST (incremental voice, Wren for Jasper, 3 Dec 2026; default 1; 0 = nothing below counts) ----
+# Live 3 Dec 2026 16:25-17:59: her solo activity turns (daily_agenda, 13-24k tokens in, 6-18 out, 3-12 s each,
+# logged as caller=unknown) and the dream ran on the one model server between a person's lines in her voice call,
+# so a line that arrived just then waited behind them. With this on, the voice bridge says "someone in my call is
+# talking or waiting for my reply" (POST /api/discord/voice/hold); for that many seconds (renewed by each line,
+# at most VOICE_HOLD_MAX_S) waiting() and human_active() are true, so a solo turn yields as it does for a waiting
+# chat (its activity resumes later; nothing dropped) and a dream call waits or is cancelled and run again.
+VOICE_HOLD_MAX_S = 60.0
+_voice_until = 0.0
+
+
+def voice_first_on() -> bool:
+    return enabled() and os.environ.get('ASTRA_VOICE_FIRST', '1').strip().lower() not in ('0', 'off', 'no', 'false')
+
+
+def voice_hold(seconds, clock=_time.monotonic) -> float:
+    """The voice call has a person mid-turn or awaiting a reply for the next `seconds` (0 releases).
+    Returns the seconds now held (0.0 when the switch is off)."""
+    global _voice_until
+    if not voice_first_on():
+        return 0.0
+    try:
+        s = float(seconds)
+    except (TypeError, ValueError):
+        s = 0.0
+    s = 0.0 if s != s else min(VOICE_HOLD_MAX_S, max(0.0, s))
+    with _lock:
+        _voice_until = clock() + s if s > 0 else 0.0
+    return s
+
+
+def voice_held(clock=_time.monotonic) -> bool:
+    return voice_first_on() and _voice_until > clock()
 
 
 # ---- ASTRA_DREAM_YIELD (batch 20261013-2115-yieldfeel) ----
@@ -90,7 +127,7 @@ def human_turn():
 
 
 def human_active() -> bool:
-    return yield_on() and (_waiting > 0 or _active > 0)
+    return yield_on() and (_waiting > 0 or _active > 0 or voice_held())
 
 
 @_contextlib.contextmanager
@@ -286,6 +323,8 @@ def _solo_mark(what):
 def run_solo(what, start):
     """Run a solo model call so a person waiting for the lock stops it. Never waits for people itself
     (the solo turn holds the lock they are waiting for). Raises SoloYielded when it gives way."""
+    if __import__('solo_heat_rest').on():   # ASTRA_SOLO_HEAT_REST: past the heat bar, the ordinary rest runs first;
+        cool_gate(what)                     # then this same call starts. A person waiting ends the rest (below).
     if waiting():
         _log().info(f"[CHAT_PRIORITY] {what} not started: a person is waiting for the cognitive lock; "
                     f"the solo turn yields and its activity resumes later")
@@ -330,3 +369,90 @@ def cool_gate(what):
         fn(what)
     except Exception as exc:  # noqa: BLE001 -- the call itself must still run; the failure is said out loud
         _log().warning(f"[COOL] heat gate before {what} failed ({type(exc).__name__}: {exc}); the call runs unchecked")
+
+
+# ---- ASTRA_LOCK_WAIT_STACK (fix172, Wren for Jasper, 30 Nov 2026; "1" = on, anything else = nothing runs) ----
+# Live 29 Nov 2026 19:36:34: Jasper's chat waited 550.7 s for cognitive_lock. The holder was a solo activity turn
+# that spent ~13 min before its first model call (its memory_agent run began 19:45:29), so the yield, which is checked
+# only at solo model calls, never fired, and nothing in the logs says what it was doing. With the switch on, when a
+# person has waited ASTRA_LOCK_WAIT_STACK_S seconds (default 45) and still waits, every thread's current stack (her
+# own files only, innermost 14 frames) is written to astra.log once as [LOCK_WAIT], and once more at 4x that if the
+# wait goes on. Read-only: nothing is cancelled, released or changed.
+_watch_lock = threading.Lock()
+_watch_on = {'t': None}
+
+
+def lock_wait_stack_on() -> bool:
+    return os.environ.get('ASTRA_LOCK_WAIT_STACK', '0').strip() == '1'
+
+
+def _lock_wait_after_s() -> float:
+    try:
+        v = float(os.environ.get('ASTRA_LOCK_WAIT_STACK_S', '45'))
+        return v if v > 0 else 45.0
+    except ValueError:
+        return 45.0
+
+
+def own_stacks(frames=None, limit=14, root=None):
+    """{thread name: [file:line function, ...]} for every thread, her own source files only."""
+    import sys as _sys  # noqa: PLC0415
+    import traceback as _tb  # noqa: PLC0415
+    root = root or os.path.dirname(os.path.abspath(__file__))
+    names = {t.ident: t.name for t in threading.enumerate()}
+    frames = _sys._current_frames() if frames is None else frames
+    out = {}
+    for ident, frame in frames.items():
+        rows = []
+        for fs in _tb.extract_stack(frame):
+            fn = os.path.abspath(fs.filename)
+            if not fn.startswith(root) or os.sep + 'site-packages' + os.sep in fn or os.sep + '.venv' + os.sep in fn:
+                continue
+            rows.append(f"{os.path.basename(fn)}:{fs.lineno} {fs.name}")
+        if rows:
+            out[names.get(ident, str(ident))] = rows[-limit:]
+    return out
+
+
+def _lock_wait_dump(waited):
+    try:
+        stacks = own_stacks()
+        me = threading.current_thread().name
+        lines = [f"[LOCK_WAIT] a person has waited {waited:.0f} s for the cognitive lock; "
+                 f"{len(stacks)} thread(s) in her own code (innermost last):"]
+        for name, rows in stacks.items():
+            if name == me:
+                continue
+            lines.append(f"  [{name}] " + " > ".join(rows))
+        log = _log()
+        for ln in lines:
+            log.warning(ln[:1500])
+    except Exception as exc:  # noqa: BLE001 -- a diagnostic must never break a chat
+        try:
+            _log().warning(f"[LOCK_WAIT] stack dump failed: {type(exc).__name__}: {exc}")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _lock_wait_watch():
+    if not lock_wait_stack_on():
+        return
+    with _watch_lock:
+        t = _watch_on['t']
+        if t is not None and t.is_alive():
+            return
+
+        def run():
+            first = _lock_wait_after_s()
+            t0 = _time.monotonic()
+            for at in (first, first * 4):
+                while _time.monotonic() - t0 < at:
+                    if _waiting <= 0:
+                        return
+                    _time.sleep(0.5)
+                if _waiting <= 0:
+                    return
+                _lock_wait_dump(_time.monotonic() - t0)
+        t = threading.Thread(target=run, name='astra-lock-wait-watch', daemon=True)
+        _watch_on['t'] = t
+        t.start()

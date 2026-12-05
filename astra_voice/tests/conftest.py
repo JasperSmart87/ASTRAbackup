@@ -116,3 +116,19 @@ def quiet_machine():
     if busy > 50.0:
         pytest.skip("CPU is %.0f%% busy: a timing test would measure the load; rerun on a quiet machine "
                     "(or ASTRA_VOICE_RT=1 to force)" % busy)
+
+
+@pytest.fixture(autouse=True)
+def _no_voice_hold(monkeypatch):
+    """ASTRA_VOICE_FIRST (3 Dec 2026): the bridge's hold to her dashboard is a network call; in tests it is recorded
+    on the runtime module (runtime._test_holds), never sent."""
+    try:
+        import astra_voice.runtime as _rt
+    except Exception:  # noqa: BLE001 -- a test that cannot import the runtime does not use it
+        yield
+        return
+    sent = []
+    monkeypatch.setattr(_rt, "request_hold", lambda url, secret, body: sent.append(dict(body)) or {"accepted": True},
+                        raising=False)
+    monkeypatch.setattr(_rt, "_test_holds", sent, raising=False)
+    yield

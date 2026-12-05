@@ -199,12 +199,23 @@ def delete_profile(identity, confirmation):
             paths.append(path)
         import voices
         with voices._LOCK:
-            voice_data = voices._load()
-            for linked_name in names:
-                voice_data.pop(linked_name, None)
-            voices._save(voice_data)
+            # WAK-44: both voice stores (the old Resemblyzer one and ECAPA), each read before either is changed
+            stores = ([(w, voices._load(w)) for w in ('resemblyzer', 'ecapa')] if hasattr(voices, 'store_for')
+                      else [(None, voices._load())])
+            for which, voice_data in stores:
+                for linked_name in names:
+                    voice_data.pop(linked_name, None)
+                if which is None:
+                    voices._save(voice_data)
+                else:
+                    voices._save(voice_data, which)
         for path in paths:
             path.unlink(missing_ok=True)
+        try:   # build80: a portrait kept after a yes is their media too; it goes with the profile (the consent record stays)
+            import portrait_consent as _portrait_consent
+            _portrait_consent.on_profile_deleted(name, entry)
+        except Exception:  # noqa: BLE001
+            pass
         for linked_name in names:
             data.pop(linked_name)
         _commit(data)
@@ -213,8 +224,9 @@ def delete_profile(identity, confirmation):
                 'scope': 'Active profile, linked names and recognition media removed. Historical conversations, shared artifacts and backups remain.'}
 
 
-def consent(identity, modality, allowed):
-    if modality not in ('face', 'voice') or not isinstance(allowed, bool):
+def consent(identity, modality, allowed, source='person registration UI'):
+    _mods = ('face', 'voice') + (('voice_texture',) if os.environ.get('ASTRA_VOICE_TEXTURE', '0') == '1' else ())   # fix176
+    if modality not in _mods or not isinstance(allowed, bool):
         raise ValueError('Consent must name face or voice and be true or false.')
     with people._LOCK:
         data = people._load()
@@ -223,17 +235,23 @@ def consent(identity, modality, allowed):
         _stamp(entry)
         entry.setdefault('biometric_consent', {})[modality] = allowed
         entry.setdefault('consent_history', []).append(
-            {'modality': modality, 'allowed': allowed, 'at': time.time(), 'source': 'person registration UI'})
+            {'modality': modality, 'allowed': allowed, 'at': time.time(), 'source': str(source or 'person registration UI')[:300]})
         if not allowed:
             # Raw captured media is removed together with its derived representation.
             for sample in entry.pop(modality + '_samples', []):
                 _delete_media(sample.get('path', ''))
+            if modality == 'voice_texture':   # fix176: withdrawn consent removes her raw texture clips of them
+                import voice_texture
+                voice_texture.delete_clips(name)
             if modality == 'voice':
                 import voices
-                with voices._LOCK:
-                    voice_data = voices._load()
-                    voice_data.pop(name, None)
-                    voices._save(voice_data)
+                if hasattr(voices, 'forget'):
+                    voices.forget(name)   # WAK-44: withdrawn consent removes the print from both stores (ECAPA and the old one)
+                else:
+                    with voices._LOCK:
+                        voice_data = voices._load()
+                        voice_data.pop(name, None)
+                        voices._save(voice_data)
         _commit(data)
         _invalidate_faces()
         return dict(entry, canonical_name=name)

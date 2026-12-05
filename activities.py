@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import time
 import uuid
 
@@ -54,14 +55,17 @@ def _knob(name, default, lo, hi):
         return default
 
 
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
+    db.execute('CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, activity TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, UNIQUE(activity, revision))')
+
+
 @contextmanager
 def database():
     PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(str(PATH), timeout=10)
+    db = sqlite_conn.connect(PATH, timeout=10, init=_init_schema)   # sqlitewal_pkg
     db.row_factory = sqlite3.Row
     try:
-        db.execute('CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
-        db.execute('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, activity TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, UNIQUE(activity, revision))')
         with db:
             yield db
     finally:

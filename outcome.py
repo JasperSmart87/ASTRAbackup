@@ -19,6 +19,27 @@ def _short(text: str, limit: int = 200) -> str:
     return s if len(s) <= limit else s[:limit] + "…"
 
 
+# ASTRA_VERDICT_SAYS_CUT (Wren, 24 Oct 2026; on unless set to 0; 0 = exactly as before). The outcome summary is the
+# GROUND-TRUTH VERDICT she is told to trust over her own impression, and the LAST CLASSIFIED OUTCOME and goal-stack
+# lines. _short() cut it at 200 chars with a bare "…". Live 16:48: her READ of exp_verify_sierpinski_implementation.py
+# was shown whole in the action log, but the verdict ended "box_count_dimensi…", and from 16:51 she patched a typo
+# that is not in the file. With the switch on a cut summary says it was cut, how much, and where the whole text is,
+# and it never ends in a half line or word: the cut falls at the end of the last whole line (else word) that fits
+# (cut_note.py, shared with goal_stack, her_step and exp_habits). It stays inside the
+# old size (at most limit + 1 chars, as _short), because her prompts sit at the fitter's ceiling and every char
+# added here would push a char of something else she sees into the trimmed middle. _short is kept (continuity.py).
+def _verdict_cut_says_on() -> bool:
+    return __import__("cut_note").on()
+
+
+def _verdict_summary(text: str, command: str = "", limit: int = 200) -> str:
+    """Whole if it fits; else whole lines up to the old size, then a plain marker (cut_note). Switch off: _short()."""
+    s = str(text or "")
+    if not _verdict_cut_says_on() or len(s) <= limit:
+        return _short(s, limit)
+    return __import__("cut_note").cut(s, limit, "action log", tail="…")
+
+
 def command_verb(command: str) -> str:
     try:
         from command_model import canonicalize_verb
@@ -88,6 +109,14 @@ def _grep_code_first_on() -> bool:
     return os.environ.get("ASTRA_GREP_CODE_FIRST", "0").strip() == "1"
 
 
+def _timeout_from_run_on() -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN (Wren, 29 Oct 2026): 1 = TIMEOUT only when a runner's
+    own timeout message starts a line (behavior_guards.run_timed_out). Unset or
+    0 = exactly the old word match. Read at call time."""
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_TIMEOUT_FROM_RUN", "0").strip() == "1"
+
+
 _GREP_HIT = re.compile(r"^[^\s:][^\r\n]*?:\d+: ")
 _GREP_HEAD = re.compile(r"^GREP /.*/ in .*: \d+ match\(es\) in \d+ file\(s\)")
 _GREP_NONE = re.compile(r"^GREP /.*/ in .*: no matches")
@@ -142,7 +171,7 @@ def classify_outcome(
             label=label,
             success=success,
             command_verb=verb,
-            summary=_short(summary),
+            summary=_verdict_summary(summary, command),  # ASTRA_VERDICT_SAYS_CUT (0: _short as before)
             step_advanced=step_advanced,
             flags=flags or None,
         )
@@ -169,7 +198,13 @@ def classify_outcome(
     if "NO MODULE NAMED" in upper:
         match = re.search(r"No module named\s+['\"]?([A-Za-z0-9_]+)", text)
         return out("IMPORT_FAILED", False, text, missing=(match.group(1) if match else "unknown"))
-    if "TIMED OUT" in upper or "TIMEOUT" in upper:
+    if _timeout_from_run_on():
+        # Live 28 Oct 23:17: a CONTINUITY status listing past "-> TIMEOUT"
+        # events was itself graded TIMEOUT. Only a runner's own line counts.
+        _timed_out = __import__("behavior_guards").run_timed_out(text)
+    else:
+        _timed_out = "TIMED OUT" in upper or "TIMEOUT" in upper
+    if _timed_out:
         return out("TIMEOUT", False, text)
     # A crash is a Python traceback header. The word "tracebacks" inside a
     # SUCCESS explanation is the executor saying it looked and found none.
@@ -258,7 +293,7 @@ def classify_outcome(
             elif _sys and _sys != "(none)":
                 _summary = (
                     "ran but MEASURED OUTPUT empty; SYSTEM STATUS only "
-                    f"(do not RECORD): {_sys[:180]}"
+                    f"(do not RECORD): {_sys if _verdict_cut_says_on() else _sys[:180]}"  # ASTRA_VERDICT_SAYS_CUT: one cut, marked, by _verdict_summary
                 )
             else:
                 _summary = (
@@ -382,9 +417,13 @@ def classify_outcome_with_context(
             label="CONTINUITY_RECHECKED",
             success=False,
             command_verb=base.command_verb,
-            summary=_short("Status checked again with nothing done since the "
-                           "last check; the obligation is unchanged. This is "
-                           "not progress. " + str(base.summary or "")),
+            summary=(_verdict_summary("Status checked again with nothing done since the "
+                                      "last check; the obligation is unchanged. This is "
+                                      "not progress. " + str(result or "").strip(), command)
+                     if _verdict_cut_says_on() else  # ASTRA_VERDICT_SAYS_CUT: from the result, so one cut, marked
+                     _short("Status checked again with nothing done since the "
+                            "last check; the obligation is unchanged. This is "
+                            "not progress. " + str(base.summary or ""))),
             step_advanced=False,
             flags=base.flags,
         )

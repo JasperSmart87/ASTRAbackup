@@ -6,6 +6,7 @@ a full stop is how a statue thinks.
 """
 from __future__ import annotations
 
+import os
 import re
 
 _TAG = re.compile(r"\[\[[^\]]*\]\]")
@@ -74,14 +75,25 @@ def _false_stop(sent: str) -> bool:
     return (len(tok) == 1 and tok.isalpha()) or ("." in tok)         or tok in _ABBREV
 
 
+def _span_open(sent: str) -> bool:
+    """format_marks_pkg: True while `sent` holds an unclosed *span*; always False when ASTRA_FORMAT_MARKS is off."""
+    if os.environ.get("ASTRA_FORMAT_MARKS", "0") != "1":
+        return False
+    try:
+        import format_marks as _fm_s  # noqa: PLC0415
+        return _fm_s.span_open(sent)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _clause(rest: str) -> tuple:
     hits = []
     for rx in (_STOP, _COMMA, _LINE):
         pos = 0
         m = rx.search(rest)
         # a vetoed stop keeps scanning past the abbreviation
-        while m is not None and rx is _STOP and _false_stop(
-                m.group(1).strip()):
+        while m is not None and rx is _STOP and (_false_stop(
+                m.group(1).strip()) or _span_open(rest[:pos] + m.group(1))):
             pos = pos + m.end()
             m = rx.search(rest[pos:])
         if not m:
@@ -92,6 +104,8 @@ def _clause(rest: str) -> tuple:
             continue
         if sent.upper().startswith("BREATH:"):
             continue
+        if _span_open(sent):
+            continue   # ASTRA_FORMAT_MARKS: a *span* is still open; wait for its closing * before cutting
         hits.append((end, sent))
     if not hits:
         return 0, ""

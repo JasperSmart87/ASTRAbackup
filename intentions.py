@@ -23,6 +23,7 @@ import json
 import math
 import re
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -61,14 +62,17 @@ def _finite(value):
         return False
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS goals (goal_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS intentions (intention_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS opportunities (opportunity_id TEXT PRIMARY KEY, created_at REAL, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS boots (boot_id TEXT PRIMARY KEY, at REAL)')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 

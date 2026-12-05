@@ -86,6 +86,8 @@ def extend_daily(daily):
     """Add the code schemas; execution goes through daily_tools.execute (with the brain)."""
     result = dict(daily)
     result['schema'] = [s for s in daily.get('schema', []) if s['function']['name'] not in CODE_TOOL_NAMES] + CODE_SCHEMAS
+    if __import__('solo_edit_room').on():   # ASTRA_SOLO_EDIT_ROOM: patch_file says whole-file replacement exists
+        result['schema'] = __import__('solo_edit_room').patch_schemas(result['schema'])
     return result
 
 
@@ -393,6 +395,8 @@ def patch_file(art, path, old, new):
     if found:  # the text matched; the backend refused for another reason (a gate), so no snippet
         raise ValueError(f'{result[:1200]} The file was not changed.')
     near = _nearest(full, old)
+    if __import__('solo_edit_room').on():   # ASTRA_SOLO_EDIT_ROOM: whole small file, first difference, full guidance
+        raise ValueError(__import__('solo_edit_room').patch_miss(art, full, safe, old, result, near))
     head = result.split('\n', 1)[0][:500]
     if near:
         first, last, text, score = near

@@ -175,9 +175,15 @@ class Persona:
         # Couple into the fast mood layer.
         if self.affect is not None:
             try:
-                self.affect.register_interaction(intensity or "Low")
-            except Exception as e:  # noqa: BLE001
-                log.debug(f"Affect nudge skipped: {e}")
+                import emotions_express as _ee  # noqa: PLC0415
+                _skip = _ee.signed_on()
+            except Exception:
+                _skip = False
+            if not _skip:
+                try:
+                    self.affect.register_interaction(intensity or "Low")
+                except Exception as e:  # noqa: BLE001
+                    log.debug(f"Affect nudge skipped: {e}")
 
     # ------------------------------------------------------------- internals
 

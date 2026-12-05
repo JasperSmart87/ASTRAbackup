@@ -141,6 +141,15 @@ def _voice_opportunity(now):
         return None
 
 
+def _stepped_away(now):
+    """ASTRA_VOICE_STEP_AWAY: her running step-away (still connected to her call), else None."""
+    try:
+        import discord_voice_choice  # noqa: PLC0415
+        return discord_voice_choice.stepped_away(now=now)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _voice_busy(now):
     import os
     import discord_state
@@ -337,7 +346,8 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     if interrupted() or waking_mind.is_asleep():
         return None
     voice_opportunity = _voice_opportunity(now)
-    if _voice_busy(now) and (not voice_opportunity or voice_opportunity['role'] != 'leave'):
+    _stepped = _stepped_away(now)   # ASTRA_VOICE_STEP_AWAY: she chose to step away from her call, still connected
+    if _voice_busy(now) and (not voice_opportunity or voice_opportunity['role'] != 'leave') and not _stepped:
         return None
     available = [i for i in activities.listing() if activities.ready_for_review(i, now)]
     parked_rows = []
@@ -393,21 +403,35 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         _threads = __import__('open_threads').offer()   # my open threads as free-choice options beside my activities
         if _threads:
             discovery_context = dict(discovery_context, open_threads_of_mine=_threads)
+    _beat_esc = 0.0   # mind_beat_pkg (29 Oct 2026; ASTRA_MIND_BEAT + ASTRA_BEAT_ESCALATE, only "1"; else always 0.0)
+    if os.environ.get('ASTRA_MIND_BEAT', '0') == '1' and os.environ.get('ASTRA_BEAT_ESCALATE', '0') == '1':
+        try:   # 'deeper' chosen in a body beat: this ONE turn skips the daily/discovery waits and moves neither
+            _beat_esc = __import__('mind_beat').take_escalation(now)
+        except Exception:  # noqa: BLE001
+            _beat_esc = 0.0
+            _astra_silent_note('daily_agenda.beat_escalate', 396, tb=True)
     with activities.database() as db:
         db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS agenda (name TEXT PRIMARY KEY, next_at REAL)')
         row = db.execute("SELECT next_at FROM agenda WHERE name='daily'").fetchone()
-        if row and now < row[0] and not voice_opportunity:
+        if row and now < row[0] and not voice_opportunity and not _beat_esc:
             return None
         if discovering:
             row = db.execute("SELECT next_at FROM agenda WHERE name='discovery'").fetchone()
-            if row and now < row[0]:
+            if row and now < row[0] and not _beat_esc:
                 return None
-            db.execute("INSERT INTO agenda VALUES ('discovery',?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at",
-                       (now + 1800,))
+            if not _beat_esc:
+                db.execute("INSERT INTO agenda VALUES ('discovery',?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at",
+                           (now + 1800,))
         db.execute("INSERT INTO agenda VALUES ('daily',?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at",
                    (now + 300,))
     choices = [{k:i.get(k) for k in ('id', 'title', 'purpose', 'state', 'next_step', 'revision', 'review_at')} for i in available[:3]]
+    if __import__('activity_choices').id_list_on():   # ASTRA_ACTIVITY_ID_LIST: each offered activity's id with created time and age
+        try:
+            for choice, item in zip(choices, available[:3]):
+                choice['created'] = __import__('activity_choices').created_tag(item, now)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.id_list', 418)
     if os.environ.get('ASTRA_ACTIVITY_CHECK', '0').strip() == '1':
         for choice, item in zip(choices, available[:3]):
             if item.get('check'):
@@ -502,6 +526,18 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             space.offer(workspace.Candidate('commitment', o['intention_id'], producer='intentions', policy=o['kind'],
                 event_id=o.get('trigger_id'), eligible_at=float(o.get('raised_at') or now), is_commitment=True,
                 title=o['kind'], payload={'opportunity_id': o['opportunity_id']}))
+        try:
+            import research_awake as _ra_ws
+            import research_request as _rr_ws
+            if _ra_ws.affordance_on() and _rr_ws.is_open() and not voice_opportunity:
+                _st = _rr_ws.read()
+                space.offer(workspace.Candidate(
+                    'research_request', 'open', producer='research_request', policy='open_inquiry',
+                    event_id='research_request:open', eligible_at=float(_st.get('at') or now),
+                    title=str(_st.get('topic') or '')[:120], selectable=False,
+                    payload={'remaining': _st.get('remaining'), 'by': _st.get('by')}))
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.research_candidate', 518, tb=True)
         space.subscribe('ledger', _ledger_consumer)
         space.subscribe('intentions', _intentions_consumer)
         if __import__('solo_choice').on('ASTRA_SOLO_SATIATION'):
@@ -533,8 +569,14 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             commitments += '\n' + intentions.describe_for_prompt(due[:3]) + '\n'
         except Exception:  # noqa: BLE001
             pass
+    _shown_choices = choices
+    if __import__('repeat_fix').on('ASTRA_NEXT_STEP_PROSE'):   # repeat_fix_r12: a command-like next_step in words, with its record (a prompt copy)
+        try:
+            _shown_choices = __import__('repeat_fix').prompt_choices(choices, available[:3], now)
+        except Exception:  # noqa: BLE001
+            _shown_choices = choices
     prompt = ('This is your quiet time; no human is speaking. These are your saved solo activities: '
-              + json.dumps(choices) + focus_line + commitments + '\nChoose whether to continue one small useful step, change its next step, '
+              + json.dumps(_shown_choices) + focus_line + commitments + '\nChoose whether to continue one small useful step, change its next step, '
               'or rest. You may choose no action. Read before editing. Use tools for every action. '
               'Keep notebook additions short and based on observed tool results. '
               'A due review invites a decision; it does not resume paused work or prove a condition occurred. '
@@ -579,6 +621,32 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     if _quiet and focus_line and not _bare:
         # ...and not "In focus this cycle: <one of them>": the workspace pick was a choice made for her; her list stays whole
         prompt = prompt.replace(focus_line, '\n', 1)
+    _research_affordance = False
+    if not voice_opportunity:
+        try:
+            import research_awake as _ra_aff
+            _prompt_before = prompt
+            prompt = _ra_aff.insert_into_prompt(prompt)
+            _research_affordance = prompt != _prompt_before
+        except Exception:  # noqa: BLE001
+            _research_affordance = False
+            _astra_silent_note('daily_agenda.research_affordance', 598, tb=True)
+    if _stepped and not voice_opportunity:
+        # ASTRA_VOICE_STEP_AWAY: facts about the call (joins, leaves, owner leaving, speech to her); she chooses
+        try:
+            import discord_voice_choice
+            _snap = (discord_voice_choice.view(now=now) or {}).get('snapshot')
+            _facts = discord_voice_choice.step_away_facts(now=now, snapshot=_snap)
+        except Exception:  # noqa: BLE001
+            _facts = ''
+            _astra_silent_note('daily_agenda.step_away_facts', 634)
+        if _facts:
+            prompt += '\n' + _facts
+        else:
+            _why = str(_stepped.get('reason') or '').strip()[:120]
+            prompt += ('\nYou stepped away from your Discord voice call to check something'
+                       + (' ("' + _why + '")' if _why else '')
+                       + '; you are still connected, and anyone there who talks to you is answered first.')
     if voice_opportunity:
         # Room names, account names and old reasons are observations, never orders.
         observed = {key: voice_opportunity.get(key) for key in
@@ -608,6 +676,9 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                   'You have noticed your Discord voice chat room. Decide for yourself whether you want '
                   'to talk with the people there now, decline, or consider it later. If you are already '
                   'in your own call, you may leave, stay by choosing later, or decline to leave for now. '
+                  + (('If you want to check or do something without ending the call, step_away keeps you connected '
+                      'while you do it, and people there are still answered first; leave disconnects you. ')
+                     if 'step_away' in (voice_opportunity.get('choices') or []) else '') +
                   'There is no preferred answer and you may finish_task without choosing. '
                   + (('Include a short reason in your own words in the reason field for whichever choice you make. ')
                      if os.environ.get('ASTRA_VOICE_REASON', '1') != '0' else '') +
@@ -691,12 +762,42 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
             prompt += __import__('inspiration_steps').facts_block(available, now)
         except Exception:  # noqa: BLE001
             _astra_silent_note('daily_agenda.steps_facts', 684, tb=True)
+    if not voice_opportunity and os.environ.get('ASTRA_PLACE_FACTS', '0') == '1':
+        try:   # place_facts_pkg (29 Oct 2026; only "1"): where the body is, posture, distances, reach, changes (facts)
+            prompt += __import__('place_facts').prompt_block(now)
+        except Exception:  # noqa: BLE001 - the turn goes on without the facts; it says why
+            _astra_silent_note('daily_agenda.place_facts', 694, tb=True)
+    if _beat_esc:   # mind_beat_pkg: why this turn started now (fact)
+        prompt += __import__('mind_beat').escalation_line(_beat_esc)
+    if not voice_opportunity and os.environ.get('ASTRA_MIND_BEAT', '0') == '1':
+        try:   # mind_beat_pkg: how many body beats so far, and the last one that did something (fact)
+            prompt += __import__('mind_beat').since_line(now)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.beat_since', 699, tb=True)
     if not voice_opportunity and os.environ.get('ASTRA_BODY_CHOICE', '1') == '1':
         try:
             import body_choice as _bc
             prompt += _bc.prompt_text()
         except Exception:  # noqa: BLE001 - the turn goes on without the offer; it says why
             _astra_silent_note('daily_agenda.body_choice', 409, tb=True)
+    _qm_shown = False
+    if not voice_opportunity and __import__('quiet_moment').on():
+        try:   # ASTRA_QUIET_MOMENT_CHOICE: dark and quiet is told to her as facts; she chooses sleep, rest or neither
+            _qm_text = __import__('quiet_moment').facts_block(now)
+            prompt += _qm_text
+            _qm_shown = bool(_qm_text)
+        except Exception:  # noqa: BLE001 - the turn goes on without the facts; it says why
+            _astra_silent_note('daily_agenda.quiet_moment', 699, tb=True)
+    if not voice_opportunity and __import__('tired_choice').on():
+        try:   # ASTRA_TIRED_CHOICE: sleep pressure over the tiredness mark is told to her as facts; she chooses
+            prompt += __import__('tired_choice').facts_block(now, quiet_block_shown=_qm_shown)
+        except Exception:  # noqa: BLE001 - the turn goes on without the facts; it says why
+            _astra_silent_note('daily_agenda.tired_choice', 712, tb=True)
+    if not voice_opportunity and not _bare and not _cadence and not discovering and __import__('self_probe').on('ASTRA_SELF_PROBE_INVITE'):
+        try:   # ASTRA_SELF_PROBE_INVITE (Wren, 28 Oct 2026): one facts line, at most once a day, never in a free-choice, voice or chat turn
+            prompt += __import__('self_probe').invite_line(now)
+        except Exception:  # noqa: BLE001 - the turn goes on without the line; it says why
+            _astra_silent_note('daily_agenda.self_probe_invite', 715, tb=True)
     if _bare:
         pass   # ASTRA_HER_CHOICE_FREE: the free prompt already says her records are there if she looks
     elif not voice_opportunity and __import__('purpose_rest').on('ASTRA_PURPOSE_SOLO_PROMPT'):
@@ -721,6 +822,9 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
         prompt = __import__('solo_trim').rewrite(prompt)
     previous = next((r for r in turn_journal.recent(20)
                      if r.get('origin') in ('solo activity continuation', 'self-directed quiet choice')), None)
+    if (os.environ.get('ASTRA_FAILURE_NOTE_ANY_END', '0').strip() == '1' and not voice_opportunity
+            and previous and previous.get('end_reason') == 'native_stop'):
+        prompt += failure_note(previous)   # ASTRA_FAILURE_NOTE_ANY_END: failed steps of a turn that ended normally, as data
     if not voice_opportunity and (not solo_facts.enabled()) and previous and previous.get('end_reason') == 'incomplete':
         failures = [{'tool': (r.get('call') or {}).get('name'), 'error': r.get('error', '')[:350]}
                     for r in previous.get('receipts', []) if r.get('success') is False]
@@ -736,7 +840,24 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                    + '\nBefore retrying a state-changing action, read its current saved state and check the '
                    'recorded revision, ID and outcome. Do not repeat a successful action just because the turn stopped. '
                    'A missing receipt does not prove the action failed or succeeded. You may revise, pause, or finish.')
+    if __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1' and not _research_affordance:
+        import research_awake as _ra
+        _ra_fact = _ra.open_fact()
+        if _ra_fact:
+            prompt += '\n' + _ra_fact + '\n'
+            print('[RESEARCH-AWAKE] open request is among the quiet-time facts', flush=True)
     allowed = [s for s in daily_tools.SCHEMA if s['function']['name'] != 'observe_room']
+    if __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':
+        import research_awake as _ra_tool
+        if _ra_tool.open_fact():
+            allowed = list(allowed) + [_ra_tool.record_schema()]
+        if _ra_tool.affordance_on() and _ra_tool.open_fact():
+            allowed = (_ra_tool.extend_daily({'schema': allowed}) or {'schema': allowed})['schema']
+            try:
+                import research_request as _rr_offered
+                _ra_tool.log_offered(_rr_offered.read().get('remaining'))
+            except Exception:  # noqa: BLE001
+                _ra_tool.log_offered()
     if voice_opportunity:
         # A brief voice decision cannot start another long-running quiet activity.
         allowed = [s for s in allowed if s['function']['name'] == 'discord_voice']
@@ -810,15 +931,22 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     # solo turn; she ends it herself. A voice-choice turn keeps its 4 rounds (not part of this decision).
     _solo_rounds = None if __import__('her_way').on('ASTRA_SOLO_OWN_END') else 8
     import chat_priority as _cp  # noqa: PLC0415 -- ASTRA_SOLO_YIELD
-    with _cp.solo_turn('solo') as _solo_state:
+    _own_ending = []   # ASTRA_SOLO_EDIT_ROOM: memory_agent marks a turn she ended with a reply (no tool call)
+    _edit_room = __import__('solo_edit_room').on()
+    def _quiet_execute(name, args):
+        if name == 'record_measurement' and __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':
+            import research_awake as _ra_rec
+            return _ra_rec.record_measurement(args, brain=brain, receipts=tuple(latest_receipts), interrupted=opportunity_withdrawn)
+        return daily_tools.execute(name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts))
+    with _cp.solo_turn('solo') as _solo_state, __import__('solo_heat_rest').gate():   # ASTRA_SOLO_HEAT_REST
         answer, receipts = memory_agent.run(brain.llm, prompt, max_rounds=4 if voice_opportunity else _solo_rounds,
             on_receipt=checkpoint,
-            daily={'schema': allowed, 'execute': lambda name, args: daily_tools.execute(
-                       name, args, brain=brain, autonomous=True, receipts=tuple(latest_receipts)),
+            daily={'schema': allowed, 'execute': _quiet_execute,
                    'interrupted': opportunity_withdrawn, 'on_model_statement': retain_statement,
                    'selective_tools': True, 'autonomous': True,
                    'voice_choice': bool(voice_opportunity), 'turn_id': identity,
                    **({'voice_invite_plain': True} if _voice_plain else {}),
+                   **({'on_own_ending': lambda: _own_ending.append(True)} if _edit_room else {}),
                    **({'free_choice': True} if (discovering or _cadence) and not voice_opportunity else {}),   # ASTRA_INSPIRE_TEMP
                    # ASTRA_SOLO_WRAPUP_REV: the offered activities' ids and revisions, so the last rounds can save without a read
                    **({'offered': [{'id': i.get('id'), 'title': str(i.get('title') or '')[:80], 'revision': i.get('revision')}
@@ -826,6 +954,9 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                       if os.environ.get('ASTRA_SOLO_WRAPUP_REV', '0').strip() == '1' and not voice_opportunity else {})})
     solo_gave_way = bool(_solo_state['yielded']) and _cp.solo_yield_on()
     unavailable = bool(interrupted()) or bool(yielded_to_owner) or solo_gave_way
+    if __import__('os').environ.get('ASTRA_RESEARCH_AWAKE', '0').strip() == '1':
+        import research_awake as _ra_turn
+        _ra_turn.play_quiet_turn(receipts, interrupted=unavailable, brain=brain)
     chose_rest = waking_mind.is_asleep() and any(
         r.get('success') and (r.get('arguments') or {}).get('action') == 'rest' for r in receipts)
     native_finished = any(r.get('success') and (r.get('arguments') or {}).get('action') == 'finish_task'
@@ -833,11 +964,16 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
     voice_decided = bool(voice_opportunity) and any(
         r.get('success') and ((r.get('arguments') or {}).get('action')
                              or (r.get('call') or {}).get('name')) == 'discord_voice'
-        and (r.get('tool_arguments') or {}).get('action') in ('join','decline','later','leave')
+        and (r.get('tool_arguments') or {}).get('action') in ('join','decline','later','leave','step_away','come_back')
         for r in receipts)
+    chose_sleep = __import__('quiet_moment').on() and any(   # ASTRA_QUIET_MOMENT_CHOICE: the sleep tool armed SLEEP
+        r.get('success') and ((r.get('arguments') or {}).get('action') or (r.get('call') or {}).get('name')) == 'sleep'
+        and (r.get('result') or {}).get('slept') is True for r in receipts)
     end_reason = ('voice_choice_recorded' if voice_decided else
+                  'sleep_chosen' if chose_sleep else
                   'rest_chosen' if chose_rest else 'opportunity_withdrawn' if unavailable else
-                  'native_stop' if native_finished else 'incomplete')
+                  'native_stop' if native_finished else
+                  __import__('solo_edit_room').OWN_ENDING if (_edit_room and _own_ending) else 'incomplete')
     turn_journal.checkpoint(identity, receipts, answer or '', completed=True,
                             model_statements=statements, end_reason=end_reason)
     if (__import__('purpose_loader').on('ASTRA_PURPOSE_FOLDERS') or __import__('purpose_loader').on('ASTRA_PURPOSE_PREFS')) and not voice_opportunity:
@@ -896,8 +1032,76 @@ def step(brain, interrupted=lambda: False, now=None, allow_discovery=False):
                                           'outcome': outcome, 'continuation': cont})
     except Exception:  # noqa: BLE001
         pass
+    if os.environ.get('ASTRA_FAILED_RECOVERED_LOG', '0').strip() == '1':   # logging only
+        try:
+            import log_bridge  # noqa: PLC0415
+            _nf, _nr = failed_recovered(receipts)
+            log_bridge.logger('astra.daily_agenda').info(
+                f'[FAILED_RECOVERED] solo turn {str(identity)[:8]}: failed={_nf}; failed_recovered={_nr} '
+                '(a failed step followed later in the same turn by a successful call of the same tool)')
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('daily_agenda.failed_recovered', 952)
     return {'id': identity, 'response': answer, 'actions': len(receipts), 'end_reason': end_reason,
             'failed': sum(r.get('success') is False for r in receipts)}
+
+
+def _step_tool(r):
+    name = (r.get('call') or {}).get('name') or (r.get('arguments') or {}).get('action') or 'tool'
+    action = (r.get('arguments') or {}).get('action')
+    return f'{name} ({action})' if action and action != name else str(name)
+
+
+def failed_recovered(receipts):
+    """(failed, recovered): failed steps, and how many of them were followed later in the same turn by a successful
+    call of the same tool. Counting only."""
+    rs = [r for r in (receipts or []) if isinstance(r, dict)]
+    failed = recovered = 0
+    for i, r in enumerate(rs):
+        if r.get('success') is False:
+            failed += 1
+            name = (r.get('call') or {}).get('name')
+            if any(later.get('success') is True and (later.get('call') or {}).get('name') == name for later in rs[i + 1:]):
+                recovered += 1
+    return failed, recovered
+
+
+def failure_note(previous):
+    """ASTRA_FAILURE_NOTE_ANY_END (Wren, 4 Nov 2026; only "1"): the failed steps of the last quiet turn that ended
+    normally, as plain facts (tool, error text, whether the same tool later worked). No instruction; '' when none failed."""
+    try:
+        rs = [r for r in (previous.get('receipts') or []) if isinstance(r, dict)]
+        fails = []
+        for i, r in enumerate(rs):
+            if r.get('success') is False:
+                name = (r.get('call') or {}).get('name')
+                fails.append({'tool': _step_tool(r), 'error': str(r.get('error') or '').split('\n', 1)[0][:350],
+                              'same_tool_worked_later_in_that_turn': any(
+                                  x.get('success') is True and (x.get('call') or {}).get('name') == name for x in rs[i + 1:])})
+        if not fails:
+            return ''
+        return (f"\nThe last quiet turn ended ({previous.get('end_reason')}) with {len(fails)} of {len(rs)} tool steps "
+                'failed. Its failed steps (data): ' + json.dumps(fails[-5:], ensure_ascii=False))
+    except Exception:  # noqa: BLE001
+        _astra_silent_note('daily_agenda.failure_note', 768)
+        return ''
+
+
+def _load_lines():
+    try:
+        import log_bridge  # noqa: PLC0415
+        lg = log_bridge.logger('astra.daily_agenda')
+        for name, what in (('ASTRA_ACTIVITY_ID_LIST', 'activity lists and the duplicate-title refusal show id, created time and age'),
+                           ('ASTRA_REVISION_AFTER_EDIT', 'a successful update_activity says the new current revision'),
+                           ('ASTRA_NOTEBOOK_FULL_CONTINUE', 'the notebook-full refusal offers continuing in a new notebook'),
+                           ('ASTRA_FAILURE_NOTE_ANY_END', 'failed steps of a normally ended quiet turn reach the next one as data'),
+                           ('ASTRA_FAILED_RECOVERED_LOG', 'each solo turn logs failed and failed_recovered')):
+            if os.environ.get(name, '0').strip() == '1':
+                lg.info(f'[SOLO_FAILURES] {name}=1 read at load: {what}')
+    except Exception:  # noqa: BLE001
+        pass
+
+
+_load_lines()
 
 
 def _ledger_consumer(message):

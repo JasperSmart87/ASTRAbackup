@@ -237,6 +237,22 @@ def _grade_autonomous_on() -> bool:
         return True
 
 
+def _timeout_from_run_on() -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN (Wren, 29 Oct 2026): only "1" enables. Read at call time."""
+    return os.environ.get("ASTRA_TIMEOUT_FROM_RUN", "0").strip() == "1"
+
+
+def _repair_snapshot_due(action_log, idle_baseline) -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN: False when the outcome is the same entry that was
+    last BEFORE this batch (nothing new reached history). Live 28 Oct 23:34 and
+    23:42: curiosity cycles left history unmoved, critic.pending made the cycle
+    look fresh, and the old [2498] status text was re-checked and given a new
+    [SIMPLIFY TARGET] line. Switch off (or baseline unknown): always True, as before."""
+    if not _timeout_from_run_on() or idle_baseline is None:
+        return True
+    return action_log != idle_baseline
+
+
 class OmegaBridge:
     """
     Wires Omega/Loom/Counterfactual/Curator into a live Subconscious by patching
@@ -1116,7 +1132,8 @@ class OmegaBridge:
             # saw the content.
             if _fresh_outcome:
                 self._inject_read_snapshot(state, action_log)
-                self._inject_repair_snapshot(state, action_log)
+                if _repair_snapshot_due(action_log, _idle_baseline):   # ASTRA_TIMEOUT_FROM_RUN
+                    self._inject_repair_snapshot(state, action_log)
                 self._harvest_corpus_arc(handle, action_log, state)   # P5.0
                 # Structured per-cycle introspection record for pattern_aggregator.
                 self._write_introspection_log(handle, action_log, report, state)
@@ -1606,7 +1623,11 @@ class OmegaBridge:
             from paper import Paper
             import re as _re_ie
             p = Paper(os.path.join(self.sub.brain.artificer.workspace, "paper"))
-            if p.open_count() != 0:
+            if os.environ.get("ASTRA_INQUIRY_SCOPE", "0").strip() == "1":
+                import learning_progress as _lp
+                if _lp.scoped_open_count(p._data.get("claims") or [], project) != 0:
+                    return False
+            elif p.open_count() != 0:
                 return False
             settled = p.resolved_count()
             sections = p._data.get("sections") if hasattr(p, "_data") else {}
@@ -1740,7 +1761,8 @@ class OmegaBridge:
             if not principle or principle.upper() == "NONE":
                 log.info("[VALUE] reflection: no durable value this inquiry (NONE).")
                 return
-            if not _vmod.looks_like_principle(principle):
+            if (not _vmod.looks_like_principle(principle)
+                    and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN")):  # her-choice-runs item 8
                 log.info("[VALUE] reflection rejected (reads as a topic, not a "
                          f"principle): '{principle[:60]}'")
                 return
@@ -2766,7 +2788,13 @@ class OmegaBridge:
             try:
                 sit = getattr(handle, "situation", None)
                 if sit is not None:
-                    state_ctx = {"situation": str(sit)[:120]}
+                    if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+                        import evidence_link as _et
+                        _sit = _et.serialise_situation(sit)
+                        if _sit:
+                            state_ctx = {"situation": _sit}
+                    else:
+                        state_ctx = {"situation": str(sit)[:120]}
             except Exception:  # noqa: BLE001
                 state_ctx = {}
             mode = ""
@@ -2993,12 +3021,17 @@ class OmegaBridge:
             stdout = log_str.split("STDOUT:", 1)[1]
         except Exception:  # noqa: BLE001
             return
-        snippet = " ".join(stdout.split())[:220]
+        # ASTRA_VERDICT_SAYS_CUT (cut_both.py; 0 = [:220] and an always-added "…" as before): whole output, no
+        # "…"; cut output keeps head and tail in the same 221 chars and says how much (whole in the action log).
+        _whole_out = " ".join(stdout.split())
+        snippet = _whole_out[:220]
+        _shown_out = (f"{snippet}…" if not __import__("cut_note").on()
+                      else __import__("cut_both").fit(_whole_out, 221, "action log"))
         project = state.load_project()
         step_num = int(project.get("step", 0))
         line = (
             f"Step {step_num} [STATE SNAPSHOT]: Most recent execution PRODUCED "
-            f"VISIBLE STDOUT (not silent). Output begins: '{snippet}…'. "
+            f"VISIBLE STDOUT (not silent). Output begins: '{_shown_out}'. "
             f"Execution reported success and was not silent. This output alone "
             f"does not verify that the script achieved its intended result; "
             f"check the actual output against the claim before RECORD or VERIFY."
@@ -3101,7 +3134,10 @@ class OmegaBridge:
                 log.debug(f"missing-surface forge hint skipped: {_me}")
             return
         # Timeout path: teach simplify, do NOT open a PATCH repair latch
-        if ("timed out" in _log_s.lower() or "timeout" in _log_s.lower()):
+        # ASTRA_TIMEOUT_FROM_RUN: 1 = only a runner's own timeout line counts
+        # (behavior_guards.run_timed_out); unset/0 = the old word match.
+        if (__import__("behavior_guards").run_timed_out(_log_s) if _timeout_from_run_on()
+                else ("timed out" in _log_s.lower() or "timeout" in _log_s.lower())):
             try:
                 project = state.load_project()
                 history = list(project.get("history") or [])

@@ -14,6 +14,7 @@ It writes no first-person line and no order. Everything said here is a fact or h
 import hashlib
 import json
 import os
+import re  # ASTRA_STATUS_NAMES_PROJECT: project_facts reads her roadmap step lines
 import threading
 import time
 
@@ -294,7 +295,146 @@ def obligation_reminder(ob, claims=(), always=False):
     else:
         if cid:
             line += ' Claim ' + cid + '.'
+    if closes_on():   # ASTRA_SAY_HOW_IT_CLOSES: how this item closes, as plain facts
+        extra = how_record_closes(ob, claims)
+        if extra:
+            return line + ' CONTINUITY: set down puts this reminder away.\n' + extra
     return line + ' CONTINUITY: set down puts this reminder away.'
+
+
+# ---------------------------------------------------------------- how it closes (ASTRA_SAY_HOW_IT_CLOSES)
+# Wren, staged 29 Oct 2026. Only "1" enables it; otherwise obligation_reminder and her_step.prompt_block are
+# byte-identical. Facts are taken from the code that closes the item:
+#   * continuity._successful_record_after / _record_entry_matches: a record_experiment item closes on a RECORD whose
+#     reply has "SUCCESS: recorded", on its claim, unless its third field names reasoning or literature;
+#   * dream_exec._experiment_record_provenance / experiment_receipts.match_claim_measurements: an experiment RECORD's
+#     metric=value names are checked against the same names in a sealed run bound to that claim (the run's
+#     measurements, plus decimal names and name_<int> labels the way those switches read them); the run can be
+#     named as RECORD's fourth field.
+# Live values only (her obligation, her claims, the run's receipt file). Read-only; it blocks and delays nothing.
+SAY_CLOSES = 'ASTRA_SAY_HOW_IT_CLOSES'
+WORKSPACE = os.path.join(_HERE, 'astra_workspace')
+
+
+def closes_on():
+    """ASTRA_SAY_HOW_IT_CLOSES: on only when set to exactly "1"."""
+    return os.environ.get(SAY_CLOSES, '').strip() == '1'
+
+
+def _load(path):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _receipt_in(path):
+    d = _load(path)
+    if isinstance(d, dict) and d.get('status') == 'success' and isinstance(d.get('execution_receipt'), dict) \
+            and d['execution_receipt'].get('run_id'):
+        return d
+    return None
+
+
+def run_of(ob, workspace=None):
+    """(payload, ref) of the sealed run this item is about, or (None, ''). Its run id, then its RESULT_REF file,
+    then the newest successful run file with the experiment's name."""
+    ws = workspace or WORKSPACE
+    runs = os.path.join(ws, 'paper', 'artifacts', 'runs')
+    tries = []
+    rid = str(ob.get('run_id') or '').strip()
+    if rid:
+        tries.append(os.path.join(runs, rid + '.json'))
+    ref = str(ob.get('result_ref') or '').strip()
+    if ref.lower().endswith('.json'):
+        tries.append(ref if os.path.isabs(ref) else os.path.join(ws, *ref.replace('\\', '/').split('/')))
+    found = None
+    for p in tries:
+        found = _receipt_in(p)
+        if found:
+            break
+    name = str(ob.get('experiment') or '').strip()
+    if found is None and name and os.path.isdir(runs):
+        try:
+            files = sorted((os.path.join(runs, f) for f in os.listdir(runs) if f.endswith('.json')),
+                           key=os.path.getmtime, reverse=True)
+        except OSError:
+            files = []
+        for p in files:
+            d = _receipt_in(p)
+            if d and str(d.get('name') or '') == name:
+                found = d
+                break
+    if found is None:
+        return None, ''
+    run_id = str(found['execution_receipt']['run_id'])
+    imm = os.path.join(runs, run_id + '.json')
+    return found, ('paper/artifacts/runs/' + run_id + '.json') if os.path.isfile(imm) else ref
+
+
+def printed_names(receipt):
+    """The metric names a RECORD can quote from this run, in the order its output printed them."""
+    import experiment_receipts as er  # noqa: PLC0415
+    stdout = str(receipt.get('stdout') or '')
+    names = []
+    if er.her_command_lands():
+        names += list(er._stdout_record_names(stdout))
+    for k in (receipt.get('measurements') or {}):
+        if k not in names:
+            names.append(k)
+    if er.record_binds_run():
+        names += [k for k in er._stdout_label_ints(stdout) if k not in names]
+    order = {}
+    for k in names:
+        m = re.search(r'(?<![\w.])' + re.escape(k) + r'(?![\w.])', stdout)
+        order[k] = m.start() if m else len(stdout)
+    return sorted(names, key=lambda k: order[k])
+
+
+def how_record_closes(ob, claims=(), workspace=None):
+    """Plain facts: how a record_experiment item closes, and the metric names its run printed. '' for other items."""
+    if not ob or str(ob.get('mode')) != 'record_experiment':
+        return ''
+    cid = str(ob.get('claim_id') or '').strip().upper()
+    lines = ['How this closes: a RECORD' + (' on claim ' + cid if cid else '')
+             + ' whose reply starts "SUCCESS: recorded", unless its third field is reasoning or literature.']
+    payload, ref = run_of(ob, workspace)
+    if payload is None:
+        return lines[0]
+    r = payload['execution_receipt']
+    rid = str(r.get('run_id'))[:8]
+    who = 'Run ' + rid + (' (' + str(payload.get('name')) + ')' if payload.get('name') else '')
+    try:
+        import experiment_receipts as er  # noqa: PLC0415
+        er.validate_execution_receipt(r)
+        bad = ''
+    except Exception as e:  # noqa: BLE001
+        bad = ' '.join(str(e).split())[:160]
+    b = r.get('claim_binding') if isinstance(r.get('claim_binding'), dict) else None
+    text = ''
+    for c in (claims or ()):
+        if isinstance(c, dict) and str(c.get('id') or '').upper() == cid:
+            text = str(c.get('text') or '')
+            break
+    if b is None:
+        bound = ' is not bound to any claim'
+    elif cid and str(b.get('claim_id') or '').upper() != cid:
+        bound = ' is bound to claim ' + str(b.get('claim_id')) + ', not ' + cid
+    elif text and b.get('claim_sha256') != hashlib.sha256(text.encode('utf-8')).hexdigest():
+        bound = ' is bound to an earlier wording of claim ' + str(b.get('claim_id'))
+    else:
+        bound = ' is bound to claim ' + str(b.get('claim_id'))
+    names = printed_names(r)
+    out = ' '.join(str(r.get('stdout') or '').split())
+    out = out if len(out) <= 160 else out[:160] + '...'
+    lines.append(who + bound + ' and printed these metric names: ' + (', '.join(names) if names else '(none)')
+                 + (' (output: ' + out + ')' if out else '') + '.')
+    if bad:
+        lines.append(who + ' receipt does not check out: ' + bad + '.')
+    lines.append("An experiment RECORD's metric=value names are checked against the same names in a run bound to "
+                 'its claim; its fourth field can name this run: ' + (ref or rid) + '.')
+    return '\n'.join(lines)
 
 
 # ---------------------------------------------------------------- her own records (D1, D2)
@@ -355,3 +495,26 @@ def own_records(activities_too=True, now=None):
     parked = [i for i in items if activities.is_parked(i, book)][:SHORT] if items else []
     lines += ['Parked: ' + hers('parked work', i.get('updated_at'), i.get('title')) for i in parked]
     return ('\nHer own records:\n' + '\n'.join(lines)) if lines else ''
+
+
+def project_facts(project, workspace):
+    """ASTRA_STATUS_NAMES_PROJECT (Jasper, 23 Oct 2026 23:41 BST; 0 = not called): her active project and its
+    current step, as plain facts for the status result. Her own wording comes back verbatim, labelled as hers.
+    No orders and no wants: facts only. '' when her record has no project title."""
+    p = project if isinstance(project, dict) else {}
+    title = ' '.join(str(p.get('title') or '').split())
+    if not title:
+        return ''
+    lines = ['Active project on her record: claim ' + str(p.get('claim_id') or '(none recorded)')
+             + ', ' + hers('project', None, title)]
+    lines.append('Project step on her record: ' + str(p.get('step')))
+    path = os.path.join(str(workspace or ''), 'paper', 'roadmap.txt')
+    if os.path.exists(path):
+        with open(path, 'r', encoding='utf-8', errors='replace') as f:
+            for ln in f:
+                m = re.match(r'\s*\[ \]\s*Step\s+(\d+)\s*:\s*(.+)', ln)
+                if m:
+                    lines.append('First unticked step in her roadmap: Step ' + m.group(1) + ', '
+                                 + hers('roadmap', None, m.group(2)))
+                    break
+    return '\nHer project:\n' + '\n'.join(lines)

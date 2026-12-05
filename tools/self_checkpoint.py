@@ -344,6 +344,15 @@ def _check_trust_expansion() -> None:
             next_file = _EXPANSION_CANDIDATES[unlock_idx]
             if next_file in granted_names:
                 continue
+            if _gate_on_env():   # fix175: trust growth is a proposal in Jasper's self-edit gate queue
+                try:
+                    _gate_module(Path(__file__).resolve().parent.parent).propose_whitelist(
+                        str(Path(__file__).resolve().parent.parent), next_file,
+                        f"trust level {level} reached ({len(successes)} successful self-modifications)",
+                        "self_checkpoint trust expansion")
+                except Exception as _gpe:  # noqa: BLE001
+                    print(f"[checkpoint] self-edit gate proposal failed ({_gpe}); whitelist unchanged")
+                continue
             if not AUTO_APPROVE_EXPANSIONS:
                 if next_file in log_text:
                     continue
@@ -746,6 +755,20 @@ def _write_source_bytes(path: Path, data: bytes) -> None:
             tmp.unlink(missing_ok=True)
 
 
+def _gate_on_env() -> bool:
+    """fix175 ASTRA_SELF_EDIT_GATE (default on): same reading as self_edit_gate.on()."""
+    return os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _gate_module(root: Path):
+    """self_edit_gate from the project root; with the switch on a load failure fails CLOSED."""
+    _r = str(root)
+    if _r not in sys.path:
+        sys.path.insert(0, _r)
+    import self_edit_gate as _g  # noqa: PLC0415
+    return _g
+
+
 def apply_source_patch(root: str | Path, target: str, text: str, expected_sha256: str) -> None:
     """Executor write lease. Journal both recoverable hashes before atomic write.
 
@@ -793,8 +816,21 @@ def apply_source_patch(root: str | Path, target: str, text: str, expected_sha256
             _lc_ok, _lc_why = _lc_mod.gate_patch(str(root), normalized, text, snap, path.read_bytes())
         except Exception as _lce:  # noqa: BLE001
             _lc_ok, _lc_why = False, f"lifecycle gate unavailable ({type(_lce).__name__}: {_lce}); fail closed"
-        if not _lc_ok:
+        if not _lc_ok and not (_gate_on_env() and "held for Jasper" in str(_lc_why)):
             raise ValueError(f"lifecycle: {_lc_why}")
+    # fix175 self-edit gate (ASTRA_SELF_EDIT_GATE, default on): whatever the lifecycle switch says,
+    # this exact change is written only once Jasper has approved it; otherwise it is queued for him
+    # and Held (a ValueError) says so plainly. Fails closed.
+    _gate_entry = None
+    _gate = None
+    if _gate_on_env():
+        try:
+            _gate = _gate_module(root)
+        except Exception as _gie:  # noqa: BLE001
+            raise ValueError(f"self-edit gate unavailable ({type(_gie).__name__}: {_gie}); fail closed, nothing written")
+        _gate_entry = _gate.check_write(str(root), normalized, text, old_text=path.read_text(encoding="utf-8", errors="replace"),
+                                        base_sha=current_sha, reason=str(snap.get("description") or ""),
+                                        via="SELF_IMPROVE PATCH (apply_source_patch)")
     data = text.encode("utf-8")
     # Gap fix 2 (ASTRA_LIFECYCLE_CHECKED_BOOT, default 0 = skipped): baseline + pending
     # marker before the bytes land; refuses (nothing written) if the store can't be written
@@ -825,6 +861,11 @@ def apply_source_patch(root: str | Path, target: str, text: str, expected_sha256
     source.pop("previous_owned_sha256", None)
     source.pop("write_pending", None)
     _atomic_write(snapshot_path, json.dumps(snap, indent=2))
+    if _gate_entry is not None and _gate is not None:
+        try:
+            _gate.mark_applied(str(root), _gate_entry, "Jasper approval (inside her self-improve session)")
+        except Exception as _gme:  # noqa: BLE001
+            print(f"[checkpoint] self-edit gate: applied change not marked ({type(_gme).__name__}: {_gme})")
     if _lc_mod is not None and not _checked:
         try:
             _lc_mod.note_applied(snap, _session_preimage(source), _bytes_sha(data))

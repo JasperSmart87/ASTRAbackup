@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import threading
 import time
 import uuid
@@ -41,15 +42,18 @@ class PredictionError(ValueError):
     pass
 
 
-def _connect():
-    PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=10, isolation_level=None)
-    db.row_factory = sqlite3.Row
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
     db.execute('CREATE TABLE IF NOT EXISTS predictions (prediction_id TEXT PRIMARY KEY, created_at REAL, status TEXT, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS observations (id INTEGER PRIMARY KEY AUTOINCREMENT, learner TEXT, key TEXT, x REAL, at REAL, source_id TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS params (learner TEXT, version INTEGER, created_at REAL, note TEXT, data TEXT NOT NULL, PRIMARY KEY (learner, version))')
     db.execute('CREATE TABLE IF NOT EXISTS current (learner TEXT PRIMARY KEY, version INTEGER)')
     db.execute('CREATE TABLE IF NOT EXISTS self_claims (claim_id TEXT PRIMARY KEY, created_at REAL, data TEXT NOT NULL)')
+
+
+def _connect():
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite_conn.connect(PATH, timeout=10, isolation_level=None, init=_init_schema)   # sqlitewal_pkg
+    db.row_factory = sqlite3.Row
     return db
 
 

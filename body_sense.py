@@ -215,6 +215,8 @@ def from_states(skeleton, internal, now):
         motor['self_contact']=[{key:str(item[key])[:40] for key in ('hand','region') if key in item}
                                for item in _list(skeleton.get('selfTouch'))[:4] if isinstance(item,dict)]
         motor['learning']=learning_view(skeleton.get('schema'))
+        if os.environ.get('ASTRA_BODY_STATE_VIEW', '0') == '1' and isinstance(skeleton.get('hands'), dict):   # fix176
+            motor['hands']=__import__('move_intent').hands_packet(skeleton.get('hands'), now)
         motor['joint_loads']={'raw_geometry':_numbers(skeleton.get('hold')),
                               'after_estimated_support':_numbers(skeleton.get('holdLoad'))}
         # Rename the historical score: it measures prediction, not action authorship.

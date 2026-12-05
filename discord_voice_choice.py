@@ -181,6 +181,17 @@ def wait_for_activity(choice_id, *, root=None, now=None, activities=(), seconds=
     return True
 
 
+def _sleep_chosen_end(end_reason):
+    """ASTRA_QUIET_MOMENT_CHOICE=1: 'sleep_chosen' (she chose sleep with the sleep tool) ends a busy-later wait
+    the way rest_chosen does. At 0 'sleep_chosen' is never produced and this is always False."""
+    if end_reason != 'sleep_chosen':
+        return False
+    try:
+        return bool(__import__('quiet_moment').on())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def activity_ended(turn_started_at, *, root=None, now=None, end_reason=None, still_active=None):
     """A solo turn that started at turn_started_at ended on its own. A wait decided
     before that turn began ends, with the later's own cooldown. True if one ended."""
@@ -193,6 +204,8 @@ def activity_ended(turn_started_at, *, root=None, now=None, end_reason=None, sti
             return False
         waited_on = wait.get('activities') or []
         if (whole_activity_on() and waited_on and end_reason not in ('native_stop','rest_chosen')
+                and not _sleep_chosen_end(end_reason)   # ASTRA_QUIET_MOMENT_CHOICE: she chose sleep, like rest_chosen
+                and not (end_reason == 'own_ending' and __import__('solo_edit_room').on())   # ASTRA_SOLO_EDIT_ROOM
                 and still_active is not None and set(waited_on) & set(still_active)):
             import logging
             logging.getLogger('astra.voice.choice').info(f'[VOICE] a solo turn ended ({end_reason}) but the activity she said later for is still active; still waiting (cap {_later_wait_max_s():.0f} s)')
@@ -497,6 +510,10 @@ def publish(snapshot, *, root=None, now=None):
                     _action_status(db,identity,'abandoned',now,'Bridge instance ended; outcome unknown.')
                     _event(db,'abandoned',{'action_id':identity,'reason':'Bridge instance ended; outcome unknown.'},now)
         state['snapshot'] = snapshot
+    try:   # ASTRA_VOICE_STEP_AWAY: record joins/leaves/owner leaving for her next quiet turn; never ends the step-away
+        note_room_change(previous, snapshot, root=root, now=now)
+    except Exception:
+        pass
     return _copy(snapshot)
 
 
@@ -548,6 +565,190 @@ def _orphaned_presentation(db, choice_id, now):
     if db.execute('SELECT 1 FROM decisions WHERE id=?',(choice_id,)).fetchone():
         return None
     return item if _number(item.get('suppress_until', 0)) <= now else None
+
+
+# ---- ASTRA_VOICE_STEP_AWAY (3 Dec 2026, Wren for Jasper; default 1; 0 = choices and behaviour exactly as before) ----
+# Live 3 Dec 2026 17:41:57: offered "leave" while Jasper was in the call, she chose leave with an empty reason and
+# later said she had "popped back to check something quickly"; at 17:53:26 she chose leave again. Leaving is the only
+# way the offer let her go and do something. With this on, a leave offer also has step_away: she stays connected
+# (people can still talk to her and are answered first), and for STEP_AWAY_S seconds (or her own 60..3600) she may
+# use her ordinary quiet time for whatever she wanted to check; no leave offer comes in that time. Leave stays its
+# own, separate choice.
+STEP_AWAY_S = 300
+
+
+def step_away_on():
+    return os.environ.get('ASTRA_VOICE_STEP_AWAY', '1').strip().lower() not in ('0', 'off', 'no', 'false')
+
+
+def _step_path(root):
+    return _folder(root) / 'voice-step-away.json'
+
+
+def stepped_away(*, root=None, now=None):
+    """{'until','room','choice_id','reason','at'} while a step-away she chose is running, else None."""
+    if not step_away_on():
+        return None
+    now = _now(now)
+    try:
+        item = json.loads(_step_path(root).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(item, dict) or _number(item.get('until', 0)) <= now:
+        return None
+    return item
+
+
+def _write_step_away(root, item):
+    path = _step_path(root)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(item, allow_nan=False), encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def _clear_step_away(root):
+    path = _step_path(root)
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _human_bits(value):
+    """[{id, name}] from a snapshot or a stored step-away record."""
+    rows = (value or {}).get('humans') if isinstance(value, dict) else None
+    out = []
+    for h in rows or []:
+        if not isinstance(h, dict):
+            continue
+        hid = str(h.get('id') or '').strip()
+        name = str(h.get('display_name') or h.get('name') or '').strip()[:80]
+        if hid or name:
+            out.append({'id': hid, 'name': name or hid})
+    return out
+
+
+def _human_label(row):
+    return str((row or {}).get('name') or (row or {}).get('id') or 'someone')[:80]
+
+
+def _clip_line(text, n=160):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + "..."
+
+
+PERCEPT_KEEP = 12
+
+
+def note_step_away_percept(kind, text, *, name='', root=None, now=None):
+    """Append one fact to the running step-away. No-op when she is not stepped away, or the switch is off.
+    Never ends the step-away."""
+    if not step_away_on():
+        return None
+    now = _now(now)
+    item = stepped_away(root=root, now=now)
+    if not item:
+        return None
+    line = _clip_line(text, 240)
+    percepts = list(item.get('percepts') or [])
+    last = percepts[-1] if percepts else None
+    if last and last.get('kind') == kind and last.get('text') == line and now - _number(last.get('at', 0) or 0) < 2.0:
+        return item
+    percepts.append({'at': now, 'kind': str(kind)[:40], 'text': line, 'name': str(name or '')[:80]})
+    item['percepts'] = percepts[-PERCEPT_KEEP:]
+    _write_step_away(root, item)
+    try:
+        _bridge_log().info(f"[VOICE_STEP_AWAY] {kind}: {line[:160]}")
+    except Exception:
+        pass
+    return item
+
+
+def note_room_change(previous, snapshot, *, root=None, now=None):
+    """Joins, leaves, and the owner leaving the room, recorded only while she is stepped away."""
+    if not step_away_on() or previous is None or snapshot is None:
+        return
+    if not stepped_away(root=root, now=now):
+        return
+    before = {h['id']: h for h in _human_bits(previous) if h['id']}
+    after = {h['id']: h for h in _human_bits(snapshot) if h['id']}
+    now = _now(now)
+    for hid in [i for i in after if i not in before]:
+        note_step_away_percept('join', '%s joined the call.' % _human_label(after[hid]),
+                               name=_human_label(after[hid]), root=root, now=now)
+    left = [before[i] for i in before if i not in after]
+    owner_ids_now = set()
+    try:
+        owner_ids_now = owner_ids()
+    except Exception:
+        owner_ids_now = set()
+    owner_left = [h for h in left if h['id'] in owner_ids_now]
+    for h in left:
+        if h in owner_left:
+            continue
+        note_step_away_percept('leave', '%s left the call.' % _human_label(h),
+                               name=_human_label(h), root=root, now=now)
+    for h in owner_left:
+        note_step_away_percept('owner_left', '%s left the call.' % _human_label(h),
+                               name=_human_label(h), root=root, now=now)
+    item = stepped_away(root=root, now=now)
+    if item is not None:
+        item['humans'] = [{'id': h['id'], 'display_name': h['name']} for h in _human_bits(snapshot)]
+        _write_step_away(root, item)
+
+
+def note_speech(name, text, *, root=None, now=None):
+    """A line said to her in the call, recorded only while she is stepped away. Does not end the step-away."""
+    who = str(name or 'someone').strip()[:80] or 'someone'
+    body = _clip_line(text, 160)
+    if not body:
+        return None
+    return note_step_away_percept('speech', '%s spoke to you: "%s"' % (who, body),
+                                  name=who, root=root, now=now)
+
+
+def step_away_facts(*, root=None, now=None, snapshot=None):
+    """The prompt fact for a quiet-time turn while she is stepped away, or ''."""
+    item = stepped_away(root=root, now=now)
+    if not item:
+        return ''
+    now = _now(now)
+    why = str(item.get('reason') or '').strip()[:120]
+    parts = ['You stepped away from your Discord voice call to check something'
+             + (' ("%s")' % why if why else '')
+             + '. You are still connected. Anyone there who talks to you is answered first; that does not end this step-away.']
+    humans = _human_bits(snapshot) or _human_bits(item)
+    parts.append(('In the call with you now: %s.' % ', '.join(_human_label(h) for h in humans))
+                 if humans else 'Nobody else is in the call now.')
+    percepts = list(item.get('percepts') or [])
+    if percepts:
+        shown = []
+        for p in percepts:
+            age = max(0.0, now - _number(p.get('at', 0) or 0))
+            shown.append('%s (%.0f s ago)' % (p.get('text') or p.get('kind'), age))
+        parts.append('Since you stepped away: ' + ' '.join(shown))
+    parts.append('These are facts, not a request to come back. If you want to attend to the call again, use discord_voice with action come_back (you stay connected). Leaving is a separate choice, offered again once you come back or when this step-away ends.')
+    return ' '.join(parts)
+
+
+def come_back(reason='', *, root=None, now=None):
+    """End a step-away she chose: she stays connected, and a leave offer may be presented again. Never disconnects."""
+    now = _now(now)
+    if not step_away_on():
+        raise ChoiceRefused('Stepping away is not available.')
+    if not isinstance(reason, str) or len(reason) > 500:
+        raise ChoiceRefused('Invalid voice choice.')
+    item = stepped_away(root=root, now=now)
+    if not item:
+        raise ChoiceRefused('You are not stepped away from a call.')
+    with _transaction(root) as (db, state):
+        state['cooldown_until'] = 0.0
+        state['cooldown_room'] = ''
+        _event(db, 'step_away_ended', {'choice_id': item.get('choice_id'), 'reason': reason, 'how': 'come_back'}, now)
+    _clear_step_away(root)
+    _bridge_log().info(f"[VOICE_STEP_AWAY] she came back to the call and stays connected "
+                       f"(reason: {reason.strip()[:120] or 'none given'})")
+    return {'accepted': True, 'choice': 'come_back', 'stays_connected': True, 'reason': reason, 'decided_at': now}
 
 
 def offer(*, role=None, root=None, now=None):
@@ -630,7 +831,8 @@ def offer(*, role=None, root=None, now=None):
                 'session_id':snapshot['connected_session_id'],'snapshot':snapshot,
                 'snapshot_sha256':snapshot_digest(snapshot),'created_at':now,
                 'expires_at':now+(OWNER_HOLD_S if invited and invite_hold_on() else CHOICE_TTL),
-                'choices':[actual_role,'decline','later']}
+                'choices':([actual_role,'step_away','decline','later'] if actual_role == 'leave' and step_away_on()
+                           else [actual_role,'decline','later'])}
         if owner_invite_on():
             item['invited_by_owner'] = invited
         db.execute('INSERT INTO offers VALUES(?,?,?)',(item['choice_id'],json.dumps(item),'pending'))
@@ -640,10 +842,11 @@ def offer(*, role=None, root=None, now=None):
 
 def choose(choice_id, choice, reason='', *, seconds=None, root=None, now=None):
     now = _now(now)
-    if choice not in ('join','decline','later','leave') or not isinstance(reason,str) or len(reason)>500:
+    if (choice not in ('join','decline','later','leave') + (('step_away',) if step_away_on() else ())
+            or not isinstance(reason,str) or len(reason)>500):
         raise ChoiceRefused('Invalid voice choice.')
-    if seconds is not None and (choice!='later' or type(seconds) is not int or not 60<=seconds<=3600):
-        raise ChoiceRefused('Later interval must be an integer from 60 to 3600 seconds.')
+    if seconds is not None and (choice not in ('later','step_away') or type(seconds) is not int or not 60<=seconds<=3600):
+        raise ChoiceRefused('Later or step_away seconds must be an integer from 60 to 3600.')
     with _transaction(root) as (db,state):
         old = db.execute('SELECT data FROM decisions WHERE id=?',(choice_id,)).fetchone()
         if old:
@@ -674,6 +877,17 @@ def choose(choice_id, choice, reason='', *, seconds=None, root=None, now=None):
                       # join request it produces keeps the original 60 s claim window.
                       'expires_at':(min(pending['expires_at'],now+CHOICE_TTL) if invite_hold_on() else pending['expires_at']),'reason':reason}
             db.execute('INSERT INTO actions VALUES(?,?,?)',(action_id,json.dumps(action),'queued'))
+        elif choice == 'step_away':
+            away = int(seconds or STEP_AWAY_S)
+            state.update(cooldown_room=_room(snapshot),cooldown_until=now+away)
+            result['stays_connected'] = True
+            result['step_away_until'] = now + away
+            _write_step_away(root, {'until': now + away, 'room': _room(snapshot), 'choice_id': choice_id,
+                                    'reason': reason[:200], 'at': now,
+                                    'humans': [{'id': h['id'], 'display_name': h['name']} for h in _human_bits(snapshot)],
+                                    'percepts': []})
+            _bridge_log().info(f"[VOICE_STEP_AWAY] she stepped away from the call for up to {away} s and stays "
+                               f"connected; people there are still answered first (reason: {reason.strip()[:120] or 'none given'})")
         else:
             state.update(cooldown_room=_room(snapshot),cooldown_until=now+(600 if choice=='decline' else
                          __import__('voice_invite').later_seconds(seconds, pending.get('invited_by_owner') is True)))

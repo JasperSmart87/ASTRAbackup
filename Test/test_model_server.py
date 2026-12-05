@@ -17,7 +17,7 @@ def test_command_matches_jaspers_decisions(monkeypatch):
     pairs = dict(zip(c[1::1], c[2::1]))
     assert pairs["--port"] == "8089" and pairs["-c"] == "16384" and pairs["--parallel"] == "1"
     assert pairs["--ctx-checkpoints"] == "0" and pairs["-ngl"] == "all" and pairs["-fa"] == "on"
-    assert pairs["--alias"] == "mistralai/ministral-3-3b" and pairs["--cache-ram"] == "0"
+    assert pairs["--alias"] == "mistralai/ministral-3-3b" and pairs["--cache-ram"] == "8192"   # ASTRA_OWN_MODEL_CACHE_RAM default on (3 Dec 2026)
     assert pairs["--temp"] == "0.8" and pairs["--top-k"] == "40" and pairs["--top-p"] == "0.95"
     assert pairs["--min-p"] == "0.05" and pairs["--repeat-penalty"] == "1.1"
     assert "--mlock" not in c and pairs["--host"] == "127.0.0.1"

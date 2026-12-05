@@ -1,0 +1,718 @@
+/* ==========================================================================
+   Astra UI theme, build 78 (Wren for Jasper, 29 Nov 2026). ASTRA_UI_THEME=1 only.
+   Look only: every rule is scoped to html.astra-theme, which the server adds
+   only when the switch is on. No element is removed, renamed or re-wired.
+   Her 3D canvas is never styled; only the chrome around it.
+   ========================================================================== */
+
+/* ---- 1. Tokens ---------------------------------------------------------- */
+html.astra-theme {
+  color-scheme: dark;
+  /* surfaces: a deep ink with a faint violet cast */
+  --a-bg:        #0b0d14;
+  --a-bg-sunken: #07080d;
+  --a-surface:   #12151f;
+  --a-surface-2: #181c29;
+  --a-surface-3: #202536;
+  --a-line:        rgba(165, 178, 220, 0.14);
+  --a-line-strong: rgba(165, 178, 220, 0.28);
+  /* text (contrast on --a-bg: 15.6 / 8.4 / 5.1 to 1) */
+  --a-text:   #e8eaf2;
+  --a-text-2: #aab1c3;
+  --a-text-3: #858da1;
+  /* her colour, and the one interactive colour */
+  --a-astra:       #f4abc9;
+  --a-astra-soft:  rgba(244, 171, 201, 0.10);
+  --a-astra-line:  rgba(244, 171, 201, 0.34);
+  --a-accent:      #93b4ff;
+  --a-accent-soft: rgba(147, 180, 255, 0.14);
+  --a-accent-line: rgba(147, 180, 255, 0.42);
+  --a-on-accent:   #0a0d16;
+  /* people */
+  --a-jasper: #7fd8b8;  --a-jasper-soft: rgba(127, 216, 184, 0.10);  --a-jasper-line: rgba(127, 216, 184, 0.32);
+  --a-wren:   #eabd73;  --a-wren-soft:   rgba(234, 189, 115, 0.10);  --a-wren-line:   rgba(234, 189, 115, 0.32);
+  --a-other:  #bba6ff;  --a-other-soft:  rgba(187, 166, 255, 0.10);  --a-other-line:  rgba(187, 166, 255, 0.32);
+  /* status */
+  --a-ok: #71d69c;  --a-warn: #f1bf62;  --a-danger: #ff8a8a;  --a-info: #93b4ff;
+  --a-danger-soft: rgba(255, 138, 138, 0.10);  --a-danger-line: rgba(255, 138, 138, 0.38);
+  --a-warn-soft: rgba(241, 191, 98, 0.10);
+  /* type */
+  --a-font-ui:    "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --a-font-voice: "Spectral", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --a-font-mono:  "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, Menlo, monospace;
+  --a-fs-xs: 11px; --a-fs-sm: 12px; --a-fs-base: 14px; --a-fs-md: 15px;
+  --a-fs-lg: 18px; --a-fs-xl: 22px; --a-fs-2xl: 28px;
+  --a-lh: 1.55;
+  /* space (4px grid) */
+  --a-s1: 4px; --a-s2: 8px; --a-s3: 12px; --a-s4: 16px; --a-s5: 20px; --a-s6: 24px; --a-s8: 32px;
+  /* shape */
+  --a-r-sm: 6px; --a-r-md: 10px; --a-r-lg: 14px; --a-r-pill: 999px;
+  --a-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --a-shadow-2: 0 10px 30px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.30);
+  --a-glow-astra: 0 0 0 1px var(--a-astra-line), 0 6px 24px rgba(244, 171, 201, 0.08);
+  --a-focus: 0 0 0 2px var(--a-bg), 0 0 0 4px var(--a-accent);
+  /* motion */
+  --a-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --a-dur: 160ms;
+
+  /* ---- map each page's own variable names onto the tokens ---- */
+  /* chat / dashboard (index.html) */
+  --bg-root: var(--a-bg); --bg-panel: var(--a-surface); --bg-card: var(--a-surface-2); --bg-input: var(--a-bg-sunken);
+  --border: var(--a-line); --border-bright: var(--a-accent-line);
+  --accent-dim: var(--a-accent-soft);
+  --violet: var(--a-other); --violet-dim: var(--a-other-soft);
+  --green: var(--a-ok); --green-dim: rgba(113, 214, 156, 0.14);
+  --amber: var(--a-warn); --amber-dim: var(--a-warn-soft);
+  --red: var(--a-danger); --red-dim: var(--a-danger-soft);
+  --text-primary: var(--a-text); --text-secondary: var(--a-text-2); --text-dim: var(--a-text-3);
+  --text: var(--a-text);            /* was used in index.html but never defined */
+  --font-mono: var(--a-font-mono); --font-serif: var(--a-font-voice); --radius: var(--a-r-md);
+  /* body / room (vessel.html) */
+  --bg: var(--a-bg); --muted: var(--a-text-2); --font: var(--a-font-ui);
+  /* Glass Mind */
+  --panel: var(--a-surface); --ink: var(--a-text); --line: var(--a-line);
+  --confused: var(--a-danger); --nominal: var(--a-accent); --flow: var(--a-ok); --warn: var(--a-warn);
+}
+/* the accent differs per page family: interactive blue on the dashboard, her rose in the room */
+html.astra-theme[data-astra-page="chat"]      { --accent: var(--a-accent); }
+html.astra-theme[data-astra-page="vessel"]    { --accent: var(--a-astra); }
+html.astra-theme[data-astra-page="glassmind"] { --accent: var(--a-astra); }
+
+/* ---- 2. Base ------------------------------------------------------------ */
+html.astra-theme body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+html.astra-theme ::selection { background: rgba(147, 180, 255, 0.30); color: var(--a-text); }
+html.astra-theme * { scrollbar-width: thin; scrollbar-color: var(--a-surface-3) transparent; }
+html.astra-theme :focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
+html.astra-theme #user-input:focus-visible,
+html.astra-theme input:focus-visible, html.astra-theme textarea:focus-visible, html.astra-theme select:focus-visible {
+  outline: none; box-shadow: var(--a-focus); border-color: var(--a-accent-line);
+}
+
+/* ---- 3. Shared components: buttons ------------------------------------ */
+/* One button language: quiet outline by default, filled for the main action. */
+html.astra-theme :is(.navbtn, .nav-ctrl-btn, .dbg-btn, .trust-btn, .act-btn, .say-btn, #mic-btn, #research-btn, #watch-btn,
+                     .watch-pick, #frontier-rename-btn, .strategy-controls button, .strategy-result button, .review-card button) {
+  font-family: var(--a-font-ui);
+  border-radius: var(--a-r-sm);
+  transition: background-color var(--a-dur) var(--a-ease), color var(--a-dur) var(--a-ease),
+              border-color var(--a-dur) var(--a-ease), box-shadow var(--a-dur) var(--a-ease);
+}
+html.astra-theme :is(.nav-ctrl-btn, .dbg-btn, .trust-btn, #frontier-rename-btn):hover {
+  background: var(--a-surface-3); color: var(--a-text); border-color: var(--a-line-strong);
+}
+html.astra-theme .dbg-btn.danger, html.astra-theme .trust-btn.deny, html.astra-theme #restart-btn:hover {
+  color: var(--a-danger); border-color: var(--a-danger-line);
+}
+html.astra-theme .dbg-btn.danger:hover { background: var(--a-danger-soft); }
+html.astra-theme .dbg-btn.ok, html.astra-theme .trust-btn.confirm { color: var(--a-ok); }
+
+/* ---- 4. Chat page (index.html) ---------------------------------------- */
+html.astra-theme[data-astra-page="chat"] body { font-family: var(--a-font-ui); font-size: var(--a-fs-base); background: var(--a-bg); }
+
+/* header */
+html.astra-theme #status-bar {
+  height: 44px; padding: 0 var(--a-s5); gap: var(--a-s4); font-size: var(--a-fs-sm); letter-spacing: 0.01em;
+  background: color-mix(in srgb, var(--a-surface) 92%, transparent); border-bottom-color: var(--a-line);
+}
+html.astra-theme #status-bar .brand {
+  font-family: var(--a-font-ui); font-size: 13px; font-weight: 700; letter-spacing: 0.22em; color: var(--a-astra);
+  display: inline-flex; align-items: center; gap: var(--a-s2);
+}
+html.astra-theme #status-bar .brand::before {
+  content: ""; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe3ef 0%, var(--a-astra) 45%, rgba(244, 171, 201, 0.15) 100%);
+  box-shadow: 0 0 10px rgba(244, 171, 201, 0.45);
+}
+html.astra-theme #connection-status, html.astra-theme #cognitive-status {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px 10px 3px 8px; border-radius: var(--a-r-pill);
+  background: var(--a-surface-2); border: 1px solid var(--a-line); color: var(--a-text-2); font-size: var(--a-fs-xs);
+}
+html.astra-theme #cognitive-status[style*="none"] { display: none !important; }
+html.astra-theme .status-dot { width: 8px; height: 8px; }
+html.astra-theme .status-dot.error { background: var(--a-danger); box-shadow: 0 0 8px var(--a-danger); }
+html.astra-theme #mood-line { font-family: var(--a-font-voice); font-size: 13px; }
+html.astra-theme #watch-line { color: var(--a-astra); font-size: var(--a-fs-xs); }
+html.astra-theme #clock { font-family: var(--a-font-mono); font-size: var(--a-fs-xs); color: var(--a-text-3); font-variant-numeric: tabular-nums; }
+
+/* nav */
+html.astra-theme #nav-bar { padding: var(--a-s2) var(--a-s5); background: var(--a-surface); border-bottom-color: var(--a-line); gap: var(--a-s1); }
+html.astra-theme .navbtn {
+  font-family: var(--a-font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0.01em; text-transform: none;
+  padding: 7px 14px; border-radius: var(--a-r-pill); color: var(--a-text-2);
+}
+html.astra-theme .navbtn:hover { color: var(--a-text); background: var(--a-surface-2); border-color: transparent; }
+html.astra-theme .navbtn.active { color: var(--a-text); background: var(--a-accent-soft); border-color: var(--a-accent-line); }
+html.astra-theme #options-toggle { border-radius: var(--a-r-pill); font-family: var(--a-font-ui); background: var(--a-surface-2); border-color: var(--a-line); }
+html.astra-theme #options-panel {
+  background: var(--a-surface-2); border: 1px solid var(--a-line-strong); border-radius: var(--a-r-lg); box-shadow: var(--a-shadow-2);
+}
+html.astra-theme #options-panel .navbtn { border-radius: var(--a-r-sm); }
+html.astra-theme .options-heading { font-family: var(--a-font-ui); color: var(--a-text-3); }
+
+/* panels and cards across Mind, Subconscious, Debug, Self-improvement */
+html.astra-theme :is(.dbg-card, .insight-card, .trial-card, .whisper-card, .review-card, .strategy-panel, .improvement-metric,
+                     #project-block, #coping-counter, #continuity-block, #steering-block, #frontier-block, #sk-block, .trait-item) {
+  background: var(--a-surface); border-color: var(--a-line); border-radius: var(--a-r-md); box-shadow: var(--a-shadow-1);
+}
+html.astra-theme :is(.section-label, .dbg-card-title, .panel-header, .options-heading) { letter-spacing: 0.08em; color: var(--a-text-3); }
+html.astra-theme .tab { font-family: var(--a-font-ui); border-radius: var(--a-r-pill); }
+html.astra-theme .tab.active { color: var(--a-text); background: var(--a-accent-soft); border-color: var(--a-accent-line); }
+html.astra-theme :is(#trust-panel, #paint-panel, #discord-panel, #game-panel, #want-panel) {
+  background: var(--a-surface); border: 1px solid var(--a-line-strong); border-radius: var(--a-r-lg); box-shadow: var(--a-shadow-2);
+}
+html.astra-theme :is(#trust-overlay, #paint-overlay, #discord-overlay, #game-overlay, #want-overlay, #nav-restart-overlay) {
+  background: rgba(5, 6, 10, 0.72); backdrop-filter: blur(3px);
+}
+
+/* avatar rail */
+html.astra-theme #astra-avatar-rail { background: var(--a-surface); border-right: 1px solid var(--a-line); }
+html.astra-theme #astra-avatar-name { color: var(--a-astra); font-family: var(--a-font-ui); letter-spacing: 0.22em; }
+html.astra-theme #astra-open-vessel {
+  font-family: var(--a-font-ui); border-radius: var(--a-r-pill); border-color: var(--a-astra-line); color: var(--a-astra); background: var(--a-astra-soft);
+}
+html.astra-theme #astra-open-vessel:hover { background: rgba(244, 171, 201, 0.18); }
+/* compact footer under the portrait: name, mood, action and Open Vessel in one tight block */
+html.astra-theme[data-astra-page="chat"] #astra-portrait-wrap { padding: 8px 8px 0; }
+html.astra-theme[data-astra-page="chat"] #astra-avatar-meta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 4px 8px; padding: 7px 8px 8px; border-top: 1px solid var(--a-line); text-align: left;
+}
+html.astra-theme[data-astra-page="chat"] #astra-avatar-name { margin: 0; font-size: 11px; letter-spacing: 0.16em; }
+html.astra-theme[data-astra-page="chat"] #astra-avatar-mood {
+  margin: 0; min-height: 0; font-size: 12px; line-height: 1.2;
+}
+html.astra-theme[data-astra-page="chat"] #astra-avatar-action {
+  margin: 0 !important; font-size: 10px !important; color: var(--a-text-3) !important;
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px;
+  border: 1px solid var(--a-line); border-radius: var(--a-r-pill); line-height: 1.3;
+}
+html.astra-theme[data-astra-page="chat"] #astra-open-vessel {
+  flex: 1 1 100%; width: auto; padding: 5px 10px; font-size: 10px; letter-spacing: 0.08em;
+}
+
+/* chat log */
+html.astra-theme #chat-box { padding: var(--a-s6) var(--a-s6) var(--a-s4); gap: var(--a-s4); }
+html.astra-theme .msg { max-width: min(78%, 720px); }
+html.astra-theme .msg-inner {
+  padding: 11px 15px; border-radius: var(--a-r-lg); font-family: var(--a-font-voice); font-size: var(--a-fs-md); line-height: 1.6;
+}
+html.astra-theme .msg-meta { font-family: var(--a-font-ui); font-size: var(--a-fs-xs); color: var(--a-text-3); margin-top: 5px; padding: 0 4px; }
+/* Astra */
+html.astra-theme .msg.astra .msg-inner {
+  background: linear-gradient(180deg, var(--a-surface-2), var(--a-surface)); border: 1px solid var(--a-astra-line);
+  border-top-left-radius: var(--a-r-sm); box-shadow: var(--a-shadow-1);
+}
+html.astra-theme .msg.astra .msg-inner strong {
+  font-family: var(--a-font-ui); color: var(--a-astra); font-size: var(--a-fs-xs); font-weight: 700; letter-spacing: 0.18em; margin-bottom: 5px;
+}
+/* people: the page's own speaker name (meta line) decides the colour; astra_theme.js sets data-who */
+html.astra-theme .msg.user .msg-inner {
+  font-family: var(--a-font-ui); font-size: var(--a-fs-base);
+  background: var(--a-jasper-soft); border: 1px solid var(--a-jasper-line); border-top-right-radius: var(--a-r-sm); color: var(--a-text);
+}
+html.astra-theme .msg.user[data-who="wren"] .msg-inner  { background: var(--a-wren-soft);  border-color: var(--a-wren-line); }
+html.astra-theme .msg.user[data-who="other"] .msg-inner { background: var(--a-other-soft); border-color: var(--a-other-line); }
+html.astra-theme .msg.user[data-who] .msg-meta .astra-who { font-weight: 600; letter-spacing: 0.02em; }
+html.astra-theme .msg.user[data-who="jasper"] .astra-who { color: var(--a-jasper); }
+html.astra-theme .msg.user[data-who="wren"]   .astra-who { color: var(--a-wren); }
+html.astra-theme .msg.user[data-who="other"]  .astra-who { color: var(--a-other); }
+html.astra-theme .msg.user .msg-inner.override { background: var(--a-danger-soft); border-color: var(--a-danger-line); }
+/* system notices she did not say: shown as a quiet centred line, never as her words */
+html.astra-theme .msg.astra.astra-notice { align-self: center; max-width: min(92%, 640px); }
+html.astra-theme .msg.astra.astra-notice .msg-inner {
+  background: transparent; border: 1px dashed var(--a-line-strong); box-shadow: none; border-radius: var(--a-r-pill);
+  font-family: var(--a-font-ui); font-size: var(--a-fs-sm); color: var(--a-text-2); padding: 6px 14px; text-align: center;
+}
+html.astra-theme .msg.astra.astra-notice .msg-inner strong { display: none; }
+html.astra-theme .msg.astra.astra-notice .msg-meta { text-align: center; }
+html.astra-theme .msg.astra.astra-notice.is-error .msg-inner {
+  border-style: solid; border-color: var(--a-danger-line); background: var(--a-danger-soft); color: #ffd0d0;
+}
+html.astra-theme .msg.astra.astra-notice.is-error .msg-inner::before { content: "\26A0\FE0E  "; color: var(--a-danger); }
+/* bubble actions: one size, quiet until hover */
+html.astra-theme :is(.act-btn, .say-btn) {
+  min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid var(--a-line); background: transparent; color: var(--a-text-3); font-size: 11px;
+}
+html.astra-theme :is(.act-btn, .say-btn):hover { color: var(--a-text); border-color: var(--a-line-strong); background: var(--a-surface-2); }
+html.astra-theme .act-btn.warn:hover { color: var(--a-danger); border-color: var(--a-danger-line); }
+html.astra-theme .react-chip { border-radius: var(--a-r-pill); }
+html.astra-theme #thinking-indicator .msg-inner { font-family: var(--a-font-ui); border-radius: var(--a-r-lg); border-color: var(--a-astra-line); }
+html.astra-theme .thinking-dots span { color: var(--a-astra); }
+
+/* composer */
+html.astra-theme .input-area { padding: var(--a-s3) var(--a-s5) var(--a-s4); gap: var(--a-s2); background: var(--a-bg); border-top-color: var(--a-line); align-items: stretch; }
+html.astra-theme #user-input {
+  font-family: var(--a-font-ui); font-size: var(--a-fs-md); padding: 12px 16px; border-radius: var(--a-r-lg);
+  background: var(--a-surface); border-color: var(--a-line-strong); color: var(--a-text); min-width: 0;
+}
+html.astra-theme #user-input::placeholder { color: var(--a-text-3); }
+html.astra-theme #user-input:focus { border-color: var(--a-accent-line); }
+html.astra-theme #send-btn {
+  font-family: var(--a-font-ui); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; padding: 0 20px;
+  border-radius: var(--a-r-lg); background: var(--a-accent); color: var(--a-on-accent);
+}
+html.astra-theme #send-btn:hover { background: #a9c3ff; }
+html.astra-theme #send-btn:disabled { background: var(--a-surface-3); color: var(--a-text-3); }
+html.astra-theme :is(#mic-btn, #research-btn, #watch-btn) {
+  background: var(--a-surface) !important; border: 1px solid var(--a-line-strong) !important; border-radius: var(--a-r-lg) !important;
+  padding: 0 14px !important; font-family: var(--a-font-ui) !important; font-size: var(--a-fs-xs) !important;
+  font-weight: 700 !important; letter-spacing: 0.06em !important; color: var(--a-text-2) !important;
+}
+html.astra-theme :is(#research-btn, #watch-btn):hover { color: var(--a-text) !important; border-color: var(--a-accent-line) !important; }
+/* the page's JS paints the mic's own state colour inline; keep it visible */
+html.astra-theme #mic-btn[style*="--accent"] { color: var(--a-accent) !important; border-color: var(--a-accent-line) !important; background: var(--a-accent-soft) !important; }
+
+html.astra-theme .page-iframe { background: var(--a-bg); }
+
+/* phones */
+@media (max-width: 640px) {
+  html.astra-theme #status-bar { padding: 0 var(--a-s3); gap: var(--a-s2); }
+  html.astra-theme #mood-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  html.astra-theme #conn-text { display: none; }
+  html.astra-theme #connection-status { padding: 6px; }
+  html.astra-theme #nav-bar { padding: var(--a-s2) var(--a-s3); }
+  html.astra-theme #chat-box { padding: var(--a-s4) var(--a-s3) var(--a-s3); }
+  html.astra-theme .msg { max-width: 90%; }
+  html.astra-theme .input-area { flex-wrap: wrap; padding: var(--a-s2) var(--a-s3) var(--a-s3); }
+  html.astra-theme #user-input { flex: 1 1 100%; }
+  html.astra-theme #send-btn { flex: 1 1 auto; min-height: 42px; }
+  html.astra-theme :is(#mic-btn, #research-btn, #watch-btn) { flex: 0 0 auto; min-height: 42px; }
+}
+
+/* ---- 5. Body / room page: chrome only, never the canvas ---------------- */
+html.astra-theme[data-astra-page="vessel"] #chrome { font-family: var(--a-font-ui); }
+html.astra-theme[data-astra-page="vessel"] .title { font-family: var(--a-font-ui); letter-spacing: 0.22em; color: var(--a-astra); }
+html.astra-theme[data-astra-page="vessel"] :is(#vessel-hud, #vessel-mood-line, #hint) { font-family: var(--a-font-ui); font-size: var(--a-fs-xs); }
+html.astra-theme[data-astra-page="vessel"] #vessel-action { font-family: var(--a-font-ui); border-color: var(--a-astra-line); background: rgba(18, 21, 31, 0.78); }
+html.astra-theme[data-astra-page="vessel"] .btn {
+  border-radius: var(--a-r-pill); transition: background-color var(--a-dur) var(--a-ease), color var(--a-dur) var(--a-ease), border-color var(--a-dur) var(--a-ease);
+  font: 600 11px/1 var(--a-font-ui); letter-spacing: 0.08em; background: rgba(18, 21, 31, 0.82); border-color: var(--a-line-strong);
+  color: var(--a-text-2); backdrop-filter: blur(6px);
+}
+html.astra-theme[data-astra-page="vessel"] .btn:hover { color: var(--a-text); border-color: var(--a-astra-line); }
+html.astra-theme[data-astra-page="vessel"] .btn[data-on="1"] { color: var(--a-on-accent); background: var(--a-astra); border-color: transparent; }
+html.astra-theme[data-astra-page="vessel"] #vessel-error { border-color: var(--a-danger-line); color: #ffd0d0; border-radius: var(--a-r-lg); font-family: var(--a-font-ui); }
+html.astra-theme[data-astra-page="vessel"] #vessel-debug { border-radius: var(--a-r-md); }
+html.astra-theme[data-astra-page="vessel"] #vessel-chat-toggle { font-family: var(--a-font-ui); border-radius: var(--a-r-pill); border-color: var(--a-astra-line); }
+
+/* rail / room talk layer: speaker colours, notices, readable type (canvas untouched) */
+html.astra-theme[data-astra-page="vessel"] .vchat-line {
+  font-family: var(--a-font-ui); font-size: var(--a-fs-base); line-height: 1.45; text-shadow: none;
+}
+html.astra-theme[data-astra-page="vessel"] .vchat-who {
+  font: 650 11px/1.25 var(--a-font-ui); letter-spacing: 0.04em; text-transform: none;
+  color: var(--a-text-2); margin-bottom: 2px;
+}
+html.astra-theme[data-astra-page="vessel"] .vchat-text { color: var(--a-text); }
+html.astra-theme[data-astra-page="vessel"] .vchat-astra .vchat-who { color: var(--a-astra); }
+html.astra-theme[data-astra-page="vessel"] .vchat-user .vchat-who,
+html.astra-theme[data-astra-page="vessel"] .vchat-user[data-who="jasper"] .vchat-who { color: var(--a-jasper); }
+html.astra-theme[data-astra-page="vessel"] .vchat-user[data-who="wren"] .vchat-who { color: var(--a-wren); }
+html.astra-theme[data-astra-page="vessel"] .vchat-user[data-who="other"] .vchat-who { color: var(--a-other); }
+html.astra-theme[data-astra-page="vessel"] .vchat-user .vchat-text { color: var(--a-text); }
+html.astra-theme[data-astra-page="vessel"] .vchat-line.astra-notice .vchat-who { display: none; }
+html.astra-theme[data-astra-page="vessel"] .vchat-line.astra-notice .vchat-text {
+  color: var(--a-text-2); font-style: italic; font-size: var(--a-fs-sm);
+}
+html.astra-theme[data-astra-page="vessel"] .vchat-line.astra-notice.is-error .vchat-text {
+  color: #ffd0d0; font-style: normal;
+}
+/* compact rail talk layer: ~30% of the portrait, last 3–4 lines, slim input; canvas untouched */
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat {
+  height: auto; max-height: 30%;
+  padding: 4px 8px 6px; gap: 4px;
+  background: linear-gradient(to top, rgba(11, 13, 20, 0.96) 40%, rgba(11, 13, 20, 0.72) 75%, rgba(11, 13, 20, 0));
+}
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-log {
+  flex: 1 1 auto; min-height: 0; max-height: 8.2em; overflow-y: auto; gap: 3px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+}
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .vchat-line { font-size: 12px; line-height: 1.35; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .vchat-who {
+  display: inline; font-size: 11px; margin: 0 6px 0 0;
+}
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .vchat-text { display: inline; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-wait { padding: 1px 0; font-size: 10px; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-form { margin-top: 4px; gap: 4px; flex-shrink: 0; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-input {
+  font-size: 12px; min-height: 0; height: 28px; padding: 4px 8px;
+  color: var(--a-text); border-color: var(--a-line-strong); border-radius: var(--a-r-md);
+}
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-send {
+  font: 700 10px/1 var(--a-font-ui); letter-spacing: 0.06em; color: var(--a-on-accent);
+  background: var(--a-accent); border-color: transparent; border-radius: var(--a-r-md);
+  height: 28px; padding: 0 10px;
+}
+
+/* ---- 6. Satellite pages: People, Memory library, Activities, Interests, Making, Rules ---- */
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) {
+  background:
+    radial-gradient(900px 420px at 85% -120px, rgba(244, 171, 201, 0.07), transparent 70%),
+    radial-gradient(700px 360px at -10% -80px, rgba(147, 180, 255, 0.06), transparent 70%),
+    var(--a-bg);
+  background-attachment: fixed; min-height: 100%;
+  color: var(--a-text); font: var(--a-fs-base)/var(--a-lh) var(--a-font-ui);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) body {
+  background: transparent;
+  color: var(--a-text); font-family: var(--a-font-ui); font-size: var(--a-fs-base); line-height: var(--a-lh);
+  max-width: 1120px; margin: 0 auto; padding: var(--a-s6) var(--a-s6) var(--a-s8); min-height: 100vh;
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) :is(h1, h2, h3) {
+  font-family: var(--a-font-ui); color: var(--a-text); letter-spacing: -0.01em; line-height: 1.25;
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) h1 {
+  font-size: var(--a-fs-2xl); font-weight: 700; margin: 0 0 var(--a-s2);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) h2 {
+  font-size: var(--a-fs-lg); font-weight: 650; margin: 0 0 var(--a-s3);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) h3 {
+  font-size: var(--a-fs-md); font-weight: 650; margin: var(--a-s4) 0 var(--a-s2);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) :is(.muted, small) { color: var(--a-text-2); }
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) a { color: var(--a-accent); }
+/* cards */
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="rules"]) :is(section, aside, article) {
+  background: var(--a-surface); border: 1px solid var(--a-line); border-radius: var(--a-r-lg); box-shadow: var(--a-shadow-1); padding: var(--a-s5);
+}
+html.astra-theme[data-astra-page="people"] .agent-layout > :is(aside, section),
+html.astra-theme[data-astra-page="life"] section section { background: var(--a-surface-2); box-shadow: none; }
+html.astra-theme[data-astra-page="making"] .grid > div {
+  background: var(--a-surface); border: 1px solid var(--a-line); border-radius: var(--a-r-lg); padding: var(--a-s5); box-shadow: var(--a-shadow-1);
+}
+html.astra-theme[data-astra-page="making"] .card { border-bottom-color: var(--a-line); }
+html.astra-theme[data-astra-page="making"] :is(#canvas, #shelf img) { border-color: var(--a-line-strong); border-radius: var(--a-r-md); background: var(--a-bg-sunken); }
+html.astra-theme[data-astra-page="life"] .card { background: var(--a-surface-2); border-color: var(--a-line-strong); border-radius: var(--a-r-md); }
+html.astra-theme[data-astra-page="life"] .card.matched { background: var(--a-jasper-soft); border-color: var(--a-jasper-line); }
+html.astra-theme[data-astra-page="life"] .card.face { background: var(--a-other-soft); border-color: var(--a-other-line); }
+html.astra-theme[data-astra-page="life"] .badge { color: var(--a-jasper); }
+/* controls */
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  font: inherit; color: var(--a-text); background: var(--a-bg-sunken); border: 1px solid var(--a-line-strong);
+  border-radius: var(--a-r-md); padding: 9px 12px;
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) input[type="file"] { padding: 6px; }
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--a-accent); width: 16px; height: 16px; vertical-align: -3px; display: inline-block; margin: 0 6px 0 0; }
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) label { color: var(--a-text-2); font-size: var(--a-fs-sm); }
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) button {
+  font: 600 13px/1.2 var(--a-font-ui); color: var(--a-text); background: var(--a-surface-2); border: 1px solid var(--a-line-strong);
+  border-radius: var(--a-r-md); padding: 9px 14px; cursor: pointer; margin: 4px 6px 4px 0;
+  transition: background-color var(--a-dur) var(--a-ease), border-color var(--a-dur) var(--a-ease), color var(--a-dur) var(--a-ease);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) button:hover:not(:disabled) {
+  background: var(--a-surface-3); border-color: var(--a-accent-line);
+}
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"],
+                    [data-astra-page="life"], [data-astra-page="making"], [data-astra-page="rules"]) button:disabled { opacity: 0.5; cursor: default; }
+/* primary actions: submit buttons and the "create"/"search" style buttons */
+html.astra-theme :is(#create, #search > button:not([type="button"]), #agentCreate) {
+  background: var(--a-accent); color: var(--a-on-accent); border-color: transparent;
+}
+html.astra-theme :is(#create, #search > button:not([type="button"]), #agentCreate):hover:not(:disabled) { background: #a9c3ff; color: var(--a-on-accent); }
+/* list buttons (people / activities) read as a selectable list, not a stack of buttons */
+html.astra-theme :is(.person, #list button) {
+  background: transparent; border-color: transparent; text-align: left; font-weight: 500; color: var(--a-text-2); margin: 2px 0;
+}
+html.astra-theme :is(.person, #list button):hover:not(:disabled) { background: var(--a-surface-2); color: var(--a-text); border-color: var(--a-line); }
+html.astra-theme :is(.person, #list button)[aria-current="true"] { background: var(--a-accent-soft); color: var(--a-text); border-color: var(--a-accent-line); }
+html.astra-theme[data-astra-page="memories"] .tag { background: var(--a-accent-soft); border-color: transparent; color: var(--a-accent); border-radius: var(--a-r-pill); padding: 3px 10px; font-weight: 600; font-size: var(--a-fs-sm); }
+html.astra-theme[data-astra-page="memories"] pre { font-family: var(--a-font-voice); font-size: var(--a-fs-md); color: var(--a-text); }
+html.astra-theme hr { border: 0; border-top: 1px solid var(--a-line); }
+/* status lines become a quiet pill when they say something */
+html.astra-theme:is([data-astra-page="people"], [data-astra-page="memories"], [data-astra-page="activities"]) :is(#status, #agentStatus):not(:empty) {
+  display: inline-block; color: var(--a-ok); background: rgba(113, 214, 156, 0.08); border: 1px solid rgba(113, 214, 156, 0.25);
+  border-radius: var(--a-r-md); padding: 6px 12px; margin: var(--a-s2) 0; min-height: 0;
+}
+
+/* ---- 7. Glass Mind ------------------------------------------------------ */
+html.astra-theme[data-astra-page="glassmind"] body { font-family: var(--a-font-ui); background: var(--a-bg); }
+html.astra-theme[data-astra-page="glassmind"] .card { background: linear-gradient(180deg, var(--a-surface-2), var(--a-surface)); border-color: var(--a-line); }
+html.astra-theme[data-astra-page="glassmind"] h1 { color: var(--a-text); }
+
+/* ---- 8. Toasts (astra_theme.js) ---------------------------------------- */
+html.astra-theme .astra-toasts {
+  position: fixed; right: var(--a-s5); bottom: calc(var(--a-s8) * 3); z-index: 10000; display: flex; flex-direction: column; gap: var(--a-s2);
+  max-width: min(380px, calc(100vw - 32px)); pointer-events: none;
+}
+html.astra-theme .astra-toast {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: var(--a-s3); padding: 12px 14px; border-radius: var(--a-r-md);
+  background: var(--a-surface-2); border: 1px solid var(--a-line-strong); box-shadow: var(--a-shadow-2);
+  color: var(--a-text); font: 13px/1.45 var(--a-font-ui); animation: astra-toast-in 220ms var(--a-ease) both;
+}
+html.astra-theme .astra-toast.is-error { border-color: var(--a-danger-line); }
+html.astra-theme .astra-toast.is-error::before { content: ""; flex: 0 0 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--a-danger); box-shadow: 0 0 8px var(--a-danger); }
+html.astra-theme .astra-toast strong { display: block; font-weight: 650; margin-bottom: 2px; }
+html.astra-theme .astra-toast span { color: var(--a-text-2); }
+html.astra-theme .astra-toast button {
+  margin-left: auto; background: transparent; border: 0; color: var(--a-text-3); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: var(--a-r-sm);
+}
+html.astra-theme .astra-toast button:hover { color: var(--a-text); }
+html.astra-theme .astra-toast.leaving { animation: astra-toast-out 180ms var(--a-ease) both; }
+@keyframes astra-toast-in  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes astra-toast-out { to { opacity: 0; transform: translateY(6px); } }
+
+/* ---- 10. Organisation (build 78 §8): grouped navigation, calm bubbles, grouped composer ----
+   Talk (Chat, Body) | Her world | Mind | Tools, the same on every page; Options keeps her controls. */
+html.astra-theme .astra-menu { position: relative; }
+html.astra-theme .astra-menu > summary,
+html.astra-theme .astra-tab {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; user-select: none;
+  font-family: var(--a-font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0.01em; text-transform: none; text-decoration: none;
+  padding: 7px 14px; border-radius: var(--a-r-pill); color: var(--a-text-2); border: 1px solid transparent; background: transparent;
+}
+html.astra-theme .astra-menu > summary::-webkit-details-marker { display: none; }
+html.astra-theme .astra-menu > summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); opacity: .7; transition: transform var(--a-dur) var(--a-ease); }
+html.astra-theme .astra-menu[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
+html.astra-theme .astra-menu > summary:hover, html.astra-theme .astra-tab:hover { color: var(--a-text); background: var(--a-surface-2); }
+html.astra-theme .astra-menu[open] > summary { color: var(--a-text); background: var(--a-surface-2); border-color: var(--a-line); }
+html.astra-theme .astra-menu.has-here > summary,
+html.astra-theme .astra-menu:has(.navbtn.active) > summary,
+html.astra-theme .astra-tab[aria-current="page"] { color: var(--a-text); background: var(--a-accent-soft); border-color: var(--a-accent-line); }
+html.astra-theme a.astra-tab { color: var(--a-text-2); }
+html.astra-theme a.astra-tab:hover, html.astra-theme a.astra-tab[aria-current="page"] { color: var(--a-text); }
+html.astra-theme .astra-menu:has(.dot.show) > summary::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--a-astra); box-shadow: 0 0 0 3px var(--a-astra-soft, rgba(244,171,201,.18)); }
+html.astra-theme .astra-menu > summary:focus-visible, html.astra-theme .astra-tab:focus-visible,
+html.astra-theme .astra-menu-panel :is(a, button):focus-visible { outline: none; box-shadow: var(--a-focus); }
+html.astra-theme .astra-menu-panel {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 1000; min-width: 232px; max-width: min(320px, calc(100vw - 20px));
+  padding: var(--a-s2); background: var(--a-surface-2); border: 1px solid var(--a-line-strong); border-radius: var(--a-r-lg); box-shadow: var(--a-shadow-2);
+  max-height: calc(100vh - 120px); overflow-y: auto;
+}
+html.astra-theme .astra-menu-heading {
+  margin: var(--a-s2) var(--a-s2) var(--a-s1); font: 700 10px/1.2 var(--a-font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-text-3);
+}
+html.astra-theme .astra-menu-heading:first-child { margin-top: var(--a-s1); }
+html.astra-theme .astra-menu-items { display: grid; grid-template-columns: 1fr; gap: 2px; }
+html.astra-theme .astra-menu-panel :is(.navbtn, .nav-ctrl-btn, .astra-item, a, button) {
+  position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 34px; margin: 0;
+  padding: 7px 10px; text-align: left; text-decoration: none; text-transform: none; letter-spacing: 0; cursor: pointer;
+  font: 500 13px/1.2 var(--a-font-ui); color: var(--a-text-2); background: transparent; border: 1px solid transparent; border-radius: var(--a-r-sm);
+}
+html.astra-theme .astra-menu-panel :is(.navbtn, .nav-ctrl-btn, .astra-item, a, button):hover { color: var(--a-text); background: var(--a-surface-3); border-color: transparent; }
+html.astra-theme .astra-menu-panel :is(.navbtn.active, [aria-current="page"]) { color: var(--a-text); background: var(--a-accent-soft); border-color: var(--a-accent-line); }
+html.astra-theme .astra-menu-panel [aria-current="page"]::after { content: "here"; margin-left: auto; font: 600 10px var(--a-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--a-accent); }
+html.astra-theme .astra-menu-panel .navbtn .dot { right: 10px; top: 50%; transform: translateY(-50%); }
+html.astra-theme .astra-menu-panel .navbtn.active::after { content: "here"; margin-left: auto; font: 600 10px var(--a-font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--a-accent); }
+html.astra-theme .astra-menu-panel .navbtn.active .dot { display: none; }
+/* dashboard bar */
+html.astra-theme #nav-bar.astra-gnav { position: relative; align-items: center; flex-wrap: wrap; row-gap: var(--a-s1); }
+html.astra-theme #nav-bar #nav-vessel { margin-right: var(--a-s2); }
+html.astra-theme #nav-bar #options-panel { right: 0; left: auto; }
+html.astra-theme #options-panel .options-group[hidden] { display: none !important; }
+html.astra-theme #options-panel .options-group[hidden] + .options-group[hidden] + .options-group { margin-top: 0; padding-top: 0; border-top: 0; }
+html.astra-theme #options-panel .options-heading { font-weight: 700; letter-spacing: 0.1em; }
+html.astra-theme #options-panel .astra-options-session .options-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.astra-theme #options-panel :is(.navbtn, .nav-ctrl-btn, #steer-nav-btn) { font-family: var(--a-font-ui); font-size: 13px; }
+html.astra-theme #options-panel #stop-btn { color: var(--a-danger); }
+html.astra-theme #options-panel #stop-btn:hover { background: var(--a-danger-soft); border-color: var(--a-danger-line); }
+html.astra-theme #options-panel .astra-options-session :is(.nav-ctrl-btn) { justify-content: center; }
+/* pages other than the dashboard */
+html.astra-theme .astra-gnav-page {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-s1) var(--a-s1); margin: 0 0 var(--a-s6);
+  padding-bottom: var(--a-s3); border-bottom: 1px solid var(--a-line); font-size: var(--a-fs-sm);
+}
+html.astra-theme .astra-gnav-page .astra-mark {
+  font-weight: 700; letter-spacing: 0.22em; color: var(--a-astra); font-size: 12px; margin-right: var(--a-s3); text-decoration: none;
+  display: inline-flex; align-items: center; gap: var(--a-s2); padding: 0; border: 0;
+}
+html.astra-theme .astra-gnav-page .astra-mark::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe3ef 0%, var(--a-astra) 45%, rgba(244, 171, 201, 0.15) 100%);
+}
+html.astra-theme .astra-gnav-page .astra-menu-panel a { color: var(--a-text-2); }
+html.astra-theme .astra-gnav-extra { margin-left: auto; color: var(--a-text-3); font-size: var(--a-fs-sm); text-decoration: none; }
+/* Body page, opened on its own: one small Pages menu in its chrome */
+html.astra-theme[data-astra-page="vessel"] #chrome { z-index: 60; }
+html.astra-theme[data-astra-page="vessel"] #chrome .astra-menu { pointer-events: auto; margin-left: var(--a-s2); }
+html.astra-theme[data-astra-page="vessel"] #chrome .astra-menu > summary { background: rgba(10, 12, 20, .55); border-color: var(--a-line); padding: 5px 12px; }
+html.astra-theme[data-astra-page="vessel"] #chrome .astra-menu-panel { left: auto; right: 0; }
+
+/* per-bubble actions: calm until the bubble is hovered or focused; a tooltip names each one */
+html.astra-theme .msg-acts { opacity: 0; transition: opacity var(--a-dur) var(--a-ease); }
+html.astra-theme .msg:hover .msg-acts, html.astra-theme .msg:focus-within .msg-acts, html.astra-theme .msg-acts:focus-within { opacity: 1; }
+html.astra-theme .msg .msg-meta > .say-btn { opacity: 0; transition: opacity var(--a-dur) var(--a-ease); }
+html.astra-theme .msg:hover .msg-meta > .say-btn, html.astra-theme .msg:focus-within .msg-meta > .say-btn, html.astra-theme .say-btn.busy { opacity: 1; }
+@media (hover: none) { html.astra-theme .msg-acts, html.astra-theme .msg .msg-meta > .say-btn { opacity: .75; } }
+html.astra-theme .msg-acts .act-btn, html.astra-theme .msg .say-btn { position: relative; }
+html.astra-theme :is(.msg-acts .act-btn, .msg .say-btn)[data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); left: 0; z-index: 30; width: max-content; max-width: 230px; white-space: pre-line;
+  padding: 6px 9px; border-radius: var(--a-r-sm); background: var(--a-surface-3); color: var(--a-text); border: 1px solid var(--a-line-strong);
+  box-shadow: var(--a-shadow-2); font: 500 12px/1.35 var(--a-font-ui); letter-spacing: 0; text-transform: none; text-align: left; pointer-events: none;
+}
+html.astra-theme :is(.msg-acts .act-btn, .msg .say-btn)[data-desc]:is(:hover, :focus-visible)::after { content: attr(data-tip) "\A" attr(data-desc); }
+html.astra-theme .msg.user :is(.msg-acts .act-btn, .msg .say-btn)[data-tip]:is(:hover, :focus-visible)::after { left: auto; right: 0; }
+html.astra-theme .act-btn.warn:hover { color: var(--a-danger); }
+
+/* composer: Mic | Research | Watch are one segmented group, then Send */
+html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 0 !important; margin-left: -9px; position: relative;
+  background: var(--a-surface) !important;
+}
+html.astra-theme .input-area #mic-btn { margin-left: 0; border-radius: var(--a-r-lg) 0 0 var(--a-r-lg) !important; }
+html.astra-theme .input-area #watch-btn { border-radius: 0 var(--a-r-lg) var(--a-r-lg) 0 !important; }
+html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn):hover, html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn):focus-visible { z-index: 1; }
+html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn)::before {
+  content: ""; width: 14px; height: 14px; flex: 0 0 auto; background: currentColor; opacity: .85;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+html.astra-theme .input-area #mic-btn { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E"); }
+html.astra-theme .input-area #research-btn { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m20 20-4.5-4.5'/%3E%3C/svg%3E"); }
+html.astra-theme .input-area #watch-btn { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+html.astra-theme .input-area #send-btn { order: 5; margin-left: var(--a-s2); }
+html.astra-theme .astra-nudge { box-shadow: 0 0 0 3px var(--a-accent-line) !important; transition: box-shadow .4s; }
+
+/* clearer headings and empty states */
+html.astra-theme .astra-gnav-page + h2 { font-size: var(--a-fs-2xl); font-weight: 700; letter-spacing: -0.01em; margin: 0 0 var(--a-s2); }
+html.astra-theme #list.astra-empty::before, html.astra-theme #list:empty::before {
+  content: "Nothing here yet. Entries appear as she makes them."; display: block; padding: var(--a-s5) var(--a-s3); color: var(--a-text-3); font-size: var(--a-fs-sm); text-align: center;
+}
+html.astra-theme #chat-box.astra-empty::before {
+  content: "No messages yet. Say hello below."; display: block; margin: auto; padding: var(--a-s6); color: var(--a-text-3); font-size: var(--a-fs-sm); text-align: center;
+}
+/* Rules, Mirror, Paper: same page frame as the others */
+html.astra-theme[data-astra-page="rules"] table { width: 100%; border-collapse: collapse; margin: var(--a-s3) 0; }
+html.astra-theme[data-astra-page="rules"] :is(th, td) { text-align: left; padding: var(--a-s2) var(--a-s3); border-bottom: 1px solid var(--a-line); font-size: var(--a-fs-sm); vertical-align: top; }
+html.astra-theme[data-astra-page="rules"] th { color: var(--a-text-3); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+html.astra-theme[data-astra-page="rules"] small { color: var(--a-text-3); }
+html.astra-theme:is([data-astra-page="mirror"], [data-astra-page="paper"]) body {
+  background: transparent; color: var(--a-text); font: var(--a-fs-base)/var(--a-lh) var(--a-font-ui);
+  max-width: 880px; margin: 0 auto; padding: var(--a-s6) var(--a-s6) var(--a-s8);
+}
+html.astra-theme:is([data-astra-page="mirror"], [data-astra-page="paper"]) pre { white-space: pre-wrap; font: 13.5px/1.65 var(--a-font-mono, ui-monospace, monospace); color: var(--a-text-2); background: var(--a-surface); border: 1px solid var(--a-line); border-radius: var(--a-r-lg); padding: var(--a-s5); }
+html.astra-theme:is([data-astra-page="mirror"], [data-astra-page="paper"]) { background: var(--a-bg); }
+
+@media (max-width: 640px) {
+  html.astra-theme .astra-menu { position: static; }
+  html.astra-theme .astra-menu-panel { left: var(--a-s2); right: var(--a-s2); max-width: none; top: calc(100% + 4px); }
+  html.astra-theme #nav-bar.astra-gnav { gap: 2px; }
+  html.astra-theme .astra-menu > summary, html.astra-theme .astra-tab, html.astra-theme #nav-bar .navbtn { padding: 6px 10px; }
+  html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn) { padding: 0 10px !important; }
+  html.astra-theme .input-area #send-btn { margin-left: auto; flex: 0 0 auto; padding: 0 22px; }
+  html.astra-theme .astra-gnav-page { position: relative; }
+  html.astra-theme #options-panel .astra-options-session .options-items { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---- 11. Composer (build 78b): paragraphs, the + Attach menu, bubbles that keep their line breaks ---- */
+html.astra-theme .input-area { flex-wrap: wrap; align-items: flex-end; position: relative; }
+html.astra-theme .input-area #user-input {
+  flex: 1 1 0; min-width: 0; resize: none; box-sizing: border-box; height: 46px; min-height: 46px; max-height: min(40vh, 240px);
+  line-height: 1.45; padding-top: 11px; padding-bottom: 11px; overflow-y: hidden; scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html.astra-theme .input-area :is(#send-btn, #mic-btn, #research-btn, #watch-btn) { height: 46px; align-self: flex-end; }
+html.astra-theme .input-area .astra-hint {
+  position: absolute; right: var(--a-s5); bottom: 5px; font: 500 11px/1 var(--a-font-ui); color: var(--a-text-3);
+  opacity: 0; transition: opacity var(--a-dur) var(--a-ease); pointer-events: none;
+}
+html.astra-theme .input-area:focus-within .astra-hint { opacity: .9; }
+html.astra-theme #file-status { order: 20; flex: 1 0 100%; margin: 2px 2px 0; font: 500 12px/1.4 var(--a-font-ui); color: var(--a-text-2); }
+html.astra-theme #file-status:empty { display: none; }
+/* + Attach menu */
+html.astra-theme .astra-plus { position: relative; flex: 0 0 auto; align-self: flex-end; order: -1; }
+html.astra-theme .astra-plus-btn {
+  width: 46px; height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  font-size: 0; color: var(--a-text-2); background: var(--a-surface); border: 1px solid var(--a-line-strong); border-radius: var(--a-r-lg);
+  transition: background-color var(--a-dur) var(--a-ease), color var(--a-dur) var(--a-ease);
+}
+html.astra-theme .astra-plus-btn::before { content: "+"; font: 400 24px/1 var(--a-font-ui); transition: transform var(--a-dur) var(--a-ease); }
+html.astra-theme .astra-plus-btn.open::before { transform: rotate(45deg); }
+html.astra-theme .astra-plus-btn:hover, html.astra-theme .astra-plus-btn.open { color: var(--a-text); background: var(--a-surface-2); border-color: var(--a-accent-line); }
+html.astra-theme .astra-plus-btn:focus-visible { outline: none; box-shadow: var(--a-focus); }
+html.astra-theme .astra-plus-menu.astra-menu-panel { top: auto; bottom: calc(100% + 8px); left: 0; min-width: 180px; max-width: 260px; }
+html.astra-theme .astra-plus-menu[hidden] { display: none; }
+html.astra-theme .astra-plus-menu :is(#file-btn, #image-btn, .astra-item) {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 36px; margin: 0; padding: 7px 10px; text-align: left;
+  font: 500 13px/1.2 var(--a-font-ui); letter-spacing: 0; text-transform: none; color: var(--a-text-2); background: transparent;
+  border: 1px solid transparent; border-radius: var(--a-r-sm); cursor: pointer; box-shadow: none;
+}
+html.astra-theme .astra-plus-menu :is(#file-btn, #image-btn, .astra-item):hover,
+html.astra-theme .astra-plus-menu :is(#file-btn, #image-btn, .astra-item):focus-visible { color: var(--a-text); background: var(--a-surface-3); outline: none; }
+html.astra-theme .astra-plus-menu :is(#file-btn, #image-btn, [data-astra-proxy])::before {
+  content: ""; width: 15px; height: 15px; flex: 0 0 auto; background: currentColor; opacity: .85;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+html.astra-theme .astra-plus-menu :is(#file-btn, [data-astra-proxy="file-btn"]) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 11-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5'/%3E%3C/svg%3E"); }
+html.astra-theme .astra-plus-menu :is(#image-btn, [data-astra-proxy="image-btn"]) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='9' cy='9' r='1.6'/%3E%3Cpath d='m21 15-4.5-4.5L6 21'/%3E%3C/svg%3E"); }
+html.astra-theme .astra-plus-menu .ui-plus-heading {
+  margin: var(--a-s2) var(--a-s2) var(--a-s1); font: 700 10px/1.2 var(--a-font-ui);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-text-3);
+}
+html.astra-theme .astra-plus-menu :is(#research-btn, #watch-btn) {
+  margin-left: 0 !important; border-radius: var(--a-r-sm) !important;
+  min-width: 0 !important; width: 100%; justify-content: flex-start;
+  background: transparent !important;
+}
+html.astra-theme .astra-plus-menu :is(#research-btn, #watch-btn)::before {
+  content: ""; width: 15px; height: 15px; flex: 0 0 auto; background: currentColor; opacity: .85;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+
+html.astra-theme .astra-image-row { max-width: 1000px; padding: var(--a-s2) var(--a-s5) 0; box-sizing: border-box; }
+html.astra-theme .astra-image-row textarea { font: var(--a-fs-base)/1.4 var(--a-font-ui); color: var(--a-text); background: var(--a-surface); border: 1px solid var(--a-line-strong); border-radius: var(--a-r-md); padding: 8px 12px; }
+html.astra-theme .astra-image-row textarea::placeholder { color: var(--a-text-3); }
+html.astra-theme .astra-image-row #image-send { height: 38px; padding: 0 16px; font: 700 12px var(--a-font-ui); letter-spacing: .06em; color: var(--a-on-accent); background: var(--a-accent); border: 0; border-radius: var(--a-r-md); cursor: pointer; }
+html.astra-theme .astra-image-row #image-send:disabled { background: var(--a-surface-3); color: var(--a-text-3); cursor: default; }
+html.astra-theme .astra-image-status { color: var(--a-text-2); }
+/* line breaks survive into the bubbles (text is escaped by the page; this only keeps the breaks) */
+html.astra-theme :is(#chat-box .msg.user, #chat-box .msg.astra):not(#thinking-indicator) .msg-inner { white-space: pre-wrap; overflow-wrap: anywhere; }
+html.astra-theme .msg.astra.astra-notice .msg-inner { white-space: normal; }
+html.astra-theme[data-astra-page="vessel"] .vchat-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* portrait rail */
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-input[data-astra-proxied] { display: none !important; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-form { align-items: flex-end; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-rail-ta {
+  flex: 1 1 0; min-width: 0; resize: none; box-sizing: border-box; height: 28px; min-height: 28px; max-height: 96px; overflow-y: hidden;
+  font: 12px/1.35 var(--a-font-ui); padding: 5px 8px; color: var(--a-text); background: rgba(10, 13, 20, 0.78);
+  border: 1px solid var(--a-line-strong); border-radius: var(--a-r-md); scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-rail-ta:focus { outline: none; border-color: var(--a-accent-line); box-shadow: var(--a-focus); }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-rail-ta::placeholder { color: var(--a-text-3); }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-send { align-self: flex-end; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-plus { order: 0; align-self: flex-end; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-plus-btn { width: 28px; height: 28px; border-radius: var(--a-r-md); }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-plus-btn::before { font-size: 18px; }
+html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-plus-menu.astra-menu-panel { position: fixed; right: auto; width: max-content; min-width: 130px; max-width: 180px; z-index: 2000; }
+@media (max-width: 640px) {
+  html.astra-theme .input-area #user-input { flex: 1 1 calc(100% - 56px); }
+  html.astra-theme .input-area :is(#send-btn, #mic-btn, #research-btn, #watch-btn) { height: 44px; }
+  html.astra-theme .input-area .astra-hint { display: none; }
+  html.astra-theme .input-area :is(#research-btn, #watch-btn) { font-size: 0 !important; gap: 0; padding: 0 14px !important; }   /* icon only on phones; the title still names them */
+}
+@media (hover: none) { html.astra-theme .input-area .astra-hint { display: none; } }
+
+/* ---- 12. Touch composer (build 78c) -------------------------------------------------
+   Touch with no physical keyboard: Enter is a newline, so Send must be an obvious, comfortable target.
+   (pointer: coarse) is the primary pointer, so a desktop with a touchscreen is unaffected. */
+@media (pointer: coarse) {
+  html.astra-theme .input-area #send-btn { min-height: 46px; min-width: 64px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; visibility: visible; }
+  html.astra-theme .input-area :is(#mic-btn, #research-btn, #watch-btn, .astra-plus-btn) { min-height: 46px; min-width: 46px; }
+  html.astra-theme .input-area #user-input { font-size: 16px; }          /* 16px stops iOS zooming the page on focus */
+  html.astra-theme .astra-plus-menu .astra-item, html.astra-theme .astra-plus-menu button { min-height: 44px; }
+  html.astra-theme[data-astra-page="vessel"] body.mode-rail #vessel-chat-send { min-height: 40px; min-width: 52px; display: inline-flex; align-items: center; justify-content: center; visibility: visible; }
+  html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-rail-ta { font-size: 16px; min-height: 40px; }
+  html.astra-theme[data-astra-page="vessel"] body.mode-rail .astra-plus-btn { min-height: 40px; min-width: 40px; }
+}
+
+/* ---- 9. Motion preference ---------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html.astra-theme *, html.astra-theme *::before, html.astra-theme *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+  }
+}

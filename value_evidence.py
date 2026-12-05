@@ -64,6 +64,19 @@ def on(switch: str = "ASTRA_VALUES_EVIDENCE") -> bool:
     return os.environ.get(switch, "0").strip() == "1"
 
 
+_PREF = re.compile(r"^\s*p:([0-9a-f]{6,32})\s*$", re.I)   # ASTRA_SELF_PROBE: a self-probe entry of mine
+
+
+def _probe_on() -> bool:
+    return on("ASTRA_SELF_PROBE")
+
+
+def _ref(e: Dict[str, Any]) -> str:
+    """m:<id> for a moment; p:<id> for a self-probe entry (stored only while ASTRA_SELF_PROBE was on)."""
+    mid = e["moment"] if "moment" in e else e.get("moment_id")
+    return ("p:" if e.get("moment_kind") == "probe_entry" else "m:") + str(mid)[:8]
+
+
 def gate_on() -> bool:
     return os.environ.get("ASTRA_VALUES_AGAINST_GATE", "1").strip() != "0"
 
@@ -267,13 +280,13 @@ def render(st: Optional[Dict[str, Any]] = None) -> None:
         doc = {"generated": time.strftime("%Y-%m-%d %H:%M:%S"), "generated_by": "value_evidence.py (from my ledger, range tl-values:)",
                "note": "Generated view; edits here change nothing. Pending against entries are not counted or shown to me.",
                "values": [{k: v[k] for k in ("key", "label", "source", "for", "against", "first", "last")}
-                          | {"examples": [{"id": e["short"], "moment": "m:" + str(e["moment"])[:8], "date": _day(e.get("moment_at")),
+                          | {"examples": [{"id": e["short"], "moment": _ref(e), "date": _day(e.get("moment_at")),
                                            "fact": e["fact"], "folder": e["folder"]} for e in v["examples"]],
-                             "against_confirmed": [{"id": e["short"], "moment": "m:" + str(e["moment"])[:8],
+                             "against_confirmed": [{"id": e["short"], "moment": _ref(e),
                                                     "date": _day(e.get("moment_at")), "fact": e["fact"],
                                                     "confirmed_by": e.get("confirmed_by")} for e in v["against_examples"]]}
                           for v in st["values"].values()],
-               "held_against": [{"id": e["short"], "value": e["value"], "moment": "m:" + str(e["moment"])[:8],
+               "held_against": [{"id": e["short"], "value": e["value"], "moment": _ref(e),
                                  "date": _day(e.get("at")), "fact": e["fact"], "status": e["status"]}
                                 for e in ents if e["polarity"] == "against" and e["status"] in ("pending", "unconfirmed")],
                "suggestions": st.get("suggestions") or []}
@@ -288,14 +301,14 @@ def render(st: Optional[Dict[str, Any]] = None) -> None:
                 L.append("_No values tagged yet._")
             for v in st["values"].values():
                 L += [f"## {v['label']}", "", f"- source: {v['source']}; for {v['for']}, against {v['against']} (confirmed only)"]
-                L += [f"- {e['short']} m:{str(e['moment'])[:8]} {_day(e.get('moment_at'))} [{e['folder']}]: {e['fact']}" for e in v["examples"]]
-                L += [f"- AGAINST {e['short']} m:{str(e['moment'])[:8]} {_day(e.get('moment_at'))} (confirmed by {e.get('confirmed_by')}): {e['fact']}"
+                L += [f"- {e['short']} {_ref(e)} {_day(e.get('moment_at'))} [{e['folder']}]: {e['fact']}" for e in v["examples"]]
+                L += [f"- AGAINST {e['short']} {_ref(e)} {_day(e.get('moment_at'))} (confirmed by {e.get('confirmed_by')}): {e['fact']}"
                       for e in v["against_examples"]]
                 L.append("")
             held = doc["held_against"]
             if held:
                 L += ["## Held against entries (not counted, not shown to her)", ""]
-                L += [f"- {h['id']} [{h['status']}] {h['date']} '{h['value']}' m:{h['moment'][2:]}: {h['fact']}" for h in held]
+                L += [f"- {h['id']} [{h['status']}] {h['date']} '{h['value']}' {h['moment']}: {h['fact']}" for h in held]
                 L += ["", "Confirm: say `confirm against v:<id>` in chat, or run `wren_values_confirm.py --confirm v:<id> --by Jasper`.", ""]
             _atomic(os.path.join(VAULT_DIR, "VALUES.md"), "\n".join(L) + "\n")
     except Exception as exc:  # noqa: BLE001  (a view never costs a write)
@@ -305,6 +318,12 @@ def render(st: Optional[Dict[str, Any]] = None) -> None:
 # ---------------------------------------------------------------- tagging
 
 def _moment(ref: str) -> Optional[Dict[str, Any]]:
+    if _probe_on() and _PREF.match(str(ref or "")):   # ASTRA_SELF_PROBE: a self-probe entry of mine (p:<id>)
+        p = __import__("self_probe").find(ref)
+        if p is None:
+            return None
+        return {"id": p["id"], "at": p.get("at"), "kind": "probe_entry",
+                "what": "self-probe %s (%s)" % (p["short"], (p.get("refs") or {}).get("question"))}
     m = _MREF.match(str(ref or ""))
     if not m:
         return None
@@ -366,7 +385,8 @@ def add(value: str, moment: str, polarity: str = "for", *, fact: str = "", folde
         raise ValueError("Name the value in my own words (a charter phrase, a belief I name, or one of my emerged values).")
     mo = _moment(moment)
     if mo is None:
-        raise ValueError(f"No moment of mine matches {str(moment)[:40]!r}; moment refs look like m:1a2b3c4d.")
+        raise ValueError(f"No moment of mine matches {str(moment)[:40]!r}; moment refs look like m:1a2b3c4d"
+                         + (" (or p:1a2b3c4d for a self-probe entry of mine)" if _probe_on() else "") + ".")
     pol = "against" if polarity == "against" else "for"
     day_ago = time.time() - 86400
     if sum(1 for e in state(fresh=True)["entries"].values() if float(e.get("at") or 0) > day_ago) >= \
@@ -379,7 +399,7 @@ def add(value: str, moment: str, polarity: str = "for", *, fact: str = "", folde
             "fact": _clip(fact, 200) if str(fact or "").strip() else _clip(mo.get("what"), 160),
             "folder": fld, "polarity": pol, "gated": gated,
             "speaker": (_tl().current_name(speaker) if speaker else ""), "by": "Astra"}
-    what = f"{pol} '{_clip(label, 60)}': m:{mo['id'][:8]} {refs['fact']}"
+    what = f"{pol} '{_clip(label, 60)}': {_ref(refs)} {refs['fact']}"
     eid = _write("value_example", what, refs, _sha(f"{vk}|{mo['id']}|{pol}", 24))
     if not eid:
         raise ValueError("My ledger did not take it (see my log); nothing was tagged.")
@@ -387,7 +407,7 @@ def add(value: str, moment: str, polarity: str = "for", *, fact: str = "", folde
     render(st)
     e = st["entries"].get(eid) or {}
     v = st["values"].get(vk) or {"for": 0, "against": 0}
-    return {"entry": "v:" + eid[:8], "value": label, "moment": "m:" + mo["id"][:8], "polarity": pol,
+    return {"entry": "v:" + eid[:8], "value": label, "moment": _ref(refs), "polarity": pol,
             "status": e.get("status"), "for": v["for"], "against": v["against"], "folder": fld}
 
 
@@ -434,7 +454,7 @@ def chat_confirm(speaker: Any, text: str) -> List[Dict[str, Any]]:
 
 def _example_line(v: Dict[str, Any], e: Dict[str, Any]) -> str:
     return (f"value '{_clip(v['label'], 70)}' (for {v['for']}, against {v['against']}): "
-            f"m:{str(e['moment'])[:8]} {_day(e.get('moment_at'))}: {_clip(e['fact'], 140)}")
+            f"{_ref(e)} {_day(e.get('moment_at'))}: {_clip(e['fact'], 140)}")
 
 
 def recall_lines(folder: str, per_value: int = 3, max_values: int = 4) -> List[str]:
@@ -462,7 +482,7 @@ def recall_lines(folder: str, per_value: int = 3, max_values: int = 4) -> List[s
 def listing(n: int = 3) -> Dict[str, Any]:
     st = state(fresh=True)
     vals = [{"value": v["label"], "source": v["source"], "for": v["for"], "against": v["against"],
-             "recent": [f"{e['short']} m:{str(e['moment'])[:8]} {_day(e.get('moment_at'))} [{e['folder']}]: {e['fact']}"
+             "recent": [f"{e['short']} {_ref(e)} {_day(e.get('moment_at'))} [{e['folder']}]: {e['fact']}"
                         for e in v["examples"][:n]]}
             for v in sorted(st["values"].values(), key=lambda v: -float(v.get("last") or 0)) if _held(v)]
     out: Dict[str, Any] = {"values": vals or "none tagged yet", "count": len(vals)}
@@ -547,7 +567,8 @@ def _schema() -> Dict[str, Any]:
             'parameters': {'type': 'object', 'properties': {
                 'action': {'type': 'string', 'enum': ['list', 'tag', 'against']},
                 'value': {'type': 'string', 'description': 'For tag / against: the value, in my own words.'},
-                'moment': {'type': 'string', 'description': 'For tag / against: my moment id, e.g. m:1a2b3c4d.'},
+                'moment': {'type': 'string', 'description': 'For tag / against: my moment id, e.g. m:1a2b3c4d.'
+                                                  + (' A self-probe entry of mine (p:<id>) works too.' if _probe_on() else '')},
                 'fact': {'type': 'string', 'description': 'Optional: one line on what happened, in my words.'},
                 'id': {'type': 'string', 'description': 'For against: a held entry id (v:1a2b3c4d) to confirm.'}},
                 'required': ['action']}}}

@@ -131,3 +131,43 @@ SURROUNDINGS_REDO = ("\nYour last draft described surroundings you have not sens
 
 def invents_surroundings(text) -> bool:
     return bool(_SURROUNDINGS.search(str(text or "")))
+
+
+def strip_surroundings_on() -> bool:
+    """ASTRA_FEELING_STRIP_SURROUNDINGS (default 1): before a surroundings redo, drop only
+    sentences that invent surroundings. Off: the original text is unchanged (old path: always regenerate).
+    Also requires ASTRA_FEELING_SURROUNDINGS_REDO, so turning that off stays unchanged.
+    """
+    return surroundings_redo_on() and os.environ.get("ASTRA_FEELING_STRIP_SURROUNDINGS", "1") == "1"
+
+
+# One sentence: text ending in .!? (optional closing quotes/brackets) plus following space, or the tail.
+_SENTENCE = re.compile(r".+?(?:[.!?]+(?:[\"')\]]+)?(?:\s+|$)|$)", re.DOTALL)
+
+
+def strip_invented_surroundings(text) -> str:
+    """Drop only sentences that invent surroundings. Off, or no such sentence: the original text, unchanged."""
+    t = str(text or "")
+    if not strip_surroundings_on() or not t:
+        return t
+    kept = []
+    dropped = False
+    pos = 0
+    for match in _SENTENCE.finditer(t):
+        if match.start() > pos:
+            kept.append(t[pos:match.start()])
+        sent = match.group(0)
+        if invents_surroundings(sent):
+            dropped = True
+        else:
+            kept.append(sent)
+        pos = match.end()
+    if pos < len(t):
+        tail = t[pos:]
+        if invents_surroundings(tail):
+            dropped = True
+        else:
+            kept.append(tail)
+    if not dropped:
+        return t
+    return "".join(kept).strip()

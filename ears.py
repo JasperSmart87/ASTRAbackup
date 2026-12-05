@@ -25,8 +25,36 @@ except ImportError:
     HAS_NP = False
     np = None
 
+try:
+    from mic_device_pick import (
+        _name_pref_from_env,
+        pick_input_device_index_from_pyaudio,
+    )
+    HAS_MIC_PICK = True
+except ImportError:
+    HAS_MIC_PICK = False
+    _name_pref_from_env = None
+    pick_input_device_index_from_pyaudio = None
+
+try:
+    import stt_whispercpp
+    HAS_WHISPERCPP = True
+except ImportError:
+    HAS_WHISPERCPP = False
+    stt_whispercpp = None
+
+
 
 _EARS_VERBOSE = os.environ.get("ASTRA_EARS_VERBOSE", "") not in ("", "0", "false", "False")
+
+
+def ears_level_on() -> bool:
+    """ubturnlook75 (ASTRA_EARS_LEVEL, only "1"): publish the live mic level (last_rms) from the
+    listen loop, so app.py barge-in reads a real number instead of an attribute nothing set."""
+    return os.environ.get("ASTRA_EARS_LEVEL", "0").strip() == "1"
+
+
+EARS_LEVEL_MAX_AGE_S = 0.5   # a level older than this is not "right now" (the loop is not reading)
 
 
 def guess_non_speech(pcm, rate: int = 16000):
@@ -104,6 +132,8 @@ class AstraEars:
         self._stream = None
         self.last_stt_ms = None
         self.last_sound = None
+        self.last_rms = None       # ASTRA_EARS_LEVEL: RMS of the newest mic chunk (int16 units)
+        self.last_rms_at = None    # time.monotonic() of that chunk
         self.channels = 1
         self.rate = 16000
         self.chunk = 1024
@@ -113,6 +143,7 @@ class AstraEars:
         self.max_listen_time = 12
         self._stt_lock = threading.Lock()
         self._draft = {"text": None, "n": 0, "busy": False}
+        self._stt_backend = None
         if not lazy:
             self._ensure_ready()
 
@@ -129,22 +160,43 @@ class AstraEars:
     def _ensure_ready(self):
         if getattr(self, 'model', None) is not None:
             return True
-        if not HAS_WHISPER:
-            print("[EARS]: ⚠️  faster_whisper not installed. Audio input disabled.")
-            return False
         if not HAS_PYAUDIO:
             print("[EARS]: ⚠️  pyaudio not installed. Audio input disabled.")
             return False
         with self._initialization_lock:
             if self.model is not None:
                 return True
+            if HAS_WHISPERCPP and stt_whispercpp.vulkan_requested():
+                try:
+                    client = stt_whispercpp.LazyClient()
+                    audio = pyaudio.PyAudio()
+                    self.format = pyaudio.paInt16
+                    self.audio = audio
+                    self.model = client
+                    self._stt_backend = "whispercpp_vulkan"
+                    print("[EARS]: Initializing Whisper (%s)..." % client.describe())
+                    return True
+                except Exception as e:
+                    print("[EARS]: whisper.cpp Vulkan unavailable (%s); falling back to faster-whisper base."
+                          % type(e).__name__)
+                    self._stt_backend = None
+            if not HAS_WHISPER:
+                print("[EARS]: ⚠️  faster_whisper not installed. Audio input disabled.")
+                return False
             model_size, device, compute_type = self._model_options
-            print(f"[EARS]: Initializing Whisper ({model_size}) on {device}...")
-            model = WhisperModel(model_size, device=device, compute_type=compute_type)
+            # The Vulkan model name (large-v3-turbo) is not a local faster-whisper
+            # cache entry; if we have to fall back, use the previous base model.
+            if str(model_size).strip().lower() in ("large-v3-turbo", "turbo"):
+                model_size = "base"
+                print("[EARS]: Initializing Whisper (base) on %s (fallback)..." % device)
+            else:
+                print(f"[EARS]: Initializing Whisper ({model_size}) on {device}...")
+            model = WhisperModel(model_size, device=device, compute_type=compute_type, local_files_only=True)
             audio = pyaudio.PyAudio()
             self.format = pyaudio.paInt16
             self.audio = audio
             self.model = model
+            self._stt_backend = "faster_whisper"
         return True
 
     def _open_stream(self):
@@ -158,8 +210,18 @@ class AstraEars:
             raise PermissionError('Microphone sensing is disabled.')
         if self._stream is not None:
             return self._stream
+        index = None
+        if HAS_MIC_PICK:
+            try:
+                pref = _name_pref_from_env(os.environ.get("ASTRA_MIC_NAME", "Brio"))
+                index = pick_input_device_index_from_pyaudio(self.audio, name_pref=pref)
+            except Exception:
+                index = None
         try:
-            info = self.audio.get_default_input_device_info()
+            if index is not None:
+                info = self.audio.get_device_info_by_index(index)
+            else:
+                info = self.audio.get_default_input_device_info()
             print("[EARS]: input device "
                   f"{info.get('name')!r} (index {info.get('index')})")
         except Exception:
@@ -167,10 +229,14 @@ class AstraEars:
             # default input device cannot answer that. The audio.open() below is
             # the call that must really succeed, and it is left free to raise.
             pass
-        self._stream = self.audio.open(
+        open_kw = dict(
             format=self.format, channels=self.channels,
             rate=self.rate, input=True,
-            frames_per_buffer=self.chunk)
+            frames_per_buffer=self.chunk,
+        )
+        if index is not None:
+            open_kw["input_device_index"] = index
+        self._stream = self.audio.open(**open_kw)
         return self._stream
 
     def _close_stream(self):
@@ -216,6 +282,13 @@ class AstraEars:
         self._draft = {"text": None, "n": 0, "busy": False}
         self.last_sound = None
         stopped = False
+        _eot = None   # build76 ASTRA_EOT_AUDIO_SHADOW: an audio end-of-turn score beside the fixed gap (log only)
+        if os.environ.get("ASTRA_EOT_AUDIO_SHADOW", "0").strip() == "1":
+            try:
+                import eot_audio as _eot_mod  # noqa: PLC0415
+                _eot = _eot_mod.listener(self.chunk, self.rate, self.silence_duration)
+            except Exception:  # noqa: BLE001
+                _eot = None
 
         try:
             while True:
@@ -233,9 +306,14 @@ class AstraEars:
                     break
                 frames.append(data)
                 rms = self._get_rms(data)
+                if ears_level_on():
+                    self.last_rms = float(rms)
+                    self.last_rms_at = time.monotonic()
                 meter = "-" * int(rms / 100)
                 if rms > self.silence_threshold:
                     print(f"|{meter.ljust(50)}| {int(rms)} [SPEECH]", end="\r")
+                    if _eot is not None and silent_chunks:
+                        _eot.resumed()
                     active_speech = True
                     silent_chunks = 0
                     speech_chunks += 1
@@ -246,12 +324,16 @@ class AstraEars:
                         print(f"|{meter.ljust(50)}| {int(rms)} [QUIET] ", end="\r")
                     if active_speech:
                         silent_chunks += 1
+                        if _eot is not None:
+                            _eot.silence(silent_chunks, frames)
                     else:
                         idle_chunks += 1
                         if len(frames) > preroll_chunks:
                             del frames[:-preroll_chunks]
                 if active_speech and silent_chunks > max_silent_chunks:
                     print("\n[EARS]: Cutoff reached. Processing...")
+                    if _eot is not None:
+                        _eot.ended("fixed_gap_end")
                     break
                 if not active_speech and idle_chunks > max_idle_chunks:
                     if _EARS_VERBOSE:
@@ -262,6 +344,8 @@ class AstraEars:
             self._close_stream()
             return None
 
+        if _eot is not None:
+            _eot.ended("stopped" if stopped else "listen_end")
         if stopped:
             print("\n[EARS]: mic closed.")
             self._close_stream()
@@ -299,6 +383,13 @@ class AstraEars:
                   f"n={len(snap)} {text[:60]!r}")
 
     def _finish(self, frames):
+        if os.environ.get("ASTRA_OWN_VOICE_TAG", "0") == "1":   # selfmap_r26: when these words were heard (a tag only)
+            self._sm_span = (time.time() - len(frames) * self.chunk / float(self.rate), time.time())
+            try:
+                import sm_debug as _smd  # noqa: PLC0415
+                _smd.line("own voice", "mic span", seconds=round(self._sm_span[1] - self._sm_span[0], 2))
+            except Exception as _sme:  # noqa: BLE001
+                print(f"[selfmap] ears debug error: {type(_sme).__name__}", flush=True)
         t0 = time.time()
         deadline = t0 + 0.70
         while time.time() < deadline:
@@ -355,6 +446,14 @@ class AstraEars:
         if self.last_sound:
             print(f"[EARS]: sound {self.last_sound!r}")
         return None
+
+    def level_now(self, max_age_s=EARS_LEVEL_MAX_AGE_S, now=None):
+        """The mic level right now (int16 RMS), or 0.0 when the switch is off, nothing has been
+        read, or the newest chunk is stale (the listen loop is closed or paused)."""
+        if not ears_level_on() or not isinstance(self.last_rms, (int, float)) or not self.last_rms_at:
+            return 0.0
+        t = time.monotonic() if now is None else now
+        return float(self.last_rms) if (t - self.last_rms_at) <= max_age_s else 0.0
 
     def _get_rms(self, data):
         count = len(data) / 2
@@ -422,12 +521,18 @@ class AstraEars:
             kw = dict(language="en", beam_size=1, condition_on_previous_text=False)
             if vad:
                 kw["vad_filter"] = True
+            if final and (os.environ.get('ASTRA_VOICE_TEXTURE', '0') == '1' or os.environ.get('ASTRA_VOICE_MAP', '0') == '1'):   # fix178: word timing for texture (fix176) or the voice map
+                kw['word_timestamps'] = True
             return self.model.transcribe(src, **kw)
 
         hold = self._stt_lock.acquire()
         try:
             try:
                 segments, info = _run(bool(final))
+                if final and (os.environ.get('ASTRA_VOICE_TEXTURE', '0') == '1' or os.environ.get('ASTRA_VOICE_MAP', '0') == '1'):   # fix178: keep the words with their times (fix176 texture or the voice map)
+                    segments = list(segments)
+                    self.last_words = [{'word': w.word, 'start': w.start, 'end': w.end, 'probability': w.probability}
+                                       for s in segments for w in (getattr(s, 'words', None) or [])]
             except TypeError:
                 segments, info = _run(False)
             text = " ".join([segment.text for segment in segments]).strip()

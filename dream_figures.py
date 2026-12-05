@@ -217,11 +217,14 @@ def _arxiv_fetch(query: str):
     import urllib.request
     import xml.etree.ElementTree as ET
 
-    from literature import TIMEOUT_S, UA, _source_gap
+    from literature import (TIMEOUT_S, UA, _source_gap, arxiv_blocked_for,
+                            arxiv_note_failure, arxiv_note_success)
 
     words = re.findall(r"[A-Za-z0-9-]{3,}", query)[:6]
     if not words:
         return []
+    if arxiv_blocked_for() > 0:
+        return None
     _source_gap("arxiv", 3.0)
     url = ("https://export.arxiv.org/api/query?search_query="
            + urllib.parse.quote(" AND ".join(f"all:{word}" for word in words))
@@ -230,7 +233,9 @@ def _arxiv_fetch(query: str):
         req = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
             payload = resp.read().decode("utf-8", "replace")
+        arxiv_note_success()
     except Exception as exc:  # noqa: BLE001
+        arxiv_note_failure(exc)
         log.info(f"interest fetch failed: {type(exc).__name__}")
         return None
     ns = {"a": "http://www.w3.org/2005/Atom"}

@@ -71,14 +71,28 @@
     row.appendChild(box); row.appendChild(go); row.appendChild(line);
     toggle.addEventListener('click',function(){ row.classList.toggle('open'); if(row.classList.contains('open')) box.focus(); });
     go.addEventListener('click',send);
-    area.appendChild(toggle);
+    var sendBtn=document.getElementById('send-btn');
+    if(window.AstraImageButton.steady&&sendBtn&&sendBtn.parentNode===area){
+      // ASTRA_WATCH_BTN_STEADY: IMAGE sits beside SEND and looks like the row's other small buttons
+      toggle.className+=' astra-image-steady';
+      style.textContent+='.astra-image-toggle.astra-image-steady{background:transparent;border:1px solid var(--border);color:var(--text-dim);'+
+        'border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;flex-shrink:0}';
+      area.insertBefore(toggle,sendBtn.nextSibling);
+    } else {
+      area.appendChild(toggle);
+    }
     area.parentNode.insertBefore(row,area);
     window.AstraImageButton.mounted=true;
   }
-  window.AstraImageButton={update:update, send:send, mount:mount, mounted:false};
+  window.AstraImageButton={update:update, send:send, mount:mount, mounted:false, steady:false};
   function probe(){
+    // ASTRA_WATCH_BTN_STEADY is read from the server (GET /api/ui_flags; 404 = off = the old placement)
+    var flags=fetch('/api/ui_flags').then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; });
     fetch('/api/image_status').then(function(r){ return r.ok?r.json():null; })
-      .then(function(j){ if(j&&j.ok&&j.on){ mount(); if(j.busy){ busy(true); setLine('making',''); } } })
+      .then(function(j){ return flags.then(function(f){ return {j:j, f:f}; }); })
+      .then(function(x){ var j=x.j;
+        window.AstraImageButton.steady=!!(x.f&&x.f.ok&&x.f.watch_btn_steady);
+        if(j&&j.ok&&j.on){ mount(); if(j.busy){ busy(true); setLine('making',''); } } })
       .catch(function(){});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',probe); else probe();

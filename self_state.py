@@ -348,7 +348,33 @@ def for_prompt(body: Optional[Dict[str, Any]] = None) -> str:
             "I am, all three are true at once and the honest answer says which "
             "is which.\n"
             + ("  These levels are in words on purpose; I say them that way too. "
-               "read_body has the exact values if someone asks for numbers.\n" if fmt is _fmt_words else ""))
+               "read_body has the exact values if someone asks for numbers.\n" if fmt is _fmt_words else "")
+            + felt_now())
 
 
-__all__ = ["physical", "emotional", "mental", "all_three", "for_prompt"]
+def felt_now() -> str:
+    """ASTRA_CHAT_FELT (11 Nov 2026): what my body reports holding and feeling right now, for a chat reply.
+    Read from the latest body report (interoception), never remembered. '' when off or the report is
+    over 120 s old. Live 11 Nov: asked to pick up a crystal, I said I was holding it while my hand had
+    stopped 42 cm short -- with nothing in the turn saying what my hands held."""
+    if os.environ.get("ASTRA_CHAT_FELT", "0") != "1":
+        return ""
+    try:
+        import interoception  # noqa: PLC0415
+        st = interoception.read()
+        if not isinstance(st, dict) or time.time() - float(st.get("ts") or 0) > 120:
+            return ""
+        w = st.get("world") if isinstance(st.get("world"), dict) else {}
+        held = w.get("carrying")
+        bits = ["in my hands: " + (str(held).replace("_", " ")[:40] if held else "nothing")]
+        sk = w.get("skin") if isinstance(w.get("skin"), dict) else {}
+        line = str(sk.get("line") or "").strip()
+        if line and os.environ.get("ASTRA_SKIN_SENSE", "0") == "1":
+            bits.append("skin: " + line[:260])
+        return ("  FELT NOW (my own body, read just now): " + "; ".join(bits) + ". "
+                "A reach or pick I start is only done when my body reports it.\n")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+__all__ = ["physical", "emotional", "mental", "all_three", "for_prompt", "felt_now"]

@@ -40,7 +40,14 @@ every layer is on the GPU. Without mmap the weights are read straight into VRAM 
 (token embeddings) stay in RAM. Changing it changes command(), so start() replaces a running server at boot.
 
 Overrides: ASTRA_OWN_MODEL_PORT, ASTRA_OWN_MODEL_CTX, ASTRA_LLAMA_CPP_DIR,
-ASTRA_OWN_MODEL_GGUF, ASTRA_OWN_MODEL_MMPROJ.
+ASTRA_OWN_MODEL_GGUF, ASTRA_OWN_MODEL_MMPROJ, ASTRA_LLAMA_DEVICE.
+ASTRA_LLAMA_DEVICE (Vulkan builds only): --device, and --mmproj-device when the projector is
+offloaded. Unset or "auto" = pick the discrete Vulkan device with the most VRAM from
+--list-devices (iGPU names are skipped: they often advertise shared system RAM as VRAM, which
+would otherwise beat a 32 GB card). If none remain, most VRAM among Vulkan devices. "none"/
+"off"/"cpu" = no device flags. Any other value is passed through (e.g. Vulkan1). If
+--list-devices fails, no flag is added. CUDA builds (no ggml-vulkan.dll beside the exe) never
+get these flags, so pointing LLAMA_BUILD back at b11580 keeps the old command.
 CLI: python model_server.py status|start|stop|smoke
 """
 from __future__ import annotations
@@ -70,7 +77,7 @@ class _LazyLog:
 
 log = _LazyLog()
 
-LLAMA_BUILD = "b11580"
+LLAMA_BUILD = "b11580-vulkan"
 HOME = r"C:\Astra\llama.cpp"
 ALIAS = "mistralai/ministral-3-3b"
 _LMS_MODELS = os.path.join(os.path.expanduser("~"), ".lmstudio", "models", "lmstudio-community",
@@ -114,6 +121,93 @@ def owns(url):
 def exe():
     return os.path.join(os.environ.get("ASTRA_LLAMA_CPP_DIR") or os.path.join(HOME, LLAMA_BUILD), "llama-server.exe")
 
+def _is_vulkan_build():
+    """True when the resolved llama-server folder ships ggml-vulkan.dll (Windows Vulkan build)."""
+    return os.path.isfile(os.path.join(os.path.dirname(exe()), "ggml-vulkan.dll"))
+
+
+def _looks_like_igpu(name):
+    n = " ".join(name.lower().replace("(tm)", " ").replace("(r)", " ").split())
+    if "radeon graphics" in n and "rx " not in n and "ai pro" not in n:
+        return True
+    return any(s in n for s in (
+        "uhd graphics", "iris xe", "iris plus", "intel graphics",
+        "basic render driver", "llvmpipe", "swiftshader",
+    ))
+
+
+def _parse_list_devices(text):
+    """Parse `llama-server --list-devices` into [{id, name, mib, free_mib}, ...]."""
+    import re
+    out = []
+    pat = re.compile(
+        r"^\s*(\S+):\s*(.+?)\s*\((\d+)\s*MiB(?:\s*,\s*(\d+)\s*MiB free)?\)\s*$",
+        re.I,
+    )
+    for line in (text or "").splitlines():
+        m = pat.match(line)
+        if not m:
+            continue
+        out.append({
+            "id": m.group(1),
+            "name": m.group(2).strip(),
+            "mib": int(m.group(3)),
+            "free_mib": int(m.group(4)) if m.group(4) else None,
+        })
+    return out
+
+
+def pick_vulkan_device(listing):
+    """Prefer a discrete Vulkan device with the most VRAM; see ASTRA_LLAMA_DEVICE notes."""
+    vulkan = [d for d in _parse_list_devices(listing) if d["id"].lower().startswith("vulkan")]
+    if not vulkan:
+        return None
+    discrete = [d for d in vulkan if not _looks_like_igpu(d["name"])]
+    pool = discrete if discrete else vulkan
+    best = max(pool, key=lambda d: d["mib"])
+    return best["id"]
+
+
+def _list_devices_text():
+    try:
+        flags = 0
+        if sys.platform == "win32":
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        proc = subprocess.run(
+            [exe(), "--list-devices"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            cwd=os.path.dirname(exe()) or None,
+            creationflags=flags,
+        )
+        return (proc.stdout or "") + (proc.stderr or "")
+    except Exception as exc:  # noqa: BLE001 -- fallback is "no --device flag"
+        log.warning("[MODEL_SERVER] --list-devices failed (%s); starting without --device", exc)
+        return ""
+
+
+def resolve_llama_device():
+    raw = os.environ.get("ASTRA_LLAMA_DEVICE", "").strip()
+    low = raw.lower()
+    if low in ("none", "off", "cpu"):
+        return None
+    if raw and low not in ("auto", "on"):
+        return raw
+    return pick_vulkan_device(_list_devices_text())
+
+
+def vulkan_device_flags(mmproj_offload=True):
+    """Extra argv for a Vulkan build, or [] (CUDA path, no device, or list-devices failed)."""
+    if not _is_vulkan_build():
+        return []
+    dev = resolve_llama_device()
+    if not dev:
+        return []
+    flags = ["--device", dev]
+    if mmproj_offload:
+        flags += ["--mmproj-device", dev]
+    return flags
 
 def _switch(name, default="1"):
     return os.environ.get(name, default).strip().lower() not in ("0", "off", "no", "false")
@@ -156,10 +250,37 @@ def sampling():
     return s
 
 
+CACHE_RAM_MIB = 8192
+
+
+def cache_ram_mib() -> int:
+    """ASTRA_OWN_MODEL_CACHE_RAM (Wren for Jasper, 3 Dec 2026; default on = 8192 MiB; 0 = --cache-ram 0 as before;
+    a number above 1 = that many MiB, at most 32768). llama-server's host-RAM prompt cache: when her voice reply and
+    tool prompts (and a solo turn) take turns on slot 0, the one coming back is restored from RAM instead of being
+    computed again from the start. --cache-ram 0 was chosen when the PC ran near 1 GB free (the laptop); the
+    tower has tens of GB free."""
+    raw = os.environ.get("ASTRA_OWN_MODEL_CACHE_RAM", "1").strip().lower()
+    if raw in ("0", "off", "no", "false"):
+        return 0
+    if raw in ("", "1", "on", "yes", "true"):
+        return CACHE_RAM_MIB
+    try:
+        return max(0, min(32768, int(float(raw))))
+    except ValueError:
+        return CACHE_RAM_MIB
+
+
 def command(mmproj_cpu=False):
     cmd = [exe(), "-m", gguf(), "--mmproj", mmproj(), "--host", "127.0.0.1", "--port", str(port()),
            "-c", str(ctx()), "--parallel", "1", "--ctx-checkpoints", "0", "-ngl", "all", "-fa", "on",
-           "--cache-ram", "0", "--alias", ALIAS, "--jinja", "--no-webui"]
+           "--cache-ram", str(cache_ram_mib()), "--alias", ALIAS, "--jinja", "--no-webui"]
+    try:   # ASTRA_SLOT_PIN (Wren, 27 Oct 2026; default off): 2 slots, hers pinned to 0, the yes/no helper's to 1
+        import slot_pin as _slot_pin  # noqa: PLC0415
+        if _slot_pin.on():
+            i = cmd.index("-c")
+            cmd[i:i + 4] = _slot_pin.server_args(ctx())   # replaces "-c", ctx, "--parallel", "1"
+    except Exception as exc:  # noqa: BLE001 -- any doubt: the single-slot command as before
+        log.warning("[MODEL_SERVER] slot pin skipped (%s); single slot as before", exc)
     if use_8b():
         cmd += ["-ctk", "q8_0", "-ctv", "q8_0"]
     if mmproj_cpu:
@@ -168,6 +289,26 @@ def command(mmproj_cpu=False):
         cmd += ["--load-mode", "none"]   # read weights into VRAM; no 5 GB file mapping left in RAM
     for k, v in sampling().items():
         cmd += [k, v]
+    if use_8b() and os.environ.get("ASTRA_VOICE_LORA_LIVE", "0").strip() == "1":
+        # voice_tool_lora (Wren, 27 Oct 2026; default off): the 8B tool-call LoRA, only once its gate passed AND
+        # Jasper signed it off (tools/voice_tool_lora_attach.py). Any doubt -> no adapter. A change here changes
+        # command(), so start() replaces the server at her next boot; unset/0 = exactly the old command.
+        try:
+            from tools import voice_tool_lora_attach as _vtla
+            cmd += _vtla.server_args(gguf(), log)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("[MODEL_SERVER] voice tool-call LoRA check failed (%s); serving without it", exc)
+    if os.environ.get("ASTRA_SLEEP_LORA_LIVE", "0") == "1":
+        # sleep_lora_live (Wren, 29 Oct 2026; Jasper approved t906u; default off): her sleep-trained 8B LoRA at the
+        # scale in sleep_lora_live.json (0.5) or ASTRA_SLEEP_LORA_SCALE. sleep_lora_live.check() verifies the pinned
+        # sha256 and that it was trained for the base served now; any doubt -> no adapter, one [SLEEP_LORA] line.
+        # Only an exact "1" enters here; unset/0 = exactly the old command.
+        try:
+            import sleep_lora_live as _sll  # noqa: PLC0415
+            cmd += _sll.server_args(gguf(), log, cwd=os.path.dirname(exe()))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("[SLEEP_LORA] sleep adapter check failed (%s); starting without it", exc)
+    cmd += vulkan_device_flags(mmproj_offload=not mmproj_cpu)
     return cmd
 
 
@@ -246,6 +387,8 @@ def _pid_alive(pid):
 
 
 def _lmstudio_running():
+    if os.environ.get("ASTRA_NO_LMSTUDIO", "0") == "1":   # selfmap_r26: port 1234 is not asked at all
+        return False
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open("http://127.0.0.1:1234/v1/models", timeout=1.5):
             return True

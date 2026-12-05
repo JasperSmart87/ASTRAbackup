@@ -186,7 +186,10 @@ def gpu_ready() -> Optional[bool]:
         inst = getattr(local_architect.LocalArchitect, "_instance", None)
         if inst is not None and getattr(inst, "_model", None) is not None:
             return True
-        return gpu_slot.free_vram_gb() >= GPU_MIN_FREE_GB
+        free = gpu_slot.free_vram_gb()
+        if free < GPU_MIN_FREE_GB and not getattr(gpu_slot, "gate_blocks_on_vram", lambda: True)():
+            return None   # ASTRA_GPU_GATE_UNMEASURABLE_OPEN: 0.0 from a CPU-only torch is "cannot read", not "no room"
+        return free >= GPU_MIN_FREE_GB
     except Exception:  # noqa: BLE001
         return None
 

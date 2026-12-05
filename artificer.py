@@ -1384,9 +1384,17 @@ class Artificer:
         try:
             headers = {"User-Agent": "ASTRA-Research/1.0 (autonomous science agent)"}
             resp = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
+            _wrf = __import__("web_refusal_facts")   # ASTRA_WEB_REFUSAL_FACTS: note why a page was not read
+            _wrf_on = _wrf.on()
+            if _wrf_on and getattr(resp, "status_code", 200) in _wrf.REFUSAL_STATUSES:
+                _r = _wrf.refused(url, resp.status_code, resp.headers, getattr(resp, "text", "")[:20000])
+                _wrf.note_research(url, _wrf.short(_r))
+                return ""
             resp.raise_for_status()
             ctype = resp.headers.get("Content-Type", "")
             if "html" not in ctype and "text" not in ctype:
+                if _wrf_on:
+                    _wrf.note_research(url, f"content type {ctype.split(';')[0] or 'unknown'} is not read as text")
                 return ""  # skip binary / PDF / etc.
             text = resp.text
             # Drop script/style blocks wholesale
@@ -1397,8 +1405,19 @@ class Artificer:
             text = _html.unescape(text)
             # Collapse whitespace
             text = re.sub(r"\s+", " ", text).strip()
+            if _wrf_on:
+                _label = _wrf.wall(text, ctype.split(";")[0].strip().lower())
+                if _label:
+                    _wrf.note_research(url, _label + (f" ({len(text)} characters)" if _label == "no readable text" else ""))
+                    return ""
             return text[:max_chars]
-        except Exception:  # noqa: BLE001
+        except Exception as _exc:  # noqa: BLE001
+            try:
+                _wrf = __import__("web_refusal_facts")
+                if _wrf.on():
+                    _wrf.note_research(url, str(_exc)[:200])
+            except Exception:  # noqa: BLE001
+                pass
             return ""
 
     def web_research(self, query: str, limit: int = 4) -> str:
@@ -1425,6 +1444,8 @@ class Artificer:
 
         # Fetch full page text for top 2 results
         page_sections = []
+        not_read = []
+        _wrf = __import__("web_refusal_facts")
         for r in raw[:2]:
             url = r.get("href", "")
             if not url:
@@ -1434,10 +1455,16 @@ class Artificer:
                 page_sections.append(
                     f"=== SOURCE: {url} ===\n{page_text}"
                 )
+            elif _wrf.on():   # ASTRA_WEB_REFUSAL_FACTS: name the page and the reason instead of dropping it
+                not_read.append(f"{url} -- {_wrf.take_research(url) or f'{len(page_text)} characters of text'}")
 
         output = "--- SEARCH SNIPPETS ---\n" + snippets
         if page_sections:
             output += "\n\n--- FULL PAGE CONTENT ---\n" + "\n\n".join(page_sections)
+        if not_read:
+            output += ("\n\n--- RESULT PAGES NOT READ ---\n" + "\n".join(not_read)
+                       + "\nPublic routes that exist for papers (each is a plain URL): "
+                       + "; ".join(_wrf.routes("")))
 
         return output
 

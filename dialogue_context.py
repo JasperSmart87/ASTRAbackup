@@ -130,7 +130,13 @@ def is_discord():
 _REMOTE_TOOLS = frozenset({'search', 'read_memory', 'read_exchange', 'search_actions',
     'read_person', 'save_person', 'correct_person', 'select_tools', 'finish_task',
     'reason', 'calculate', 'web_search', 'read_url', 'inspect_url_image', 'discord',
-    'discord_voice_leave'})
+    'discord_voice_leave', 'remember_voice'})   # remember_voice: WAK-44, only in her own voice call (voice_heard)
+
+
+def _file_discord_names():
+    """ASTRA_FILE_DISCORD_TOOLS: names her file switches already allow, else empty."""
+    import discord_file_tools as _dft
+    return _dft.discord_names()
 
 
 def tool_allowed(name):
@@ -138,7 +144,11 @@ def tool_allowed(name):
         # ASTRA_CODE_TOOLS_DISCORD (default off): a Discord user must not make her write or run code.
         import code_tools
         return code_tools.discord_enabled()
-    return not is_discord() or name in _REMOTE_TOOLS
+    if (is_discord() and name == 'my_feelings_about'
+            and __import__('os').environ.get('ASTRA_PERSON_FEELINGS_DISCORD', '0').strip() == '1'
+            and __import__('person_feelings').on()):
+        return True   # ASTRA_PERSON_FEELINGS_DISCORD: she may recall, and say the one word, in a Discord talk
+    return not is_discord() or name in (_REMOTE_TOOLS | _file_discord_names())
 
 
 _CODE_TOOLS = frozenset({'read_file', 'write_file', 'patch_file', 'run_python'})

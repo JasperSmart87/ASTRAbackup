@@ -159,6 +159,12 @@ def _write(burst):
             contact_kind=max(burst['kinds'], key=burst['kinds'].get),
             burst_start=round(burst['start'], 3), burst_end=round(burst['last'], 3))
         log.info(f'[TOUCH] remembered: {text}')
+        if os.environ.get('ASTRA_CHECKIN_CLOCKS', '0') == '1':   # checkin_clocks_pkg: the touch check-in names it
+            try:
+                import checkin_clocks
+                checkin_clocks.note_touch(burst['start'], burst['last'], actor if named else '', what)
+            except Exception:  # noqa: BLE001
+                pass
     except Exception as error:  # noqa: BLE001
         log.warning(f'[TOUCH] contact memory not written: {error}')
         return None

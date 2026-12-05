@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 import tempfile
 import threading
@@ -814,6 +815,18 @@ def _ensure_sandbox_whitelisted(target: str) -> None:
             for e in data
         }
         if target in names:
+            return
+        # fix175 self-edit gate (default on): a machine-added whitelist entry becomes a proposal to Jasper.
+        if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+            try:
+                _r = str(PROJECT.resolve())
+                if _r not in sys.path:
+                    sys.path.insert(0, _r)
+                import self_edit_gate as _seg  # noqa: PLC0415
+                _seg.propose_whitelist(_r, target, "curriculum sandbox target (X1 SI training)",
+                                       "curriculum.emit_si_queue")
+            except Exception as _sge:  # noqa: BLE001
+                print(f"[curriculum] self-edit gate proposal failed ({_sge}); whitelist unchanged", file=sys.stderr)
             return
         data.append({
             "file": target,

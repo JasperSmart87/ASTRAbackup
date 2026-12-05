@@ -12,7 +12,7 @@ import {
   occupantSide,
   occupantSpec,
 } from "/static/js/flesh_law.mjs";
-import { settings as vesselSettings, loadSettings as loadVesselSettings } from "/static/js/astra_settings.mjs";
+import { settings as vesselSettings, loadSettings as loadVesselSettings } from "/static/js/astra_settings.mjs?v=eh2";
 import {
   VRMSpringBoneCollider,
   VRMSpringBoneColliderShapeSphere,

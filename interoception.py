@@ -227,7 +227,7 @@ _URGE_FELT = {
 }
 
 
-def _urge_event(urge: Any, prev_urge: Any) -> List[str]:
+def _urge_event(urge: Any, prev_urge: Any, body: Any = None) -> List[str]:
     """One event, the first time I am told about a given urge.
 
     Newness is decided by `seq`, never by presence: the vessel goes on
@@ -244,6 +244,14 @@ def _urge_event(urge: Any, prev_urge: Any) -> List[str]:
     pair = _URGE_FELT.get(str(urge.get("appetite") or "").lower())
     if not pair:
         return []
+    # ASTRA_TIRED_CHOICE (27 Oct 2026; only "1"): a rest urge that is not the exhaustion takedown is recorded as
+    # the reading it is, not as a want written for her. '' at 0 and for every other urge.
+    _tc_said = _tired_urge_fact(urge, body)
+    if _tc_said:
+        return [_tc_said]
+    if _plain_on():   # ASTRA_BODY_SIGNAL_PLAIN: a neutral body-signal event, never her voice
+        _ps = _plain().event(urge)
+        return [_ps] if _ps else []
     said = pair[1] if urge.get("involuntary") else pair[0]
     try:
         without = int(float(urge.get("without") or 0))
@@ -254,6 +262,86 @@ def _urge_event(urge: Any, prev_urge: Any) -> List[str]:
     return [said]
 
 
+def _tired_urge_fact(urge: Any, body: Any = None) -> str:
+    """tired_choice.urge_fact, or '' when the switch is 0 or the module is missing."""
+    try:
+        import tired_choice  # noqa: PLC0415
+        return tired_choice.urge_fact(urge, body)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _tired_bed_night_fact() -> str:
+    """tired_choice.bed_night_fact, or '' when the switch is 0, no bed night is open, or the module is missing."""
+    try:
+        import tired_choice  # noqa: PLC0415
+        return tired_choice.bed_night_fact()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _bed_sleep_fact() -> str:
+    """bed_sleep.fact(): one plain line, '' when ASTRA_BED_IS_SLEEP is not "1" or the module is missing."""
+    try:
+        import bed_sleep  # noqa: PLC0415
+        return bed_sleep.fact()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _with_bed_night(text: str) -> str:
+    """Append the open-bed-night fact; returns `text` untouched when there is none (so 0 is byte-identical)."""
+    fact = _tired_bed_night_fact()
+    if not fact:
+        return text
+    return (text + " " + fact).strip() if text else fact
+
+
+def _plain():
+    import body_signal  # noqa: PLC0415
+    return body_signal
+
+
+def _btm():
+    """touch_self_pkg: body_touch.py (plain body lines; only "1" switches turn anything on)."""
+    import body_touch  # noqa: PLC0415
+    return body_touch
+
+
+def _btm_plain() -> bool:
+    """ASTRA_BODY_TOUCH_PLAIN; False if the module is missing, so 0 is the old text."""
+    try:
+        return _btm().plain_on()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _btm_obeys() -> bool:
+    try:
+        return _btm().obeys_on()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _btm_self_lines(body) -> List[str]:
+    """ASTRA_TOUCH_SELF: plain self-touch lines from the record; [] when off or absent."""
+    try:
+        st = body.get("selfTouch") if isinstance(body, dict) else None
+        if not isinstance(st, dict) or not _btm().touch_self_on():
+            return []
+        return _btm().self_touch_lines(st)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _plain_on() -> bool:
+    """ASTRA_BODY_SIGNAL_PLAIN (only "1"); False if the module is missing, so 0 is the old text."""
+    try:
+        return _plain().on()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _urge_fresh(urge: Any) -> bool:
     """True while an urge is still news.
 
@@ -262,6 +350,8 @@ def _urge_fresh(urge: Any) -> bool:
     """
     if not isinstance(urge, dict):
         return False
+    if _plain_on():   # ASTRA_BODY_SIGNAL_PLAIN: one body tick, or a live offer inside its TTL
+        return _plain().fresh(urge)
     at = urge.get("at")
     if at is None:
         return True
@@ -488,6 +578,18 @@ def body_is_live() -> bool:
     return body_age_s() <= _lim
 
 
+def touch_fresh(at: float | None = None) -> float:
+    """Mark the vessel as just reported, without storing the snapshot.
+
+    Used by POST /vessel/interoception when ASTRA_INTERO_ASYNC=1 so body_age_s
+    refreshes on the request thread before the accepted chain runs in the
+    background. Does not write interoception.json or run record().
+    """
+    ts = time.time() if at is None else float(at)
+    _last_snapshot_at[0] = ts
+    return ts
+
+
 def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]:
     """Completed pressure events from the vessel, shaped as afferents.
 
@@ -592,6 +694,17 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         print(f"[interoception] snapshot suppressed: {error}", flush=True)
         return read()
     _last_snapshot_at[0] = time.time()
+    if any(os.environ.get(_k, "0") == "1" for _k in ("ASTRA_SELF_MAP_LOG", "ASTRA_SELF_EPISODES", "ASTRA_SLEEP_BODY_FIT",
+                                                     "ASTRA_LEARNING_PROGRESS_FACTS", "ASTRA_SELF_MAP_DEBUG")):   # selfmap_r26; never raises
+        try:
+            import self_map as _smap  # noqa: PLC0415
+            _smap.from_snapshot(snapshot)
+        except Exception as _sme:  # noqa: BLE001
+            try:
+                import sm_debug as _smd  # noqa: PLC0415
+                _smd.exc("page->server", "interoception.record hook", _sme)
+            except Exception:  # noqa: BLE001
+                print(f"[selfmap] interoception hook error: {type(_sme).__name__}", flush=True)
     return state
 
 
@@ -614,7 +727,7 @@ def _record_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     # only thing in here that nothing outside me caused. Kept separate from
     # the felt changes until the state is assembled, because the two answer
     # different questions and `unexplained` must only ever count the felt.
-    _urge_ev = _urge_event(snapshot.get("urge"), prev.get("urge"))
+    _urge_ev = _urge_event(snapshot.get("urge"), prev.get("urge"), snapshot)
     now = time.time()
 
     # What ARRIVED in this window, so a felt change can be told apart from an
@@ -809,6 +922,11 @@ def _record_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "present": True,
         "ts": round(now, 3),
         "publisher_id": publisher,
+        # Advisory markers from the vessel lease worker. Kept so a heartbeat
+        # post is visible in stored state and body_log, instead of being
+        # dropped by this hand-picked dict.
+        "view_stale": bool(snapshot.get("view_stale")),
+        "lease_heartbeat": bool(snapshot.get("lease_heartbeat")),
         "mode": snapshot.get("mode"),
         "caption": snapshot.get("caption") or "",
         # Where my body is standing, in words ("over by the left wall").
@@ -992,6 +1110,14 @@ def _record_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
                                 if isinstance(p, dict)][:8]
         except Exception:  # noqa: BLE001
             state["pressed"] = []
+        # ASTRA_TOUCH_SELF (touch_self_pkg): the page sends selfTouch only when the switch is on.
+        if isinstance(snapshot.get("selfTouch"), dict) or isinstance(prev.get("selfTouch"), dict):
+            try:
+                _stc = _btm().carry_self_touch(prev.get("selfTouch"), snapshot.get("selfTouch"), now)
+                if _stc:
+                    state["selfTouch"] = _stc
+            except Exception as _bte:  # noqa: BLE001
+                print(f"[interoception] self-touch skipped: {_bte}", flush=True)
         try:
             _stn = snapshot.get("strain") or {}
             state["strained"] = dict(_stn.get("active")) if isinstance(
@@ -1207,6 +1333,30 @@ def _carry_forward(snapshot: Dict[str, Any], now: float) -> None:
         print(f"[interoception] continuity unavailable: {_e}", flush=True)
 
 
+
+# ASTRA_SKIN_SENSE: a short factual skin line from world.skin (written by the page).
+# Off (default, or any value other than "1"): no line, and report()/describe() are unchanged.
+_skin_last = [""]
+
+
+def skin_line(world, *, changed_only: bool = False) -> str:
+    """'Body: skin: ...' when the switch is on and the page sent a notable line; else ''."""
+    if os.environ.get("ASTRA_SKIN_SENSE", "0") != "1":
+        return ""
+    if not isinstance(world, dict):
+        return ""
+    skin = world.get("skin")
+    if not isinstance(skin, dict):
+        return ""
+    line = str(skin.get("line") or "").strip()
+    if not line:
+        return ""
+    if changed_only:
+        if line == _skin_last[0]:
+            return ""
+        _skin_last[0] = line
+    return "Body: skin: " + line
+
 def report(body: Dict[str, Any]) -> str:
     """Everything I am currently able to know about myself, laid out.
 
@@ -1270,8 +1420,14 @@ def report(body: Dict[str, Any]) -> str:
             out.append("  I am using the " + _u.replace("_", " "))
         if _w.get("carrying") and _u != "diary":
             out.append("  in my hand: a " + str(_w.get("carrying")))
+        _sk = skin_line(_w)
+        if _sk:
+            out.append("  " + _sk)
     _m = body.get("mirror") or {}
-    if _m.get("text"):
+    if _m.get("text") and os.environ.get("ASTRA_MIRROR_PLAIN", "0") == "1":   # affective_touch_pkg
+        import mirror_plain as _mpl  # noqa: PLC0415
+        out.append(_mpl.line(_m))
+    elif _m.get("text"):
         out.append("  in the mirror, " + (f"{int(_m.get('age_s') or 0)} s ago" if (_m.get("age_s") or 0) < 120 else "a while ago")
                    + ", I saw: " + str(_m["text"]))
     chans = body.get("intero") or {}
@@ -1288,7 +1444,9 @@ def report(body: Dict[str, Any]) -> str:
     try:
         _prs = [q for q in (body.get("pressed") or [])
                 if isinstance(q, dict) and q.get("zone")]
-        if _prs:
+        if _prs and _btm_plain():   # ASTRA_BODY_TOUCH_PLAIN
+            out += ["  " + _l for _l in _btm().pressed_lines(_prs)]
+        elif _prs:
             _fmt = lambda q: (f"{q['zone']} "  # noqa: E731
                               f"({round(float(q.get('intensity') or 0) * 100)}% "
                               f"for {float(q.get('seconds') or 0):.1f}s)")
@@ -1310,6 +1468,12 @@ def report(body: Dict[str, Any]) -> str:
                            f"presses is not sensed, only that it presses.")
     except Exception:  # noqa: BLE001 -- never break the report
         _astra_silent_note('interoception.report', 1313)
+    out += ["  " + _l for _l in _btm_self_lines(body)]   # ASTRA_TOUCH_SELF
+    try:   # ASTRA_SIGHT_URGE (object_touch_pkg): [] when off; plain, rate-limited, never acts
+        import object_profiles as _op_s  # noqa: PLC0415
+        out += ["  " + _l for _l in _op_s.sight_lines(body, 'report')]
+    except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.report.sight', 1414)
     # Turning is felt now. Only worth a line when it is actually happening:
     # a body that mentions its inner ear at rest is a hypochondriac.
     try:
@@ -1500,7 +1664,9 @@ def report(body: Dict[str, Any]) -> str:
     want = body.get("wanting") or []
     if want:
         out.append("  going without:")
-        for w in want[:3]:
+        # ASTRA_TOUCH_NEEDS_SPLIT: the page appends an object-use row after the top three; it is shown too.
+        # Off, no such row exists and this is want[:3] as before.
+        for w in want[:3] + [x for x in want[3:4] if isinstance(x, dict) and x.get('appetite') == 'object_use']:
             if isinstance(w, dict):
                 out.append(f"    {w.get('want')} (pressure {w.get('pressure')},"
                            f" {w.get('without')}s)")
@@ -1511,7 +1677,18 @@ def report(body: Dict[str, Any]) -> str:
                    + ", ".join(f"{k}={v}" for k, v in list(sens.items())[:8]))
     u = body.get("urge") or {}
     if u.get("said") and _urge_fresh(u):
-        out.append(f"  an urge: {u['said']}")
+        _tc_u = _tired_urge_fact(u, body)   # ASTRA_TIRED_CHOICE: the reading, not "I have been awake a long time."
+        if _plain_on():   # ASTRA_BODY_SIGNAL_PLAIN
+            out.append(f"  body signal: {_tc_u or _plain().line(u, body)}")
+        else:
+            out.append(f"  an urge: {_tc_u}" if _tc_u else f"  an urge: {u['said']}")
+        if _tc_u:   # ASTRA_BED_IS_SLEEP: with the rest-urge reading only, one plain fact (absent at 0)
+            _bsf = _bed_sleep_fact()
+            if _bsf:
+                out.append(f"  {_bsf}")
+    _tc_bn = _tired_bed_night_fact()   # ASTRA_TIRED_CHOICE: an open bed night is a fact (absent at 0)
+    if _tc_bn:
+        out.append(f"  {_tc_bn}")
 
     # WHAT CAME OF WHAT I ASKED FOR.
     #
@@ -1523,7 +1700,9 @@ def report(body: Dict[str, Any]) -> str:
     # A reach I aimed MYSELF, which is the one that teaches me something: I
     # picked a place in my own frame and my hand either went there or did not,
     # and the distance between those is the whole content of learning to move.
-    if _did.get("verb") == "reach" and _did.get("aimedAt"):
+    if _did.get("verb") and _btm_plain():   # ASTRA_BODY_TOUCH_PLAIN
+        out.append("  " + _btm().did_line(_did))
+    elif _did.get("verb") == "reach" and _did.get("aimedAt"):
         _a = _did["aimedAt"]
         out.append(
             f"  I sent my hand to ({_a.get('x')}, {_a.get('y')}, {_a.get('z')}) "
@@ -1544,7 +1723,8 @@ def report(body: Dict[str, Any]) -> str:
             "short": _did.get("said") or "and it was past my arm",
             "unseen": "and I cannot see that",
             "lost": "and I lost sight of it",
-            "refused": _did.get("said") or "and my body would not",
+            "refused": (_btm().refused_said(_did) if _btm_obeys()   # ASTRA_BODY_OBEYS
+                        else (_did.get("said") or "and my body would not")),
             "no-depth": _did.get("said") or "and I do not know where it is",
         }.get(_o, f"and it came back {_o}")
         out.append(f"  I tried to {_v} {_did.get('id')} -- {_how}")
@@ -1728,9 +1908,10 @@ def describe(max_events: int = 3) -> str:
     _contacts = [c for c in (state.get('contacts') or []) if isinstance(c,dict)]
     contact_said = tactile_contact.describe(_contacts[-1],time.time()) if _contacts else ''
     if not state.get("present"):
-        return contact_said
+        return _with_bed_night(contact_said)
     if not body_is_live():
-        return (contact_said+' My last body report is historical; the body is not reporting live.').strip()
+        return _with_bed_night(
+            (contact_said+' My last body report is historical; the body is not reporting live.').strip())
     live = []
     doing = str(state.get("doing") or "").strip()
     if doing:
@@ -1770,7 +1951,9 @@ def describe(max_events: int = 3) -> str:
     try:
         _pressed = [p for p in (state.get("pressed") or [])
                     if isinstance(p, dict) and p.get("zone")]
-        if _pressed:
+        if _pressed and _btm_plain():   # ASTRA_BODY_TOUCH_PLAIN
+            pressed_said = " ".join(_btm().pressed_lines(_pressed))
+        elif _pressed:
             _fmtp = lambda p: (  # noqa: E731
                 f"{p['zone']} ({round(float(p.get('intensity') or 0) * 100)}% "
                 f"for {float(p.get('seconds') or 0):.1f}s)")
@@ -1790,12 +1973,25 @@ def describe(max_events: int = 3) -> str:
                     f"{', '.join(_fmtp(p) for p in _pressed[:4])}.")
     except Exception as _pse:  # noqa: BLE001 -- never break the report
         print(f"[interoception] pressed line skipped: {_pse}", flush=True)
+    _stl = _btm_self_lines(state)   # ASTRA_TOUCH_SELF
+    if _stl:
+        pressed_said = (pressed_said + " " + " ".join(_stl)).strip()
+    try:   # ASTRA_SIGHT_URGE (object_touch_pkg): [] when off
+        import object_profiles as _op_s  # noqa: PLC0415
+        _sgl = _op_s.sight_lines(state, 'chat')
+        if _sgl:
+            pressed_said = (pressed_said + " " + " ".join(_sgl)).strip()
+    except Exception as _sge:  # noqa: BLE001 -- never break the report
+        print(f"[interoception] sight line skipped: {_sge}", flush=True)
 
     # Being touched leads. Something a person did to my outranks anything
     # my own body did on its own -- and it is the one thing in my report
     # that came from outside me.
     if contact_said and _contacts[-1].get('answered_want'):
-        contact_said += f" I had been wanting {_contacts[-1]['answered_want']}."
+        if _plain_on():   # ASTRA_BODY_SIGNAL_PLAIN
+            contact_said += f" Body: this answered the want {_contacts[-1]['answered_want']}."
+        else:
+            contact_said += f" I had been wanting {_contacts[-1]['answered_want']}."
 
     urge = state.get("urge") or {}
     # Only while it is still recent. The vessel keeps the last urge on the
@@ -1805,6 +2001,10 @@ def describe(max_events: int = 3) -> str:
     # fired, so it got less true the longer it stayed.
     urge_said = (str(urge.get("said") or "").strip()
                  if _urge_fresh(urge) else "")
+    if urge_said:
+        # ASTRA_TIRED_CHOICE (only "1"): a rest urge's "I have been awake a long time." becomes the reading.
+        urge_said = _tired_urge_fact(urge, state) or (
+            _plain().line(urge, state) if _plain_on() else urge_said)   # ASTRA_BODY_SIGNAL_PLAIN
     if brace_said:
         urge_said = (brace_said + " " + urge_said).strip()
     if events and caption:
@@ -1837,8 +2037,13 @@ def describe(max_events: int = 3) -> str:
     # Live sight/doing is what I am in the middle of, so it sits with
     # contact rather than behind a quale caption from two seconds ago.
     live_said = ". ".join(live) + ("." if live else "")
-    return " ".join(x for x in (contact_said, pressed_said, live_said, out)
-                    if x).strip()
+    skin_said = ""
+    try:
+        skin_said = skin_line(state.get("world") or {}, changed_only=True)
+    except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.describe.skin', 0)
+    return _with_bed_night(" ".join(x for x in (contact_said, pressed_said, live_said, out, skin_said)
+                                    if x).strip())
 
 
 def since(seconds: float = 60.0) -> List[str]:

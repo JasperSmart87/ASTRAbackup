@@ -382,8 +382,9 @@ def format_prompt_block(*, max_chars: int = 900) -> str:
     ]
     if not ready:
         lines.append(
-            f"  cap_accel is informational until arcs>={rep.get('min_window', 50)}; "
-            "never use it to skip safety."
+            f"  cap_accel is informational until arcs>={rep.get('min_window', 50)}"
+            + ("." if __import__("choice_runs").on("ASTRA_PLAIN_FACT_TEXT")  # her-choice-runs item 7
+               else "; never use it to skip safety.")
         )
     elif rep.get("compounding") is True:
         lines.append("  compounding signal: cap_accel > 0 over sampled windows.")

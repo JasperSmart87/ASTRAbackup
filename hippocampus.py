@@ -275,7 +275,17 @@ def replay_sleep(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = No
         except Exception as error:
             log.warning(f'[HPC] daily action replay failed: {error}')
             daily = 'daily replay failed; source episodes retained. '
-    return daily + _replay_watch(vessel, events)
+    line = daily + _replay_watch(vessel, events)
+    if (os.environ.get("ASTRA_INQUIRY_META", "0").strip() == "1"
+            and os.environ.get("ASTRA_LEARNING_PROGRESS", "0").strip() == "1"):
+        try:
+            import learning_progress as _lp
+            extra = _lp.sleep_line()
+            if extra:
+                line = line + " " + extra
+        except Exception:
+            pass
+    return line
 
 
 def _replay_watch(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = None) -> str:

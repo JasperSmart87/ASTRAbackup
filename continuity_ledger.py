@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -209,9 +210,20 @@ def initial_state() -> Dict[str, Any]:
             'event_counts': {}, 'recent_event_ids': []}
 
 
-def reduce(state: Dict[str, Any], event: Dict[str, Any]) -> Dict[str, Any]:
-    """Pure. No clock, no I/O, no randomness. The same events give the same state."""
-    s = json.loads(json.dumps(state))          # never mutate the caller's copy
+def _inplace_on() -> bool:
+    """ASTRA_LEDGER_REDUCE_INPLACE (2 Dec 2026, default on, '0' = the old copy on every event)."""
+    return os.environ.get('ASTRA_LEDGER_REDUCE_INPLACE', '1').strip() != '0'
+
+
+def reduce(state: Dict[str, Any], event: Dict[str, Any], *, own: bool = False) -> Dict[str, Any]:
+    """Pure. No clock, no I/O, no randomness. The same events give the same state.
+
+    The caller's state is never mutated unless it says the state is its own (own=True) and ASTRA_LEDGER_REDUCE_INPLACE
+    is on. Every event used to copy the whole state through json.dumps/json.loads (3.7 MB since 2 Dec 2026, about 35 ms
+    per event, holding the GIL): the 24th-tick checkpoint of the shadow pulse replayed about 88 events that way, so
+    every ~125 s the whole process stalled 1.2-4.6 s (py-spy 14:03:29-14:03:33 GMT, 2 Dec 2026), and snapshot() paid the
+    same for each event since the last checkpoint."""
+    s = state if (own and _inplace_on()) else json.loads(json.dumps(state))          # never mutate the caller's copy
     kind = event.get('event_type')
     payload = event.get('payload') or {}
     eid = event['event_id']
@@ -341,7 +353,7 @@ def snapshot() -> Dict[str, Any]:
         finally:
             db.execute('COMMIT')
     for e in events:
-        state = reduce(state, e)
+        state = reduce(state, e, own=True)      # state came from json.loads or initial_state(): it is ours
     state['identity'] = ec.identity()
     state['read_at'] = time.time()
     state['from_checkpoint_seq'] = since
@@ -356,8 +368,27 @@ def replay(upto_seq: Optional[int] = None) -> Dict[str, Any]:
     for e in events:
         if upto_seq is not None and e.get('committed_sequence', 0) > upto_seq:
             break
-        state = reduce(state, e)
+        state = reduce(state, e, own=True)
     return state
+
+
+# storage_pkg (Wren for Jasper, 16 Nov 2026; t1478u). ASTRA_LEDGER_CHECKPOINT_KEEP ("1" or "daily" = on; off by
+# default). Every event is kept. Checkpoints are only a cache of the reduced state: with it on, each checkpoint()
+# keeps the newest two plus the first checkpoint of every UTC day and removes up to _CP_PRUNE_MAX of the others,
+# in the same transaction. snapshot() reads the newest one, so its answer does not change.
+_CP_PRUNE_MAX = 200
+
+
+def _checkpoint_keep_on() -> bool:
+    return os.environ.get('ASTRA_LEDGER_CHECKPOINT_KEEP', '').strip().lower() in ('1', 'daily')
+
+
+def _prune_checkpoints(db, newest: int) -> int:
+    cur = db.execute('DELETE FROM checkpoints WHERE seq IN (SELECT seq FROM checkpoints WHERE seq<? '
+                     'AND seq NOT IN (SELECT min(seq) FROM checkpoints GROUP BY CAST(taken_at/86400 AS INTEGER)) '
+                     'AND seq NOT IN (SELECT seq FROM checkpoints ORDER BY seq DESC LIMIT 2) '
+                     'ORDER BY seq LIMIT ?)', (newest, _CP_PRUNE_MAX))
+    return cur.rowcount or 0
 
 
 def checkpoint() -> Dict[str, Any]:
@@ -368,10 +399,12 @@ def checkpoint() -> Dict[str, Any]:
             state, since = (json.loads(cp[2]), cp[0]) if cp and cp[1] == REDUCER_VERSION else (initial_state(), 0)
             events = _events_after(db, since)
             for e in events:
-                state = reduce(state, e)
+                state = reduce(state, e, own=True)
             last = events[-1]['committed_sequence'] if events else since
             db.execute('INSERT OR REPLACE INTO checkpoints VALUES (?,?,?,?)',
                        (last, REDUCER_VERSION, time.time(), json.dumps(state)))
+            if _checkpoint_keep_on():
+                _prune_checkpoints(db, last)
             db.execute('COMMIT')
         except Exception:
             db.execute('ROLLBACK')

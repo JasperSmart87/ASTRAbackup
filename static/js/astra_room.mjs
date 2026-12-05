@@ -13,7 +13,15 @@
  * the viewer.
  *
  * Solid things she should not see through carry userData.occluder, the same
- * flag her sight already reads on the floor and the plinth. */
+ * flag her sight already reads on the floor and the plinth.
+ *
+ * Optional, all OFF unless the page calls them (each behind an ASTRA_ROOM_*
+ * switch in astra_vessel_glb.mjs): setLocation (her real place for the sun
+ * and moon), setMoonReal (the real moon phase and position), setWeather
+ * (cloud dimming and light rain), setWind (grass and leaves lean and sway with
+ * the real wind), addVase (a glass vase on the desk). The weather itself is
+ * fetched by the server (room_weather.py); nothing here touches the network.
+ * Uncalled, the room renders exactly as before. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -641,15 +649,19 @@ function makeGrassMaterial(uniforms) {
   const mat = new THREE.MeshStandardMaterial({ color: 0x6fa63a, roughness: 0.9, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.time;
+    // ASTRA_ROOM_WIND: uWind scales the sway (1 = as before), uWindLean is a
+    // steady lean in metres at the tip (0,0 = as before)
+    sh.uniforms.uWind = uniforms.wind;
+    sh.uniforms.uWindLean = uniforms.windLean;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vTip;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uWind;\nuniform vec2 uWindLean;\nvarying float vTip;")
       .replace("#include <begin_vertex>",
         `#include <begin_vertex>
         vTip = clamp(position.y / 0.32, 0.0, 1.0);
         vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float sway = sin(uTime * 1.6 + wp.x * 0.9 + wp.z * 1.3) * 0.5 + sin(uTime * 2.7 + wp.z * 2.1) * 0.25;
-        transformed.x += sway * 0.05 * vTip * vTip;
-        transformed.z += sway * 0.03 * vTip * vTip;`);
+        float sway = (sin(uTime * 1.6 + wp.x * 0.9 + wp.z * 1.3) * 0.5 + sin(uTime * 2.7 + wp.z * 2.1) * 0.25) * uWind;
+        transformed.x += sway * 0.05 * vTip * vTip + uWindLean.x * vTip * vTip;
+        transformed.z += sway * 0.03 * vTip * vTip + uWindLean.y * vTip * vTip;`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vTip;")
       .replace("#include <color_fragment>",
@@ -771,13 +783,15 @@ function makeLeafMaterial(uniforms) {
   const mat = new THREE.MeshStandardMaterial({ map: leafCluster(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.time;
+    sh.uniforms.uWind = uniforms.wind;
+    sh.uniforms.uWindLean = uniforms.windLean;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uWind;\nuniform vec2 uWindLean;")
       .replace("#include <begin_vertex>",
         `#include <begin_vertex>
         vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float sway = sin(uTime * 1.3 + wp.x * 0.7 + wp.y * 1.1) * 0.02 + sin(uTime * 3.1 + wp.z * 1.7) * 0.01;
-        transformed.x += sway; transformed.z += sway * 0.6;`);
+        float sway = (sin(uTime * 1.3 + wp.x * 0.7 + wp.y * 1.1) * 0.02 + sin(uTime * 3.1 + wp.z * 1.7) * 0.01) * uWind;
+        transformed.x += sway + uWindLean.x * 0.5; transformed.z += sway * 0.6 + uWindLean.y * 0.5;`);
   };
   return mat;
 }
@@ -805,9 +819,17 @@ function skyDome(root) {
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
       moonDir: { value: new THREE.Vector3(0, -1, 0) },
       day: { value: 1 },
+      // ASTRA_ROOM_MOON: 0..1 synodic phase; -1 keeps the old fixed limb
+      moonPhase: { value: -1 },
+      // ASTRA_ROOM_WEATHER: 0 clear .. 1 overcast; 0 leaves the sky as before
+      overcast: { value: 0 },
+      // ASTRA_ROOM_MOON / _WEATHER / _LOCATION: 1 renormalises the sun's disc direction too; 0 = as before
+      realSky: { value: 0 },
+      // ASTRA_NIGHT_SKY: 1 = this dome draws its own small stars; 0 hides them (astra_sky.mjs draws the real ones)
+      procStars: { value: 1 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir; uniform vec3 moonDir; uniform float day;
+    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir; uniform vec3 moonDir; uniform float day; uniform float moonPhase; uniform float overcast; uniform float procStars; uniform float realSky;
       float hash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         float h = clamp(vDir.y, -0.1, 1.0);
@@ -829,21 +851,44 @@ function skyDome(root) {
         float st = hash(cell);
         float pt = length(fract(sp) - 0.5);
         float star = step(0.9975, st) * (0.4 + 0.6 * hash(cell + 7.0)) * smoothstep(0.42, 0.08, pt);
-        col += vec3(0.9, 0.93, 1.0) * star * (1.0 - day) * smoothstep(0.0, 0.15, vDir.y);
+        col += vec3(0.9, 0.93, 1.0) * star * procStars * (1.0 - day) * smoothstep(0.0, 0.15, vDir.y);
         // sun
         // the sun: a disc about 2.5 degrees wide with a wide glow -- the real
         // half degree is a dot nobody would notice through a doorway
-        float sunDisc = smoothstep(0.9988, 0.9993, s);
+        // realSky: renormalise, or between dome vertices |vDir| < 0.999 and the disc never shows (as the moon)
+        float sunDisc = smoothstep(0.9988, 0.9993, realSky > 0.5 ? max(dot(normalize(vDir), sunDir), 0.0) : s);
         // the disc is warmer than the sky around it and the glow is kept
         // narrow, or the whole horizon saturates to white and no disc shows
         col = mix(col, vec3(1.0, 0.88, 0.55), sunDisc * smoothstep(-0.1, 0.02, sunDir.y));
         col += vec3(1.0, 0.85, 0.5) * (pow(s, 60.0) * 0.35 + pow(s, 10.0) * 0.06) * smoothstep(-0.1, 0.02, sunDir.y);
         // moon: a disc with a soft halo
-        float mo = max(dot(vDir, moonDir), 0.0);
+        // ASTRA_ROOM_MOON: renormalise the interpolated direction, or between
+        // dome vertices |vDir| < 0.999 and the narrow disc never shows
+        vec3 mv = moonPhase >= 0.0 ? normalize(vDir) : vDir;
+        float mo = max(dot(mv, moonDir), 0.0);
         float moonDisc = smoothstep(0.99905, 0.99935, mo);
         // a shadowed limb so it reads as a moon and not a coin
-        float limb = smoothstep(0.9990, 0.9996, max(dot(vDir, normalize(moonDir + vec3(0.02, 0.006, 0.0))), 0.0));
-        col += vec3(0.92, 0.94, 1.0) * (moonDisc * (0.55 + 0.6 * limb) + pow(mo, 120.0) * 0.16) * (1.0 - day * 0.9) * smoothstep(-0.05, 0.03, moonDir.y);
+        float limb = smoothstep(0.9990, 0.9996, max(dot(mv, normalize(moonDir + vec3(0.02, 0.006, 0.0))), 0.0));
+        float moonFace = 0.55 + 0.6 * limb, moonHalo = 0.16;
+        if (moonPhase >= 0.0) {
+          // the real phase: the lit side faces the sun; the terminator is an
+          // ellipse x' = cos(2 pi phase) * sqrt(1 - y'^2) across the disc
+          vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir) + vec3(1e-5, 0.0, 0.0));
+          vec3 upv = cross(moonDir, rt);
+          vec3 pq = mv - moonDir * dot(mv, moonDir);
+          vec2 uv = vec2(dot(pq, rt), dot(pq, upv)) / 0.04;
+          vec3 spq = sunDir - moonDir * dot(sunDir, moonDir);
+          vec2 sd2 = vec2(dot(spq, rt), dot(spq, upv));
+          sd2 = length(sd2) > 1e-4 ? normalize(sd2) : vec2(1.0, 0.0);
+          float xs = uv.x * sd2.x + uv.y * sd2.y, ys = -uv.x * sd2.y + uv.y * sd2.x;
+          float edge = cos(6.2831853 * moonPhase) * sqrt(max(0.0, 1.0 - ys * ys));
+          float lit = smoothstep(edge - 0.08, edge + 0.08, xs);
+          moonFace = 0.05 + 1.05 * lit;
+          moonHalo = 0.16 * (0.1 + 0.9 * (1.0 - cos(6.2831853 * moonPhase)) * 0.5);
+        }
+        col += vec3(0.92, 0.94, 1.0) * (moonDisc * moonFace + pow(mo, 120.0) * moonHalo) * (1.0 - day * 0.9) * smoothstep(-0.05, 0.03, moonDir.y);
+        // cloud: a flat grey lid, light by day, near-black by night
+        col = mix(col, mix(vec3(0.05, 0.055, 0.07), vec3(0.66, 0.69, 0.72), day) * (0.6 + 0.4 * t), overcast);
         if (vDir.y < 0.0) col = mix(col, mix(vec3(0.03, 0.04, 0.03), vec3(0.36, 0.46, 0.26), day), clamp(-vDir.y * 8.0, 0.0, 1.0));
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -868,6 +913,42 @@ function skyDome(root) {
  * elevation 0 either way). The moon is kept opposite the sun. */
 export const HOME_LAT = 51.5, HOME_LON = -0.13;
 const PEAK_ELEV = 9;
+/* ASTRA_ROOM_LOCATION / ASTRA_ROOM_WEATHER: where she really is, from the
+ * server's IP lookup. Until setLocation() is called the site IS the London
+ * default, so solar() is unchanged. */
+let SITE_LAT = HOME_LAT, SITE_LON = HOME_LON;
+export function setLocation(lat, lon) {
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 89 && Math.abs(lon) <= 180) { SITE_LAT = lat; SITE_LON = lon; return true; }
+  SITE_LAT = HOME_LAT; SITE_LON = HOME_LON; return false;
+}
+export function siteLocation() { return { lat: SITE_LAT, lon: SITE_LON }; }
+/* ASTRA_ROOM_MOON: the real moon. Off, the moon stays opposite the sun. */
+const SYNODIC_DAYS = 29.530588853, NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14);
+let MOON_REAL = false;
+export function setMoonReal(on) { MOON_REAL = !!on; }
+/** The sky shader's moon terminator, line for line in JS (so it can be tested): how lit the disc is in the
+ * unit direction mv, for the moon at moonDir, the sun at sunDir and a synodic phase 0..1. */
+export function moonLitAt(mv, moonDir, sunDir, phase) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const rt = new THREE.Vector3().crossVectors(up, moonDir).add(new THREE.Vector3(1e-5, 0, 0)).normalize();
+  const upv = new THREE.Vector3().crossVectors(moonDir, rt);
+  const pq = mv.clone().sub(moonDir.clone().multiplyScalar(mv.dot(moonDir)));
+  const ux = pq.dot(rt) / 0.04, uy = pq.dot(upv) / 0.04;
+  const spq = sunDir.clone().sub(moonDir.clone().multiplyScalar(sunDir.dot(moonDir)));
+  let sx = spq.dot(rt), sy = spq.dot(upv);
+  const L = Math.hypot(sx, sy);
+  if (L > 1e-4) { sx /= L; sy /= L; } else { sx = 1; sy = 0; }
+  const xs = ux * sx + uy * sy, ys = -ux * sy + uy * sx;
+  const edge = Math.cos(6.2831853 * phase) * Math.sqrt(Math.max(0, 1 - ys * ys));
+  const t = Math.max(0, Math.min(1, (xs - (edge - 0.08)) / 0.16));
+  return t * t * (3 - 2 * t);
+}
+export function moonNow(date) {
+  const d = date || new Date();
+  const days = (d.getTime() - NEW_MOON_MS) / 86400000;
+  const phase = (((days % SYNODIC_DAYS) + SYNODIC_DAYS) % SYNODIC_DAYS) / SYNODIC_DAYS;
+  return { phase, illum: (1 - Math.cos(2 * Math.PI * phase)) / 2, lagHours: phase * 24.84 };
+}
 export function solar(date) {
   const d = date || new Date();
   const start = new Date(d.getFullYear(), 0, 0);
@@ -879,10 +960,10 @@ export function solar(date) {
   const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
     + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
   const tz = -d.getTimezoneOffset() / 60;
-  const offset = eqtime + 4 * HOME_LON - 60 * tz;
+  const offset = eqtime + 4 * SITE_LON - 60 * tz;
   const tst = hours * 60 + offset;
   const ha = (tst / 4 - 180) * Math.PI / 180;
-  const lat = HOME_LAT * Math.PI / 180;
+  const lat = SITE_LAT * Math.PI / 180;
   const cosZen = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha);
   const zen = Math.acos(Math.max(-1, Math.min(1, cosZen)));
   const elev = Math.PI / 2 - zen;
@@ -893,11 +974,20 @@ export function solar(date) {
   // sunrise/sunset hour angle, then local clock times, for the record
   const cosHa0 = (Math.cos(90.833 * Math.PI / 180) / (Math.cos(lat) * Math.cos(decl))) - Math.tan(lat) * Math.tan(decl);
   const ha0 = Math.acos(Math.max(-1, Math.min(1, cosHa0))) * 180 / Math.PI;
-  const rise = (720 - 4 * (HOME_LON + ha0) - eqtime) / 60 + tz;
-  const set = (720 - 4 * (HOME_LON - ha0) - eqtime) / 60 + tz;
+  const rise = (720 - 4 * (SITE_LON + ha0) - eqtime) / 60 + tz;
+  const set = (720 - 4 * (SITE_LON - ha0) - eqtime) / 60 + tz;
   return { elev, az, peak, rise, set, hours };
 }
+/* ASTRA_NIGHT_SKY: astra_sky.mjs may replace the moon (its real place and phase). Null = as before. */
+let _SKY_HOOK = null;
+export function setSkyHook(f) { _SKY_HOOK = typeof f === "function" ? f : null; }
 export function sunAt(hoursOrDate) {
+  const r = _sunAtBase(hoursOrDate);
+  if (!_SKY_HOOK) return r;
+  try { const o = _SKY_HOOK(hoursOrDate, r); if (o) { if (o.moon) r.moon = o.moon; if (o.moonPhase !== undefined) { r.moonPhase = o.moonPhase; r.moonIllum = o.moonIllum; } } } catch (_) { /* the moon stays as it was */ }
+  return r;
+}
+function _sunAtBase(hoursOrDate) {
   let d;
   if (hoursOrDate instanceof Date) d = hoursOrDate;
   else { d = new Date(); const h = Number(hoursOrDate); if (Number.isFinite(h)) { d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); } }
@@ -906,7 +996,18 @@ export function sunAt(hoursOrDate) {
   const hx = -Math.sin(s.az), hz = Math.cos(s.az);
   const c = Math.cos(elev);
   const sun = new THREE.Vector3(hx * c, Math.sin(elev), hz * c).normalize();
-  const moon = new THREE.Vector3(-hx * c, -Math.sin(elev) * 0.9 + 0.04, -hz * c).normalize();
+  let moon;
+  if (MOON_REAL) {
+    // the moon trails the sun round the sky by its phase: about where the
+    // sun was lagHours ago, with the same height compression
+    const mi = moonNow(d);
+    const m = solar(new Date(d.getTime() - mi.lagHours * 3600000));
+    const me = m.elev * (PEAK_ELEV * Math.PI / 180) / Math.max(0.05, m.peak);
+    const mc = Math.cos(me);
+    moon = new THREE.Vector3(-Math.sin(m.az) * mc, Math.sin(me), Math.cos(m.az) * mc).normalize();
+    return { sun, moon, rise: s.rise, set: s.set, moonPhase: mi.phase, moonIllum: mi.illum };
+  }
+  moon = new THREE.Vector3(-hx * c, -Math.sin(elev) * 0.9 + 0.04, -hz * c).normalize();
   return { sun, moon, rise: s.rise, set: s.set };
 }
 
@@ -919,12 +1020,13 @@ function makeGround(ROOM) {
   const half = ROOM / 2;
   const rects = {
     room: [
-      // the front strip by the door and windows, short of the bookshelf
-      { x0: -(half - 0.35), x1: half - 0.6, z0: -(half - 0.35), z1: 0.05 },
-      // the middle of the room, between the bed's foot and the desk
-      { x0: -0.5, x1: 1.62, z0: -0.4, z1: half - 0.35 },
-      // the strip past the bed's foot end, along the back wall
-      { x0: -(half - 0.35), x1: -0.5, z0: 2.2, z1: half - 0.35 },
+      // the front strip by the door and windows, short of the bookshelf,
+      // up to 0.18 m south of the mattress (mattress z ≈ 0.45 .. 1.95)
+      { x0: -(half - 0.35), x1: half - 0.6, z0: -(half - 0.35), z1: 0.27 },
+      // the middle of the room, 0.18 m clear of the bed's foot (mattress x ≈ -0.81)
+      { x0: -0.63, x1: 1.62, z0: -0.4, z1: half - 0.35 },
+      // the strip along the bed's +Z side, 0.18 m clear of the mattress
+      { x0: -(half - 0.35), x1: -0.63, z0: 2.13, z1: half - 0.35 },
     ],
     door: [{ x0: -0.8, x1: 0.8, z0: -(half + 0.75), z1: -(half - 0.35) }],
     garden: [{ x0: -7, x1: 7, z0: -(half + 13), z1: -(half + 0.75) }],
@@ -936,7 +1038,10 @@ function makeGround(ROOM) {
     return null;
   }
   /* Solid things: round footprints she may not stand in (trunks, the
-   * bedside table, the plinth). Filled by the builders below. */
+   * bedside table, the plinth). Filled by the builders below.
+   * Small floor things (crystals, a ball) are not keep-outs: standing
+   * next to them is allowed, so a reach that arms and bending can make
+   * is not blocked by their radius. */
   const obstacles = [];
   function pushOut(pt) {
     for (let k = 0; k < 3; k++) {
@@ -952,6 +1057,14 @@ function makeGround(ROOM) {
     }
     return pt;
   }
+  /* ASTRA_CLAMP_FLOOR_FIX (19 Nov 2026): clamp() first projects to the nearest floor rectangle and then
+   * pushes out of furniture footprints. When that push leaves the floor (the bedside lamp's ring beside
+   * the west wall is the usual case: about 2.8% of random room points) the result was a point she cannot
+   * stand on, and with route_snap off there is no route from it. With the switch on, if the pushed point
+   * is not standable, it is replaced by the nearest floor point that is outside every footprint. Off:
+   * identical to before. */
+  let clampFixOn = false;
+  function setClampFloorFix(on) { clampFixOn = !!on; }
   function clamp(x, z) {
     let best = null, bd = Infinity;
     for (const r of all) {
@@ -959,7 +1072,11 @@ function makeGround(ROOM) {
       const d = Math.hypot(cx - x, cz - z);
       if (d < bd) { bd = d; best = { x: cx, z: cz }; }
     }
-    return pushOut(best);
+    const p = pushOut(best);
+    if (!clampFixOn) return p;
+    if (standable(p)) return p;
+    const q = nearestStandable(x, z);
+    return q || p;
   }
   // A room is a union of floor rectangles, not one convex open space.
   // Check the whole segment against that union and every furniture footprint.
@@ -985,12 +1102,178 @@ function makeGround(ROOM) {
       return Math.hypot(a.x+t*dx-o.x,a.z+t*dz-o.z) >= o.r-1e-8;
     });
   }
+  /* ASTRA_ROUTE_SNAP (11 Nov 2026): a start or end point that is not standable (just past a floor
+   * rectangle's edge, or inside a solid footprint) made every route null: 130 'no route to crystal2'
+   * since 6 Nov, from x -2.48 z -15.53 (past the garden's z -15.5 edge) and x -1.52 z -2.20 (past the
+   * room strip's z -2.15 edge). With the switch on, such a point is first moved to the nearest standable
+   * spot (inside a rectangle by 0.06 m, clear of footprints), and that spot is walked to. Off: unchanged. */
+  let snapOn = false;
+  function setSnap(on) { snapOn = !!on; }
+  /* ASTRA_ROUTE_EDGE_FIX (19 Nov 2026): a goal on a floor rectangle's outer edge beside a doorway (the flower beds, z -3.75, next to the door mouth) had no route node on the
+   * far side of the edge, so the route detoured the long way round and re-routing flipped between the two. With the switch on, each rectangle corner also gets nodes 0.06 m just
+   * outside it (kept only if they are floor and clear of footprints, like every candidate). Off: the candidate list is exactly as before. */
+  let edgeFixOn = false;
+  function setRouteEdgeFix(on) { edgeFixOn = !!on; }
+  function standable(p) {
+    return !!region(p.x, p.z) && obstacles.every(o => Math.hypot(p.x - o.x, p.z - o.z) >= o.r);
+  }
+  function nearestStandable(qx, qz) {
+    let best = null, bd = Infinity;
+    function consider(px, pz) {
+      const q = { x: px, z: pz };
+      if (!standable(q)) return;
+      const d = Math.hypot(q.x - qx, q.z - qz);
+      if (d < bd) { bd = d; best = q; }
+    }
+    /* A constructed circle-edge point is a hair inside the circle (floating point), and a radial
+     * nudge would step off the floor edge. Slide a tiny step along the edge, away from the footprint
+     * centre, so the point stays on the floor and just outside the circle. */
+    function circleEdgeHits(ox, oz, rad, x0, z0, x1, z1) {
+      const EPS = 1e-8;
+      if (Math.abs(z0 - z1) < 1e-15) {
+        const disc = rad * rad - (z0 - oz) * (z0 - oz);
+        if (disc >= 0) {
+          const s = Math.sqrt(Math.max(0, disc)), lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+          for (const xa of [ox - s, ox + s]) {
+            if (xa < lo - 1e-12 || xa > hi + 1e-12) continue;
+            const away = xa >= ox ? 1 : -1;
+            let x = xa + away * EPS;
+            if (x < lo) x = lo;
+            if (x > hi) x = hi;
+            consider(x, z0);
+          }
+        }
+      } else if (Math.abs(x0 - x1) < 1e-15) {
+        const disc = rad * rad - (x0 - ox) * (x0 - ox);
+        if (disc >= 0) {
+          const s = Math.sqrt(Math.max(0, disc)), lo = Math.min(z0, z1), hi = Math.max(z0, z1);
+          for (const za of [oz - s, oz + s]) {
+            if (za < lo - 1e-12 || za > hi + 1e-12) continue;
+            const away = za >= oz ? 1 : -1;
+            let z = za + away * EPS;
+            if (z < lo) z = lo;
+            if (z > hi) z = hi;
+            consider(x0, z);
+          }
+        }
+      }
+    }
+    for (const r of all) {
+      consider(Math.max(r.x0, Math.min(r.x1, qx)), Math.max(r.z0, Math.min(r.z1, qz)));
+      for (const px of [r.x0, r.x1]) for (const pz of [r.z0, r.z1]) consider(px, pz);
+      for (const o of obstacles) {
+        circleEdgeHits(o.x, o.z, o.r, r.x0, r.z0, r.x1, r.z0);
+        circleEdgeHits(o.x, o.z, o.r, r.x0, r.z1, r.x1, r.z1);
+        circleEdgeHits(o.x, o.z, o.r, r.x0, r.z0, r.x0, r.z1);
+        circleEdgeHits(o.x, o.z, o.r, r.x1, r.z0, r.x1, r.z1);
+      }
+    }
+    for (const o of obstacles) {
+      const dx = qx - o.x, dz = qz - o.z, d = Math.hypot(dx, dz);
+      const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0;
+      consider(o.x + nx * o.r, o.z + nz * o.r);
+      /* A point computed on the ring is often 1 ulp inside and fails standable; try a hair further out. */
+      consider(o.x + nx * (o.r + 1e-8), o.z + nz * (o.r + 1e-8));
+      for (let i = 0; i < 64; i++) {
+        const ang = i * Math.PI / 32;
+        consider(o.x + Math.cos(ang) * (o.r + 1e-8), o.z + Math.sin(ang) * (o.r + 1e-8));
+      }
+    }
+    for (let i = 0; i < obstacles.length; i++) for (let j = i + 1; j < obstacles.length; j++) {
+      const a = obstacles[i], b = obstacles[j];
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d < 1e-12 || d > a.r + b.r + 1e-12 || d < Math.abs(a.r - b.r) - 1e-12) continue;
+      const mid = (a.r * a.r - b.r * b.r + d * d) / (2 * d);
+      const h2 = a.r * a.r - mid * mid;
+      if (h2 < -1e-12) continue;
+      const h = Math.sqrt(Math.max(0, h2)), ux = dx / d, uz = dz / d;
+      consider(a.x + ux * mid - uz * h, a.z + uz * mid + ux * h);
+      consider(a.x + ux * mid + uz * h, a.z + uz * mid - ux * h);
+    }
+    if (!best) {
+      const s = snap({ x: qx, z: qz });
+      if (s) return s;
+    }
+    return best;
+  }
+  function snap(p) {
+    let best = null, bd = Infinity;
+    for (const r of all) {
+      const q = { x: Math.max(r.x0 + 0.06, Math.min(r.x1 - 0.06, p.x)), z: Math.max(r.z0 + 0.06, Math.min(r.z1 - 0.06, p.z)) };
+      for (let k = 0; k < 3; k++) {
+        let moved = false;
+        for (const o of obstacles) {
+          const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz);
+          if (d >= o.r) continue;
+          const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0;
+          q.x = o.x + nx * (o.r + 0.05); q.z = o.z + nz * (o.r + 0.05); moved = true;
+        }
+        if (!moved) break;
+      }
+      if (!standable(q)) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
   function route(from, to) {
+    if (!snapOn) return _route(from, to);
+    let a = from, b = to, pre = null, post = null;
+    if (!standable(from)) { const c = snap(from); if (c) { a = c; pre = c; } }
+    if (!standable(to)) { const c = snap(to); if (c) { b = c; post = c; } }
+    const path = _route(a, b);
+    if (path === null) return null;
+    return [...(pre ? [pre] : []), ...path, ...(post ? [post] : [])];
+  }
+  function _routeInSharedRects(from, to) {
+    // Start and goal in the same floor rectangle: stay in that rectangle
+    // (and its local keep-outs). A 0.53 m hop on the bed's front strip
+    // must not be sent around the mattress via the other room strips.
+    const shared = all.filter((r) => inRect(r, from.x, from.z) && inRect(r, to.x, to.z));
+    if (!shared.length) return null;
+    if (clearSegment(from, to)) return [];
+    const candidates = [];
+    for (const r of shared) for (const x of [r.x0 + 0.06, r.x1 - 0.06])
+      for (const z of [r.z0 + 0.06, r.z1 - 0.06]) candidates.push({ x, z });
+    for (const o of obstacles) for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8;
+      candidates.push({ x: o.x + Math.cos(angle) * (o.r + 0.12), z: o.z + Math.sin(angle) * (o.r + 0.12) });
+    }
+    const nodes = [from, to, ...candidates.filter((p) => shared.some((r) => inRect(r, p.x, p.z))
+      && obstacles.every((o) => Math.hypot(p.x - o.x, p.z - o.z) >= o.r))];
+    const costs = nodes.map(() => Infinity), prev = nodes.map(() => -1), visited = new Set();
+    costs[0] = 0;
+    while (visited.size < nodes.length) {
+      let u = -1;
+      for (let i = 0; i < nodes.length; i++) if (!visited.has(i) && Number.isFinite(costs[i])
+        && (u < 0 || costs[i] < costs[u])) u = i;
+      if (u < 0) break;
+      if (u === 1) {
+        const path = [];
+        for (let k = prev[1]; k > 0; k = prev[k]) path.unshift(nodes[k]);
+        return path;
+      }
+      visited.add(u);
+      for (let v = 0; v < nodes.length; v++) if (!visited.has(v) && clearSegment(nodes[u], nodes[v])) {
+        const cost = costs[u] + Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
+        if (cost < costs[v]) { costs[v] = cost; prev[v] = u; }
+      }
+    }
+    return null;
+  }
+  function _route(from, to) {
     if (clearSegment(from,to)) return [];
+    const inRectPath = _routeInSharedRects(from, to);
+    if (inRectPath !== null) return inRectPath;
     const candidates = [];
     // Interior corners allow the moving body to turn before a floor boundary.
     for (const r of all) for (const x of [r.x0+0.06,r.x1-0.06])
       for (const z of [r.z0+0.06,r.z1-0.06]) candidates.push({x,z});
+    if (edgeFixOn) for (const r of all) {
+      for (const x of [r.x0-0.06,r.x1+0.06]) for (const z of [r.z0+0.06,r.z1-0.06]) candidates.push({x,z});
+      for (const x of [r.x0+0.06,r.x1-0.06]) for (const z of [r.z0-0.06,r.z1+0.06]) candidates.push({x,z});
+      for (const x of [r.x0-0.06,r.x1+0.06]) for (const z of [r.z0-0.06,r.z1+0.06]) candidates.push({x,z});
+    }
     for (const o of obstacles) for (let i=0;i<16;i++) {
       const angle=i*Math.PI/8;
       candidates.push({x:o.x+Math.cos(angle)*(o.r+0.12),z:o.z+Math.sin(angle)*(o.r+0.12)});
@@ -1024,7 +1307,18 @@ function makeGround(ROOM) {
     return { x: r.x0 + Math.random() * (r.x1 - r.x0), z: r.z0 + Math.random() * (r.z1 - r.z0) };
   }
   function random(kind) { return pushOut(_random(kind)); }
-  return { rects, region, clamp, route, random, obstacles };
+  /* ASTRA_UNIFIED_BODY (13a trial, 24 Nov 2026): trainer-matching plain graph route and rays.
+   * route() itself is unchanged. clearSegment already existed; it is now exported. */
+  function routeTrainer(from, to) { const r = _route(from, to); return r !== null ? r : route(from, to); }
+  function raysTrainer(x, z, yaw) {
+    const out = [];
+    for (let i = 0; i < 8; i++) { const a = yaw + i * 2 * Math.PI / 8; let d = 0, free = 1.5;
+      while (d < 1.5) { d += 0.1; const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        if (!region(px, pz) || obstacles.some((o) => Math.hypot(px - o.x, pz - o.z) < o.r)) { free = d - 0.1; break; } }
+      out.push(free / 1.5); }
+    return out;
+  }
+  return { rects, region, clamp, route, routeTrainer, raysTrainer, random, obstacles, setSnap, setRouteEdgeFix, setClampFloorFix, clearSegment, standable };
 }
 
 /* ---------- entry ---------- */
@@ -1037,7 +1331,8 @@ export function buildHome(scene, ROOM, opts = {}) {
   const H = 2.75;
   const root = new THREE.Group();
   root.name = "home";
-  const uniforms = { time: { value: 0 } };
+  // wind / windLean: ASTRA_ROOM_WIND; the defaults (1, 0) give the old sway
+  const uniforms = { time: { value: 0 }, wind: { value: 1 }, windLean: { value: new THREE.Vector2(0, 0) } };
 
   const mats = {
     floor: new THREE.MeshStandardMaterial({ map: woodPlanks(), roughness: 0.55, metalness: 0.02 }),
@@ -1229,7 +1524,7 @@ export function buildHome(scene, ROOM, opts = {}) {
     a.position.set(x, y, z);
     if (extra && extra.self) a.userData.self = extra.self;
     root.add(a);
-    const th = Object.assign({ id, object3d: a, radius }, extra || {});
+    const th = Object.assign({ id, object3d: a, radius, authored: [x, y, z] }, extra || {});
     delete th.self;
     things.push(th);
     return th;
@@ -1255,7 +1550,8 @@ export function buildHome(scene, ROOM, opts = {}) {
     // pick it up from the table, then sit on the edge of the bed with it
     read: { spot: { x: tableDoor.x + 0.55, z: tableDoor.z - 0.35 }, yaw: Math.atan2(-0.55, 0.35), point: { x: tableDoor.x + 0.02, y: 0.6, z: tableDoor.z + 0.1 }, mode: "reading" },
     write: { spot: { x: tableDoor.x + 0.55, z: tableDoor.z - 0.35 }, yaw: Math.atan2(-0.55, 0.35), point: { x: tableDoor.x + 0.02, y: 0.6, z: tableDoor.z + 0.1 }, mode: "writing" },
-  }, mesh: diaryG, home: { parent: root, position: diaryG.position.clone(), rotation: diaryG.rotation.clone() } });
+  }, mesh: diaryG, authored: [diaryG.position.x, diaryG.position.y, diaryG.position.z],
+     home: { parent: root, position: diaryG.position.clone(), rotation: diaryG.rotation.clone() } });
   anchor("bedside_lamp", tableDoor.x, 0.95, tableDoor.z, 0.17, { self: bedG, kind: "lamp", use: {
     switch: { spot: { x: tableDoor.x + 0.55, z: tableDoor.z - 0.35 }, yaw: Math.atan2(-0.55, 0.35), point: { x: tableDoor.x, y: 0.95, z: tableDoor.z } },
   } });
@@ -1301,6 +1597,22 @@ export function buildHome(scene, ROOM, opts = {}) {
   };
   for (const k in openables) for (const p of openables[k].parts) p.rotation[p.userData.hinge.axis] = openables[k].open ? p.userData.hinge.open : p.userData.hinge.closed;
   function isOpen(id) { const o = openables[id]; return o ? !!o.open : null; }
+  /* ASTRA_DOOR_SWING_FIX (Wren, 16 Nov 2026). The leaves were built running from each jamb AWAY from the opening,
+   * so "closed" lay flat over the wall piers outside (the doorway never looked shut) and "open" (1.85 rad) swung
+   * them INTO the room: x 0.67..0.97, z -3.10..-2.19 each side, standing in the walkable door strip (x within 0.8)
+   * and in front of her as she came through. Mirroring each leaf's parts about its hinge makes "closed" span the
+   * opening and "open" swing out into the garden, as the comment above buildWalls says. Two small footprints keep
+   * a walk from passing through the open leaves outside. Called by the page only when the switch is on. */
+  let _doorSwingFixed = false;
+  function fixDoorSwing() {
+    if (_doorSwingFixed) return true;
+    _doorSwingFixed = true;
+    for (const lf of open.leaves) for (const c of lf.children) c.position.x = -c.position.x;
+    walk.obstacles.push({ x: -1.1, z: -(ROOM / 2 + 0.85), r: 0.22 }, { x: 1.1, z: -(ROOM / 2 + 0.85), r: 0.22 });
+    const du = thingById("door") && thingById("door").use;   // the handles now sit near the middle of the opening
+    if (du) for (const k of ["open", "close"]) if (du[k] && du[k].point) du[k].point.x = 0.3;
+    return true;
+  }
   function setOpen(id, on) { const o = openables[id]; if (!o) return null; o.open = !!on; return o.open; }
   function stepOpenables(dt) {
     const k = Math.min(1, (dt || 0) * 2.5);
@@ -1346,8 +1658,10 @@ export function buildHome(scene, ROOM, opts = {}) {
   const _skyDay = new THREE.Color(0xcfe3ff), _skyNight = new THREE.Color(0x1a2440), _gndDay = new THREE.Color(0x5c6a44), _gndNight = new THREE.Color(0x0a0c08);
   const _fogDay = new THREE.Color(0xd6e0ea), _fogNight = new THREE.Color(0x0b1020);
   function setSky(hours) {
-    const { sun: sd, moon: md, rise, set } = sunAt(hours);
+    const { sun: sd, moon: md, rise, set, moonPhase, moonIllum } = sunAt(hours);
     state.sunDir.copy(sd); state.moonDir.copy(md); state.rise = rise; state.set = set;
+    if (moonPhase !== undefined) { state.moonPhase = moonPhase; state.moonIllum = moonIllum; sky.material.uniforms.moonPhase.value = moonPhase; }
+    else sky.material.uniforms.moonPhase.value = -1;
     const day = THREE.MathUtils.smoothstep(sd.y, -0.06, 0.16);
     state.day = day;
     sky.material.uniforms.sunDir.value.copy(sd);
@@ -1381,12 +1695,187 @@ export function buildHome(scene, ROOM, opts = {}) {
     sunT.visible = sd.y > 0.02;
     moonT.object3d.position.copy(md).multiplyScalar(40);
     moonT.visible = md.y > 0.02 && day < 0.5;
+    if (moonPhase !== undefined) {
+      // a new moon is not there to see, and a thin one gives little light
+      if (moonIllum < 0.03) moonT.visible = false;
+      if (day <= 0.02) sun.intensity *= 0.15 + 0.85 * moonIllum;
+    }
+    if (_wx) {
+      // cloud takes the sun's direct light and some of the sky's; rain more
+      const cl = _wx.cloud;
+      sun.intensity *= 1 - 0.8 * cl;
+      skyLight.intensity *= 1 - 0.35 * cl;
+      fill.intensity *= 1 - 0.25 * cl;
+      if (cl > 0.85) { sunT.visible = false; moonT.visible = false; }
+      sky.material.uniforms.overcast.value = Math.min(0.92, cl * 0.95);
+    } else sky.material.uniforms.overcast.value = 0;
     shadeMat.emissiveIntensity = 0.2 + 0.7 * (1 - day);
     screenMat.emissiveIntensity = screenOn ? 1.4 : 0.4 + 0.6 * (1 - day);
   }
   const localHours = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+  let _wx = null;     // ASTRA_ROOM_WEATHER: {cloud 0..1, rainMmH}; null = clear, as before
+  let _rain = null;   // THREE.Points, made the first time it rains
+  const _rainLean = new THREE.Vector2(0, 0);
   setSky(localHours());
   let _acc = 0;
+  const _resky = () => setSky(state.hours == null ? localHours() : state.hours);
+
+  /* Light rain, garden side only: at most 300 points falling in a box past
+   * the doors; nothing indoors, nothing when it is dry. */
+  const RAIN_N = 300, RAIN_BOX = { x0: -5, x1: 5, z0: gz - 9, z1: gz - 0.35, top: 4.5 };
+  function makeRain() {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(RAIN_N * 3), r = rnd(77);
+    for (let i = 0; i < RAIN_N; i++) {
+      p[i * 3] = RAIN_BOX.x0 + r() * (RAIN_BOX.x1 - RAIN_BOX.x0);
+      p[i * 3 + 1] = r() * RAIN_BOX.top;
+      p[i * 3 + 2] = RAIN_BOX.z0 + r() * (RAIN_BOX.z1 - RAIN_BOX.z0);
+    }
+    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xc8d4e0, size: 0.03, transparent: true, opacity: 0.55, depthWrite: false }));
+    pts.frustumCulled = false; pts.visible = false;
+    root.add(pts);
+    return pts;
+  }
+  function stepRain(dt) {
+    if (!_rain || !_rain.visible) return;
+    const a = _rain.geometry.attributes.position, p = a.array, fall = 5.5 * dt;
+    for (let i = 0; i < RAIN_N; i++) {
+      p[i * 3 + 1] -= fall;
+      p[i * 3] += _rainLean.x * dt; p[i * 3 + 2] += _rainLean.y * dt;
+      if (p[i * 3 + 1] < 0) {
+        p[i * 3 + 1] += RAIN_BOX.top;
+        if (p[i * 3] < RAIN_BOX.x0) p[i * 3] += RAIN_BOX.x1 - RAIN_BOX.x0; else if (p[i * 3] > RAIN_BOX.x1) p[i * 3] -= RAIN_BOX.x1 - RAIN_BOX.x0;
+        if (p[i * 3 + 2] < RAIN_BOX.z0) p[i * 3 + 2] += RAIN_BOX.z1 - RAIN_BOX.z0; else if (p[i * 3 + 2] > RAIN_BOX.z1) p[i * 3 + 2] -= RAIN_BOX.z1 - RAIN_BOX.z0;
+      }
+    }
+    a.needsUpdate = true;
+  }
+
+  /* A glass vase on the desk (ASTRA_ROOM_MATERIALS): something that holds
+   * water, takes a flower, and can crack. Made only when asked. */
+  let vase = null;
+  function addVase() {
+    if (vase) return vase;
+    const g = new THREE.Group();
+    const vmat = new THREE.MeshPhysicalMaterial({ color: 0xd8ecf2, transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.2, 18, 1, true), vmat);
+    body.position.y = 0.1; g.add(body);
+    const base = new THREE.Mesh(new THREE.CircleGeometry(0.035, 18), vmat); base.rotation.x = -Math.PI / 2; base.position.y = 0.002; g.add(base);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.034, 1, 16), new THREE.MeshStandardMaterial({ color: 0x9cc4d8, transparent: true, opacity: 0.4, roughness: 0.1 }));
+    water.visible = false; g.add(water);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0x3f6a22, roughness: 0.9 }));
+    stem.position.y = 0.17;
+    const head = new THREE.Mesh(new THREE.CircleGeometry(0.035, 6), new THREE.MeshStandardMaterial({ color: 0xf06f9a, roughness: 0.7, side: THREE.DoubleSide }));
+    head.rotation.x = -Math.PI / 2.4; head.position.y = 0.32;
+    const flower = new THREE.Group(); flower.add(stem, head); flower.visible = false; g.add(flower);
+    g.position.set(deskX + 0.05, 0.75, deskZ - 0.45);
+    root.add(g);
+    vase = { group: g, body, water, flower, head };
+    things.push({ id: "vase", object3d: g, radius: 0.08, kind: "object" });
+    return vase;
+  }
+  /* Where the vase is (ASTRA_ROOM_MATERIALS, the fill and drop verbs): on the desk, on the floor where she
+   * let it fall, or in her hand. Its use.fill plan follows it, so she walks to wherever it is. */
+  const VASE_DESK = { x: deskX + 0.05, y: 0.75, z: deskZ - 0.45 };
+  function _vasePlan(x, y, z, floor) {
+    if (!floor) return { spot: { x: deskX - 0.75, z: VASE_DESK.z }, yaw: Math.PI / 2, point: { x, y: y + 0.12, z } };
+    const p = walk.clamp(x + 0.45, z + 0.0);
+    return { spot: { x: p.x, z: p.z }, yaw: Math.atan2(x - p.x, z - p.z), point: { x, y: 0.12, z }, low: true };
+  }
+  /* ASTRA_ROOM_FIXES (room_fix_pkg): where the diary is -- on its table, or on the floor where it fell.
+   * Its read/write plans follow it, as the vase's fill plan does. Never called unless the switch is on. */
+  let _diaryTableUse = null;
+  function placeDiary(where = "table", x = 0, z = 0) {
+    const th = thingById("diary");
+    if (!th || !th.mesh || !th.home) return null;
+    if (!_diaryTableUse) _diaryTableUse = { read: th.use.read, write: th.use.write };
+    const g = th.mesh;
+    g.parent && g.parent.remove(g);
+    if (where === "floor") {
+      g.position.set(x, 0.015, z); g.rotation.set(0, th.home.rotation.y, 0);
+      root.add(g);
+      const p = walk.clamp(x + 0.45, z);
+      const plan = { spot: { x: p.x, z: p.z }, yaw: Math.atan2(x - p.x, z - p.z), point: { x, y: 0.1, z }, low: true };
+      th.use = { ...th.use, read: { ...plan, mode: "reading" }, write: { ...plan, mode: "writing" } };
+      th.at = "floor";
+    } else {
+      g.position.copy(th.home.position); g.rotation.copy(th.home.rotation);
+      th.home.parent.add(g);
+      th.use = { ...th.use, read: _diaryTableUse.read, write: _diaryTableUse.write };
+      th.at = "table";
+    }
+    return th.at;
+  }
+  function placeVase(where = "desk", x = 0, z = 0) {
+    if (!vase) return null;
+    const g = vase.group;
+    g.parent && g.parent.remove(g);
+    if (where === "floor") { g.position.set(x, 0, z); vase.at = "floor"; }
+    else { g.position.set(VASE_DESK.x, VASE_DESK.y, VASE_DESK.z); vase.at = "desk"; }
+    g.rotation.set(0, 0, vase.broken ? Math.PI / 2 : 0);
+    root.add(g);
+    const th = thingById("vase");
+    if (th) th.use = { fill: _vasePlan(g.position.x, g.position.y, g.position.z, vase.at === "floor") };
+    return vase.at;
+  }
+  /** Into her hand (a bone): the vase rides with her until she puts it down. */
+  function vaseToHand(hand) {
+    if (!vase || !hand) return false;
+    const g = vase.group;
+    g.parent && g.parent.remove(g);
+    g.position.set(-0.08, -0.06, 0.0); g.rotation.set(0, 0, Math.PI / 2);
+    hand.add(g); vase.at = "hand";
+    return true;
+  }
+  /* The water butt (ASTRA_ROOM_MATERIALS): an oak barrel with iron hoops at the end of the left flower bed,
+   * open to the rain. The vase is refilled from it. Made only when asked; off, the garden is as it was. */
+  let butt = null;
+  function addWaterButt() {
+    if (butt) return butt;
+    const bx = -4.9, bz = gz - 0.6;
+    const g = new THREE.Group();
+    const oak = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.85 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.5, metalness: 0.7 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.9, 20, 1, true), oak);
+    body.position.y = 0.45; body.castShadow = true; body.receiveShadow = true; g.add(body);
+    const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.24, 20), oak); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.02; g.add(bottom);
+    for (const y of [0.15, 0.75]) { const hoop = new THREE.Mesh(new THREE.TorusGeometry(y > 0.4 ? 0.268 : 0.247, 0.012, 6, 24), iron); hoop.rotation.x = Math.PI / 2; hoop.position.y = y; g.add(hoop); }
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.255, 20), new THREE.MeshStandardMaterial({ color: 0x4f6f7a, roughness: 0.15, transparent: true, opacity: 0.85 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.5; g.add(water);
+    g.position.set(bx, 0, bz);
+    garden.add(g);
+    walk.obstacles.push({ x: bx, z: bz, r: 0.45 });
+    const th = { id: "water_butt", object3d: g, radius: 0.3, kind: "object", authored: [bx, 0, bz],
+                 use: { fill: { spot: { x: bx, z: bz - 0.75 }, yaw: 0, point: { x: bx, y: 0.75, z: bz - 0.1 } },
+                        push: { spot: { x: bx, z: bz - 0.75 }, yaw: 0, point: { x: bx, y: 0.8, z: bz - 0.25 } } } };
+    things.push(th);
+    butt = { group: g, water, th };
+    return butt;
+  }
+  /** How full the butt looks: 0..1. */
+  function setButtState(level) {
+    if (!butt) return;
+    const w = Math.max(0, Math.min(1, +level || 0));
+    butt.water.visible = w > 0.01;
+    butt.water.position.y = 0.03 + 0.84 * w;
+  }
+  /** Show what the vase is like: {water 0..1, flower bool, fresh 0..1, broken bool}. */
+  function setVaseState(v = {}) {
+    if (!vase) return;
+    vase.broken = !!v.broken;
+    const w = Math.max(0, Math.min(1, v.water || 0));
+    vase.water.visible = w > 0.02 && !v.broken;
+    vase.water.scale.y = Math.max(0.001, 0.18 * w); vase.water.position.y = 0.09 * w + 0.003;
+    vase.flower.visible = !!v.flower && !v.broken;
+    const f = Number.isFinite(v.fresh) ? v.fresh : 1;
+    vase.flower.rotation.z = (1 - f) * 0.9;                 // a wilting flower droops
+    vase.head.material.color.setHex(f > 0.4 ? 0xf06f9a : 0x9a6f72);
+    if (vase.at !== "hand") {
+      vase.group.rotation.z = v.broken ? Math.PI / 2 : 0;     // a broken vase lies on its side
+      vase.group.position.y = (vase.at === "floor" ? 0 : 0.75) + (v.broken ? 0.045 : 0);
+    }
+    vase.body.material.opacity = v.broken ? 0.2 : 0.35;
+  }
 
   return {
     root, sun, sky, ceilingHeight: H, opening: open, state,
@@ -1394,7 +1883,7 @@ export function buildHome(scene, ROOM, opts = {}) {
     things, thingById,
     /** Is this lamp on, as she would see it. */
     lampOn(id) { const l = lampById[id]; return !!l && l.intensity > 0.05; },
-    isOpen, setOpen,
+    isOpen, setOpen, fixDoorSwing,   // fixDoorSwing: ASTRA_DOOR_SWING_FIX (page calls it only when on)
     /** The laptop: lit while she is working at it. */
     setScreen(on) { screenOn = !!on; setSky(state.hours == null ? localHours() : state.hours); },
     /** She switches a lamp: on/off, or null to hand it back to the day. */
@@ -1408,11 +1897,73 @@ export function buildHome(scene, ROOM, opts = {}) {
     beforeRender(renderer, camera, sceneRef) {
       for (const m of mirrors) { try { m.userData.render(renderer, sceneRef || scene, camera); } catch (_) { /* a mirror is not worth a frame */ } }
     },
+    /* ---- all OFF until the page calls them (ASTRA_ROOM_* switches) ---- */
+    /** ASTRA_ROOM_LOCATION / _WEATHER: her real place for sun and moon. */
+    setLocation(lat, lon) { const ok = setLocation(lat, lon); _resky(); return ok; },
+    /** ASTRA_ROOM_MOON: the real moon phase and its place in the sky. */
+    setMoonReal(on) { setMoonReal(on); _resky(); },
+    /** ASTRA_ROOM_WEATHER: {cloud 0..1, rainMmH}; null for the old clear sky. */
+    setWeather(w) {
+      if (!w) { _wx = null; if (_rain) _rain.visible = false; _resky(); return; }
+      _wx = { cloud: Math.max(0, Math.min(1, +w.cloud || 0)), rainMmH: Math.max(0, +w.rainMmH || 0) };
+      if (_wx.rainMmH > 0.05) { if (!_rain) _rain = makeRain(); _rain.visible = true; _rain.material.opacity = Math.min(0.75, 0.35 + _wx.rainMmH * 0.1); }
+      else if (_rain) _rain.visible = false;
+      _resky();
+    },
+    /** ASTRA_ROOM_WIND: speed m/s and the bearing it blows FROM (deg); null for the old sway. */
+    setWind(ms, fromDeg) {
+      if (!Number.isFinite(ms)) { uniforms.wind.value = 1; uniforms.windLean.value.set(0, 0); _rainLean.set(0, 0); return; }
+      const v = Math.max(0, Math.min(25, ms));
+      uniforms.wind.value = Math.max(0.25, Math.min(3, 0.3 + v / 5));
+      // blowing TOWARD bearing b: north is +Z, east is -X
+      const b = ((Number.isFinite(fromDeg) ? fromDeg : 0) + 180) * Math.PI / 180;
+      const lean = Math.min(0.06, v * 0.006);
+      uniforms.windLean.value.set(-Math.sin(b) * lean, Math.cos(b) * lean);
+      _rainLean.set(-Math.sin(b) * v * 0.3, Math.cos(b) * v * 0.3);
+    },
+    addVase, setVaseState, placeVase, vaseToHand, vaseAt: () => (vase ? vase.at || "desk" : null),
+    placeDiary,   // ASTRA_ROOM_FIXES only
+    addWaterButt, setButtState, vaseDeskPlan: () => _vasePlan(VASE_DESK.x, VASE_DESK.y, VASE_DESK.z, false),
+    /** ASTRA_ROOM_MOON / _WEATHER / _LOCATION: the sun's disc drawn where it really is (renormalised). */
+    setRealSky(on) { sky.material.uniforms.realSky.value = on ? 1 : 0; },
+    /** ASTRA_NIGHT_SKY: the real moon from astra_sky.mjs (null = as before), and whether the old small stars are hidden. */
+    setSkyHook(f) { setSkyHook(f); _resky(); },
+    hideProcStars(on) { sky.material.uniforms.procStars.value = on ? 0 : 1; },
     /** Pin the clock (hours, 0-24) for the lab; null returns it to the real one. */
     setTime(hours) { state.hours = (hours == null) ? null : ((hours % 24) + 24) % 24; setSky(state.hours == null ? localHours() : state.hours); },
+    /** Put non-sky room things back on their authored poses (pre-37 / astra_room).
+     *  Skips ids in `skip` (held or separately restored movables). Does not move
+     *  a render group shared by more than one thing (the bed and desk groups).
+     *  Sun and moon stay with the sky clock. */
+    resetAuthoredPoses(skip = []) {
+      const skipSet = new Set(skip || []);
+      const moved = [];
+      for (const th of things) {
+        if (!th || skipSet.has(th.id) || th.kind === "sky") continue;
+        const a = th.authored;
+        if (!Array.isArray(a) || a.length !== 3) continue;
+        const rootObj = th.object3d;
+        if (!rootObj || !rootObj.position) continue;
+        const self = rootObj.userData && rootObj.userData.self;
+        const shared = !!(self && things.some((o) => o !== th && o.object3d && o.object3d.userData && o.object3d.userData.self === self));
+        try {
+          const dx = rootObj.position.x - a[0], dy = rootObj.position.y - a[1], dz = rootObj.position.z - a[2];
+          if (Math.hypot(dx, dy, dz) > 0.02) {
+            rootObj.position.set(a[0], a[1], a[2]);
+            if (self && !shared) {
+              self.position.x = a[0];
+              self.position.z = a[2];
+            }
+            moved.push(th.id);
+          }
+        } catch (_) {}
+      }
+      return moved;
+    },
     update(dt) {
       uniforms.time.value += dt || 0;
       stepOpenables(dt);
+      if (_rain) stepRain(Math.min(0.1, dt || 0));
       _acc += dt || 0;
       if (_acc > 2 && state.hours == null) { _acc = 0; setSky(localHours()); }
     },

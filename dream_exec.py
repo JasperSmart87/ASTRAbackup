@@ -33,6 +33,8 @@ from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race:
 from experiment_receipts import (ExecutionReport, ReceiptError, bind_execution_receipt,
                                 validate_execution_receipt, match_claim_measurements,
                                 split_record_payload)
+from experiment_receipts import record_kind_note as _record_kind_note  # ASTRA_RECORD_BINDS_RUN
+from experiment_receipts import record_named_run as _record_named_run  # ASTRA_RECORD_FINDS_RUN_BY_NAME
 
 log = get_logger("DREAM")
 
@@ -471,6 +473,11 @@ def collect_experiment_static_issues(body: str) -> list:
                     "'radius' is undefined — my loop variable is 'r' "
                     "(use r, not radius)"
                 )
+            elif os.environ.get("ASTRA_EXP_AUTO_REPAIR", "0").strip() == "1" and __import__("exp_auto_repair").not_installed(g):
+                issues.append(
+                    f"'{g}' is undefined, and {__import__('exp_auto_repair').not_installed(g)} is not installed here — "
+                    "use numpy or plain Python"
+                )
             else:
                 issues.append(
                     f"'{g}' is undefined — import it, assign it, or fix the name"
@@ -531,8 +538,11 @@ def collect_experiment_static_issues(body: str) -> list:
     return out
 
 
-def format_experiment_static_batch(issues: list) -> str:
-    """Single refusal listing every static problem (run16)."""
+def format_experiment_static_batch(issues: list, body=None) -> str:
+    """Single refusal listing every static problem (run16).
+
+    body: the EXPERIMENT code, passed only when ASTRA_EXP_HELP_RELEVANT is "1"; then the body /
+    painting / signature help lines are kept only where that code touches them (exp_name_only)."""
     if not issues:
         return ""
     n = len(issues)
@@ -590,6 +600,22 @@ def format_experiment_static_batch(issues: list) -> str:
         except Exception as _fse:  # noqa: BLE001
             log.warning(f"[DREAM] signature listing failed: "
                         f"{type(_fse).__name__}: {_fse}")
+    if body is not None and os.environ.get("ASTRA_EXP_HELP_RELEVANT") == "1":
+        # exp_preflight_fix_pkg: live 29 Oct 16:28:03 a fractal EXPERIMENT was handed the body and
+        # painting readers and the whole astra_tools listing. Only the help its code touches stays.
+        try:
+            import exp_name_only as _xno_h  # noqa: PLC0415
+            lines = _xno_h.relevant_help(lines, body, issues)
+        except Exception as _xnoe:  # noqa: BLE001
+            log.warning(f"[DREAM] relevant help skipped: {type(_xnoe).__name__}: {_xnoe}")
+    if os.environ.get("ASTRA_CURIO_FIX_REAL_ERROR") == "1":
+        # exp_feedback: neutral wording, and the issue text itself in the log
+        try:
+            import exp_feedback as _xf  # noqa: PLC0415
+            lines = _xf.neutral_batch_lines(lines)
+            log.info(_xf.static_issue_log(issues))
+        except Exception as _xfe:  # noqa: BLE001
+            log.warning(f"[DREAM] exp_feedback static batch: {type(_xfe).__name__}: {_xfe}")
     return "\n".join(lines)
 
 
@@ -1106,6 +1132,117 @@ class ChainExecutorMixin:
         return command, (f"verifier returned unrecognised reply "
                          f"({verifier_reply[:60]!r}); passing through")
 
+    def _with_run_recall(self, result):
+        """ASTRA_RUN_THEN_RECALL (her-choice-runs item 3): the recall noted for this EXPERIMENT, after its result."""
+        note = self.__dict__.pop("_run_recall_note", None)
+        if not note or result is None:
+            return result
+        return f"{result}\n\n{note}"
+
+    # exp_feedback (Wren, staged 29 Oct 2026). Each switch is on only when set to exactly "1"; otherwise these
+    # three helpers return their input / "" untouched and nothing else runs.
+    def _xf_after(self, command, result):
+        """ASTRA_RECORD_READBACK: after a RECORD, one plain line on how it was read. Her command ran as written."""
+        if os.environ.get("ASTRA_RECORD_READBACK") != "1" or result is None:
+            return result
+        try:
+            import exp_feedback as _xf  # noqa: PLC0415
+            if _xf.command_verb(command) != "RECORD":
+                return result
+            payload = str(command).strip().partition(":")[2].strip()
+            if payload.endswith("**"):
+                payload = payload[:-2].rstrip()
+            artifacts = os.path.realpath(os.path.join(self._open_paper().dir, "artifacts"))
+            note = _xf.record_readback(payload, result, artifacts)
+        except Exception as _xfe:  # noqa: BLE001
+            log.warning(f"[DREAM] record read-back skipped: {type(_xfe).__name__}: {_xfe}")
+            return result
+        return f"{result}{note}" if note else result
+
+    def _xf_timeout_fact(self, run_res, fname) -> str:
+        """ASTRA_NO_RERUN_ON_TIMEOUT: the fact used instead of DEBUG's identical re-run ('' = run DEBUG as before)."""
+        if os.environ.get("ASTRA_NO_RERUN_ON_TIMEOUT") != "1":
+            return ""
+        try:
+            import exp_feedback as _xf  # noqa: PLC0415
+            fact = _xf.timeout_fact(run_res, fname)
+        except Exception as _xfe:  # noqa: BLE001
+            log.warning(f"[DREAM] timeout fact skipped: {type(_xfe).__name__}: {_xfe}")
+            return ""
+        if fact:
+            log.info(f"[DREAM] clean timeout; DEBUG did not re-run {fname!r}")
+        return fact
+
+    def _xf_shape_fact(self, body, fname, run_res, debug_res) -> str:
+        """ASTRA_SHAPE_FACTS: the computation_help line(s) for the function behind this error ('' otherwise)."""
+        if os.environ.get("ASTRA_SHAPE_FACTS") != "1":
+            return ""
+        try:
+            import exp_feedback as _xf  # noqa: PLC0415
+            code = ""
+            try:
+                with open(os.path.join(self.brain.artificer.workspace, fname), encoding="utf-8") as _fh:
+                    code = _fh.read()
+            except (OSError, TypeError, AttributeError):
+                code = str(body or "")
+            return _xf.shape_fact(code, f"{run_res}\nDEBUG OUTPUT:\n{debug_res}")
+        except Exception as _xfe:  # noqa: BLE001
+            log.warning(f"[DREAM] shape fact skipped: {type(_xfe).__name__}: {_xfe}")
+            return ""
+
+    def _xno_check_src(self, body):
+        """exp_preflight_fix_pkg. ASTRA_EXP_PATH_NOT_CODE (only "1"): when an EXPERIMENT body is a path or
+        run line for a file in the workspace, the claim / quantity / instrument notes read that file's
+        source, not the path text. Off, or anything unreadable: the body unchanged."""
+        if os.environ.get("ASTRA_EXP_PATH_NOT_CODE") != "1":
+            return body
+        try:
+            import exp_name_only as _xno_s  # noqa: PLC0415
+            ws = getattr(getattr(self.brain, "artificer", None), "workspace", "") or ""
+            return _xno_s.source_for_checks(body, ws)
+        except Exception as _xse:  # noqa: BLE001
+            log.warning(f"[DREAM] run-file source for checks skipped: {type(_xse).__name__}: {_xse}")
+            return body
+
+    def _xp_after(self, command, result):
+        """exp_progress (Wren, staged 29 Oct 2026). ASTRA_EXP_PROGRESS (default off; only "1"):
+        count this command and its reply in data/exp_progress_today.json. Returns the reply
+        object unchanged, on or off."""
+        if os.environ.get("ASTRA_EXP_PROGRESS") == "1":
+            try:
+                import exp_progress as _xp  # noqa: PLC0415
+                _xp.observe(command, result, log=log)
+            except Exception as _xpe:  # noqa: BLE001 -- counting never touches her command
+                log.warning(f"[EXP_PROGRESS] count skipped: {type(_xpe).__name__}: {_xpe}")
+        return result
+
+    def _fr_after(self, command, result):
+        """frustration_repeats (Wren, staged 29 Oct 2026). ASTRA_FRUSTRATION_REPEATS (default off; only "1"):
+        after the command has run, let repeats and avoidance (never a try, a fix, or a wrong result) move one
+        small number in data/frustration_repeats.json. Returns the reply object unchanged, on or off."""
+        if os.environ.get("ASTRA_FRUSTRATION_REPEATS") == "1":
+            try:
+                import frustration_repeats as _frr  # noqa: PLC0415
+                _frr.observe(command, result, log=log,
+                             workspace=getattr(getattr(self.brain, "artificer", None), "workspace", "") or "")
+            except Exception as _fre:  # noqa: BLE001 -- the number never touches her command
+                log.warning(f"[FRUSTRATION] skipped: {type(_fre).__name__}: {_fre}")
+        return result
+
+    def _xt_after(self, command, result):
+        """exp_true_facts (Wren, round 19, staged 1 Nov 2026). ASTRA_EXP_TRUE_FACTS (default off; only "1"): after
+        an EXPERIMENT has run as written, append plain "[exp fact]" lines (a repeat's count today and identical line,
+        her untried candidates, the open step and record item, words a no-number run looked for). Off, or on any
+        error: the reply object unchanged."""
+        if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+            try:
+                import exp_true_facts as _xt  # noqa: PLC0415
+                return _xt.after_run(command, result,
+                                     getattr(getattr(self.brain, "artificer", None), "workspace", "") or "", log=log)
+            except Exception as _xte:  # noqa: BLE001 -- facts never touch her command or its reply
+                log.warning(f"[EXP_TRUE_FACTS] skipped: {type(_xte).__name__}: {_xte}")
+        return result
+
     def _execute_command_chain(self, command) -> str:
         """Execute a (possibly chained) architect command.
 
@@ -1123,7 +1260,7 @@ class ChainExecutorMixin:
         if len(segments) <= 1:
             # Not a chain — preserve the original single-command path bit-
             # for-bit so we don't perturb anything for non-chain cycles.
-            return self._execute_architect_command(command)
+            return self._xt_after(command, self._fr_after(command, self._xp_after(command, self._xf_after(command, self._with_run_recall(self._execute_architect_command(command))))))
 
         log.info(f"Executing {len(segments)}-step chain.")
         logs = []
@@ -1132,7 +1269,7 @@ class ChainExecutorMixin:
             preview = seg if len(seg) <= 100 else seg[:100] + "..."
             log.debug(f"[CHAIN {idx}/{len(segments)}] {preview}")
 
-            result = self._execute_architect_command(seg)
+            result = self._xt_after(seg, self._fr_after(seg, self._xp_after(seg, self._xf_after(seg, self._with_run_recall(self._execute_architect_command(seg))))))
             result_str = "(None)" if result is None else str(result)
             failed = self._is_command_failure(result)
             if failed and any(verb == v for v in self._FULL_CHAIN_FAILURE_VERBS):
@@ -1708,20 +1845,39 @@ class ChainExecutorMixin:
         if not self._experiment_numeric_values(result):
             return {"verification": "legacy_unverified"}
         # Fail before opening an artifact if any claimed number is unlabelled.
-        parse_measurements(result, strict=True)
+        from experiment_receipts import her_command_lands, parse_record_measurements
+        if her_command_lands():   # ASTRA_HER_COMMAND_LANDS: see experiment_receipts
+            parse_record_measurements(result, (claim or {}).get("text", ""))
+        else:
+            parse_measurements(result, strict=True)
         paper = self._open_paper()
         artifacts = os.path.realpath(os.path.join(paper.dir, "artifacts"))
         paths = []
-        if artifact_ref:
+        script_bound = None
+        ref_search = ""   # ASTRA_REF_FINDS_RUN: her reference, when it names no file and her runs were searched
+        problem_at = {}
+        from experiment_receipts import record_binds_run
+        if artifact_ref and record_binds_run() and artifact_ref.strip().strip("`'\"").lower().endswith(".py"):
+            # ASTRA_RECORD_BINDS_RUN: she cited the script she ran; its sealed runs, newest first.
+            script_bound, paths = self._runs_of_script(artifacts, artifact_ref)
+        elif artifact_ref:
             import uuid
             try:
                 run_id = str(uuid.UUID(artifact_ref))
                 paths = [os.path.join(artifacts, "runs", run_id + ".json")]
             except ValueError:
                 candidate = os.path.realpath(os.path.join(self.brain.artificer.workspace, artifact_ref))
-                if os.path.commonpath([artifacts, candidate]) != artifacts or not candidate.endswith(".json"):
-                    raise ReceiptError("artifact reference must stay inside this paper's artifacts")
-                paths = [candidate]
+                if self._ref_finds_run_on():
+                    # ASTRA_REF_FINDS_RUN (staged 24 Oct 2026; 0 = as before). 20:53: she cited
+                    # "paper/artifacts/runs/<run_id>" -- inside her artifacts, but a placeholder -- and was told
+                    # it must "stay inside". Now a run id anywhere in the reference is that run, and a reference
+                    # inside paper/artifacts with no such file is looked up among her sealed runs; every number is
+                    # still checked against the sealed stdout. A path outside paper/artifacts is refused as before.
+                    paths, ref_search = self._ref_find_paths(artifacts, artifact_ref, candidate)
+                else:
+                    if os.path.commonpath([artifacts, candidate]) != artifacts or not candidate.endswith(".json"):
+                        raise ReceiptError("artifact reference must stay inside this paper's artifacts")
+                    paths = [candidate]
         else:
             for directory in (artifacts, os.path.join(artifacts, "runs")):
                 if os.path.isdir(directory):
@@ -1737,6 +1893,7 @@ class ChainExecutorMixin:
                 if not isinstance(payload, dict) or payload.get("status") != "success":
                     continue
                 receipt = validate_execution_receipt(payload.get("execution_receipt"))
+                receipt = __import__("record_bind").late_bind(receipt, claim) if artifact_ref else receipt   # ASTRA_RECORD_LATE_BIND (Wren, 1 Dec 2026): only a run I named
                 measurements = match_claim_measurements(receipt, claim["id"], claim["text"], result)
                 # Scope the old literal check to the captured source of this run.
                 import base64
@@ -1754,14 +1911,205 @@ class ChainExecutorMixin:
                     "claim_sha256": hashlib.sha256(claim["text"].encode("utf-8")).hexdigest(),
                     "measurements": measurements, "execution_receipt": receipt,
                 }
+                if script_bound:
+                    matches[receipt["run_id"]]["bound_from_script"] = script_bound
+                    break   # newest sealed run of her script that shows her numbers
             except (OSError, ValueError, TypeError, KeyError) as error:
-                problems.append(str(error))
+                problems.append(str(error) if not script_bound else
+                                f"run {os.path.basename(path)[:8]} of {script_bound}: {error}")
+                if ref_search:
+                    problem_at[os.path.realpath(path)] = str(error)
+        if script_bound and not matches:
+            raise ReceiptError(f"I looked for these numbers in the {len(paths)} sealed run(s) of {script_bound} "
+                               f"(newest first) and none shows them; newest says: {problems[0] if problems else '?'}; "
+                               f"RECORD it with that run's numbers, or as reasoning")
+        if ref_search:
+            if len(matches) == 1:
+                found = next(iter(matches.values()))
+                found["ref_resolved_from"] = ref_search[:120]
+                return found
+            raise ReceiptError(self._ref_search_note(artifacts, claim, result, ref_search, matches, problem_at))
         if len(matches) == 1:
             return next(iter(matches.values()))
         if matches:
             raise ReceiptError("several runs match; add the exact RESULT_REF or RUN_ID as RECORD's fourth field")
         detail = problems[0] if artifact_ref and problems else "no structured run corroborates these exact claim-bound metric names"
+        if artifact_ref and problems and len(paths) == 1 and not script_bound and self._ref_finds_run_on():
+            printed = self._ref_run_prints(paths[0])   # ASTRA_REF_FINDS_RUN: what the run she cited printed
+            if printed:
+                detail += f" (that run printed: {printed})"
         raise ReceiptError(detail + "; legacy display artifacts remain unverified; use reasoning/literature or run a bound experiment")
+
+    _REF_RUN_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    @staticmethod
+    def _ref_finds_run_on() -> bool:
+        """ASTRA_REF_FINDS_RUN (default 1; 0 = the old reference check, byte for byte)."""
+        return os.environ.get("ASTRA_REF_FINDS_RUN", "1").strip().lower() not in ("0", "off", "false", "no")
+
+    def _ref_find_paths(self, artifacts: str, artifact_ref: str, candidate: str):
+        """ASTRA_REF_FINDS_RUN: (paths to check, ref_search). An existing .json inside paper/artifacts is used as
+        cited; a run id anywhere in her text is that sealed run; any other reference inside paper/artifacts
+        (a placeholder such as runs/<run_id>, a missing file) searches her sealed runs; outside is refused."""
+        try:
+            inside = os.path.commonpath([artifacts, candidate]) == artifacts
+        except ValueError:   # another drive on Windows
+            inside = False
+        if inside and candidate.endswith(".json") and os.path.isfile(candidate):
+            return [candidate], ""
+        rid = self._REF_RUN_ID.search(artifact_ref or "")
+        if rid:
+            return [os.path.join(artifacts, "runs", rid.group().lower() + ".json")], ""
+        if not inside:
+            raise ReceiptError("artifact reference must stay inside this paper's artifacts")
+        paths = []
+        for directory in (artifacts, os.path.join(artifacts, "runs")):
+            if os.path.isdir(directory):
+                paths.extend(os.path.join(directory, name) for name in sorted(os.listdir(directory))
+                             if name.endswith(".json"))
+        return paths, artifact_ref
+
+    def _ref_run_prints(self, path: str, limit: int = 160) -> str:
+        """First printed line(s) of one sealed run, squeezed to one line ('' if unreadable)."""
+        try:
+            with open(path, encoding="utf-8") as handle:
+                receipt = json.load(handle).get("execution_receipt") or {}
+            text = " ".join(str(receipt.get("stdout") or "").split())
+        except (OSError, ValueError, TypeError, AttributeError):
+            return ""
+        return text if len(text) <= limit else text[:limit] + f"…[+{len(text) - limit}c]"
+
+    def _ref_search_note(self, artifacts, claim, result, ref_search, matches, problem_at) -> str:
+        """ASTRA_REF_FINDS_RUN: the truthful refusal when her reference names no file: what she wrote, that her
+        runs were searched, and the runs of this claim closest to her numbers with the RESULT_REF to cite."""
+        import math
+        cid = str((claim or {}).get("id") or "?")
+        shown = ref_search.strip()[:80]
+        if matches:
+            refs = "; ".join(m["artifact_ref"] for m in list(matches.values())[:4])
+            return (f"'{shown}' names no file in paper/artifacts, and {len(matches)} of my sealed {cid} runs show "
+                    f"these numbers: {refs}; put the one I mean as RECORD's fourth field")
+        mine = [v for v in self._experiment_numeric_values(result) if math.isfinite(v)]
+        runs_dir = os.path.join(artifacts, "runs")
+        ranked = []
+        for name in (sorted(os.listdir(runs_dir)) if os.path.isdir(runs_dir) else []):
+            if not name.endswith(".json"):
+                continue
+            path = os.path.join(runs_dir, name)
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    payload = json.load(handle)
+                if not isinstance(payload, dict) or payload.get("status") != "success":
+                    continue
+                receipt = payload.get("execution_receipt") or {}
+                if (receipt.get("claim_binding") or {}).get("claim_id") != cid:
+                    continue
+                stdout = str(receipt.get("stdout") or "")
+            except (OSError, ValueError, TypeError, AttributeError):
+                continue
+            theirs = [v for v in self._experiment_numeric_values(stdout) if math.isfinite(v)]
+            hits = sum(1 for v in mine if any(math.isclose(v, t, rel_tol=0.01, abs_tol=0.0) for t in theirs))
+            ranked.append((hits, str(receipt.get("completed_at") or payload.get("timestamp") or ""), path, payload))
+        ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        lines = []
+        for hits, _, path, payload in ranked[:2]:
+            ref = "paper/artifacts/runs/" + os.path.basename(path)
+            lines.append(f"{payload.get('name') or os.path.basename(path)[:8]} -> {ref} printed: "
+                         f"{self._ref_run_prints(path, 120)}")
+        why = problem_at.get(os.path.realpath(ranked[0][2]), "") if ranked and ranked[0][0] else ""
+        note = (f"'{shown}' names no file in paper/artifacts (it is inside, but there is no such file), so I "
+                f"looked through my sealed {cid} runs and none shows all of these numbers under these names")
+        if why:
+            note += f" (closest run: {why})"
+        if lines:
+            note += "; closest: " + " | ".join(lines) + "; RECORD with that RESULT_REF and the names it printed"
+        else:
+            note += f"; there is no sealed successful {cid} run yet, so EXPERIMENT it first"
+        return note
+
+    def _runs_named(self, artifacts: str, label: str):
+        """ASTRA_RECORD_FINDS_RUN_BY_NAME: sealed successful run files whose EXPERIMENT name is `label` (or whose
+        script is <label>.py / exp_<label>.py), newest first. Nothing is checked here; that is the caller's job."""
+        want = str(label or "").strip().lower()
+        runs_dir = os.path.join(artifacts, "runs")
+        found = []
+        for name in (sorted(os.listdir(runs_dir)) if want and os.path.isdir(runs_dir) else []):
+            if not name.endswith(".json"):
+                continue
+            path = os.path.join(runs_dir, name)
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    payload = json.load(handle)
+                if not isinstance(payload, dict) or payload.get("status") != "success":
+                    continue
+                receipt = validate_execution_receipt(payload.get("execution_receipt"))
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+            base = str(receipt["source"]["path"] or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+            if str(payload.get("name") or "").strip().lower() == want or base in (want + ".py", "exp_" + want + ".py"):
+                found.append((float(receipt.get("completed_at") or 0), receipt["run_id"], path))
+        return [(rid, p) for _, rid, p in sorted(found, reverse=True)]
+
+    def _record_bind_by_name(self, result: str, claim, label: str):
+        """ASTRA_RECORD_FINDS_RUN_BY_NAME: (run id that shows every number she wrote, '') or (None, note).
+        The note is '' when no sealed run carries that name, so the old reasoning note stands unchanged."""
+        try:
+            artifacts = os.path.realpath(os.path.join(self._open_paper().dir, "artifacts"))
+            runs = self._runs_named(artifacts, label)
+        except Exception as error:  # noqa: BLE001 - the look-up failing leaves her RECORD exactly as before
+            log.warning(f"[RECORD] run named {label!r} not looked up: {type(error).__name__}: {error}")
+            return None, ""
+        if not runs:
+            return None, ""
+        first_error = ""
+        for run_id, _path in runs:
+            try:
+                self._experiment_record_provenance(result, claim, run_id)
+                return run_id, ""
+            except ReceiptError as error:
+                first_error = first_error or str(error)
+        cid = str((claim or {}).get("id") or "?")
+        printed = self._ref_run_prints(runs[0][1])
+        why = first_error.split("; legacy display")[0].strip()
+        return None, (f"stored as reasoning, not checked against a run: my sealed run named {label} "
+                      f"({runs[0][0][:8]}{f' and {len(runs) - 1} older' if len(runs) > 1 else ''}) "
+                      f"does not show every number as written for {cid}: {why[:300]}"
+                      + (f"; it printed: {printed}" if printed and "printed:" not in why else ""))
+
+    def _runs_of_script(self, artifacts: str, cited: str):
+        """ASTRA_RECORD_BINDS_RUN: (script path as she cited it, sealed successful run files of that exact script,
+        newest first). Exact path match (relative to my workspace); a bare file name matches by name."""
+        def norm(p):
+            p = str(p or "").strip().strip("`'\"").replace("\\", "/")
+            while p.startswith("./"):
+                p = p[2:]
+            p = p.lstrip("/")
+            if p.lower().startswith("astra_workspace/"):
+                p = p[len("astra_workspace/"):]
+            return p
+        want = norm(cited)
+        by_name = "/" not in want
+        runs_dir = os.path.join(artifacts, "runs")
+        found = []
+        for name in (sorted(os.listdir(runs_dir)) if os.path.isdir(runs_dir) else []):
+            if not name.endswith(".json"):
+                continue
+            path = os.path.join(runs_dir, name)
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    payload = json.load(handle)
+                if not isinstance(payload, dict) or payload.get("status") != "success":
+                    continue
+                receipt = validate_execution_receipt(payload.get("execution_receipt"))
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+            have = norm(receipt["source"]["path"])
+            if (have.rsplit("/", 1)[-1] == want) if by_name else (have == want):
+                found.append((float(receipt.get("completed_at") or 0), path))
+        if not found:
+            raise ReceiptError(f"there is no sealed successful run of {want} in paper/artifacts/runs, so there is "
+                               f"nothing to check these numbers against; EXPERIMENT it, or RECORD this as reasoning")
+        return want, [p for _, p in sorted(found, reverse=True)]
 
     def _read_script_result_payload(self, name: str) -> Optional[dict]:
         paper = self._open_paper()
@@ -3824,6 +4172,14 @@ class ChainExecutorMixin:
         return p
 
     def _si_is_denied(self, path: str) -> bool:
+        try:   # fix175: the self-edit gate's own files are never self-edit targets while it is on
+            import self_edit_gate as _seg_d
+            if _seg_d.on() and self._si_normalize_target(path) in _seg_d.GATE_FILES:
+                return True
+        except Exception:  # noqa: BLE001
+            if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+                if self._si_normalize_target(path) in ("self_edit_gate.py", "tools/self_checkpoint.py", "tools/kill_switch.py"):
+                    return True
         if __import__('her_way').on('ASTRA_SELF_EDIT_OPEN'):   # audit A2/A3: no pins, no deny list; the kill switch (A1) stays
             return bool(__import__('her_way').kill_switch_refusal(path))
         if os.environ.get("ASTRA_BOUNDARY_GRADER_PINNED", "1") != "0":
@@ -3856,6 +4212,36 @@ class ChainExecutorMixin:
             return True
         return False
 
+    def _gate_source_write(self, rel: str, new_text: str, old_text: str, reason: str, via: str):
+        """fix175 self-edit gate for writers outside apply_source_patch. None = gate off (write as
+        before); a dict = Jasper approved this exact change (write it, then _gate_mark_applied);
+        a str = the plain PENDING/BLOCKED message for me (nothing written)."""
+        try:
+            import self_edit_gate as _seg_w
+        except Exception as _sgw:  # noqa: BLE001
+            if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+                return f"ERROR: self-edit gate unavailable ({_sgw}); nothing written (fail closed)."
+            return None
+        if not _seg_w.on():
+            return None
+        import hashlib as _hl_w
+        try:
+            return _seg_w.check_write(self._root, rel, new_text, old_text=old_text,
+                                      base_sha=_hl_w.sha256(old_text.encode("utf-8")).hexdigest()
+                                      if not os.path.exists(os.path.join(self._root, *rel.split("/")))
+                                      else _hl_w.sha256(_Path(os.path.join(self._root, *rel.split("/"))).read_bytes()).hexdigest(),
+                                      reason=reason, via=via) or None
+        except _seg_w.Held as _h:
+            return str(_h)
+
+    def _gate_mark_applied(self, entry, via: str) -> None:
+        if isinstance(entry, dict):
+            try:
+                import self_edit_gate as _seg_m
+                _seg_m.mark_applied(self._root, entry, f"Jasper approval ({via})")
+            except Exception as _sgm:  # noqa: BLE001
+                log.warning(f"[SELF_EDIT_GATE] applied change not marked: {_sgm}")
+
     def _si_effective_whitelist(self) -> frozenset:
         """Effective SELF_IMPROVE whitelist: base + trust-gated + user-approved.
 
@@ -3881,6 +4267,24 @@ class ChainExecutorMixin:
                     and isinstance(r.get("delta"), (int, float))
                     and float(r.get("delta")) > 0.001
                 ]) // 3
+                _trust_raw = _trust
+                _seg_wl = None
+                try:   # fix175: with the self-edit gate on, trust growth is a proposal to Jasper, not a grant
+                    import self_edit_gate as _seg_wl_m
+                    if _seg_wl_m.on():
+                        _seg_wl = _seg_wl_m
+                except Exception as _sgi:  # noqa: BLE001
+                    if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+                        log.warning(f"[SELF_EDIT_GATE] gate unavailable ({_sgi}); trust growth frozen at 0 (fail closed)")
+                        _trust = 0
+                if _seg_wl is not None:
+                    _base = _seg_wl.ensure_baseline(self._root)
+                    _trust = min(_trust, int(_base.get("trust_level") or 0))
+                    for _lvl, _f in ((1, "coping.py"), (2, "outcome.py"), (3, "brain.py")):
+                        if _trust_raw >= _lvl > _trust:
+                            _seg_wl.propose_whitelist(
+                                self._root, _f, f"trust growth: {_trust_raw * 3}+ positive self-mods reach level {_lvl}",
+                                "trust growth (_si_effective_whitelist)")
                 if _trust >= 1:
                     # A1: self_eval permanently denied — not unlocked by trust
                     wl = wl | frozenset({"coping.py"})
@@ -3903,6 +4307,17 @@ class ChainExecutorMixin:
                         for e in _aw
                         if (e["file"] if isinstance(e, dict) else str(e))
                     )
+                    try:   # fix175: with the gate on only the frozen baseline or Jasper-signed entries count
+                        import self_edit_gate as _seg_aw
+                        if _seg_aw.on():
+                            _b = _seg_aw.ensure_baseline(self._root)
+                            _aw_valid = frozenset(
+                                (e["file"] if isinstance(e, dict) else str(e)) for e in _aw
+                                if _seg_aw.whitelist_entry_counts(self._root, e, _b))
+                    except Exception as _sge:  # noqa: BLE001
+                        if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+                            log.warning(f"[SELF_EDIT_GATE] gate unavailable ({_sge}); dynamic whitelist ignored (fail closed)")
+                            _aw_valid = frozenset()
                     wl = wl | _aw_valid
         except Exception as _e:
             log.warning(f"[dream_exec] approved_whitelist dynamic load suppressed: {_e}")
@@ -4218,7 +4633,7 @@ class ChainExecutorMixin:
             log.warning(f"[dream_exec] format-heal suppressed: {_fhe}")
             return None
 
-    def _wide_channel_draft(self, name: str, spec: str):
+    def _wide_channel_draft(self, name: str, spec: str, module: bool = False):
         """Run 56 (Jasper: "let the model write in its native register then --
         is there any reason we aren't?"): none but history. The single-line
         command grammar is why "she stopped writing functional code" -- the
@@ -4239,7 +4654,16 @@ class ChainExecutorMixin:
             _llm = getattr(getattr(self, "brain", None), "llm", None)
             if _llm is None:
                 return None
+            # ASTRA_FORGE_MODULE_RUNS (her-choice-runs item 2a; 0 = as before): a FORGE into astra_tools asks for
+            # a module -- definitions only, any demo under __main__ -- not an experiment script that prints.
             _resp = _llm.query(
+                prompt=("Astra's FORGE request for the tool module " + str(name) + " is below, as she wrote it "
+                        "(not runnable as it stands). Write the complete Python module it asks for. Definitions "
+                        "only: imports, constants, functions, classes. No calls or prints at the top level; any "
+                        "demo goes under `if __name__ == '__main__':`. Keep her names, parameters and values. "
+                        "Output ONLY the code -- no fences.\n\nHer request:\n" + spec),
+                system="Write the module exactly as Astra's request describes it.",
+                temp=0.1) if module else _llm.query(
                 prompt=("My experiment script below was damaged in transit "
                         "(flattened to one line). Rewrite YOUR OWN script as "
                         "complete, runnable Python. Keep the same intent, "
@@ -4575,6 +4999,11 @@ class ChainExecutorMixin:
                             f"ungraded): {_crit_e}")
 
             if verb == "SEARCH":
+                if os.environ.get("ASTRA_FILE_RESEARCH_FETCH", "0").strip() == "1":
+                    import live_gaps as _lg_s
+                    _fetched = _lg_s.research_fetch(str(payload or ""), workspace=getattr(getattr(self.brain, "artificer", None), "workspace", ""))
+                    if _fetched is not None:
+                        return _fetched
                 # Use the correct method name: web_search
                 # Fragments become keywords (ASTRA_SEARCH_KEYWORDS=0: verbatim).
                 _art = self.brain.artificer
@@ -4774,6 +5203,8 @@ class ChainExecutorMixin:
                     block = ledger.format_for_prompt(project or None, claims=claims)
                 finally:
                     _hw_c.LOOKING['on'] = False
+                if _hw_c.on('ASTRA_STATUS_NAMES_PROJECT'):  # Jasper 23 Oct 23:41 BST: name her project + step as facts
+                    block = block + _hw_c.project_facts(project, workspace)
                 data = ledger.load()
                 events = list(data.get("events") or [])
                 recent = events[-3:]
@@ -4836,6 +5267,11 @@ class ChainExecutorMixin:
 
             elif verb == "RESEARCH":
                 topic = payload
+                if os.environ.get("ASTRA_FILE_RESEARCH_FETCH", "0").strip() == "1":
+                    import live_gaps as _lg_r
+                    _fetched = _lg_r.research_fetch(str(topic or ""), workspace=getattr(getattr(self.brain, "artificer", None), "workspace", ""))
+                    if _fetched is not None:
+                        return _fetched
                 # Research is asked for, not self-started.
                 #
                 # The world is inexhaustible, so self-tasked research always
@@ -4895,11 +5331,14 @@ class ChainExecutorMixin:
                                         "synthesis is recorded and connected"
                                         + (": " + " ".join(f"#{t}" for t in _used)
                                            if _used else "."))
-                            return ("BLOCKED: the inquiry chain's budget is "
-                                    "spent and it is still open on my desk. "
-                                    "Close it before anything else:\n"
-                                    + _rr.get_status_block())
-                        if not _rr.is_open():
+                            # ASTRA_GATES_LET_RUN (her-choice-runs item 8; 0 = as before): a spent chain, a
+                            # request nobody opened, and a rephrased step no longer refuse her RESEARCH.
+                            if not __import__("choice_runs").on("ASTRA_GATES_LET_RUN"):
+                                return ("BLOCKED: the inquiry chain's budget is "
+                                        "spent and it is still open on my desk. "
+                                        "Close it before anything else:\n"
+                                        + _rr.get_status_block())
+                        if not _rr.is_open() and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN"):
                             return _rr.refusal(topic)
                         # Read the requested topic. NOT consumed here: the old
                         # flow pre-spent the click before the search ran, so a
@@ -4908,7 +5347,8 @@ class ChainExecutorMixin:
                         _asked_for = (_rr.topic() or "").strip()
                         _chain_steps = _rr.chain()
                         _probe = (topic or _asked_for or "").strip()
-                        if _chain_steps and _rr.step_is_rephrase(_probe):
+                        if (_chain_steps and _rr.step_is_rephrase(_probe)
+                                and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN")):  # item 8
                             return ("BLOCKED: that step is a rephrase of one "
                                     "this chain already took. Deepen -- follow "
                                     "a concrete concept the last step opened "
@@ -5281,6 +5721,10 @@ class ChainExecutorMixin:
                                 f"[DREAM] PROMOTE_VERB: temp copy of dream_exec.py "
                                 f"({_pvmtmp2_path}) left behind in the repo root: {_pvmu2}"
                             )
+                    _pvm_gate = self._gate_source_write("dream_exec.py", _pvm_new_src, _pvm_src,
+                                                         f"PROMOTE_VERB {_pvm_name}", "PROMOTE_VERB")
+                    if isinstance(_pvm_gate, str):
+                        return _pvm_gate
                     if self._checked_boot_on():
                         # gap fix 2: smoke-gated and marked checked, or not written at all
                         import self_edit_lifecycle as _sel_pvm
@@ -5291,6 +5735,7 @@ class ChainExecutorMixin:
                     else:
                         with open(_pvm_self_path, "w", encoding="utf-8") as _pvmf:
                             _pvmf.write(_pvm_new_src)
+                    self._gate_mark_applied(_pvm_gate, "PROMOTE_VERB")
                 except Exception as _pvmwe:
                     return f"ERROR: PROMOTE_VERB: failed to patch dream_exec.py: {_pvmwe}"
                 # Mark promoted in pending_verbs.json
@@ -5403,6 +5848,18 @@ class ChainExecutorMixin:
                         f"ERROR: APPROVE_WHITELIST: {_aw_file} has a syntax error — "
                         f"cannot approve a broken file.\n{_awce}"
                     )
+                # fix175 self-edit gate (default on): growing what I may edit is a proposal to Jasper;
+                # this verb never writes approved_whitelist.json while the gate is on.
+                try:
+                    import self_edit_gate as _seg_av
+                    _seg_av_on = _seg_av.on()
+                except Exception as _sgae:  # noqa: BLE001
+                    if os.environ.get("ASTRA_SELF_EDIT_GATE", "1").strip().lower() not in ("0", "off", "false", "no"):
+                        return f"ERROR: APPROVE_WHITELIST: self-edit gate unavailable ({_sgae}); nothing changed (fail closed)."
+                    _seg_av_on = False
+                if _seg_av_on:
+                    return _seg_av.propose_whitelist(self._root, _aw_file, f"APPROVE_WHITELIST request for {_aw_file}",
+                                                     "APPROVE_WHITELIST verb")
                 # Load existing approved list
                 _aw_json_path = os.path.join(self._root, "tools", "approved_whitelist.json")
                 try:
@@ -5722,6 +6179,11 @@ class ChainExecutorMixin:
                             return (f"SUCCESS [SHADOW_MERGE]: {n} candidates evaluated, "
                                     f"winner '{winner}' promoted (baseline={baseline:.4f}). "
                                     f"Now issue SELF_IMPROVE: --post to commit.")
+                        elif _sm_rep.get("status") == "held":   # fix175 self-edit gate
+                            _sm_keys = ", ".join(_sm_rep.get("held") or []) or "none"
+                            return (f"PENDING [SHADOW_MERGE]: {n} candidate(s) were not raced or written; with the "
+                                    f"self-edit gate on, each one waits for Jasper's approval (keys {_sm_keys}). "
+                                    "Nothing was written. I will be told what he decides.")
                         elif _sm_rep.get("status") == "no_winner":
                             return (f"SHADOW_MERGE: {n} candidates evaluated, "
                                     f"none beat baseline ({baseline:.4f}) by >0.001. "
@@ -5811,7 +6273,10 @@ class ChainExecutorMixin:
                     except SyntaxError:
                         _fg_heal = self._heal_flattened_code(body)
                         if _fg_heal is None:
-                            _fg_heal = self._wide_channel_draft(filename, body)
+                            _fg_heal = self._wide_channel_draft(  # module: her-choice-runs item 2a
+                                filename, body,
+                                module=(__import__("choice_runs").on("ASTRA_FORGE_MODULE_RUNS")
+                                        and re.sub(r"^(?:\./|\.\./)*", "", _forge_norm).startswith("astra_tools/")))
                         if _fg_heal is not None:
                             log.info(f"[DREAM] FORGE body healed for "
                                      f"'{filename}' before write.")
@@ -5857,6 +6322,13 @@ class ChainExecutorMixin:
                 # prefix error returns with "ERROR") and surface it cleanly
                 # instead of dressing it as a success.
                 filename = payload
+                if os.environ.get("ASTRA_FILE_READ", "0").strip() == "1":
+                    import file_tools as _fr
+                    if _fr.paged_read_wanted(filename):
+                        return _fr.read_document_text(
+                            filename, workspace=self.brain.artificer.workspace, page=1,
+                            look_at_image=getattr(self.brain.artificer, "look_at_image", None),
+                        )
                 if getattr(self.brain, "coder", None) is not None:
                     result = self.brain.coder.read_code(filename)
                 else:
@@ -6071,6 +6543,10 @@ class ChainExecutorMixin:
                         _ast_v.parse(_dp_patched)
                     except SyntaxError as _sve:
                         return f"ERROR: Patch produces a syntax error in dream_prompts.py ({_sve}). Not written."
+                    _dp_gate = self._gate_source_write("dream_prompts.py", _dp_patched, _dp_content,
+                                                        "ACTIVE_VERBS_SECTION addition", "PATCH dream_prompts.py/ACTIVE_VERBS_SECTION")
+                    if isinstance(_dp_gate, str):
+                        return _dp_gate
                     if self._checked_boot_on():
                         # gap fix 2: smoke-gated and marked checked, or not written at all
                         import self_edit_lifecycle as _sel_dp
@@ -6081,6 +6557,7 @@ class ChainExecutorMixin:
                     else:
                         with open(_dp_path, "w", encoding="utf-8") as _dpf:
                             _dpf.write(_dp_patched)
+                    self._gate_mark_applied(_dp_gate, "ACTIVE_VERBS_SECTION")
                     return (f"SUCCESS: dream_prompts.py patched via ACTIVE_VERBS_SECTION. "
                             f"Issue SELF_IMPROVE: --post to validate the eval suite and commit.")
 
@@ -6161,6 +6638,10 @@ class ChainExecutorMixin:
                         from tools.self_checkpoint import apply_source_patch
                         apply_source_patch(self._root, _norm_pt, _si_content, _si_before_sha)
                     except Exception as _si_we:  # noqa: BLE001
+                        if type(_si_we).__name__ == "Held":   # fix175 self-edit gate: waiting for Jasper, not a failure or success
+                            return (f"{_si_we} My self-improve session on {_norm_pt} stays open and the file is "
+                                    "unchanged. I can wait for his answer, or close the session with "
+                                    "SELF_IMPROVE: --rollback (nothing to undo; the proposal stays in his queue).")
                         return (f"ERROR: source PATCH could not be verified for {_norm_pt} "
                                 f"({_si_we}). Session preserved; review the snapshot "
                                 "and current source before retrying.")
@@ -6388,6 +6869,11 @@ class ChainExecutorMixin:
                 paper = self._open_paper()
                 cid = paper.add_claim(text)
                 paper.save()
+                _adopt_note = ""
+                try:   # ASTRA_HYPOTHESIZE_BINDS_PROJECT (Wren, 1 Dec 2026; with ASTRA_RECORD_LATE_BIND)
+                    _adopt_note = __import__("record_bind").adopt_claim(self.brain.state, paper, cid)
+                except Exception as _ad_err:  # noqa: BLE001
+                    log.warning(f"[CLAIM_BIND] project did not adopt {cid}: {type(_ad_err).__name__}: {_ad_err}")
                 # Surface the exact next-step command. Live 2026-06-09: the 9B
                 # kept emitting RECORD with the hypothesis PROSE as the first
                 # arg ("RECORD: For small integer values of $\\alpha$... | ...")
@@ -6400,6 +6886,7 @@ class ChainExecutorMixin:
                     f"SUCCESS: registered hypothesis {cid}: {text[:80]}\n"
                     f"--- SYSTEM STATUS (never evidence; do not RECORD these lines) ---\n"
                     f"NEXT: RECORD: {cid} | <copy a measured number e.g. box_dim=…> | experiment"
+                    + _adopt_note
                 )
 
             elif verb == "EXPERIMENT":
@@ -6443,6 +6930,7 @@ class ChainExecutorMixin:
                     # was graded -0.33 for work that was my own.
                     _my_own = ("curio_", "friction_")
                     if (_tp_check is not None
+                            and not __import__("choice_runs").on("ASTRA_GATES_LET_RUN")  # her-choice-runs item 8
                             and not name.startswith(_my_own)
                             and not _tp_check(self.brain.state.load_project())):
                         return (
@@ -6460,7 +6948,17 @@ class ChainExecutorMixin:
                 # ASTRA_REFLECT_RECALL (default 0; 0 = exactly the old verb): the before-choice
                 # check. Rules I keep that warn about this run hold it ONCE for my choice; the
                 # same EXPERIMENT re-issued unchanged runs. No attempt is counted.
-                if os.environ.get("ASTRA_REFLECT_RECALL", "0").strip() == "1":
+                # ASTRA_RUN_THEN_RECALL (her-choice-runs item 3; 0 = as before): nothing is held; the same recall
+                # is attached to the result of this run (_with_run_recall).
+                if (__import__("choice_runs").on("ASTRA_RUN_THEN_RECALL")
+                        and os.environ.get("ASTRA_REFLECT_RECALL", "0").strip() == "1"):
+                    try:
+                        import reflection as _rf_n  # noqa: PLC0415
+                        self._run_recall_note = _rf_n.recall_note(name, parts[1] if len(parts) > 1 else "")
+                    except Exception as _rfe:  # noqa: BLE001
+                        log.warning(f"[REFLECT] last-run recall skipped: {type(_rfe).__name__}: {_rfe}")
+                elif (os.environ.get("ASTRA_REFLECT_RECALL", "0").strip() == "1"
+                        and not __import__("choice_runs").on("ASTRA_RUN_THEN_RECALL")):
                     _rf_hold = None
                     try:
                         import reflection as _rf_x  # noqa: PLC0415
@@ -6501,9 +6999,8 @@ class ChainExecutorMixin:
                         try:
                             import research_loop as _rl_m
                             if _rl_m.bind_match_on():
-                                _bm_ok, _bm_why = _rl_m.quantity_match(
-                                    claim_target.get("text"),
-                                    _rl_m.script_measures(name, parts[1]))
+                                _bm_ok, _bm_why = _rl_m.run_matches_claim(   # ASTRA_SUBJECT_MATCH: quantity and subject
+                                    claim_target.get("text"), name, self._xno_check_src(parts[1]))
                                 if not _bm_ok:
                                     log.info(f"[CLAIM_BIND] EXPERIMENT '{name}' not bound to "
                                              f"{claim_target['id']}: {_bm_why}.")
@@ -6523,10 +7020,11 @@ class ChainExecutorMixin:
                 _preflight = []
                 try:
                     import research_aids as _ra
-                    _pq = _ra.quantity_line(claim_target, name, body, _bm_unbound)
+                    _xno_src = self._xno_check_src(body)
+                    _pq = _ra.quantity_line(claim_target, name, _xno_src, _bm_unbound)
                     if _pq:
                         _preflight.append(_pq)
-                    _preflight += _ra.instrument_lines(body, self._resolve_astra_tools_dir())
+                    _preflight += _ra.instrument_lines(_xno_src, self._resolve_astra_tools_dir())
                 except Exception as _rae:  # noqa: BLE001
                     log.warning(f"[PREFLIGHT] {name}: not computed: {type(_rae).__name__}: {_rae}")
                 for _pl in _preflight:
@@ -6584,8 +7082,20 @@ class ChainExecutorMixin:
                     # one refusal (`; for` + undefined names + syntax). Do not
                     # whack-a-mole one bug per cycle.
                     _static_issues = collect_experiment_static_issues(body)
+                    if _static_issues:   # ASTRA_EXP_AUTO_REPAIR: same repair as the preflight (this path is the fallback)
+                        try:
+                            import exp_auto_repair as _ear  # noqa: PLC0415
+                            _fixed, _notes = _ear.repair(body, collect_experiment_static_issues)
+                            if _notes:
+                                log.info("[DREAM] EXPERIMENT repaired before running: " + "; ".join(_notes))
+                                body = _fixed
+                                _static_issues = []
+                        except Exception:  # noqa: BLE001
+                            pass
                     if _static_issues:
-                        _batch = format_experiment_static_batch(_static_issues)
+                        _batch = (format_experiment_static_batch(_static_issues, body=body)
+                                  if os.environ.get("ASTRA_EXP_HELP_RELEVANT") == "1"
+                                  else format_experiment_static_batch(_static_issues))
                         log.warn(
                             f"[DREAM] EXPERIMENT static batch refuse "
                             f"({len(_static_issues)} issues) name={name!r}"
@@ -6716,8 +7226,11 @@ class ChainExecutorMixin:
                 failed = self._experiment_run_failed(run_res)
                 if failed:
                     debug = getattr(self.brain.coder, "debug", None)
+                    _xf_tf = self._xf_timeout_fact(run_res, fname)   # ASTRA_NO_RERUN_ON_TIMEOUT
                     if debug is None:
                         debug_res = "DEBUG unavailable; using RUN output as failure evidence."
+                    elif _xf_tf:
+                        debug_res = _xf_tf
                     else:
                         debug_res = debug(fname)
                     fails[name] = fails.get(name, 0) + 1
@@ -6730,6 +7243,7 @@ class ChainExecutorMixin:
                             _eh_note = _eh.on_failure(self, name, fname, run_res, debug_res)
                     except Exception as _ehe:  # noqa: BLE001
                         log.warning(f"[EXP_HABITS] failure reflection skipped: {_ehe}")
+                    _eh_note += self._xf_shape_fact(body, fname, run_res, debug_res)   # ASTRA_SHAPE_FACTS
                     artifact_ref = self._write_experiment_artifact(name, {
                         "script_path": fname,
                         "status": "failed",
@@ -6907,6 +7421,14 @@ class ChainExecutorMixin:
                 # claim's text — get_claim does that fallback now).
                 resolved_cid = str(c.get("id") or cid)
                 provenance = None
+                _by_name = None   # ASTRA_RECORD_FINDS_RUN_BY_NAME: (run name, run id or None, note) when looked up
+                if kind == "reasoning":
+                    _named = _record_named_run(payload)
+                    if _named:
+                        _bound_run, _name_note = self._record_bind_by_name(_named[0], c, _named[1])
+                        _by_name = (_named[1], _bound_run, _name_note)
+                        if _bound_run:
+                            kind, result, artifact_ref = "experiment", _named[0], _bound_run
                 if kind == "experiment":
                     # ASTRA_RECORD_NUMERIC_GUARD (default on, restored 2026-10-12): every finite number
                     # in an experiment RECORD needs claim-bound printed-output support; non-finite
@@ -6924,14 +7446,14 @@ class ChainExecutorMixin:
                 # measured, claim-bound result compared with the value the claim
                 # itself states settles it supported/refuted.
                 _verdict = None
-                _rl_v = None
+                _verify_line = ""
                 if (kind == "experiment" and provenance
                         and provenance.get("verification") == "execution_receipt"):
                     try:
-                        import research_loop as _rl_v
-                        if _rl_v.resolve_on():
-                            _verdict = _rl_v.judge(c.get("text"),
-                                                   provenance.get("measurements") or {})
+                        import research_awake as _ra_judge
+                        _verdict = _ra_judge.judge_measurement(
+                            str(c.get("text") or ""),
+                            provenance.get("measurements") or {})
                     except Exception as _rve:  # noqa: BLE001
                         log.warning(f"[CLAIM_RESOLVE] verdict skipped: {_rve}")
                         _verdict = None
@@ -6948,16 +7470,42 @@ class ChainExecutorMixin:
                                     f"{type(_tle).__name__}: {_tle}")
                         _ev_moment = None
                 _attach_kw = {"moment_id": _ev_moment} if _ev_moment else {}
-                paper.attach_evidence(resolved_cid, kind, ref=result[:60], result=result,
+                _evidence_ref = result[:60]
+                if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+                    try:
+                        import evidence_link as _et
+                        _evidence_ref = _et.record_ref(provenance, artifact_ref, result)
+                    except Exception as _et_err:  # noqa: BLE001 -- the paper row still attaches
+                        log.warning(f"[EVIDENCE] full result ref unavailable: "
+                                    f"{type(_et_err).__name__}: {_et_err}")
+                paper.attach_evidence(resolved_cid, kind, ref=_evidence_ref, result=result,
                                       trust=self._source_weight(kind), provenance=provenance,
                                       supports=(_verdict != "refuted"), **_attach_kw)
-                if _verdict and _rl_v is not None:
-                    if not _rl_v.apply_verdict(paper, resolved_cid, _verdict,
-                                               str(provenance.get("run_id") or ""),
-                                               _rl_v.stated_relation(c.get("text")),
-                                               provenance.get("measurements")):
+                if _verdict:
+                    try:
+                        import research_awake as _ra_done
+                        _done = _ra_done.finish_verdict(
+                            paper, resolved_cid, str(c.get("text") or ""), _verdict,
+                            provenance.get("measurements") or {},
+                            str(provenance.get("run_id") or ""),
+                            project=self.brain.state.load_project(),
+                            save_project=getattr(self.brain.state, "save_project", None))
+                        _verdict = _done.get("verdict")
+                        _verify_line = _done.get("verify_line") or ""
+                    except Exception as _rve:  # noqa: BLE001
+                        log.warning(f"[CLAIM_RESOLVE] verdict skipped: {_rve}")
                         _verdict = None
                 paper.save()
+                if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+                    try:
+                        import evidence_link as _et_link
+                        _et_link.note_from_record(
+                            provenance, resolved_cid, str(c.get("text") or ""),
+                            result, _verdict, artifact_ref=artifact_ref,
+                        )
+                    except Exception as _et_err:  # noqa: BLE001 -- pending, not a fabricated target
+                        log.warning(f"[EVIDENCE] verdict link not written: "
+                                    f"{type(_et_err).__name__}: {_et_err}")
                 try:  # ASTRA_TIMELINE_MOMENTS: the accepted RECORD, with what it rests on
                     import timeline as _tl_rc
                     if _tl_rc.on(_tl_rc.SW_MOMENTS):
@@ -6979,9 +7527,16 @@ class ChainExecutorMixin:
                         + (" Unverified qualitative observation; no measured confidence added."
                            if provenance and provenance.get("verification") == "legacy_unverified" else "")
                         + f"{_note}"
+                        + (f" Checked against run {provenance['run_id'][:8]}, the newest sealed run of "
+                           f"{provenance['bound_from_script']} that shows these numbers."
+                           if provenance and provenance.get("bound_from_script") else "")
+                        + (f" Checked against run {_by_name[1][:8]}, my sealed run named {_by_name[0]} that shows "
+                           f"these numbers." if _by_name and _by_name[1] else
+                           f" Note: {_by_name[2]}." if _by_name and _by_name[2] else
+                           f" Note: {_record_kind_note(payload)}." if _record_kind_note(payload) else "")
                         + (f" {resolved_cid} is now {_verdict}: measured "
                            f"{provenance.get('measurements')} against the value it states."
-                           if _verdict else ""))
+                           if _verdict else "") + _verify_line)
 
             elif verb == "CITE":
                 parts = payload.split("|", 1)
@@ -7767,3 +8322,4 @@ class ChainExecutorMixin:
 
         except Exception as e:  # noqa: BLE001
             return f"CRITICAL SYSTEM ERROR during execution: {e}"
+

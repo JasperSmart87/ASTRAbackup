@@ -29,7 +29,7 @@
     },
     {
       "file": "tools/self_checkpoint.py",
-      "sha256": "7723da3564ae0cd5d1d4b7f3ee84977d322d703330e3e30ca4b43f15d6728fb3",
+      "sha256": "e1ee04f81c3ef968d6c215484e223e7f7e9add569ccf36db1874c3ea0292b0b2",
       "missing": false
     }
   ],
@@ -42,9 +42,9 @@
     }
   ],
   "repinned": {
-    "when": "applied with audit package 20261023 (APPLY.ps1)",
-    "by": "Jasper (applies the package)",
-    "why": "audit A2/A3/A4/A5/A7 (23 Oct): files changed by the package: tools/self_checkpoint.py, self_judgment.py, self_edit_lifecycle.py, dream_exec.py (guard section). Under ASTRA_SELF_EDIT_OPEN her accepted edits re-pin these entries (tools/self_checkpoint.py _repin_after)."
+    "when": "2026-11-30 10:34",
+    "by": "Wren for Jasper (fix175 self-edit gate, Jasper t1724u)",
+    "why": "tools/self_checkpoint.py gained the self-edit gate hook"
   },
   "guard_pins": [
     {

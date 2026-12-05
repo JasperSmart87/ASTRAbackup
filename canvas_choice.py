@@ -42,13 +42,35 @@ def offer_on_complete():
     return os.environ.get('ASTRA_PAINT_CANVAS_OFFER_ON_COMPLETE', '0').strip() == '1'
 
 
+def _sleep_chosen_end(end):
+    """ASTRA_QUIET_MOMENT_CHOICE=1: a turn that ended with her choosing sleep (the sleep tool) completed, like
+    rest_chosen. At 0 'sleep_chosen' is never produced and this is always False."""
+    if end != 'sleep_chosen':
+        return False
+    try:
+        return bool(__import__('quiet_moment').on())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _own_ending(end):
+    """ASTRA_SOLO_EDIT_ROOM=1: a turn she ended with a reply (no tool call) completed. At 0 'own_ending' is never
+    produced and this is always False."""
+    if end != 'own_ending':
+        return False
+    try:
+        return bool(__import__('solo_edit_room').on())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def turn_ended(end):
     """app: a solo turn ended with this end_reason. Never raises."""
     try:
         if not offer_on_complete() or not _offered.get('pending_at'):
             return
         _offered['pending_at'] = 0.0
-        if isinstance(end, str) and end in COMPLETE_ENDS:
+        if isinstance(end, str) and (end in COMPLETE_ENDS or _sleep_chosen_end(end) or _own_ending(end)):
             _offered['carried'] = True
             _log('[CANVAS_CHOICE] carried-over offer used: the turn that showed it completed ({})'.format(end))
         else:

@@ -2,6 +2,8 @@
  * Neuro-style chat layer on the vessel. Display only.
  * The body does not wait on this. Speech still comes from astra-say / captions.
  */
+import { listenToStream } from "/static/js/astra_stream_bus.mjs";
+
 const MAX_LINES = 36;
 const STORE_KEY = "astra.vessel.chatOpen.v2";
 
@@ -95,11 +97,10 @@ function mountChat() {
     })
     .catch(() => {});
 
+  // ubturnlook47: do not open a second EventSource; the dashboard fans /stream out.
   try {
-    const es = new EventSource("/stream");
-    es.onmessage = (ev) => {
+    listenToStream((msg) => {
       try {
-        const msg = JSON.parse(ev.data);
         if (!msg || !msg.type) return;
         if (msg.type === "thought") {
           const el = document.getElementById("vessel-thought");
@@ -111,7 +112,7 @@ function mountChat() {
         const d = msg.data || {};
         addLine(d.sender, d.text);
       } catch (_) {}
-    };
+    });
   } catch (_) {}
 
   form.addEventListener("submit", (e) => {

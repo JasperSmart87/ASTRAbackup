@@ -397,8 +397,11 @@ class CallLog:
             elif isinstance(said, (tuple, list)) and len(said) >= 3:
                 st = self._said_to(said[0], said[1], said[2])
             else:
-                st = self._guess_for(text, uid, t0)
+                heard_as = _field(item, "heard_as")
+                st = self._guess_for(text, uid, t0, heard_as=heard_as)
             row["said_to"] = st
+            if _field(item, "heard_as") is not None:
+                row["heard_as"] = str(_field(item, "heard_as"))[:16]   # WAK-44: "owner" / "other" voice on this mic
 
             overlapped = bool(_field(item, "overlapped", default=False))
             if not overlapped and t0 is not None and t1 is not None:
@@ -421,12 +424,15 @@ class CallLog:
             self._write(row)
             return row
 
-    def _guess_for(self, text: str, uid: str, t0: Optional[float]) -> Dict[str, Any]:
+    def _guess_for(self, text: str, uid: str, t0: Optional[float], heard_as: Any = None) -> Dict[str, Any]:
         if self._guess is None:
             return self._said_to(None, 0.0, "unclear")
         try:
+            opts = _guess_options()
+            if heard_as is not None and _address_by_voice_on():
+                opts["heard_as"] = str(heard_as)   # WAK-44: only passed when known, so a test's own guesser need not know it
             who, conf, reason = self._guess(text, uid, _named_people(self._people), self._aliases, list(self._recent),
-                                            t=t0, her_id=self._her_id, weak_aliases=self._weak, **_guess_options())
+                                            t=t0, her_id=self._her_id, weak_aliases=self._weak, **opts)
         except Exception as e:  # noqa: BLE001 -- a bad guess must not lose the transcript
             self._fail(e)
             who, conf, reason = None, 0.0, "guess_failed"
@@ -605,6 +611,11 @@ class CallLog:
 def _flag(name):
     """Group-presence switches (2026-10-17): default 0 = off, the old behaviour exactly."""
     return os.environ.get(name, "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _address_by_voice_on():
+    """WAK-44 ASTRA_VOICE_ADDRESS_BY_VOICE (default 1): the voice check feeds the addressing guess. 0 = text only."""
+    return os.environ.get("ASTRA_VOICE_ADDRESS_BY_VOICE", "1").strip().lower() not in ("0", "off", "no", "false")
 
 
 def _guess_options():

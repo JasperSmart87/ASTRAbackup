@@ -60,6 +60,11 @@ class _MotorCase(unittest.TestCase):
             boundary = patch(target)
             boundary.start()
             self.addCleanup(boundary.stop)
+        # These cases pin the dream acting on an urge itself. ASTRA_BODY_HER_ANSWER=1 stops that
+        # for offered wants (Test/test_body_her_answer.py covers it), so they run with it off.
+        _her = patch.dict(os.environ, {"ASTRA_BODY_HER_ANSWER": "0"})
+        _her.start()
+        self.addCleanup(_her.stop)
         self.moved = []
         app.astra_moves = lambda what: (self.moved.append(what),
                                         {"ok": True, "id": 1})[1]

@@ -412,6 +412,8 @@ def _record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "com": _dict(p.get("com")),
         "comSpeed": _num(p.get("comSpeed")),
         "selfTouch": _cur_touch,
+        **({"hands": __import__("move_intent").clean_hands(p.get("hands"))}   # fix176 ASTRA_BODY_STATE_VIEW
+           if os.environ.get("ASTRA_BODY_STATE_VIEW", "0") == "1" and isinstance(p.get("hands"), dict) else {}),
         "effort": p.get("effort"),
         # The absolute statics under the adaptive floor, so "is this hard?" and
         # "is this harder than standing?" stay separable questions.

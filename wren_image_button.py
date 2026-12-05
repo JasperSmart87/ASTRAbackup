@@ -153,7 +153,7 @@ def run_request(jid: str, prompt: str, tool: Any, who: str = "") -> Dict[str, An
             if _wcs._voice_busy():
                 why = "I am in a Discord voice call, so making an image waits until the call ends."
             elif not _wch.reachable(bridge):
-                why = "ComfyUI is not running, so I cannot make an image right now."
+                why = _wch.ensure_ready(bridge, status=lambda m: _status(jid, "starting", m)) if _wch.ondemand_on() else "The image generator is not running."
             else:
                 why = _wch.vram_gate(bridge) or ""
             if why:
@@ -164,9 +164,9 @@ def run_request(jid: str, prompt: str, tool: Any, who: str = "") -> Dict[str, An
             why = f"The image workflow txt2img is missing from {tool.workflow_dir}."
             _status(jid, "failed", why)
             return {"state": "failed", "text": why}
-        model = tool.default_model or tool._pick_model(prompt)
+        model = tool.default_model or tool._pick_model(prompt, wf)
         if not model:
-            why = "No image model is available in ComfyUI."
+            why = "No image model is available."
             _status(jid, "failed", why)
             return {"state": "failed", "text": why}
         seed = random.randint(0, 2**31 - 1)

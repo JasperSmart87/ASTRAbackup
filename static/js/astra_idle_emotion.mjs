@@ -128,7 +128,8 @@ export function applyEfferentToIdleStyle(style, eff) {
  */
 export function idleStyleFromMood(mood, cognitive = "idle") {
   if (!mood) return { ...NEUTRAL_IDLE_STYLE };
-  const tone = idleToneFromMood(mood);
+  const named = (mood && typeof mood.idle === "string" && TONE_BASE[mood.idle]) ? mood.idle : null;
+  const tone = named || idleToneFromMood(mood);
   const base = { ...TONE_BASE[tone] };
   const a = typeof mood.arousal === "number" ? mood.arousal : 0.35;
   const c = typeof mood.curiosity === "number" ? mood.curiosity : 0.3;

@@ -6,8 +6,13 @@ def run(*, lock, available, brain):
     try:
         if not available():
             return None
+        if __import__('os').environ.get("ASTRA_RESEARCH_AWAKE", "0").strip() == "1":
+            import research_awake
+            research_awake.note_free()
         import daily_agenda
-        return daily_agenda.step(brain, interrupted=lambda: not available(), allow_discovery=True)
+        import waking_mind   # ASTRA_SLEEP_AFTER_TURN: the dark-and-quiet sleep waits for this turn (no-op at 0)
+        with waking_mind.sleep_waits():
+            return daily_agenda.step(brain, interrupted=lambda: not available(), allow_discovery=True)
     finally:
         lock.release()
 
@@ -18,7 +23,7 @@ def recent(limit=10):
     rows = turn_journal.recent(100)
     return [{'id': row['id'], 'at': row['at'],
              'status': ('interrupted' if row.get('interrupted') else
-                        {'rest_chosen': 'rest chosen', 'opportunity_withdrawn': 'yielded',
+                        {'rest_chosen': 'rest chosen', 'sleep_chosen': 'sleep chosen', 'opportunity_withdrawn': 'yielded',
                          'incomplete': 'incomplete'}.get(row.get('end_reason'),
                             'reviewed' if row.get('completed') else 'started')),
              'actions': len(row.get('receipts', [])),

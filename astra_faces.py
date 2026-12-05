@@ -68,6 +68,53 @@ def _to_rgb_uint8(img):
     return _np.ascontiguousarray(arr)
 
 
+FACE_MAX_EDGE = 720
+
+
+def fit_for_faces(frame, max_edge: int = FACE_MAX_EDGE):
+    """Downscale a large frame for the face detector. Works at any input size.
+
+    Returns (frame, scale_to_original) so box coordinates can be mapped back.
+    scale_to_original is 1.0 when no resize happened.
+    """
+    if frame is None:
+        return None, 1.0
+    try:
+        shape = frame.shape
+        if len(shape) < 2:
+            return frame, 1.0
+        height, width = int(shape[0]), int(shape[1])
+        edge = max(height, width)
+        limit = int(max_edge) if max_edge else FACE_MAX_EDGE
+        if limit <= 0 or edge <= limit:
+            return frame, 1.0
+        scale = edge / float(limit)
+        new_w = max(1, int(round(width / scale)))
+        new_h = max(1, int(round(height / scale)))
+        try:
+            import cv2
+            resized = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+        except Exception:
+            return frame, 1.0
+        return resized, (width / float(new_w))
+    except Exception:
+        return frame, 1.0
+
+
+def scale_boxes(boxes, scale_to_original: float):
+    """Map (top, right, bottom, left) boxes from a resized frame back to the original."""
+    try:
+        s = float(scale_to_original)
+    except (TypeError, ValueError):
+        return list(boxes or [])
+    if not boxes or abs(s - 1.0) < 1e-9:
+        return [tuple(box) for box in boxes]
+    out = []
+    for box in boxes:
+        out.append(tuple(int(round(float(v) * s)) for v in box))
+    return out
+
+
 _fr = None                   # lazily imported face_recognition module
 _fr_failed = False
 _known_encodings: list = []
@@ -241,6 +288,7 @@ def identify(frame_bgr) -> List[Tuple[str, bool]]:
             rgb = _to_rgb_uint8(frame_bgr)
         if rgb is None:
             return []
+        rgb, _scale = fit_for_faces(rgb)
         locs = fr.face_locations(rgb)
         if not locs:
             if _oom_on():
@@ -304,8 +352,43 @@ def _decode_b64(base64_jpeg: str):
         return None
 
 
+def _enroll_consent_on() -> bool:
+    """ASTRA_ENROLL_CONSENT_CHECK: unset/0 = off (today); 1/on/yes/true = check. Default off in code."""
+    return os.environ.get("ASTRA_ENROLL_CONSENT_CHECK", "0").strip().lower() in ("1", "on", "yes", "true")
+
+
+def _may_enroll_face(name: str):
+    """Same rule as person_memory.enroll_face: a person profile with biometric face consent.
+
+    Reads the book under people._LOCK (an RLock, so a caller already holding it is safe).
+    Does not use profile(), whose Discord view omits consent fields.
+    Returns (True, canonical_name) or (False, honest reason).
+    """
+    try:
+        import people as _people
+        import person_memory as _pm
+        with _people._LOCK:
+            try:
+                key, entry = _pm._find(_people._load(), name)
+            except ValueError:
+                return False, "I do not have a person by that name, so I cannot have their permission"
+            try:
+                _pm._human_reference(entry)
+            except ValueError:
+                return False, "biometric enrollment is for person profiles, not agent representations"
+            if entry.get("biometric_consent", {}).get("face") is not True:
+                return False, "they have not given permission to keep a face reference"
+            return True, key
+    except Exception as error:  # noqa: BLE001
+        return False, f"I could not check whether they have given permission ({type(error).__name__})"
+
+
 def enroll_b64(name: str, base64_jpeg: str) -> bool:
     """Learn one face, because somebody told me whose it is.
+
+    When ASTRA_ENROLL_CONSENT_CHECK is on, this refuses (and logs why) unless the
+    named person has biometric face consent, matching person_memory.enroll_face.
+    Off, a write is still not loaded for recognition without that consent (_load_known).
 
     Until now the only way I could come to know a face was for a person to
     drop a named jpg into known_faces/ while I was not running. So a name I
@@ -324,6 +407,15 @@ def enroll_b64(name: str, base64_jpeg: str) -> bool:
                    if c.isalnum() or c in " _-")[:40].strip()
     if not name:
         return False
+    if _enroll_consent_on():
+        # build 80 (ASTRA_ENROLL_CONSENT_CHECK): the same rule as person_memory.enroll_face.
+        # Off (unset/0): today's unguarded write. _load_known already ignores an unconsented jpg;
+        # this refuses to write one. There is no in-tree caller (the /people upload path uses
+        # enroll_face, which already checks). A second check on a consented person is a no-op.
+        ok, why = _may_enroll_face(name)
+        if not ok:
+            log.info(f"[FACES] I did not learn {name}: {why}.")
+            return False
     fr = _lib()
     if fr is None:
         log.debug("[FACES] I cannot learn a face without my eyes' library.")

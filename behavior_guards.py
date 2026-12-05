@@ -101,6 +101,45 @@ def is_timeout_failure(text: str) -> bool:
     )
 
 
+# ASTRA_TIMEOUT_FROM_RUN (Wren, 29 Oct 2026; only "1" enables; unset or 0 = exactly as before).
+# A run timed out when a runner SAID so, in its own words, at the start of a line -- not when
+# the word "timeout" appears anywhere in the text. Live 28 Oct: a CONTINUITY status that listed
+# past "EXPERIMENT -> TIMEOUT" events (23:17), a write refusal quoting her kept rule "every timeout
+# was at order 20" (21:36) and a REVISE note quoting "CURRENT SCRIPT (timeout):" (22:49) were all
+# graded TIMEOUT and each got a [SIMPLIFY TARGET] line; the one real timeout that night was
+# koch_dimension_n500 at 21:46 ("ERROR: RUN '...' timed out at 60s. Process killed.").
+# Each alternative below is a runner message as written in the code (file:line, 29 Oct 2026).
+_RUN_TIMEOUT_LINE = re.compile(
+    r"(?:ERROR: RUN '[^'\r\n]+' timed out at \d+s\. Process killed\."    # coder.py:555
+    r"|TEST timed out at \d+s\."                                         # coder.py:743
+    r"|ERROR: [^\r\n]+? timed out \(\d+s limit\)\."                       # artificer.py:2736
+    r"|ERROR: pip install \S+ timed out\."                               # artificer.py:2820
+    r"|ERROR: pydoc lookup for '[^'\r\n]+' timed out\."                  # coder.py:771
+    r"|BLOCKED: the selftest for \S+ could not be run \(timeout\)"      # artificer.py:2288-2289
+    r"|Self-checkpoint process timed out after \d+s\."                   # dream_exec.py:74
+    r")"
+)
+
+
+def timeout_from_run_on() -> bool:
+    """ASTRA_TIMEOUT_FROM_RUN: only "1" enables. Read at call time."""
+    return os.environ.get("ASTRA_TIMEOUT_FROM_RUN", "0").strip() == "1"
+
+
+def run_timed_out(text: str) -> bool:
+    """True only when a line STARTS with a runner's own timeout message.
+
+    A history entry is "Step N [VERB]: <command> -> <result>", so on the first
+    line the text after each " -> " is also checked as a line start. Indented
+    lines (quoted progress logs) and words inside prose never count.
+    """
+    lines = str(text or "").splitlines()
+    if not lines:
+        return False
+    cands = list(lines) + lines[0].split(" -> ")[1:]
+    return any(_RUN_TIMEOUT_LINE.match(c) for c in cands)
+
+
 def is_missing_code_surface(text: str) -> bool:
     """True when the failure is 'file not in live workspace' (often archive-only).
 

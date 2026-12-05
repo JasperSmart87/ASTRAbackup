@@ -1,4 +1,10 @@
-"""ASTRA_VOICE_LEAVE_GUARD (Wren, 20 Oct 2026 00:45; default 0 = nothing here runs, every caller gets '').
+"""ASTRA_VOICE_LEAVE_GUARD (Wren, 20 Oct 2026 00:45; default on since 3 Dec 2026 for Jasper; 0 = nothing here runs,
+every caller gets '').
+
+3 Dec 2026 17:41:48 a leave offer reached me in a solo turn while Jasper was in the call; I chose leave with no reason
+and later said I had "popped back to check something quickly". With ASTRA_VOICE_LEAVE_CONTEXT (default 1) the leave
+prompt also carries the last few lines of the call, those I answered and those I let pass, and says I can step away
+to check something without leaving (ASTRA_VOICE_STEP_AWAY in discord_voice_choice).
 
 20 Oct 00:38:50 BST: Jaspie had been talking with me for seven minutes (last line 00:38:21, his next at 00:38:52)
 when a background "leave?" choice reached me in a solo turn whose prompt said "no human is speaking or asking you
@@ -33,7 +39,15 @@ _LOGGED: set = set()
 
 
 def on() -> bool:
-    return os.environ.get("ASTRA_VOICE_LEAVE_GUARD", "0").strip().lower() in ("1", "on", "yes", "true")
+    return os.environ.get("ASTRA_VOICE_LEAVE_GUARD", "1").strip().lower() not in ("0", "off", "no", "false")
+
+
+def context_on() -> bool:
+    """ASTRA_VOICE_LEAVE_CONTEXT (3 Dec 2026; default 1; 0 = only the single last line, as before)."""
+    return os.environ.get("ASTRA_VOICE_LEAVE_CONTEXT", "1").strip().lower() not in ("0", "off", "no", "false")
+
+
+CONTEXT_LINES = 6
 
 
 def seconds() -> float:
@@ -100,6 +114,31 @@ def last_heard(root=None):
     return None
 
 
+def recent_lines(root=None, n=CONTEXT_LINES):
+    """The last n lines of the open call, oldest first: [{'who','text','to_me'}], mine included. [] if none."""
+    folder = _calls_dir(root)
+    try:
+        files = sorted(folder.glob("c-*.jsonl"), key=lambda p: p.stat().st_mtime)
+        rows = _rows(files[-1]) if files else []
+    except OSError:
+        return []
+    if any(r.get("k") == "end" for r in rows):
+        return []
+    out = []
+    for row in rows:
+        kind = row.get("k")
+        text = " ".join(str(row.get("text") or "").split())
+        if kind not in ("utt", "her") or not text:
+            continue
+        if kind == "her":
+            out.append({"who": "me", "text": text[:200], "to_me": None})
+        else:
+            said = row.get("said_to") or {}
+            to_me = said.get("who") == "astra" and float(said.get("confidence") or 0) >= 0.5
+            out.append({"who": str(row.get("name") or "someone")[:80], "text": text[:200], "to_me": bool(to_me)})
+    return out[-max(1, int(n)):]
+
+
 def _names(offer):
     out = []
     for h in (offer or {}).get("humans") or []:
@@ -152,4 +191,15 @@ def room_facts(offer, now=None, root=None) -> str:
         parts.append('The last line you heard there was %.0f s ago, from %s: "%s"' % (age, heard["name"], _clip(heard["text"])))
     elif names:
         parts.append("You have not heard anyone in this call yet.")
+    if context_on():
+        lines = recent_lines(root)
+        if lines:
+            shown = []
+            for ln in lines:
+                if ln["who"] == "me":
+                    shown.append('me: "%s"' % _clip(ln["text"], 140))
+                else:
+                    shown.append('%s (%s): "%s"' % (ln["who"], "to me" if ln["to_me"] else "not clearly to me",
+                                                     _clip(ln["text"], 140)))
+            parts.append("The last lines of the call, oldest first: " + " | ".join(shown) + ".")
     return " ".join(parts)

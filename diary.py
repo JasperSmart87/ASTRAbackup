@@ -89,6 +89,14 @@ def record(date_str: str, text: str, counts: Dict[str, Any]) -> bool:
                 _tl_d.note_diary(date_str, text)
         except Exception as _tle:  # noqa: BLE001
             print(f"[diary] timeline moment not written: {type(_tle).__name__}: {_tle}", flush=True)
+        # Spectrum (staged): a diary page is a private thought — values and her
+        # own moods, not the public share. Never costs the page.
+        try:
+            import spectrum as _sp_dy  # noqa: PLC0415
+            _at = row.get("at")
+            _sp_dy.note_private(text, kind="diary", at=_at)
+        except Exception:
+            pass
         return True
     except OSError as _e:
         print(f"[diary] could not write {DIARY_PATH}: {_e}", flush=True)

@@ -146,8 +146,9 @@ def watched(channel, allow: List[str]) -> bool:
     return False
 
 
-def row_from(message, me_id: int, allow: List[str]) -> Optional[Dict[str, Any]]:
-    """An inbox row for one message, or None when it is not hers to see."""
+def row_from(message, me_id: int, allow: List[str], text_override: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """An inbox row for one message, or None when it is not hers to see.
+    text_override (voice_start_sleep_r22_pkg): the plain voice-note fact that stands for an empty body."""
     author = getattr(message, "author", None)
     if author is None or int(getattr(author, "id", 0) or 0) == int(me_id):
         return None
@@ -160,6 +161,8 @@ def row_from(message, me_id: int, allow: List[str]) -> Optional[Dict[str, Any]]:
     if mtype is not None and str(getattr(mtype, "name", mtype)).lower() not in ("default", "reply"):
         return None
     text = " ".join(str(getattr(message, "content", "") or "").split())
+    if text_override is not None:
+        text = " ".join(str(text_override).split())
     if not text:
         return None
     is_dm = _is_dm(channel)
@@ -228,6 +231,13 @@ def row_from(message, me_id: int, allow: List[str]) -> Optional[Dict[str, Any]]:
         "is_dm": bool(is_dm),
         "is_bot": is_bot,
     }
+    try:   # build 161 ASTRA_PORTRAIT_AVATAR: the speaker's own avatar URL (a pointer; followed only after their recorded yes)
+        import portrait_avatar as _pav
+        _au = _pav.bridge_avatar_url(author)
+        if _au:
+            row["avatar_url"] = _au
+    except Exception:  # noqa: BLE001
+        pass
     # Only gateway metadata determines routing; names and message text do not.
     import dialogue_context as routing
     try:
@@ -262,6 +272,7 @@ def post_inbound(row: Dict[str, Any], url: str = APP_URL, timeout: float = 240.0
     free; busy comes back as {"busy": true} and the bridge tries later."""
     body = json.dumps({**{k: row.get(k) for k in
                           ("id", "channel", "channel_id", "guild_id", "audience_ids", "author", "author_id", "text", "is_dm")},
+                       **({"join_in": row["join_in"]} if row.get("join_in") else {}),
                        "dialogue_context": ds.row_context(row),
                        "text": defang_override(row.get("text"))}
                       ).encode("utf-8")
@@ -634,7 +645,17 @@ class _Item:
         self.id = str(row.get("id") or "")
         self.queued_at = self.next_at = float(now)
         self.busy_n = self.err_n = 0
+        self.empty_n = 0              # ASTRA_DISCORD_RETRY_EMPTY: tries after an empty answer
         self.held = False             # said once that her post cap is spent
+
+
+def _un_mark(row: Dict[str, Any], why: str, now: Optional[float] = None) -> None:
+    """ASTRA_DISCORD_UNANSWERED_MARK: keep a lost message durably (never raises, off = nothing)."""
+    try:
+        import unanswered as _un  # noqa: PLC0415
+        _un.mark(row, why, now)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _who(row: Dict[str, Any]) -> str:
@@ -733,10 +754,37 @@ class Inbound:
         ok, why = addressed(row, self.names, self._my_ids(), self.me_id)
         if not ok and self._continuing(row):
             ok, why = addressed(row, self.names, self._my_ids(), self.me_id, follow=True)
+        self._learned_shadow(row, ok, why)
         if ok:
             return self.put(row, why)
+        _join = self._join_in(row)
+        if _join:
+            return self.put(dict(row, join_in=_join), "join_in " + _join)
         self._note_unread(row, self._clock())
         return "unaddressed"
+
+    def _join_in(self, row: Dict[str, Any]) -> str:
+        """ASTRA_JOIN_IN_TEXT (default 0): an unaddressed line that asks the whole room, or calls for help, may be put
+        to her, at most once per ASTRA_JOIN_IN_GAP_S per channel. '' = stay quiet (always, with the switch off)."""
+        if os.environ.get("ASTRA_JOIN_IN_TEXT", "0").strip().lower() not in ("1", "on", "yes", "true"):
+            return ""
+        try:
+            import group_social as gs  # noqa: PLC0415
+            if not gs.classify(row.get("text")):
+                return ""
+            if self._clock() - float(row.get("ts") or 0.0) > 300.0:
+                return ""                       # an old line is not joined
+            if getattr(self, "_join_gate", None) is None:
+                self._join_gate = gs.Gate(self._clock)
+            chan = str(row.get("channel_id") or "")
+            last = gs.last_spoke_in_channel(chan, ds.inbox(), ds.outbox())
+            why = gs.decide_row(row, last_spoke=last, gate=self._join_gate, me_id=self.me_id)
+            if why:
+                self._join_gate.note(chan)
+            return why
+        except Exception as _je:  # noqa: BLE001
+            self._say(f"join-in check skipped: {_je}")
+            return ""
 
     def _continuing(self, row: Dict[str, Any]) -> bool:
         """continuing() on the mirror. Off with ASTRA_DISCORD_CONTINUING=0;
@@ -752,6 +800,27 @@ class Inbound:
         except Exception as _ce:  # noqa: BLE001
             self._say(f"continuing check skipped: {_ce}")
             return False
+
+    def _learned_shadow(self, row: Dict[str, Any], ok: bool, why: str) -> None:
+        """ASTRA_ADDRESSEE_LEARNED_SHADOW / ASTRA_SPEAK_LEARNED_SHADOW (default 0, only "1" turns on): write one
+        log line of numbers (never the text) beside what the rules decided. Changes nothing, never raises."""
+        if (os.environ.get("ASTRA_ADDRESSEE_LEARNED_SHADOW", "0") != "1"
+                and os.environ.get("ASTRA_SPEAK_LEARNED_SHADOW", "0") != "1"):
+            return
+        try:
+            if row.get("is_dm"):
+                return                          # a DM is hers by rule; the models never see it
+            import learned_social as _ls  # noqa: PLC0415
+            text = row.get("text")
+            _ls.shadow_addressee("text", text, row.get("id"), row.get("channel_id"), ok, why,
+                                 mentions_me=bool(row.get("mentions_me")))
+            aimed_elsewhere = bool(row.get("mentions")) or str(row.get("reply_to_author") or "") not in ("", "me")
+            if not ok and not aimed_elsewhere and _ls.speak_on():
+                import group_social as _gs  # noqa: PLC0415
+                ctx = _ls.text_context(row, ds.inbox(), ds.outbox())
+                _ls.shadow_speak("text", text, row.get("id"), row.get("channel_id"), _gs.classify(text), ctx)
+        except Exception:  # noqa: BLE001
+            pass
 
     def put(self, row: Dict[str, Any], why: str = "") -> str:
         """Queue one addressed row. 'queued', 'dup' (this process has had it
@@ -835,6 +904,7 @@ class Inbound:
         self._say(f"gave up putting {_who(item.row)} to her ({why}; {item.busy_n} busy, "
                   f"{item.err_n} error(s)); it stays in her mirror")
         self._note_unread(item.row, self._clock())
+        _un_mark(item.row, f"given up: {why}", self._clock())
 
     def _attempt(self, item: _Item, now: float) -> None:
         try:
@@ -869,8 +939,30 @@ class Inbound:
                           f"looking again every {CAP_HOLD_S:.0f}s")
             self._later(item, now, CAP_HOLD_S)
             return
+        _comp = None
+        _row_for_her = item.row
+        try:   # D2 / D4: lost messages put back in front of her; her own line to the same person (both off = nothing)
+            import unanswered as _un  # noqa: PLC0415
+            if _un.mark_on():
+                _comp = _un.compose(item.row, now)
+                if _comp["text"] != str(item.row.get("text") or ""):
+                    _row_for_her = dict(item.row, text=_comp["text"])
+                if _comp["tell"]:
+                    try:
+                        import discord_state as _dsx  # noqa: PLC0415
+                        _sent = _dsx.reply(item.id, _un.LINE, context=_dsx.row_context(item.row))
+                        if "is queued to send" in str(_sent):
+                            _un.mark_told([r.get("id") for r in _comp["tell"]])
+                            self._say(f"{_who(item.row)}: her line about the lost reply is queued")
+                        else:
+                            self._say(f"{_who(item.row)}: her line about the lost reply was not queued ({str(_sent)[:80]})")
+                    except Exception as _te:  # noqa: BLE001
+                        self._say(f"{_who(item.row)}: her line about the lost reply failed ({type(_te).__name__})")
+        except Exception:  # noqa: BLE001
+            _comp = None
+            _row_for_her = item.row
         try:
-            out = self._post(item.row)
+            out = self._post(_row_for_her)
             if not isinstance(out, dict):
                 raise ValueError("her app did not answer with a JSON object")
         except Exception as e:  # noqa: BLE001
@@ -884,6 +976,20 @@ class Inbound:
                 self._say(f"{_who(item.row)}: she is busy ({out.get('reason') or '?'}); "
                           f"again in {delay:.0f}s (try {item.busy_n})")
             return
+        _lost = False
+        try:   # D1 / D3: why an answer was empty, and one more try (at most 2, inside the retry budget)
+            import unanswered as _un  # noqa: PLC0415
+            _lost = _un.lost(out)
+            if _un.why_log_on() and not out.get("answered"):
+                self._say(f"{_who(item.row)}: no answer of hers, why={out.get('why') or 'not reported'}")
+            if _lost and _un.retry_on() and item.empty_n < 2:
+                item.empty_n += 1
+                delay = retry_delay(item.empty_n)
+                if self._later(item, t, delay):
+                    self._say(f"{_who(item.row)}: her answer came out empty; again in {delay:.0f}s (retry {item.empty_n} of 2)")
+                return
+        except Exception:  # noqa: BLE001
+            _lost = False
         self._drop(item)
         with self._lock:
             self.nudger.note_turn(t)               # she was given a turn: the nudge stays quiet a while
@@ -893,14 +999,24 @@ class Inbound:
             self._say(f"put to her: {_who(item.row)} -> she answered but nothing was queued "
                       f"(her hourly post cap, or the row is not in her mirror); it stays in her mirror")
             self._note_unread(item.row, t)
+            _un_mark(item.row, "answered but nothing queued", t)
             return
         with self._lock:
             self._handled.add(item.id)
         if out.get("answered"):
             self._say(f"put to her: {_who(item.row)} -> answered")
+            if _comp:
+                try:
+                    import unanswered as _un  # noqa: PLC0415
+                    _un.clear(_comp["same"])
+                    _un.mark_shown(_comp["others"])
+                except Exception:  # noqa: BLE001
+                    pass
         else:
             self._say(f"put to her: {_who(item.row)} -> no answer of hers, nothing queued")
             self._note_unread(item.row, t)
+            if _lost:
+                _un_mark(item.row, str(out.get("why") or "empty"), t)
 
     def _later(self, item: _Item, t: float, delay: float) -> bool:
         """Try this row again in `delay` seconds: True. When that would be
@@ -988,7 +1104,25 @@ async def handle_message(message, user, allow: List[str], inbound: Inbound) -> O
     see. The mirror write comes first and is never skipped: whatever the worker
     does, her visit can still read it."""
     inbound.identify(user)
-    row = row_from(message, int(user.id), allow)
+    _file_text = None
+    _inbox_on = os.environ.get('ASTRA_FILE_INBOX_DISCORD', '0').strip() == '1'
+    _arrival_on = os.environ.get('ASTRA_FILE_ARRIVAL_EVENT', '0').strip() == '1'
+    _caption = str(getattr(message, 'content', '') or '')
+    if _inbox_on and (_arrival_on or not _caption.strip()):
+        import file_tools as _ft
+        try:
+            _saved = await _ft.discord_inbox_note(message, _ft.workspace_dir())
+        except Exception as _fte:
+            _log(f'file inbox: {type(_fte).__name__}: {str(_fte)[:120]}')
+            _saved = None
+        import file_arrival as _fa
+        if os.environ.get(_fa.ARRIVAL_TURN, "0").strip() == "1":
+            _file_text = _fa.captionless_arrival_text(_saved, _caption, arrival_on=_arrival_on)
+        else:
+            _file_text = _fa.speech_override(_saved, _caption, _arrival_on)
+    row = row_from(message, int(user.id), allow, text_override=_file_text)
+    if row is None and _vn_in_on():
+        row = await _voice_note_row(message, user, allow)   # voice_start_sleep_r22_pkg (ASTRA_DISCORD_VOICE_NOTES_IN)
     if row is None:
         return None
     try:
@@ -996,10 +1130,67 @@ async def handle_message(message, user, allow: List[str], inbound: Inbound) -> O
     except Exception as e:  # noqa: BLE001
         _log(f"could not mirror a message: {type(e).__name__}: {str(e)[:100]}")
     try:
-        return await asyncio.to_thread(inbound.consider, row)
+        _routed = await asyncio.to_thread(inbound.consider, row)
     except Exception as e:  # noqa: BLE001
         _log(f"could not route a message: {type(e).__name__}: {str(e)[:100]}")
         return "error"
+    try:
+        import file_arrival as _fa_route
+        _fa_route.log_arrival_turn_route(_routed, locals().get("_caption", ""), locals().get("_saved"))
+    except Exception:
+        pass
+    return _routed
+
+
+def _vn_in_on() -> bool:
+    return os.environ.get("ASTRA_DISCORD_VOICE_NOTES_IN", "0") == "1"
+
+
+def _vn_out_on() -> bool:
+    return os.environ.get("ASTRA_DISCORD_VOICE_NOTES_OUT", "0") == "1"
+
+
+async def _voice_note_row(message, user, allow: List[str]) -> Optional[Dict[str, Any]]:
+    """voice_start_sleep_r22_pkg (ASTRA_DISCORD_VOICE_NOTES_IN, only "1"): a voice note has no text,
+    so row_from dropped it. Its row: the same routing, text = '[voice note from X, 12 s, transcribed]: ...'."""
+    try:
+        import voice_notes as vn  # noqa: PLC0415
+        att = vn.voice_attachment(message)
+        if att is None:
+            return None
+        probe = row_from(message, int(user.id), allow, text_override="[voice note]")
+        if probe is None:          # not hers to see (her own, an unwatched channel, a system notice)
+            return None
+        size = int(getattr(att, "size", 0) or 0)
+        if size > vn.MAX_NOTE_BYTES:
+            text, secs, problem = "", float(getattr(att, "duration", 0) or 0), (
+                f"the file is {size // 1048576} MB, over the {vn.MAX_NOTE_BYTES // 1048576} MB limit")
+        else:
+            data = await att.read()
+            t0 = time.time()
+            text, secs, problem = await asyncio.to_thread(vn.transcribe, data, None, [probe.get("author")])
+            _log(f"voice note {getattr(message, 'id', '?')}: {secs:.1f} s audio, "
+                 f"{'transcribed' if not problem else 'not transcribed: ' + problem} in {time.time() - t0:.1f} s")
+        if not secs:
+            secs = float(getattr(att, "duration", 0) or 0)
+        row = row_from(message, int(user.id), allow,
+                       text_override=vn.row_text(probe.get("author"), secs, text, problem))
+        if row is not None:
+            row["voice_note"] = {"seconds": round(float(secs or 0), 1),
+                                 "transcribed": bool(text) and not (problem and not problem.startswith("only"))}
+        return row
+    except Exception as e:  # noqa: BLE001 - as before: a voice note that cannot be read is not mirrored
+        _log(f"voice note not read: {type(e).__name__}: {str(e)[:100]}")
+        return None
+
+
+async def _send_words(client, channel, text: str, reference=None):
+    """voice_start_sleep_r22_pkg: (sent, sent_id, how). Off, or no [voice note] marker: channel.send as before."""
+    if not _vn_out_on():
+        sent = await channel.send(text, reference=reference) if reference is not None else await channel.send(text)
+        return sent, str(getattr(sent, "id", "") or ""), ""
+    import voice_notes as vn  # noqa: PLC0415
+    return await vn.send_choice(client, channel, text, reference=reference, log=_log)
 
 
 # ------------------------------------------------------------------ acts
@@ -1141,11 +1332,15 @@ def _channel_route_problem(client, channel, scope) -> str:
     return '' if valid else 'queued act routing disagrees with the actual audience; nothing sent'
 
 
-def _record_sent(oid: str, sent_id: str) -> None:
-    """A completed transport remains sent even if its retained receipt fails."""
+def _record_sent(oid: str, sent_id: str, how: str = "") -> None:
+    """A completed transport remains sent even if its retained receipt fails.
+    how (voice_start_sleep_r22_pkg): 'sent as a voice note, 8 s' and the like, kept as the receipt's reason."""
     for attempt in (1, 2):
         try:
-            ds.mark(oid, "sent", sent_id=sent_id)
+            if how:
+                ds.mark(oid, "sent", how, sent_id=sent_id)
+            else:
+                ds.mark(oid, "sent", sent_id=sent_id)
             return
         except Exception as exc:  # noqa: BLE001
             _log(f"act {oid} went out; its record failed (try {attempt}): {type(exc).__name__}")
@@ -1219,7 +1414,14 @@ async def _deliver_dm(client, row: Dict[str, Any], *, lifecycle=None) -> None:
         if problem:
             fail(problem)
             return
-        sent = await user.send(text)
+        _how = ""
+        if _vn_out_on() and __import__("voice_notes").split_marker(text)[0]:   # voice_start_sleep_r22_pkg
+            _dmc = getattr(user, "dm_channel", None) or await user.create_dm()
+            sent, _sid, _how = await _send_words(client, _dmc, text)
+            if sent is None:
+                sent = type("_Sent", (), {"id": _sid})()
+        else:
+            sent = await user.send(text)
     except Exception as e:  # noqa: BLE001
         fail(_dm_failure(e), f"{type(e).__name__}: {str(e)[:120]}")
         return
@@ -1231,6 +1433,10 @@ async def _deliver_dm(client, row: Dict[str, Any], *, lifecycle=None) -> None:
     # The id of what she sent: her own message comes back from the gateway as
     # an event, and row_from drops it (her own id), so it is never put to her.
     _ACT_SENT[oid] = str(getattr(sent, "id", "") or "")
+    if _how:
+        _record_sent(oid, _ACT_SENT[oid], _how)
+        _log(f"sent dm to {who[:40]} ({len(text)} characters; {_how})")
+        return
     _record_sent(oid, _ACT_SENT[oid])
     _log(f"sent dm to {who[:40]} ({len(text)} characters)")
 
@@ -1267,13 +1473,19 @@ async def deliver(client, row: Dict[str, Any], *, lifecycle=None) -> None:
             return
         kind = row.get("kind")
         sent = None
+        _how = ""
         if lifecycle is not None and await lifecycle.check():
             return
         problem = _channel_route_problem(client, channel, scope) or _private_delivery_problem(row, scope)
         if problem:
             ds.mark(oid, 'failed', problem)
             return
-        if kind == "reply":
+        if kind in ("reply", "post") and _vn_out_on():   # voice_start_sleep_r22_pkg (ASTRA_DISCORD_VOICE_NOTES_OUT)
+            sent, _sid, _how = await _send_words(client, channel, str(row.get("text") or ""),
+                                                 _reply_reference(row) if kind == "reply" else None)
+            if sent is None:
+                sent = type("_Sent", (), {"id": _sid})()
+        elif kind == "reply":
             sent = await channel.send(str(row.get("text") or ""),
                                       reference=_reply_reference(row))
         elif kind == "post":
@@ -1300,6 +1512,10 @@ async def deliver(client, row: Dict[str, Any], *, lifecycle=None) -> None:
     # The send/reaction completed. Recording it is a different operation;
     # a disk error cannot make a real delivery into a failed transport.
     _ACT_SENT[oid] = str(getattr(sent, "id", "") or "")
+    if _how:
+        _record_sent(oid, _ACT_SENT[oid], _how)
+        _log(f"sent {kind} in #{row.get('channel')} ({len(str(row.get('text') or ''))} characters; {_how})")
+        return
     _record_sent(oid, _ACT_SENT[oid])
     _log(f"sent {kind} in #{row.get('channel')} ({len(str(row.get('text') or ''))} characters)")
 
@@ -1490,6 +1706,12 @@ def beat() -> None:
     try:
         os.makedirs(ds.DIR, exist_ok=True)
         p = ds.bridge_beat_path()
+        if os.environ.get("ASTRA_BEAT_REPLACE_BACKOFF", "0") == "1":   # round 11: own temp file, longer backoff
+            _r11_row = {"pid": os.getpid(), "ts": time.time()}
+            if _BRIDGE_INSTANCE:
+                _r11_row['instance_id'] = _BRIDGE_INSTANCE
+            __import__('beat_backoff').write(p, _r11_row)
+            return
         with open(p + ".tmp", "w", encoding="utf-8") as fh:
             row = {"pid": os.getpid(), "ts": time.time()}
             if _BRIDGE_INSTANCE:

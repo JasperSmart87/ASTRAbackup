@@ -103,6 +103,8 @@ def channels(src: Optional[Iterable[Dict[str, Any]]] = None) -> Dict[str, List[s
     numeric      compare, average, correlate
     categorical  count, or take as a share of time -- never a mean
     """
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("channels", None, src)
     rs = list(src) if src is not None else rows()
     num, cat = set(), set()
     for r in rs:
@@ -121,6 +123,8 @@ def series(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
     Not zero-filled: a minute this was not recorded is not a minute it was
     zero, and averaging the difference would be inventing a reading.
     """
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("series", name, src)
     ts, vals = [], []
     for r in (list(src) if src is not None else rows()):
         v = r.get(name)
@@ -132,6 +136,8 @@ def series(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
 
 def column(name: str, src: Optional[Iterable[Dict[str, Any]]] = None) -> List[Any]:
     """Every value of one channel, missing dropped. The columnar access."""
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("column", name, src)
     return series(name, src)[1] if name in channels(src)["numeric"] else [
         r.get(name) for r in (list(src) if src is not None else rows())
         if r.get(name) is not None]
@@ -178,6 +184,8 @@ def missing(name: str, src: Optional[Iterable[Dict[str, Any]]] = None) -> int:
     want is not a minute wanting nothing, and the difference is what killed
     fifteen experiments in one night.
     """
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("missing", name, src)
     return sum(1 for r in (list(src) if src is not None else rows())
                if r.get(name) is None)
 
@@ -194,6 +202,8 @@ def says(name: str, phrase: str = "",
     other channel that holds words. Do not reach for len(x) on one: a
     missing minute is None, and len(None) raises.
     """
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("says", name, src)
     seen: Dict[str, int] = {}
     gone = 0
     for r in (list(src) if src is not None else rows()):
@@ -218,6 +228,8 @@ def says(name: str, phrase: str = "",
 def share(name: str, value: Any,
           src: Optional[Iterable[Dict[str, Any]]] = None) -> float:
     """Share of the RECORDED minutes where this channel equals this value."""
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("share", name, src)
     got = says(name, src=src)
     return (got["counts"].get(str(value), 0) / got["n"]) if got["n"] else 0.0
 
@@ -225,6 +237,8 @@ def share(name: str, value: Any,
 def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
              ) -> Dict[str, Any]:
     """n, mean, min, max and spread for one channel. Empty when absent."""
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        _true_arg_check("describe", name, src)
     _ts, v = series(name, src)
     if not v:
         return {"channel": name, "n": 0}
@@ -353,6 +367,8 @@ def __getattr__(name: str):
             f"{name!r} is a TEXT CHANNEL, not an attribute of this module. "
             f"Use body.says({name!r}) for the counts and the missing total, "
             f"or body.says({name!r}, 'some phrase') for hits and share.")
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        raise AttributeError(_true_missing_name(name, num, cat))
     known = ", ".join(sorted(num + cat)[:10])
     raise AttributeError(
         f"{name!r} is not part of this module and is not one of my "
@@ -420,6 +436,15 @@ if os.environ.get("ASTRA_BODY_EVENTS", "1") == "1":
 
 def computation_help():
     """Exact reader contract supplied to generated experiments and repairs."""
+    if os.environ.get("ASTRA_EXP_TRUE_FACTS") == "1":
+        try:
+            return _computation_help_base() + _true_module_facts()
+        except Exception:  # noqa: BLE001 -- the generated list never takes the contract away
+            pass
+    return _computation_help_base()
+
+
+def _computation_help_base():
     return """BODY READER CONTRACT (plain Python, not pandas):
 from astra_tools import body
 rs = body.rows()  # list of row dictionaries; len(rs) is the observed row count
@@ -454,3 +479,163 @@ from astra_tools import brush_data as bd; bd.current()['strokes']; pts = bd.poin
 bd.history(); bd.canvases(); ps = bd.paintings(); m = bd.mask(ps[-1]['file']); xy = bd.mask_points(m)
 """ if os.environ.get("ASTRA_DATA_BRUSH", "1") == "1" else "")
 
+
+
+# ---------------------------------------------------------------- ASTRA_EXP_TRUE_FACTS (Wren, round 19, staged 1 Nov 2026)
+# Only "1" enables it; otherwise every function above behaves exactly as before. Three plain facts, all generated
+# from this module and her own body log at the moment they are asked for, never hand-kept:
+#   * _true_module_facts(): every public function in this module with its real signature and what it returns, and
+#     the values her text channels actually hold (live 1 Nov: want has five values; 'curious', 'offer', 'listen',
+#     'abstain', 'ask' and 'someone' match none, and five curiosity runs searched for them).
+#   * __getattr__ for a name that does not exist: the closest real functions / channels (difflib), and the real list.
+#   * series/column/missing/says/share/describe given a row (dict) where a channel name or a list of rows belongs:
+#     a TypeError that says what each argument is (live 1 Nov 07:41/07:43/09:37: body.missing(r, 'gut') and
+#     body.missing('gut', r) died inside the module on "'str' object has no attribute 'get'").
+# Nothing here changes a value any function returns.
+
+_TRUE_CACHE: Dict[str, Any] = {}
+
+
+def _true_public() -> List[str]:
+    names = [n for n in __all__ if callable(globals().get(n))]
+    for n in ("events", "export_csv"):
+        if n not in names and callable(globals().get(n)):
+            names.append(n)
+    return names
+
+
+def _true_ret(fn: Any) -> Tuple[str, str]:
+    """(variable name, plain type) for a function's return annotation."""
+    import inspect
+    ann = inspect.signature(fn).return_annotation
+    a = str(ann if isinstance(ann, str) else getattr(ann, "__name__", "") or ann).replace("typing.", "")
+    if a.startswith("Tuple[List[float], List[float]]"):
+        return "a, b", "TWO lists (a tuple)"
+    if a.startswith("Dict"):
+        return "d", "one dict (index it by key; it does not unpack into two values)"
+    if a.startswith("List[Dict"):
+        return "out", "list of dicts"
+    if a.startswith("List"):
+        return "out", "list"
+    if a in ("int",):
+        return "n", "int"
+    if a in ("float",):
+        return "x", "float"
+    if a in ("str",):
+        return "s", "str"
+    return "r", a or "value"
+
+
+def _true_sig(name: str) -> str:
+    import inspect
+    parts, star = [], False
+    for prm in inspect.signature(globals()[name]).parameters.values():
+        if prm.kind is prm.KEYWORD_ONLY and not star:
+            parts.append("*")
+            star = True
+        parts.append(prm.name + ("" if prm.default is prm.empty else "=" + repr(prm.default)))
+    return "body." + name + "(" + ", ".join(parts) + ")"
+
+
+def _true_doc(name: str) -> str:
+    d = (globals()[name].__doc__ or "").strip().splitlines()
+    return " ".join(d[0].split())[:90] if d else ""
+
+
+def _true_function_lines() -> List[str]:
+    out = []
+    for n in _true_public():
+        var, kind = _true_ret(globals()[n])
+        doc = _true_doc(n)
+        out.append(f"{var} = {_true_sig(n)}  # returns {kind}" + (f"; {doc}" if doc else ""))
+    return out
+
+
+def _true_rows() -> List[Dict[str, Any]]:
+    key = []
+    for p in PATHS:
+        try:
+            key.append((p, os.path.getmtime(p)))
+        except OSError:
+            key.append((p, None))
+    if _TRUE_CACHE.get("key") != key:
+        _TRUE_CACHE.clear()
+        _TRUE_CACHE["key"] = key
+        _TRUE_CACHE["rows"] = rows()
+    return _TRUE_CACHE["rows"]
+
+
+def _true_text_channel_lines(src: Optional[Iterable[Dict[str, Any]]] = None, top: int = 6) -> List[str]:
+    rs = list(src) if src is not None else _true_rows()
+    if not rs:
+        return []
+    cat = channels(rs)["categorical"]
+    out = []
+    for c in cat:
+        got = says(c, src=rs)
+        vals = list(got["counts"].items())
+        if len(vals) > 40:     # coordinate-like codes (place): count only
+            out.append(f"{c}: {len(vals)} different codes in {got['n']} rows (not words)")
+            continue
+        shown = ", ".join(f"{v!r} {k}" for v, k in vals[:top])
+        more = f", +{len(vals) - top} more" if len(vals) > top else ""
+        out.append(f"{c}: {got['n']} recorded, {got['missing']} missing; values: {shown}{more}")
+    return out
+
+
+def _true_module_facts() -> str:
+    lines = ["BODY MODULE AS IT IS NOW (generated from astra_tools/body.py; these are all of its functions,"
+             " any other name raises AttributeError):"]
+    lines += _true_function_lines()
+    lines.append("A per-row test is r.get('gut') is None; body.missing('gut', src=rs) counts over rows.")
+    try:
+        rs = _true_rows()
+        tl = _true_text_channel_lines(rs)
+    except Exception:  # noqa: BLE001
+        rs, tl = [], []
+    if tl:
+        lines.append(f"TEXT CHANNELS IN MY BODY LOG ({len(rs)} rows, read now; a phrase that matches none of"
+                     " these values finds 0 rows):")
+        lines += tl
+    return "\n".join(lines) + "\n"
+
+
+def _true_missing_name(name: str, num: List[str], cat: List[str]) -> str:
+    import difflib
+    funcs = _true_public()
+    lower = {c.lower(): c for c in num + cat}
+    close_f = difflib.get_close_matches(name, funcs, n=3, cutoff=0.5 if len(name) <= 5 else 0.6)
+    close_f += [f for f in funcs if f not in close_f and (f in name.lower() or (len(name) > 3 and name.lower() in f))][:2]
+    close_c = [lower[c] for c in difflib.get_close_matches(name.lower(), list(lower), n=3, cutoff=0.6)]
+    close_c += [c for c in sorted(num + cat) if c not in close_c and len(name) > 3
+                and (name.lower().replace("_", "") in c.lower()
+                     or (len(c) >= 3 and c.lower() in name.lower()))][:4]
+    bits = []
+    if close_f:
+        bits.append("Closest real functions: " + "; ".join(_true_sig(f) for f in close_f) + ".")
+    if close_c:
+        how = "says" if close_c[0] in cat else "describe"
+        bits.append("Closest channels: " + ", ".join(close_c) + " (asked for BY NAME, e.g. body." + how + "("
+                    + repr(close_c[0]) + ")).")
+    if not bits:
+        bits.append("No function or channel is close to that name.")
+    return (f"{name!r} is not part of this module and is not one of my channels. " + " ".join(bits)
+            + " All functions here: " + ", ".join(funcs) + ". body.channels() lists every channel.")
+
+
+def _true_arg_check(fn: str, name: Any, src: Any) -> None:
+    if fn == "channels":   # no channel name here: a string src is a stream name given to the wrong function (fix2, 18 Nov 2026)
+        if isinstance(src, str) and src:
+            raise TypeError("channels() takes no stream name; it reads the rows from the module. "
+                            "For a stream use data.rows('body'), then body.channels(src=rows).")
+        return
+    sig = _true_sig(fn)
+    if isinstance(name, dict):
+        raise TypeError(f"{sig}: the first argument is a channel NAME (a string such as 'gut'); it was given "
+                        f"a dict (one row). For one row: r.get('gut'). Over rows: body.{fn}('gut', src=rs).")
+    if isinstance(src, dict) and src:
+        raise TypeError(f"{sig}: src is a LIST of rows; it was given a dict (one row). "
+                        f"For one row: r.get({name!r}). Over rows: body.{fn}({name!r}, src=rs).")
+    if isinstance(src, str) and src:
+        raise TypeError(f"{sig}: src is a LIST of rows; it was given the string {src[:40]!r}. "
+                        f"A second channel name does not go here.")

@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import sqlite3
+import sqlite_conn  # sqlitewal_pkg
 import time
 import uuid
 
@@ -61,10 +62,13 @@ def _baseline_provenance(body, now, since, baseline):
     return {'available': baseline is not None, 'reason': reason, 'sample_ages_s': ages}
 
 
+def _init_schema(db):   # sqlitewal_pkg: once per process (ASTRA_SQLITE_WAL); every open when off
+    db.execute('CREATE TABLE IF NOT EXISTS episodes (id TEXT PRIMARY KEY, started REAL, data TEXT)')
+
+
 def _connect():
     PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(PATH, timeout=5)
-    db.execute('CREATE TABLE IF NOT EXISTS episodes (id TEXT PRIMARY KEY, started REAL, data TEXT)')
+    db = sqlite_conn.connect(PATH, timeout=5, init=_init_schema)   # sqlitewal_pkg
     return db
 
 

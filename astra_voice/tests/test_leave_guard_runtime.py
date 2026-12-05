@@ -22,8 +22,9 @@ def _action():
 
 def test_overtaken_only_when_on_and_heard_after():
     bot = types.SimpleNamespace(_last_heard_at=HEARD)
-    assert runtime._leave_overtaken(bot, _action()) is False
     import os
+    os.environ["ASTRA_VOICE_LEAVE_GUARD"] = "0"   # default on since 3 Dec 2026; 0 = never overtaken
+    assert runtime._leave_overtaken(bot, _action()) is False
     os.environ["ASTRA_VOICE_LEAVE_GUARD"] = "1"
     try:
         assert runtime._leave_overtaken(bot, _action()) is True
@@ -35,8 +36,7 @@ def test_overtaken_only_when_on_and_heard_after():
 
 
 def _run(monkeypatch, on):
-    if on:
-        monkeypatch.setenv("ASTRA_VOICE_LEAVE_GUARD", "1")
+    monkeypatch.setenv("ASTRA_VOICE_LEAVE_GUARD", "1" if on else "0")
     finished = {}
     import discord_voice_choice
     monkeypatch.setattr(discord_voice_choice, "finish_action",
@@ -57,3 +57,9 @@ def test_leave_cancelled_when_he_spoke_after_the_observation(monkeypatch):
 def test_leave_as_before_when_off(monkeypatch):
     bot, finished = _run(monkeypatch, on=False)
     assert bot.leave.await_count == 1 and finished["status"] == "completed"
+
+
+def test_guard_is_on_by_default(monkeypatch):
+    """3 Dec 2026 (Jasper): unset = on. A leave chosen on an older room is not carried out."""
+    monkeypatch.delenv("ASTRA_VOICE_LEAVE_GUARD", raising=False)
+    assert runtime._leave_overtaken(types.SimpleNamespace(_last_heard_at=HEARD), _action()) is True

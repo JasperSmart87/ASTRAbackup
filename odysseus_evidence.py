@@ -306,29 +306,71 @@ def query_tools(llm, prompt, *, system=None, tools=None, history=None, max_token
     def fit(candidate):
         return fit_tool_input(prompt,system,candidate,source_history,max_tokens=want,working=token_account.WORKING,
             configured_budget=configured,context_length=token_account.WORKING)
+    fit_error=None
     try:
+      try:
         fitted=fit(wire_tools)
-    except _ContextCapacityError as first_error:
-        # A schema-alone ceiling does not account for immutable instructions,
-        # request and newest evidence. Retry only annotation reductions before
-        # any model call; the executable schema and every input source stay put.
-        last_error=first_error
-        previous_cost=estimate(json.dumps(wire_tools))
-        for function_limit,property_limit in SCHEMA_ANNOTATION_LEVELS:
-            candidate=_schema_annotations(source_tools,function_limit,property_limit)
-            cost=estimate(json.dumps(candidate))
-            if cost>=previous_cost:
-                continue
-            previous_cost=cost
-            try:
-                fitted=fit(candidate)
-            except _ContextCapacityError as error:
-                last_error=error
-                continue
-            wire_tools=candidate
-            break
-        else:
-            raise last_error
+      except _ContextCapacityError as first_error:
+          # A schema-alone ceiling does not account for immutable instructions,
+          # request and newest evidence. Retry only annotation reductions before
+          # any model call; the executable schema and every input source stay put.
+          last_error=first_error
+          previous_cost=estimate(json.dumps(wire_tools))
+          for function_limit,property_limit in SCHEMA_ANNOTATION_LEVELS:
+              candidate=_schema_annotations(source_tools,function_limit,property_limit)
+              cost=estimate(json.dumps(candidate))
+              if cost>=previous_cost:
+                  continue
+              previous_cost=cost
+              try:
+                  fitted=fit(candidate)
+              except _ContextCapacityError as error:
+                  last_error=error
+                  continue
+              wire_tools=candidate
+              break
+          else:
+              raise last_error
+    except _ContextCapacityError as error:
+        fitted=None; fit_error=error
+    # ASTRA_FIT_SHED_TOOLS (fit_shed.py, default on): when the fit failed, or before any tool call this turn had to
+    # cut her evidence or older history, leave out the tool schemas she is least likely to need (then fold exact repeats) before her
+    # records are cut. Off: unchanged.
+    import fit_shed
+    _used=fit_shed.used_in(source_history)
+    _window=0
+    if fit_shed.on() and (fitted is None or fitted.get('evidence_char_cap') is not None or fitted.get('dropped_groups')):
+        def _log(note):
+            import log as _log_mod
+            _log_mod.get_logger('FIT_SHED').info(note)
+        def fit_with(candidate_tools, candidate_system):
+            return fit_tool_input(prompt,candidate_system,candidate_tools,source_history,max_tokens=want,
+                working=token_account.WORKING,configured_budget=configured,context_length=token_account.WORKING)
+        better=None
+        # ASTRA_FIT_MEASURED: first count the uncut input with her own tokenizer; whole input when it really fits.
+        if fit_shed.measured_on():
+            _wide=10**7
+            def fit_wide(candidate_tools):
+                return fit_tool_input(prompt,system,candidate_tools,source_history,max_tokens=want,
+                    working=_wide,configured_budget=configured,context_length=_wide)
+            better=fit_shed.measured(fit_wide,wire_tools,llm,want,token_account.WORKING,prompt,keep=_used,
+                allow_shed=(fitted is None or not _used),log=_log)
+            if better is not None:
+                fitted,wire_tools,_window=better[0],better[1],better[2]
+        if better is None and (fitted is None or not _used):
+            better=fit_shed.improve(fit_with,wire_tools,system,prompt,fitted=fitted,error=fit_error,log=_log,keep=_used)
+            if better is None and fitted is None:
+                better=fit_shed.improve(fit_with,_schema_annotations(source_tools,*SCHEMA_ANNOTATION_LEVELS[-1]),system,prompt,
+                    fitted=None,error=fit_error,log=_log,keep=_used)
+            if better is not None:
+                fitted,wire_tools=better[0],better[1]
+    if fitted is None:
+        raise fit_error
     # The conservative count includes schemas and call arguments. Therefore the
     # downstream legacy fitter need not cut trusted system or JSON tool results.
-    return llm.query_tools(fitted['current_request'],system=fitted['system'],tools=wire_tools,history=fitted['history'],max_tokens=want,**kwargs)
+    # A measured whole input carries its window so that fitter does not cut what was measured to fit.
+    _measured=getattr(token_account,'measured_working',None) if _window else None
+    if _measured is None:
+        return llm.query_tools(fitted['current_request'],system=fitted['system'],tools=wire_tools,history=fitted['history'],max_tokens=want,**kwargs)
+    with _measured(_window):
+        return llm.query_tools(fitted['current_request'],system=fitted['system'],tools=wire_tools,history=fitted['history'],max_tokens=want,**kwargs)

@@ -159,3 +159,99 @@ def test_requested_tool_names_gate(ot, monkeypatch):
     assert "use_my_tool" in memory_agent.requested_tool_names("run toy for me")
     monkeypatch.setenv("ASTRA_OWN_TOOLS", "0")
     assert "use_my_tool" not in memory_agent.requested_tool_names("can you use your own tools?")
+# --- runner fixes: ssl-safe net guard, CLI-style cmd_* calls, honest error hints ---
+
+SSL_AND_CMD = '''"""Tool that imports ssl/urllib like data.py, plus CLI-style cmd_* handlers."""
+import urllib.request
+def ping():
+    """Prove urllib/ssl imported under the sandbox net guard."""
+    return {"imported": True}
+def connect():
+    """A real outbound request must still be refused."""
+    urllib.request.urlopen("https://example.com")
+def sock():
+    import socket
+    socket.socket()
+def cmd_status(_args):
+    return {"args": list(_args or []), "ok": True}
+def cmd_look(_args):
+    return {"tokens": [str(a) for a in (_args or [])]}
+def cmd_open(args):
+    return {"argv": [str(a) for a in args]}
+'''
+
+
+def _approve_named(ot, name):
+    st = {r["name"]: r for r in ot.status()}
+    ot.approve(name, st[name]["sha256"])
+
+
+def test_urllib_import_survives_net_guard_and_network_still_blocked(ot, tmp_path):
+    (tmp_path / "astra_tools" / "netish.py").write_text(SSL_AND_CMD)
+    _approve_named(ot, "netish")
+    assert ot.run("netish", "ping")["result"] == {"imported": True}
+    with pytest.raises(ot.OwnToolError, match="network is not available"):
+        ot.run("netish", "connect")
+    with pytest.raises(ot.OwnToolError, match="network is not available"):
+        ot.run("netish", "sock")
+
+
+def test_cmd_style_functions_accept_empty_and_keyword_args(ot, tmp_path):
+    (tmp_path / "astra_tools" / "netish.py").write_text(SSL_AND_CMD)
+    _approve_named(ot, "netish")
+    assert ot.run("netish", "cmd_status", {})["result"] == {"args": [], "ok": True}
+    assert ot.run("netish", "cmd_status")["result"]["args"] == []
+    assert ot.run("netish", "cmd_status", {"_args": ["--verbose"]})["result"]["args"] == ["--verbose"]
+    assert ot.run("netish", "cmd_look", {"canvas": True})["result"]["tokens"] == ["--canvas"]
+    assert ot.run("netish", "cmd_open", {"args": ["512", "512", "Tide"]})["result"]["argv"] == ["512", "512", "Tide"]
+    argv = ot.run("netish", "cmd_open", {"width": 400, "height": 100, "title": "Tide"})["result"]["argv"]
+    assert argv == ["width=400", "height=100", "title=Tide"]
+
+
+def test_failure_text_distinguishes_import_runner_and_argument_errors(ot):
+    ssl_err = (
+        "Traceback (most recent call last):\n"
+        '  File "C:\\\\t\\\\_child.py", line 20, in <module>\n'
+        "    mod = importlib.import_module(\"astra_tools.data\")\n"
+        '  File "C:\\\\t\\\\astra_tools\\\\data.py", line 33, in <module>\n'
+        "    import urllib.request\n"
+        '  File "C:\\\\py\\\\Lib\\\\ssl.py", line 1006, in <module>\n'
+        "    class SSLSocket(socket):\n"
+        "TypeError: function() argument 'code' must be code, not str\n"
+    )
+    text = ot.failure_text("data", "rows", {"name": "interests", "hours": 0}, 1, ssl_err)
+    assert "do not send the same call again" not in text
+    assert "being loaded" in text
+
+    runner_err = (
+        "Traceback (most recent call last):\n"
+        '  File "C:\\\\t\\\\_child.py", line 40, in <module>\n'
+        "    result = fn(**(req.get(\"args\") or {}))\n"
+        "TypeError: cmd_status() missing 1 required positional argument: '_args'\n"
+    )
+    text = ot.failure_text("brush", "cmd_status", {}, 1, runner_err)
+    assert "do not send the same call again" not in text
+    assert "tool runner" in text
+
+    arg_err = (
+        "Traceback (most recent call last):\n"
+        '  File "C:\\\\t\\\\_child.py", line 40, in <module>\n'
+        "    result = _call(fn, req.get(\"args\") or {})\n"
+        '  File "C:\\\\t\\\\astra_tools\\\\body.py", line 10, in series\n'
+        '    x = samples.get("n")\n'
+        "AttributeError: 'str' object has no attribute 'get'\n"
+    )
+    text = ot.failure_text("body", "series", {"samples": "joint_loads"}, 1, arg_err)
+    assert "do not send the same call again" in text
+    assert "argument of the wrong type or shape" in text
+
+def test_cmd_style_can_import_root_helpers(ot, tmp_path):
+    (tmp_path / "brush_looks.py").write_text("def ping():\n    return 'helper-ok'\n")
+    (tmp_path / "astra_tools" / "netish.py").write_text(
+        '"""cmd that imports a root-level helper, as brush.cmd_look does."""\n'
+        "def cmd_look(_args):\n"
+        "    import brush_looks\n"
+        "    return {'helper': brush_looks.ping(), 'tokens': list(_args or [])}\n"
+    )
+    _approve_named(ot, "netish")
+    assert ot.run("netish", "cmd_look", {})["result"] == {"helper": "helper-ok", "tokens": []}

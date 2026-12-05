@@ -1,0 +1,21 @@
+# Astra on an AMD Radeon AI PRO R9700 (gfx1201), ROCm 10.2.0 on Windows 11 25H2. A separate file: requirements.txt
+# and requirements-local-tested.txt keep the +cu124 pins for the NVIDIA laptop and are not edited.
+# Checked 29 Nov 2026 against https://stable.repo.amd.com/rocm/whl-next/ : cp311 win_amd64 wheels exist for
+# torch 2.15.0+rocm10.2.0; torchvision 0.29.2 and torchaudio 2.11.1 (+rocm10.2.0) are py3-none win_amd64 wheels.
+# Python 3.11 is inside AMD's 3.11-3.14 range, and the pinned numpy 1.26.4 stays on 3.11.
+#
+# Install AFTER the rest of the packages (requirements_main_rebuild.txt, which leaves torch out), like this:
+#   .venv\Scripts\python -m pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ ^
+#       "torch[device-gfx1201]==2.15.0+rocm10.2.0" "torchvision[device-gfx1201]==0.29.2+rocm10.2.0" ^
+#       "torchaudio==2.11.1+rocm10.2.0"
+#   .venv\Scripts\python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.version.hip)"
+#
+# bitsandbytes: do not install at first boot. With ASTRA_LOCAL_QUANT=auto (gpu_vendor.py) a ROCm torch loads the
+# architect and vision models as full bf16, which a 32 GB card holds. bitsandbytes 0.50.2 lists Windows ROCm 10.0
+# wheels; whether they work with torch +rocm10.2.0 is UNVERIFIED.
+#
+# Training stays off on this card until after parity (AMD known issue: Llama-Factory/Unsloth training can reset the
+# GPU on R9700; workaround TORCH_BLAS_PREFER_HIPBLASLT=0). Her own LoRA path is untested here.
+torch==2.15.0+rocm10.2.0
+torchvision==0.29.2+rocm10.2.0
+torchaudio==2.11.1+rocm10.2.0

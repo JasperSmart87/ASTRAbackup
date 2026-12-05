@@ -40,7 +40,9 @@ def _path(*parts: str) -> str:
 @dataclass(frozen=True)
 class LLMConfig:
     """Everything about the local inference server (LM Studio by default)."""
-    base_url: str = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
+    # ASTRA_NO_LMSTUDIO=1 (selfmap_r26, 3 Nov 2026): the default is her own llama-server, never LM Studio's :1234.
+    base_url: str = os.environ.get("ASTRA_LLM_URL", "http://127.0.0.1:8089/v1" if os.environ.get("ASTRA_NO_LMSTUDIO", "0") == "1"
+                                   else "http://localhost:1234/v1")
     api_key: str = os.environ.get("ASTRA_LLM_KEY", "lm-studio")
     # One model string, defined once. Override with an env var without touching code.
     model: str = os.environ.get(
@@ -673,7 +675,11 @@ class VoiceConfig:
     wake_name: str = "Astra"
     cooldown_s: float = 3.0
     attention_window_s: float = 7.0
-    whisper_model: str = "base"
+    # ASTRA_STT_BACKEND: "whispercpp_vulkan" uses large-v3-turbo on the
+    # discrete GPU through whisper.cpp; "faster_whisper" is the previous
+    # CPU path and the automatic fallback.
+    stt_backend: str = (os.environ.get("ASTRA_STT_BACKEND") or "faster_whisper").strip() or "faster_whisper"
+    whisper_model: str = (os.environ.get("ASTRA_STT_MODEL") or os.environ.get("ASTRA_WHISPER_MODEL") or "base").strip() or "base"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     silence_threshold: int = 200

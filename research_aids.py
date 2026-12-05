@@ -115,6 +115,11 @@ def quantity_line(claim: Optional[dict], name: str, script: str,
                 f"claim, so its numbers count for none until a claim stating {what} names it.")
     ck = sorted(rl.quantity_kinds(claim.get("text")))
     ok, why = rl.quantity_match(claim.get("text"), measured)
+    if ok and rl.subject_match_on():   # ASTRA_SUBJECT_MATCH: same quantity, but is it the same object/system?
+        sok, swhy = rl.subject_match(claim.get("text"), name, script)
+        if not sok:
+            return (f"PREFLIGHT subject check: MISMATCH - exp_{name}.py and {claim['id']} both concern {', '.join(sorted(set(rk) & set(ck)))}, "
+                    f"but {swhy}. Its numbers do not test {claim['id']}.")
     if ok:
         return (f"PREFLIGHT quantity check: exp_{name}.py -> {claim['id']}: {why}.")
     return (f"PREFLIGHT quantity check: MISMATCH - exp_{name}.py measures {what}, but "

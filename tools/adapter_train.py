@@ -66,12 +66,191 @@ def base_integrity_hash(model_dir: str) -> str:
 
 
 # ------------------------------------------------------------------ corpus
+# ASTRA_CORPUS_RECEIPT_PAIRS (Wren, 27 Oct 2026; only "1" turns it on; anything else = exactly as before).
+# The trainer reads only verdict "confirmed", but corpus.harvest_arc has written every record since 7 Oct 2026 as
+# "execution_succeeded" (574 of 574 on 27 Oct), so there were 0 trainable pairs and no sleep could ever train.
+# On, an "execution_succeeded" record also counts when it carries a sealed execution receipt: the same honest
+# filter the 25 Oct sleep-train measuring test uses (backups\sleeptrain_measure\measure.py select_records):
+# provenance.verification == execution_receipt with receipt, receipt_sha256 and measurements; outcome SUCCESS;
+# nothing damaged, healed or bridge-substituted. The advantage floor and the productive-verb gate still apply.
+def _receipt_pairs_on() -> bool:
+    return os.environ.get("ASTRA_CORPUS_RECEIPT_PAIRS", "0").strip() == "1"
+
+
+def _set_field(v: Any) -> bool:
+    """'none', '', null, false, [] all mean unset in the corpus."""
+    return bool(v) and str(v).strip().lower() not in ("none", "null", "false", "0", "[]", "{}")
+
+
+def _receipt_pair(rec: Dict[str, Any]) -> bool:
+    if not _receipt_pairs_on():
+        return False
+    if str(rec.get("verdict", "")).lower() != "execution_succeeded":
+        return False
+    p = rec.get("provenance") if isinstance(rec.get("provenance"), dict) else {}
+    tags = rec.get("tags") or []
+    tags = tags if isinstance(tags, list) else [str(tags)]
+    return bool(p.get("verification") == "execution_receipt" and p.get("receipt") and p.get("receipt_sha256")
+                and p.get("measurements") and not _set_field(rec.get("damaged"))
+                and not _set_field(rec.get("healed_by")) and "bridge_substituted" not in tags
+                and str(rec.get("outcome", "")).startswith("SUCCESS")
+                and (rec.get("final_command") or "").strip() and (rec.get("context") or "").strip())
+
+
+# ------------------------------------------------------------------ heat rest
+# ASTRA_TRAIN_HEAT_REST (Wren, 27 Oct 2026; only "1" turns it on; --sleep-train sets it for its own run).
+# Jasper's rule: training that gets too hot rests, cools and carries on from where it left off; heat never ends
+# it. The same rule and marks as the 25 Oct measuring test (measure.py HeatRest): at or over ASTRA_TRAIN_REST_AT
+# (87 C) on the CPU (thermal.read_core_temp) or the GPU (nvidia-smi), training waits in place -- same process,
+# same step, optimizer and weights untouched -- and at or under ASTRA_TRAIN_RESUME_AT (80 C) it carries on. The
+# check runs after every optimizer step and before every gate generation. No time limit: the wait ends on cool.
+def _heat_rest_on() -> bool:
+    return os.environ.get("ASTRA_TRAIN_HEAT_REST", "0").strip() == "1"
+
+
+def _heat_marks() -> Tuple[float, float]:
+    try:
+        rest_at = float(os.environ.get("ASTRA_TRAIN_REST_AT", "87"))
+    except ValueError:
+        rest_at = 87.0
+    try:
+        resume_at = float(os.environ.get("ASTRA_TRAIN_RESUME_AT", "80"))
+    except ValueError:
+        resume_at = 80.0
+    return rest_at, min(resume_at, rest_at)
+
+
+def _cpu_c() -> Optional[float]:
+    try:
+        import thermal  # noqa: PLC0415
+        r = thermal.read_core_temp()
+        return float(r[0]) if r else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _gpu_query(field: str) -> Optional[float]:
+    try:
+        import subprocess  # noqa: PLC0415
+        out = subprocess.run(["nvidia-smi", "--query-gpu=" + field, "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=20,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return float((out.stdout or "").strip().splitlines()[0].strip())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _gpu_c() -> Optional[float]:
+    return _gpu_query("temperature.gpu")
+
+
+def _gpu_used_mib() -> Optional[float]:
+    v = _gpu_query("memory.used")
+    if v is None:   # ASTRA_SLEEP_TRAIN_ROCM (Wren, 30 Nov 2026): the R9700 has no nvidia-smi
+        try:
+            from tools import sleep_train_rocm as _sr  # noqa: PLC0415
+            if _sr.on():
+                return _sr.gpu_used_mib()
+        except Exception:  # noqa: BLE001
+            pass
+    return v
+
+
+class HeatRest:
+    """Rest, never end. Readers, sleep and clock are injectable for tests."""
+
+    def __init__(self, read_cpu: Callable[[], Optional[float]] = _cpu_c,
+                 read_gpu: Callable[[], Optional[float]] = _gpu_c,
+                 sleep: Callable[[float], None] = time.sleep, now: Callable[[], float] = time.time,
+                 poll_s: float = 15.0, say: Callable[[str], None] = None):
+        self.rest_at, self.resume_at = _heat_marks()
+        self.read_cpu, self.read_gpu, self.sleep, self.now, self.poll_s = read_cpu, read_gpu, sleep, now, poll_s
+        self.say = say or (lambda m: print(m, flush=True))
+        self.rests: List[Dict[str, Any]] = []
+        self.blind = False
+
+    def hottest(self) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+        c, g = self.read_cpu(), self.read_gpu()
+        vals = [v for v in (c, g) if v is not None]
+        return (max(vals) if vals else None), c, g
+
+    def wait_if_hot(self, where: str) -> Optional[Dict[str, Any]]:
+        h, c, g = self.hottest()
+        if h is None:
+            if not self.blind:
+                self.blind = True
+                self.say("[adapter_train] heat rest: no CPU or GPU temperature readable; carrying on unwatched")
+            return None
+        if h < self.rest_at:
+            return None
+        start = self.now()
+        rec = {"where": where, "from_c": h, "cpu_c": c, "gpu_c": g, "start": start}
+        self.say("[adapter_train] heat rest at %s: %.1fC >= %.1fC (cpu %s, gpu %s); waiting in place until %.1fC"
+                 % (where, h, self.rest_at, c, g, self.resume_at))
+        unread = 0
+        while True:
+            self.sleep(self.poll_s)
+            h2, c, g = self.hottest()
+            unread = unread + 1 if h2 is None else 0
+            if unread >= 4:
+                # The sensors stopped answering mid-rest: no reading can ever say "cool", so carry on unwatched
+                # rather than wait for ever (the same as a run that starts with no readable temperature).
+                rec.update(to_c=None, seconds=round(self.now() - start, 1), unread=True)
+                self.rests.append(rec)
+                self.blind = True
+                self.say("[adapter_train] heat rest: temperatures unreadable for %d reads; carrying on unwatched"
+                         % unread)
+                return rec
+            if h2 is not None and h2 <= self.resume_at:
+                rec.update(to_c=h2, seconds=round(self.now() - start, 1))
+                self.rests.append(rec)
+                self.say("[adapter_train] heat rest over after %.0fs at %.1fC; carrying on from %s"
+                         % (rec["seconds"], h2, where))
+                return rec
+
+
+_HEAT: Dict[str, Any] = {"rest": None}
+
+
+def _heat() -> Optional[HeatRest]:
+    if not _heat_rest_on():
+        return None
+    if _HEAT["rest"] is None:
+        _HEAT["rest"] = HeatRest()
+    return _HEAT["rest"]
+
+
+def _heat_callbacks() -> List[Any]:
+    """[a TrainerCallback that rests on heat after each step] when ASTRA_TRAIN_HEAT_REST=1, else []."""
+    hr = _heat()
+    if hr is None:
+        return []
+    from transformers import TrainerCallback  # noqa: PLC0415
+
+    class _HeatRestCallback(TrainerCallback):
+        def on_step_end(self, args, state, control, **kw):  # noqa: D401
+            hr.wait_if_hot("training step %d" % int(getattr(state, "global_step", 0) or 0))
+            return control
+
+    return [_HeatRestCallback()]
+
+
 def load_corpus(path: str, min_adv: Optional[float] = None,
                 limit: Optional[int] = None) -> List[Dict[str, str]]:
     """Load curated arcs into supervised (prompt -> completion) pairs for the
     command-emission skill. Prompt = context; completion = final_command. If a
     `damaged` draft is present, ALSO add (context+damaged -> final_command): the
     heal pair is the highest-value signal (Run 42 skill)."""
+    if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+        import evidence_link as _et
+        return _et.load_training_pairs(
+            path,
+            links_path=os.environ.get("ASTRA_EVIDENCE_LINKS", ""),
+            denylist_path=os.environ.get("ASTRA_EVIDENCE_DENYLIST", ""),
+            quarantine_path=os.environ.get("ASTRA_EVIDENCE_QUARANTINE", ""),
+            min_adv=min_adv,
+            limit=limit,
+        )["pairs"]
     if min_adv is None:
         min_adv = float(os.environ.get("ASTRA_CORPUS_ADV_MIN", "0.15"))
     pairs: List[Dict[str, str]] = []
@@ -91,7 +270,7 @@ def load_corpus(path: str, min_adv: Optional[float] = None,
                     continue
             except (TypeError, ValueError):
                 continue
-            if str(rec.get("verdict", "")).lower() != "confirmed":
+            if str(rec.get("verdict", "")).lower() != "confirmed" and not _receipt_pair(rec):
                 continue
             ctx = (rec.get("context") or "").strip()
             cmd = (rec.get("final_command") or "").strip()
@@ -360,6 +539,14 @@ def encode_training_pair(pair: Dict[str, Any], tokenizer: Any, max_len: int, *,
     labels[item["attention_mask"] == 0] = -100
     if int((labels != -100).sum()) == 0:
         raise TrainingUnavailable("training example has no answer tokens within max_len")
+    if os.environ.get("ASTRA_EVIDENCE_TRAIN", "0").strip() == "1":
+        import evidence_link as _et
+        if not _et.labelled_ids_keep_target(
+            pair, item["input_ids"].tolist(), labels.tolist(), tokenizer,
+        ):
+            raise TrainingUnavailable(
+                "evidence target was truncated out of the supervised span"
+            )
     item["labels"] = labels
     return item
 
@@ -560,7 +747,11 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, Any]], out_dir: str,
     print(f"[adapter_train] training on {device} "
           f"({'GPU — fast' if device == 'cuda' else 'CPU — slow; each step may take minutes'}) ...",
           flush=True)
-    Trainer(model=model, args=args, train_dataset=ds).train()
+    _cbs = _heat_callbacks()   # ASTRA_TRAIN_HEAT_REST; [] when off, so the Trainer call is as before
+    if _cbs:
+        Trainer(model=model, args=args, train_dataset=ds, callbacks=_cbs).train()
+    else:
+        Trainer(model=model, args=args, train_dataset=ds).train()
     print("[adapter_train] saving adapter ...", flush=True)
     _save_adapter_weights(model, out_dir)  # adapter weights only; base untouched
     tok.save_pretrained(out_dir)
@@ -873,6 +1064,9 @@ def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
               messages: Optional[List[Dict[str, Any]]] = None,
               max_context_tokens: int = 1024,
               max_new_tokens: Optional[int] = None) -> str:
+        _hr = _heat()   # ASTRA_TRAIN_HEAT_REST: the gate's generations rest on heat too
+        if _hr is not None:
+            _hr.wait_if_hot("gate generation")
         # The native template is tokenized directly to avoid a second BOS on
         # Ministral. Ordered tool history is never flattened or truncated.
         enc = _encode_generation_input(
@@ -1257,6 +1451,125 @@ def process_training_request(*, base_dir: Optional[str] = None,
         return {"ran": False, "reason": f"{type(e).__name__}: {e}"}
 
 
+# ------------------------------------------------------------------ sleep train (ASTRA_SLEEP_TRAIN_REAL)
+# run_astra.bat :sleep_train runs `python -m tools.adapter_train --sleep-train --night-sec N` after an exit-42
+# chosen sleep when ASTRA_SLEEP_TRAIN_REAL=1 (Wren, 27 Oct 2026). Steps, each logged (the bat appends this
+# process's output to logs\sleep_train.log):
+#   1. stop her model server the way a final shutdown does (model_server.stop: taskkill /T /F on the pid in
+#      C:\Astra\llama.cpp\server-state.json, state file removed; app.py starts it fresh on the next boot);
+#   2. wait for the card: nvidia-smi memory.used <= ASTRA_SLEEP_TRAIN_GPU_FREE_MIB (1500) on two reads in a row,
+#      polled every 5 s for up to 10 min; not free -> nothing trains this night;
+#   3. if the 25 Oct measuring test (sleeptrain_measure\measure.py) is already on the card, wait for it to end;
+#   4. count curated pairs against the watermark; any new pair (>= 1) -> process_training_request(force=True),
+#      heat rest on (ASTRA_TRAIN_HEAT_REST=1); none -> nothing trains;
+#   5. write logs\sleep_train_night_left.txt = the night's seconds still to run (>= 30), which the bat waits
+#      instead of the whole night, so training time is taken out of the night rather than added to it.
+# While this process runs, the measuring test's own pre-check ("no tools.adapter_train running") keeps it off
+# the card; it can start after this ends if enough of the night is left.
+def _london(ts: Optional[float] = None) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S %Z", time.localtime(time.time() if ts is None else ts))
+
+
+def _measure_running() -> bool:
+    try:
+        import psutil  # noqa: PLC0415
+        for p in psutil.process_iter(["name", "cmdline"]):
+            try:
+                cmd = " ".join(p.info.get("cmdline") or []).lower()
+            except Exception:  # noqa: BLE001
+                continue
+            if "sleeptrain_measure" in cmd and "measure.py" in cmd:
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def _stop_model_server() -> str:
+    try:
+        import model_server  # noqa: PLC0415
+        st = model_server._read_state()
+        if not st.get("pid"):
+            return "no model server recorded (server-state.json has no pid)"
+        model_server.stop("chosen sleep: card lent to sleep training")
+        return "stopped llama-server pid %s" % st.get("pid")
+    except Exception as e:  # noqa: BLE001
+        return "model server stop failed: %s: %s" % (type(e).__name__, e)
+
+
+def sleep_train(night_sec: float, *, stop_server: Callable[[], str] = _stop_model_server,
+                gpu_used: Callable[[], Optional[float]] = _gpu_used_mib,
+                measure_running: Callable[[], bool] = _measure_running,
+                train: Optional[Callable[[], Dict[str, Any]]] = None,
+                count: Optional[Callable[[], int]] = None,
+                watermark: Optional[Callable[[], int]] = None,
+                sleep: Callable[[float], None] = time.sleep, now: Callable[[], float] = time.time,
+                say: Callable[[str], None] = None,
+                night_left_path: str = os.path.join("logs", "sleep_train_night_left.txt")) -> Dict[str, Any]:
+    say = say or (lambda m: print(m, flush=True))
+    t0 = now()
+    try:
+        night_sec = max(0.0, float(night_sec))
+    except (TypeError, ValueError):
+        night_sec = 0.0
+    out: Dict[str, Any] = {"started": _london(t0), "night_sec": night_sec, "trained": False}
+    say("[sleep_train] %s: chosen sleep, night of %ds; training while she is down" % (_london(t0), int(night_sec)))
+    os.environ["ASTRA_TRAIN_HEAT_REST"] = "1"
+    os.environ["ASTRA_ADAPTER_TRAINING"] = "1"
+    try:
+        out["server"] = stop_server()
+        say("[sleep_train] " + out["server"])
+        free_mib = float(os.environ.get("ASTRA_SLEEP_TRAIN_GPU_FREE_MIB", "1500"))
+        ok_reads, waited, used = 0, 0.0, None
+        while waited <= 600.0:
+            used = gpu_used()
+            ok_reads = ok_reads + 1 if (used is not None and used <= free_mib) else 0
+            if ok_reads >= 2:
+                break
+            sleep(5.0)
+            waited += 5.0
+        out["gpu_used_mib"] = used
+        if ok_reads < 2:
+            out["why"] = "card not free after %.0fs (memory.used %s MiB > %.0f)" % (waited, used, free_mib)
+            say("[sleep_train] " + out["why"] + "; nothing trains this night")
+            return out
+        say("[sleep_train] card free: %s MiB used" % used)
+        while measure_running() and (now() - t0) < night_sec:
+            say("[sleep_train] the sleep-train measuring test is on the card; waiting for it to end")
+            sleep(30.0)
+        if measure_running():
+            out["why"] = "the measuring test was still running at the end of the night"
+            say("[sleep_train] " + out["why"] + "; nothing trains this night")
+            return out
+        n = (count or curated_pair_count)()
+        w = (watermark or (lambda: adapter_ledger_io.read_watermark()))()
+        out.update(curated_pairs=n, watermark=w, new_pairs=n - w)
+        say("[sleep_train] curated pairs now %d; watermark %d; new since the last training %d" % (n, w, n - w))
+        if n - w < 1:
+            out["why"] = "no new curated pairs"
+            say("[sleep_train] no new curated pairs; nothing trains this night")
+            return out
+        res = (train or (lambda: process_training_request(force=True)))()
+        out["trained"] = bool(res.get("ran"))
+        out["result"] = {k: res.get(k) for k in ("ran", "kept", "pending", "adapter", "reason")}
+        heat = _HEAT.get("rest")
+        out["heat_rests"] = len(heat.rests) if heat is not None else 0
+        say("[sleep_train] result: %s" % json.dumps(out["result"], default=str))
+        return out
+    finally:
+        left = max(30, int(night_sec - (now() - t0)))
+        out["night_left_sec"] = left
+        out["ended"] = _london(now())
+        try:
+            os.makedirs(os.path.dirname(night_left_path) or ".", exist_ok=True)
+            with open(night_left_path, "w", encoding="ascii") as fh:
+                fh.write(str(left))
+        except OSError as e:
+            say("[sleep_train] could not write %s: %s" % (night_left_path, e))
+        say("[sleep_train] %s: done after %.0f min; %ds of the night left" % (out["ended"], (now() - t0) / 60.0,
+                                                                              left))
+
+
 def cuda_runtime_info() -> Dict[str, Any]:
     """Report which torch this interpreter has and whether CUDA works.
 
@@ -1389,7 +1702,34 @@ if __name__ == "__main__":  # pragma: no cover - GPU-side manual run
                     help="With --auto: train even if no request marker")
     ap.add_argument("--status", action="store_true",
                     help="Print adapter trust/load status and exit")
+    ap.add_argument("--sleep-train", action="store_true",
+                    help="run_astra.bat after a chosen sleep (ASTRA_SLEEP_TRAIN_REAL=1): stop the model "
+                         "server, wait for the card, train on any new curated pairs with heat rest on")
+    ap.add_argument("--night-sec", type=float, default=0.0,
+                    help="--sleep-train: the night's length in seconds (.wake_after_sec)")
     a = ap.parse_args()
+    if a.sleep_train:
+        # ASTRA_SLEEP_TRAIN_8B (bed_train_8b_pkg, Wren, 28 Oct 2026; only "1" turns it on, read from the
+        # registry user environment first): the same sleep_train() with its count/watermark/train hooks pointed
+        # at tools/sleep_train_8b.py (her 8B as 4-bit NF4 LoRA, the isolated run-3 route) instead of the 3B and
+        # 1.5B. Off, unset or module absent: exactly the old call. On but the route fails: nothing trains.
+        _hooks = {}
+        try:
+            from tools import sleep_train_8b as _st8  # noqa: PLC0415
+        except Exception as _e:  # noqa: BLE001
+            _st8 = None
+            print("[sleep_train] tools/sleep_train_8b.py not loadable (%s); old route" % type(_e).__name__, flush=True)
+        if _st8 is not None and _st8.on():
+            try:
+                _hooks = _st8.hooks(a.night_sec)
+                print("[sleep_train] ASTRA_SLEEP_TRAIN_8B=1: training her 8B (tools/sleep_train_8b.py)", flush=True)
+            except Exception as _e:  # noqa: BLE001
+                _why = "8B route could not start (%s: %s); nothing trains this night" % (type(_e).__name__, _e)
+                print("[sleep_train] " + _why, flush=True)
+                _hooks = {"train": (lambda: {"ran": False, "reason": _why})}
+        _r = sleep_train(a.night_sec, **_hooks)
+        print(json.dumps(_r, indent=2, default=str), flush=True)
+        raise SystemExit(0)
 
     # --base-architect wins over --base / default 1.5B repeng path
     if a.base_architect is not None:

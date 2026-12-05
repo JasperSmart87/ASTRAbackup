@@ -178,6 +178,15 @@ def _brain():
 
 
 def look_mood(now=None):
+    try:
+        import spectrum as _spectrum
+        if _spectrum.look_on():
+            fact = _spectrum.look_moods_fact(now=now)
+            # Keep the old affect reading as a fallback when there are no spectrum examples yet.
+            if fact and fact.get('top_three'):
+                return fact
+    except Exception:
+        pass
     b = _brain()
     aff = getattr(b, 'affect', None)
     if aff is None:
@@ -246,6 +255,14 @@ def look_charter():
 
 
 def look_values():
+    try:
+        import spectrum as _spectrum
+        if _spectrum.look_on():
+            fact = _spectrum.look_values_fact()
+            if fact and fact.get('top_seven'):
+                return fact
+    except Exception:
+        pass
     out = {'what': 'values'}
     try:
         with open(os.path.join(_HERE, 'values.json'), encoding='utf-8') as fh:

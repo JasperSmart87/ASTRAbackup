@@ -455,6 +455,13 @@ class Curator:
         for existing in self._read_lessons():
             if _jaccard(ltok, _tokens(existing)) >= self._dup_threshold:
                 return True
+        try:  # ASTRA_GUIDANCE_DEDUPE (Wren for Jasper, 30 Nov 2026): near-copies by content-word overlap
+            import guidance as _gd  # noqa: PLC0415
+            if _gd.is_near_duplicate(lesson, self._read_lessons()):
+                log.info(f"[CURATOR] near-copy of a kept lesson, not written (ASTRA_GUIDANCE_DEDUPE): {lesson[:80]}")
+                return True
+        except Exception as _gde:  # noqa: BLE001
+            log.debug(f"[CURATOR] guidance dedupe skipped: {_gde}")
         return False
 
     def _append_lesson(self, lesson: str) -> None:

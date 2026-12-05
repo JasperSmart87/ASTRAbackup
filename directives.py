@@ -396,6 +396,13 @@ FORGE and EXECUTE_TOOL and INSTALL are always legal in any mode."""
             sentinel_pkg = "ripser"
         gap_label = "circular-experiment"
 
+    if os.environ.get("ASTRA_NO_LMSTUDIO", "0") == "1":   # selfmap_r26: the example uses her local embedder, not :1234
+        try:
+            import no_lmstudio  # noqa: PLC0415
+            body = no_lmstudio.directive_text(body)
+        except Exception as _sme:  # noqa: BLE001
+            import sm_debug  # noqa: PLC0415
+            sm_debug.exc("lmstudio guard 1234", "directives.write_capability_gap", _sme)
     return write_directive(
         workspace_root,
         name,

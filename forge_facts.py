@@ -18,6 +18,11 @@ Switches (default 1; 0 = the caller keeps its exact old behaviour):
                           (21:37 scipy.spatial ConnectedComponents).
   ASTRA_JSON_COMMAND      a FINAL COMMAND written as a JSON object is read as
                           the verb it names (21:30 ACTION, 21:53, 22:26 FILE).
+  ASTRA_SIG_HINT_PUBLIC_DEFAULTS
+                          signature hints show a real default value (or a public
+                          / builtin name), never a private module name such as
+                          _K_MAX_DEFAULT (2 Dec 2026, step chain af9db69e925a).
+                          "0" restores ast.unparse of the default as written.
 """
 from __future__ import annotations
 
@@ -48,7 +53,139 @@ def _parse(path: str):
         return ast.parse(fh.read())
 
 
-def _sig(node) -> str:
+# ASTRA_SIG_HINT_PUBLIC_DEFAULTS (Wren, 2 Dec 2026; default on, "0" = ast.unparse as written).
+_PRIVATE_NAME = re.compile(r"\b_[A-Za-z_]\w*")
+_ENV_CACHE: Dict[str, Dict[str, ast.AST]] = {}
+
+
+def _sig_hint_public_defaults_on() -> bool:
+    return os.environ.get("ASTRA_SIG_HINT_PUBLIC_DEFAULTS", "1") != "0"
+
+
+def _bind_assign(tree: ast.AST) -> Dict[str, ast.AST]:
+    """Top-level name -> value AST, so a default alias can be shown as its value."""
+    env: Dict[str, ast.AST] = {}
+    for node in getattr(tree, "body", []) or []:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            env[node.targets[0].id] = node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            env[node.target.id] = node.value
+    return env
+
+
+def module_bindings(tools_dir: str, module: str) -> Dict[str, ast.AST]:
+    path = os.path.join(tools_dir or "", module + ".py")
+    if not tools_dir or not os.path.isfile(path):
+        return {}
+    key = os.path.abspath(path)
+    cached = _ENV_CACHE.get(key)
+    if cached is not None:
+        return cached
+    try:
+        env = _bind_assign(_parse(path))
+    except Exception:  # noqa: BLE001
+        env = {}
+    _ENV_CACHE[key] = env
+    return env
+
+
+def _hint_default(node: ast.AST, env: Optional[Dict[str, ast.AST]] = None,
+                  seen: Optional[set] = None) -> Optional[str]:
+    """A literal or public/builtin name for a hint. Never a private module name."""
+    env = env or {}
+    seen = set() if seen is None else seen
+    if isinstance(node, ast.Constant):
+        return ast.unparse(node)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        inner = _hint_default(node.operand, env, seen)
+        if inner is None:
+            return None
+        return ("-" if isinstance(node.op, ast.USub) else "") + inner.lstrip("+")
+    if isinstance(node, ast.Name):
+        if node.id in ("None", "True", "False"):
+            return node.id
+        if node.id.startswith("_"):
+            if node.id in seen or node.id not in env:
+                return None
+            seen.add(node.id)
+            return _hint_default(env[node.id], env, seen)
+        if node.id in env:
+            val = _hint_default(env[node.id], env, seen)
+            return val if val is not None else node.id
+        try:
+            builtins_ns = __builtins__ if isinstance(__builtins__, dict) else vars(__builtins__)
+        except Exception:  # noqa: BLE001
+            builtins_ns = {}
+        return node.id if node.id in builtins_ns else None
+    if isinstance(node, ast.Attribute):
+        text = ast.unparse(node)
+        return None if _PRIVATE_NAME.search(text) else text
+    if isinstance(node, ast.Call):
+        # Sentinel/wrapper constructors: _KMaxDefault(7) -> 7
+        if len(node.args) == 1 and not node.keywords:
+            inner = _hint_default(node.args[0], env, seen)
+            if inner is not None:
+                return inner
+        text = ast.unparse(node)
+        return None if _PRIVATE_NAME.search(text) else text
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        parts = []
+        for elt in node.elts:
+            p = _hint_default(elt, env, seen)
+            if p is None:
+                return None
+            parts.append(p)
+        if isinstance(node, ast.Tuple):
+            return "(" + ", ".join(parts) + ("," if len(parts) == 1 else "") + ")"
+        if isinstance(node, ast.Set):
+            return "{" + ", ".join(parts) + "}"
+        return "[" + ", ".join(parts) + "]"
+    if isinstance(node, ast.Dict):
+        items = []
+        for key, val in zip(node.keys, node.values):
+            if key is None:
+                return None
+            ks, vs = _hint_default(key, env, seen), _hint_default(val, env, seen)
+            if ks is None or vs is None:
+                return None
+            items.append(f"{ks}: {vs}")
+        return "{" + ", ".join(items) + "}"
+    try:
+        text = ast.unparse(node)
+    except Exception:  # noqa: BLE001
+        return None
+    return None if _PRIVATE_NAME.search(text) else text
+
+
+def _default_text(node: ast.AST, env: Optional[Dict[str, ast.AST]] = None) -> str:
+    if not _sig_hint_public_defaults_on():
+        try:
+            return ast.unparse(node)
+        except Exception:  # noqa: BLE001
+            return "..."
+    text = _hint_default(node, env)
+    if text is not None:
+        return text
+    try:
+        raw = ast.unparse(node)
+    except Exception:  # noqa: BLE001
+        return "..."
+    return "..." if _PRIVATE_NAME.search(raw) else raw
+
+
+def public_signature_text(text: str) -> str:
+    """Sanitize an inspect.signature() string the same way as an AST hint."""
+    if not _sig_hint_public_defaults_on() or not _PRIVATE_NAME.search(text or ""):
+        return text
+    try:
+        mod = ast.parse("def " + str(text or "f()").lstrip() + ":\n pass")
+        fn = next(n for n in mod.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
+        return _sig(fn, env=None)
+    except Exception:  # noqa: BLE001
+        return _PRIVATE_NAME.sub("...", text)
+
+
+def _sig(node, env: Optional[Dict[str, ast.AST]] = None) -> str:
     """Render a def's real parameter list from its AST."""
     a = node.args
     parts: List[str] = []
@@ -57,10 +194,7 @@ def _sig(node) -> str:
     for arg, d in zip(pos, defaults):
         s = arg.arg
         if d is not None:
-            try:
-                s += "=" + ast.unparse(d)
-            except Exception:  # noqa: BLE001
-                s += "=..."
+            s += "=" + _default_text(d, env)
         parts.append(s)
     if a.vararg:
         parts.append("*" + a.vararg.arg)
@@ -69,10 +203,7 @@ def _sig(node) -> str:
     for arg, d in zip(a.kwonlyargs, a.kw_defaults):
         s = arg.arg
         if d is not None:
-            try:
-                s += "=" + ast.unparse(d)
-            except Exception:  # noqa: BLE001
-                s += "=..."
+            s += "=" + _default_text(d, env)
         parts.append(s)
     if a.kwarg:
         parts.append("**" + a.kwarg.arg)
@@ -97,16 +228,16 @@ def module_defs(tools_dir: str, module: str) -> Dict[str, ast.AST]:
     return out
 
 
-def _class_sig(node: ast.ClassDef) -> str:
+def _class_sig(node: ast.ClassDef, env: Optional[Dict[str, ast.AST]] = None) -> str:
     for b in node.body:
         if isinstance(b, ast.FunctionDef) and b.name == "__init__":
-            s = _sig(b)
+            s = _sig(b, env)
             return node.name + "(" + s.split("(", 1)[1].replace("self, ", "", 1).replace("self)", ")")
     return node.name + "()"
 
 
-def signature_of(node) -> str:
-    return _class_sig(node) if isinstance(node, ast.ClassDef) else _sig(node)
+def signature_of(node, env: Optional[Dict[str, ast.AST]] = None) -> str:
+    return _class_sig(node, env) if isinstance(node, ast.ClassDef) else _sig(node, env)
 
 
 def tool_modules(tools_dir: str) -> List[str]:
@@ -117,7 +248,8 @@ def tool_modules(tools_dir: str) -> List[str]:
 
 
 def signatures(tools_dir: str, module: str) -> List[str]:
-    return [signature_of(n) for n in module_defs(tools_dir, module).values()]
+    env = module_bindings(tools_dir, module)
+    return [signature_of(n, env) for n in module_defs(tools_dir, module).values()]
 
 
 def signature_listing(tools_dir: str, modules: Optional[List[str]] = None,
@@ -139,7 +271,7 @@ def symbol_homes(tools_dir: str, name: str) -> List[Tuple[str, str]]:
     for m in tool_modules(tools_dir):
         node = module_defs(tools_dir, m).get(name)
         if node is not None:
-            homes.append((m, signature_of(node)))
+            homes.append((m, signature_of(node, module_bindings(tools_dir, m))))
     return homes
 
 
@@ -199,6 +331,29 @@ def symbol_home_note(tools_dir: str, body: str, workspace: str = "") -> str:
     return "\n".join(lines)
 
 
+def _takers(tools_dir: str, target: Tuple[str, str], bad: List[str]) -> List[str]:
+    """ASTRA_REAL_CALL: for each keyword the called def lacks, the real astra_tools functions that take it
+    (same module first, then the other modules), with their real parameters. Read from the tools' AST."""
+    out: List[str] = []
+    mods = [target[0]] + [m for m in tool_modules(tools_dir) if m != target[0]]
+    for b in bad:
+        hits = []
+        for m in mods:
+            for name, d in module_defs(tools_dir, m).items():
+                if isinstance(d, ast.ClassDef) or (m, name) == tuple(target):
+                    continue
+                a = d.args
+                names = [x.arg for x in list(getattr(a, "posonlyargs", [])) + list(a.args) + list(a.kwonlyargs)]
+                if b in names:
+                    near = difflib.SequenceMatcher(None, target[1], name).ratio()
+                    hits.append((m != target[0], -near, f"{_sig(d, module_bindings(tools_dir, m))} [astra_tools.{m}]"))
+        hits = [h[2] for h in sorted(hits)]   # same module, closest name to the one called, first
+        if hits:
+            shown = ", ".join(hits[:6]) + (f" (+{len(hits) - 6} more)" if len(hits) > 6 else "")
+            out.append(f"`{b}` is taken by: {shown}.")
+    return out
+
+
 def kwarg_issues(tools_dir: str, body: str) -> str:
     """Calls into my own astra_tools functions that the real def would reject
     with TypeError. Derived from the script's AST and the tool's AST."""
@@ -252,13 +407,15 @@ def kwarg_issues(tools_dir: str, body: str) -> str:
         if key in seen:
             continue
         seen.add(key)
-        sig = _sig(d)
+        sig = _sig(d, module_bindings(tools_dir, target[0]))
         if bad:
             close = {b: difflib.get_close_matches(b, params + kwonly, n=1, cutoff=0.5) for b in bad}
             near = "; ".join(f"`{b}`" + (f" (closest real parameter: `{c[0]}`)" if c else "")
                              for b, c in close.items())
             issues.append(f"[SIGNATURE] line {node.lineno}: astra_tools.{target[0]}.{sig} "
                           f"has no parameter {near}. It would raise TypeError.")
+            if on("ASTRA_REAL_CALL"):  # ASTRA_REAL_CALL (24 Oct 2026; 0 = as before): the functions that DO take it
+                issues.extend(_takers(tools_dir, target, bad))
         if too_many:
             issues.append(f"[SIGNATURE] line {node.lineno}: {npos} positional argument(s) "
                           f"passed to astra_tools.{target[0]}.{sig}, which takes {len(params)}.")
@@ -423,11 +580,11 @@ def error_facts(script: str, output: str, tools_dir: str = "", python: str = "",
             if mod.startswith("astra_tools."):
                 node = module_defs(tools_dir, mod.split(".")[1]).get(name)
                 if node is not None:
-                    facts.append(f"FACT: the real signature is {mod}.{signature_of(node)}.")
+                    facts.append(f"FACT: the real signature is {mod}.{signature_of(node, module_bindings(tools_dir, mod.split('.')[1]))}.")
             else:
                 p = _probe(mod, name, "sig", python, env)
                 if p.get("sig"):
-                    facts.append(f"FACT: the real signature is {mod}.{p['sig']}.")
+                    facts.append(f"FACT: the real signature is {mod}.{public_signature_text(p['sig'])}.")
     return "\n".join(facts)
 
 
@@ -439,6 +596,24 @@ _KEY_ALIASES = {"target": "file", "path": "file", "filename": "file",
                 "code": None, "content": None, "source": None, "body": None}
 
 
+def _closed_strings(src: str):
+    """ASTRA_FINAL_COMMAND_RUNS (her-choice-runs item 1): a JSON string value left open at the end of its line
+    (live 23 Oct 03:43:10, her EXPERIMENT "code" value) is closed there, then read. None when it still does not parse."""
+    if not on("ASTRA_FINAL_COMMAND_RUNS"):
+        return None
+    out = []
+    for ln in src.splitlines():
+        body = re.sub(r'\\.', '', ln)
+        if re.match(r'^\s*"[^"]+"\s*:\s*"', ln) and body.count('"') % 2 == 1:
+            ln = ln.rstrip().rstrip(",") + '"' + ("," if ln.rstrip().endswith(",") else "")
+        out.append(ln)
+    try:
+        o = json.loads("\n".join(out), strict=False)
+    except Exception:  # noqa: BLE001
+        return None
+    return o if isinstance(o, dict) else None
+
+
 def _json_objects(text: str) -> List[dict]:
     objs = []
     for m in re.finditer(r"```(?:json)?\s*(\{.*?\})\s*```", text or "", re.S):
@@ -447,7 +622,9 @@ def _json_objects(text: str) -> List[dict]:
             if isinstance(o, dict):
                 objs.append(o)
         except Exception:  # noqa: BLE001
-            continue
+            o = _closed_strings(m.group(1))  # ASTRA_FINAL_COMMAND_RUNS
+            if isinstance(o, dict):
+                objs.append(o)
     s = (text or "").strip()
     if s.startswith("{") and not objs:
         try:
@@ -496,6 +673,12 @@ def json_command(command: str, raw: str = "") -> str:
             if isinstance(o.get(k), dict):
                 o = o[k]
                 break
+    if on("ASTRA_FINAL_COMMAND_RUNS") and not any(isinstance(o.get(k), str) for k in _VERB_KEYS):
+        # her-choice-runs item 1: {"command": {"EXPERIMENT": {...}}} (live 23 Oct 03:44:56, 04:04:27) -- the one
+        # key that is a verb names the command, its object holds the arguments
+        _vk = [k for k in o if isinstance(o[k], dict) and (canonicalize_verb(k.strip()) or k.strip().upper()) in KNOWN_VERBS]
+        if len(_vk) == 1:
+            o = {"verb": _vk[0], "arguments": o[_vk[0]]}
     verb = ""
     for k in _VERB_KEYS:
         v = o.get(k)
@@ -606,7 +789,7 @@ def forge_targets_line(tools_dir: str, old: str) -> str:
         for m in tool_modules(tools_dir):
             for n, node in module_defs(tools_dir, m).items():
                 if token in n.lower():
-                    hits.append(f"astra_tools.{m}.{signature_of(node)}")
+                    hits.append(f"astra_tools.{m}.{signature_of(node, module_bindings(tools_dir, m))}")
         (built if hits else todo).append((label, hits))
     if not built:
         return old

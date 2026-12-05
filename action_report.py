@@ -9,10 +9,24 @@ _INTERNAL = re.compile(r"local model|no usable|tool response|tool arguments?|too
                        r"lm studio|status [45]\d\d|traceback|exception|json|schema|api", re.I)
 
 
+def _log_hidden(error):
+    """ASTRA_LOG_HIDDEN_ERROR (default on, Wren 2026-12-01): the generic failure line hides the real error from
+    the chat, so the real error text is written to the log (first 600 chars). Off: nothing is logged, as before."""
+    import os
+    if os.environ.get('ASTRA_LOG_HIDDEN_ERROR', '1') == '0':
+        return
+    try:
+        import log as _log
+        _log.get_logger('ACTION_REPORT').warning('[HIDDEN_ERROR] ' + ' | '.join(str(error or '<empty>').split('\n'))[:600])
+    except Exception:
+        pass
+
+
 def failure_line(error):
     """A first-person sentence for a failed action: the honest fact (it did not work, she could not finish) and no machine internals."""
     first = str(error or '').split('\n', 1)[0].strip()
     if not first or _INTERNAL.search(first):
+        _log_hidden(error)   # ASTRA_LOG_HIDDEN_ERROR: the masked error goes to the log, never to her reply
         return "That did not go through on my side, so I could not finish it. Could you ask me again?"
     return "I could not finish that: " + first[:200]
 

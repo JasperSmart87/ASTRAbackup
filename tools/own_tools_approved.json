@@ -1,0 +1,72 @@
+{
+  "touch": {
+    "sha256": "a3e8817318f367c1bb7b998b6443b5391a7512cca8c4a68fabea410a34048b18",
+    "approved_at": 1795946964.686342,
+    "by": "Jasper (panel)"
+  },
+  "topology": {
+    "sha256": "b849aacfe707e1e5164fe83fde5b38af291265716d09c78f15180093a242ad11",
+    "approved_at": 1795946967.3232715,
+    "by": "Jasper (panel)"
+  },
+  "pad": {
+    "sha256": "d94adf18c55e14184da40427c3eafa448f4b1c6ea7a91aa18c0790070901a669",
+    "approved_at": 1795946967.9436224,
+    "by": "Jasper (panel)"
+  },
+  "menger_sponge": {
+    "sha256": "e5627a2b2606f69d00befdf83429a10345ef5044a3d984820a10358a693c6009",
+    "approved_at": 1795946969.1034458,
+    "by": "Jasper (panel)"
+  },
+  "geometry": {
+    "sha256": "ffead484bac46f98cafd1fc62cbb4c361ad96db9f57346ebc935111a26ae8ccf",
+    "approved_at": 1795946972.8447118,
+    "by": "Jasper (panel)"
+  },
+  "fractals": {
+    "sha256": "3674d87e7c620ceb29bc1a97f7f9f823e18d1d0a4fabe4df93172a2a37ccbc7f",
+    "approved_at": 1795946983.3430803,
+    "by": "Jasper (panel)"
+  },
+  "examples": {
+    "sha256": "04c35574d74adb386aab3bd801f488a9efcfd1dc4a6e176fddf92422bc247012",
+    "approved_at": 1795946984.2979107,
+    "by": "Jasper (panel)"
+  },
+  "data": {
+    "sha256": "29ff2982df624e3da533de6846b5679b6c49e2abdf96a55558918692ad14382b",
+    "approved_at": 1795946991.5577555,
+    "by": "Jasper (panel)"
+  },
+  "brush_data": {
+    "sha256": "fc3de5beecff53ee5599c378c951ab555c0a3e44282b3de10c16f5a20fae3971",
+    "approved_at": 1795946991.635655,
+    "by": "Jasper (panel)"
+  },
+  "brush": {
+    "sha256": "fdc99de605d0a5ac2005ea2d9511a8047013bfd35da9f4fd4785e7fdaadf77be",
+    "approved_at": 1795946993.0568473,
+    "by": "Jasper (panel)"
+  },
+  "body_answer": {
+    "sha256": "0d4cb4b554776ef8f0e20be43d4de85072a89c37d719eae4ad460c723627ace0",
+    "approved_at": 1795946993.3710349,
+    "by": "Jasper (panel)"
+  },
+  "body": {
+    "sha256": "fd38bfac6775327935d752f8ac97228f909b3062fc6eb20a07db877581bbc4ef",
+    "approved_at": 1795946997.523817,
+    "by": "Jasper (panel)"
+  },
+  "betti_compute": {
+    "sha256": "9955dd19bfbdec46e819a5d559f72f360e9e4becee476aecbde0e050b5512637",
+    "approved_at": 1795946999.7007196,
+    "by": "Jasper (panel)"
+  },
+  "betti_calculator": {
+    "sha256": "a586204356398fa780162f84bac2c3d5607316022acb4d8e25c55e99658d1490",
+    "approved_at": 1795947003.1378133,
+    "by": "Jasper (panel)"
+  }
+}

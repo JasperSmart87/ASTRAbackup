@@ -117,6 +117,34 @@ class CopingStrategy:
         return " · ".join(parts)
 
 
+
+# ASTRA_VERDICT_SAYS_CUT (Wren, 24 Oct 2026; 0 = exactly as before). A learned strategy's name and hint always put
+# "…" after its failure signature, even when the signature was whole (it nearly always is: "Traceback"), so a whole
+# text read as a cut. On: that false "…" is not shown. (Stored names are unchanged; they are the strategy's name.)
+_LEARNED_NAME = re.compile(r"^After (.*)…, (\S+) worked$", re.S)
+_LEARNED_HINT = re.compile(r"^This shape of failure \((.*?)…\) was last ", re.S)
+
+
+def _whole_sig(s: "CopingStrategy", shown: str) -> bool:
+    return s.source == "learned" and re.escape(shown) == s.problem_pattern
+
+
+def _named(s: "CopingStrategy") -> str:
+    import cut_note  # noqa: PLC0415
+    m = _LEARNED_NAME.match(s.name or "") if cut_note.on() else None
+    if m and _whole_sig(s, m.group(1)):
+        return f"After {m.group(1)}, {m.group(2)} worked"
+    return s.name
+
+
+def _hinted(s: "CopingStrategy") -> str:
+    import cut_note  # noqa: PLC0415
+    h = s.action_hint or ""
+    m = _LEARNED_HINT.match(h) if cut_note.on() else None
+    if m and _whole_sig(s, m.group(1)):
+        return f"This shape of failure ({m.group(1)}) was last " + h[m.end():]
+    return h
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Seeded core strategies — the recipes Astra starts with on day one. These
 # directly target the failure modes Jasper has watched my hit repeatedly.
@@ -391,7 +419,7 @@ class CopingStrategies:
         lines = []
         for s in strategies:
             trust_pct = int(round(s.trust() * 100))
-            lines.append(f"  • {s.name}  (trust {trust_pct}%)\n     {s.action_hint}")
+            lines.append(f"  • {_named(s)}  (trust {trust_pct}%)\n     {_hinted(s)}")  # ASTRA_VERDICT_SAYS_CUT
             ctx = s.context_summary()
             if ctx:
                 lines.append(f"     (I learned this when: {ctx})")

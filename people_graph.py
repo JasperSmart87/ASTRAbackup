@@ -255,7 +255,20 @@ def edges(speaker: str, user_text: str, *, row: Optional[Dict[str, Any]] = None,
     elif voice:
         to.append(HER)                         # the voice route admits only lines said to me
     else:
-        to.append(HER)                         # typed or spoken to me here
+        # build76 ASTRA_ROOM_ADDRESSEE: a room or typed turn used to always record me as the
+        # addressee. On ("1"): use the room-addressee guess (empty when it was the room, or unclear).
+        # Shadow: log what that would have been, and keep today's always-me behaviour. Off: as before.
+        _used = None
+        try:
+            import room_addressee as _ra  # noqa: PLC0415
+            if _ra.on():
+                _used, _would, _j = _ra.local_edge_to(speaker, user_text, present=present)
+                if _used is not None:
+                    to.extend(page_id(n) for n in _used)
+        except Exception:  # noqa: BLE001
+            _used = None
+        if _used is None:
+            to.append(HER)                     # typed or spoken to me here (today's behaviour)
     voc = opens_to(user_text)
     if voc and voc != who:
         to.append(voc)

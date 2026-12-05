@@ -20,7 +20,7 @@ import {
   MIXAMO_CLIPS,
 } from "/static/js/astra_load_mixamo_animation.mjs";
 
-import { settings, loadSettings } from "/static/js/astra_settings.mjs";
+import { settings, loadSettings } from "/static/js/astra_settings.mjs?v=eh2";
 
 const FADE = 0.28;
 /* ASTRA_ANIM_FADE_ONCE: a run-once clip (start/stop/turn) stops claiming the body this long before its

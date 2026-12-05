@@ -28,7 +28,7 @@ def test_on_adds_load_mode_none_and_keeps_the_rest(monkeypatch):
         i = c.index("--load-mode")
         assert c[i + 1] == "none" and "--mlock" not in c
         pairs = dict(zip(c[1::1], c[2::1]))
-        assert pairs["--cache-ram"] == "0" and pairs["--parallel"] == "1" and pairs["-ngl"] == "all"
+        assert pairs["--cache-ram"] == "8192" and pairs["--parallel"] == "1" and pairs["-ngl"] == "all"
     on = ms.command()
     i = on.index("--load-mode")
     assert on[:i] + on[i + 2:] == off   # only the two new arguments are added

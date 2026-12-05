@@ -29,7 +29,10 @@ def test_b_status_check_after_status_check(monkeypatch, unstick, sw, label, ok):
                                                [{"label": "CONTINUITY_REPORTED"}])
     assert (oc.label, oc.success) == (label, ok)
     text = outcome.format_outcome_for_prompt(oc)
-    assert "UNCHANGED SINCE THE PREVIOUS STATUS CHECK" in text
+    # ASTRA_VERDICT_SAYS_CUT (24 Oct 2026): the recheck summary is over 200 chars; on, it ends in a marked cut that
+    # names the action log instead of a half sentence, so the reply's second line may be in the action log only.
+    assert "UNCHANGED SINCE THE PREVIOUS STATUS CHECK" in text or (
+        sw == "0" and "…[cut: " in text and "more in action log]" in text)
     assert ("This is not progress" in text) == (sw == "0")
     assert ("(neutral;" in text) == (sw == "1") and ("(success;" not in text) and (("(not-success;" in text) == (sw == "0"))
 

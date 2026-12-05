@@ -118,7 +118,9 @@ KINDS = ("result", "record", "verify", "cite", "forge", "search",
          "judgment", "trial", "handoff")
 _OWN_SECTIONS = ("note", "ask")       # shown in their own sections, not as recall lines
 _OPT_KINDS = {"lesson": SW_LESSONS,   # kinds that exist only while their switch is on
-              "task_verdict": SW_TASKS}
+              "task_verdict": SW_TASKS,
+              "learning_progress": "ASTRA_LEARNING_PROGRESS",
+              "inquiry_outcome": "ASTRA_INQUIRY_META"}
 # ASTRA_TIMELINE_DEEP_RECALL: kinds kept in recall for ever (results only when they carry numbers)
 _KEEP_KINDS = ("lesson", "task_verdict", "record", "project_close", "person", "result", "trial")
 # ASTRA_TIMELINE_DEEP_RECALL / _TASKS: kinds never recalled in a Discord room (they can name people or my private work)
@@ -154,6 +156,26 @@ def _sha(text: str, n: int = 16) -> str:
 def _clip(text: Any, n: int) -> str:
     s = " ".join(str(text or "").split())
     return s if len(s) <= n else s[: max(0, n - 3)] + "..."
+
+
+LEDGER = "continuity_ledger.sqlite3"
+_SHORT = {LEDGER: "ledger", "activities.sqlite3": "activities.sqlite3", "astra.log (my inner monologue)": "astra.log"}
+
+
+def _shown(text: Any, n: int, where: Optional[str]) -> str:
+    """A display cut. ASTRA_VERDICT_SAYS_CUT (cut_both.py) off: exactly _clip. On: no longer than before, it keeps
+    the head and the tail (an error line when there is one) and says how much is gone and where the whole text is
+    (None: it claims no place). _clip itself is unchanged: titles are matched through it, moments stored with it."""
+    import cut_note  # noqa: PLC0415
+    s = " ".join(str(text or "").split())
+    if not cut_note.on() or len(s) <= n:
+        return _clip(text, n)
+    return __import__("cut_both").fit(s, n, where, _SHORT.get(where or ""))
+
+
+def _held(stored: Any) -> Optional[str]:
+    """The ledger holds this text whole unless it was itself stored cut (write() clips with '...')."""
+    return None if str(stored or "").rstrip().endswith("...") else LEDGER
 
 
 def number_lines(text: str, limit: int = 8, width: int = 160) -> List[str]:
@@ -717,7 +739,8 @@ def note_record(cid: str, kind: str, result: str, *, verdict: Optional[str] = No
                 refused: str = "") -> Optional[str]:
     prov = provenance or {}
     if refused:
-        what = f"RECORD {cid} refused: {_clip(refused, 240)} (I offered: {_clip(result, 160)})"
+        what = (f"RECORD {cid} refused: {_clip(refused, 240)} (I offered: "  # ASTRA_VERDICT_SAYS_CUT: my RECORD
+                f"{_shown(result, 160, 'astra.log (my inner monologue)')})")  # is in my logged reply
         outcome = "refused"
     else:
         what = (f"RECORD {cid} | {_clip(result, 200)} | {kind}"
@@ -1133,9 +1156,9 @@ def _render(m: Dict[str, Any], nxt: Optional[Dict[str, Any]], width: int) -> str
     if isinstance(aff, dict) and aff:
         feel = " (felt " + ", ".join(f"{k} {aff[k]:+.2f}" for k in ("valence", "curiosity", "arousal")
                                      if isinstance(aff.get(k), (int, float))) + ")"
-    line = f"- {tag} {_clip(body, width)}{feel}"
+    line = f"- {tag} {_shown(body, width, _held(m.get('what')))}{feel}"  # ASTRA_VERDICT_SAYS_CUT
     if nxt is not None:
-        line += f"\n    then: {_clip(nxt.get('what'), 140)}"
+        line += f"\n    then: {_shown(nxt.get('what'), 140, _held(nxt.get('what')))}"
     return line
 
 
@@ -1280,7 +1303,7 @@ def research_block(project: Optional[Dict[str, Any]], paper: Any = None) -> str:
     except Exception as exc:  # noqa: BLE001
         log.debug(f"[TIMELINE] claim text unavailable for recall: {exc}")
     allm = moments()
-    excl = ("project_start",) + _OWN_SECTIONS
+    excl = ("project_start", "learning_progress", "inquiry_outcome") + _OWN_SECTIONS
     if opt_in(SW_LESSON_RECALL):
         excl += ("lesson",)                # shown whole in their own section below
     picked = recall(query, claim_id=cid, max_chars=_chars("ASTRA_TIMELINE_RECALL_CHARS", 1600),
@@ -1299,6 +1322,17 @@ def research_block(project: Optional[Dict[str, Any]], paper: Any = None) -> str:
             extra.append(_tb)
     except Exception as _tre:  # noqa: BLE001
         log.debug(f"[TIMELINE] trial_block skipped: {_tre}")
+    if os.environ.get("ASTRA_LEARNING_PROGRESS_RECALL", "0").strip() == "1":
+        try:
+            import learning_progress as _lp
+            _claims = None
+            if paper is not None and hasattr(paper, "_data"):
+                _claims = paper._data.get("claims")
+            _lb = _lp.recall_block(project, _claims)
+            if _lb:
+                extra.append(_lb)
+        except Exception as _lpe:  # noqa: BLE001
+            log.debug(f"[TIMELINE] learning progress skipped: {_lpe}")
     if not body and not extra:
         return ""
     return ("--- MY TIMELINE (my own earlier moments, from my ledger; numbers verbatim, "
@@ -1335,7 +1369,7 @@ def inject_research(prompt: str, block: str) -> str:
     return prompt + "\n" + block
 
 
-def chat_block(user_text: str, *, discord: bool = False) -> str:
+def chat_block(user_text: str, *, discord: bool = False, partial=None) -> str:
     """ASTRA_TIMELINE_CHAT: the same recall for a conversation reply. In a
     Discord room only my work (results, records, projects, forges) is shown,
     never other conversations or my diary."""
@@ -1356,6 +1390,10 @@ def chat_block(user_text: str, *, discord: bool = False) -> str:
     cap = _chars("ASTRA_TIMELINE_CHAT_CHARS", 1800 if full else 1100)
     picked = recall(user_text, k_relevant=4, k_latest=0, max_chars=cap,
                     exclude_kinds=excl, rows=allm)
+    if partial is not None and picked:
+        # build76 ASTRA_LIVE_TURN_BUDGET_MS: what I have so far, used if the turn's timeline share runs out
+        partial(render(picked, rows=(allm if room_rows is None else room_rows),
+                       width=(_chars("ASTRA_TIMELINE_CHAT_WIDTH", 420) if full else 200)))
     if picked or _WORK_TALK.search(str(user_text or "")):
         # asked about my work (or something in it came up): my latest results too
         picked = recall(user_text, k_relevant=4, k_latest=2, max_chars=cap,
@@ -2322,7 +2360,33 @@ def experiment_block(name: str, *, rows: Optional[List[Dict[str, Any]]] = None,
             if stems[0] in _words(m.get("what")):
                 lines.append(f"- [{_when(m.get('at'))} LESSON m:{str(m.get('id') or '')[:8]}] {_clip(m.get('what'), 220)}")
                 break
+    if (os.environ.get("ASTRA_LEARNING_PROGRESS", "0").strip() == "1"
+            and os.environ.get("ASTRA_LEARNING_PROGRESS_RECALL", "0").strip() == "1"
+            and os.environ.get("ASTRA_EXPERIMENT_RECALL", "0").strip() == "1"):
+        try:
+            import learning_progress as _lp
+            _vals = []
+            for _m in hist:
+                _vals.extend(_lp.measurements_from_text(" ".join(_m.get("numbers") or [])).values())
+            if _vals:
+                lines.append(_lp.fact_line(str((hist[-1] or {}).get("claim_id") or name), "dim", _vals))
+        except Exception as _lpe:  # noqa: BLE001
+            log.debug(f"[TIMELINE] experiment progress skipped: {_lpe}")
     return _fit(f"LAST TIME I RAN '{_clip(str(name).split('@')[0], 60)}' (my own timeline, newest first):", lines, cap)
+
+
+def _task_line(it: Dict[str, Any], last: str, ev: Any) -> str:
+    """One open task on waking. Off (or nothing cut): exactly the old line. On: the title, next step and the last
+    verdict's evidence each keep their old room (60, 80, 70); one that does not fit keeps its head and tail and
+    says how much is gone (titles and next steps are whole in activities.sqlite3, evidence in my ledger)."""
+    import cut_note  # noqa: PLC0415
+    title, nxt = it.get('title'), it.get('next_step') or '-'
+    old = (f"- '{_clip(title, 60)}' ({it.get('state')}, next: {_clip(nxt, 80)}{last}"
+           + (f" ({_clip(ev, 70)})" if ev else "") + ")")
+    if not cut_note.on():
+        return old
+    tl, nx = _shown(title, 60, "activities.sqlite3"), _shown(nxt, 80, "activities.sqlite3")
+    return f"- '{tl}' ({it.get('state')}, next: {nx}{last}" + (f" ({_shown(ev, 70, _held(ev))})" if ev else "") + ")"
 
 
 def wake_block(*, max_chars: Optional[int] = None) -> str:
@@ -2354,17 +2418,14 @@ def wake_block(*, max_chars: Optional[int] = None) -> str:
         lines.append(f"My open tasks ({len(open_)}):")
         for it in open_[:3]:
             vs = task_verdicts(str(it.get("id")), allm)
-            last = ""
+            last, ev = "", None
             if vs:
                 last = f"; last verdict {vs[0].get('outcome')} {_when(vs[0].get('at'))}"
                 ev = (vs[0].get("refs") or {}).get("evidence")
-                if ev:
-                    last += f" ({_clip(ev, 70)})"
             elif it.get("attempts"):
                 a = it["attempts"][-1]
                 last = f"; last attempt {a.get('verdict')} {_when(a.get('at'))}"
-            lines.append(f"- '{_clip(it.get('title'), 60)}' ({it.get('state')}, next: "
-                         f"{_clip(it.get('next_step') or '-', 80)}{last})")
+            lines.append(_task_line(it, last, ev))  # ASTRA_VERDICT_SAYS_CUT (0 = exactly as before)
     res = [m for m in allm if m.get("kind") == "result" and m.get("numbers")]
     res.sort(key=lambda m: (m.get("at") or 0, m.get("seq") or 0), reverse=True)
     if res:
@@ -2379,6 +2440,8 @@ def wake_block(*, max_chars: Optional[int] = None) -> str:
             for m in pend[:2]:
                 lines.append(f"- q:{str(m['id'])[:8]} ({_when(m.get('at'))}): "
                              f"{_clip((m.get('refs') or {}).get('question'), 160)}")
+    if os.environ.get("ASTRA_LEARNING_PROGRESS_RECALL", "0").strip() == "1":
+        lines.append("Learning-progress moments, when I have written them, are under tl-lp: and are not a verdict.")
     if not lines:
         return ""
     return _fit("SINCE I LAST SLEPT (from my own timeline and records; read once on waking):", lines, cap)

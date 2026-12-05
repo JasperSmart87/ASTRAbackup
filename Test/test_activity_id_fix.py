@@ -121,6 +121,7 @@ def test_paint_help_is_neutral_with_the_old_switch_off(monkeypatch):
     import brush_plus
     from astra_tools import brush
     monkeypatch.delenv('ASTRA_PAINT_NEUTRAL_EXAMPLES', raising=False)
+    monkeypatch.delenv('ASTRA_WASH_FORMS', raising=False)   # wash_forms_pkg: its runnable help is tested in test_wash_forms.py
     assert brush_plus.forms() is brush_plus.FORMS_NEUTRAL and 'green blue' not in brush_plus.forms()
     assert brush_plus._own_colours() != 'green blue or #00ff00 #0000ff'
     assert brush._open_example() == brush.OPEN_EXAMPLE_NEUTRAL

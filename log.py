@@ -200,12 +200,44 @@ def _sink_settings() -> tuple:
     if on and _test_log_redirect(path):
         path = os.path.join(tempfile.gettempdir(), "astra_test_logs",
                             f"astra_{os.getpid()}.log")
+    # ASTRA_OFFLINE_LOG_ISOLATE (default 1; 0 = as before; Wren 1 Dec 2026): a scoring or training
+    # process (its main script under tools/ or evidence_training/, or ASTRA_IN_OFFLINE_EVAL=1) never
+    # appends to her live log; it gets logs/offline/<script>.log. Live 1 Dec 15:51-17:53 the practice-run
+    # format scorer read candidate replies through her EXPERIMENT checker and wrote 135 "[DREAM]
+    # EXPERIMENT static issues" lines into astra.log that read as her own dream refusals (she had 3).
+    # No tool under tools/ logs through this module on purpose. An explicit ASTRA_LOG_FILE is kept.
+    elif on and _env is None and _offline_process():
+        path = os.path.join("logs", "offline", _offline_name() + ".log")
     try:
         mb = float(os.environ.get("ASTRA_LOG_FILE_MB", mb))
         keep = int(os.environ.get("ASTRA_LOG_FILE_KEEP", keep))
     except (TypeError, ValueError):
         pass
     return on, path, max(0.25, mb), max(1, keep)
+
+
+def _offline_main() -> str:
+    m = sys.modules.get("__main__")
+    f = getattr(m, "__file__", None) or ((getattr(sys, "argv", None) or [""])[0] or "")
+    return "" if f in ("", "-c", "-m") else str(f)
+
+
+def _offline_process() -> bool:
+    if os.environ.get("ASTRA_OFFLINE_LOG_ISOLATE", "1") == "0":
+        return False
+    if os.environ.get("ASTRA_IN_OFFLINE_EVAL", "").strip() == "1":
+        return True
+    main = _offline_main()
+    if not main:
+        return False
+    here = os.path.normcase(os.path.dirname(os.path.abspath(__file__)))
+    p = os.path.normcase(os.path.abspath(main))
+    return any(p.startswith(os.path.join(here, d) + os.sep) for d in ("tools", "evidence_training"))
+
+
+def _offline_name() -> str:
+    stem = os.path.splitext(os.path.basename(_offline_main()))[0]
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", stem) or "offline_eval"
 
 
 def _under_test() -> bool:
@@ -242,22 +274,75 @@ def _sink_open() -> None:
 
 
 def _sink_rotate() -> None:
-    """astra.log -> .1 -> .2 ... Oldest falls off the end."""
+    """astra.log -> .1 -> .2 ... Oldest falls off the end.
+
+    ASTRA_LOG_ROTATE_SHARED (default 1; 0 = as before; Wren 3 Dec 2026): app.py and astra_voice
+    (the Discord bridge) both append to logs/astra.log, each with its own open handle. On Windows
+    a rename of a file another process holds open fails, so the first rotation that raised killed
+    the whole sink for the rest of that process. Live 3 Dec 12:43:18 app.py hit 16 MiB, the rename
+    failed, and every app.py line (turns, body, intero, dreams) stopped reaching the file while the
+    bridge's [FILE_ARRIVAL] lines carried on. Now: if another process already rotated (the real
+    file is under the limit) just follow it; if the rename is refused, copy the file to .1 and
+    truncate it in place (other processes append at the new end); if even that fails, keep
+    appending and try again after another 1/16 of the limit. The sink never dies from a rotation.
+    """
     fh, p, keep = _SINK["fh"], _SINK["path"], _SINK["keep"]
+    shared = os.environ.get("ASTRA_LOG_ROTATE_SHARED", "1") != "0"
+    if shared:
+        try:
+            real = os.path.getsize(p) if os.path.exists(p) else 0
+        except OSError:
+            real = _SINK["size"]
+        if real < _SINK["max"]:
+            _SINK["size"] = real            # another writer rotated it already
+            return
     if fh:
         fh.close()
-    for i in range(keep - 1, 0, -1):          # .5 -> .6, .4 -> .5, ...
-        older, newer = f"{p}.{i + 1}", f"{p}.{i}"
-        if os.path.exists(newer):
-            if os.path.exists(older):
-                os.remove(older)              # Windows: rename onto a file fails
-            os.replace(newer, older)
-    if os.path.exists(p):
-        if os.path.exists(f"{p}.1"):
-            os.remove(f"{p}.1")
-        os.replace(p, f"{p}.1")
+    if not shared:
+        for i in range(keep - 1, 0, -1):          # .5 -> .6, .4 -> .5, ...
+            older, newer = f"{p}.{i + 1}", f"{p}.{i}"
+            if os.path.exists(newer):
+                if os.path.exists(older):
+                    os.remove(older)              # Windows: rename onto a file fails
+                os.replace(newer, older)
+        if os.path.exists(p):
+            if os.path.exists(f"{p}.1"):
+                os.remove(f"{p}.1")
+            os.replace(p, f"{p}.1")
+        _SINK["fh"] = open(p, "a", encoding="utf-8", errors="replace")
+        _SINK["size"] = 0
+        return
+    how = "rename"
+    try:
+        for i in range(keep - 1, 0, -1):
+            older, newer = f"{p}.{i + 1}", f"{p}.{i}"
+            if os.path.exists(newer):
+                if os.path.exists(older):
+                    os.remove(older)
+                os.replace(newer, older)
+        if os.path.exists(p):
+            if os.path.exists(f"{p}.1"):
+                os.remove(f"{p}.1")
+            try:
+                os.replace(p, f"{p}.1")
+            except OSError:
+                how = "copy+truncate"
+                import shutil  # noqa: PLC0415
+                shutil.copyfile(p, f"{p}.1")
+                with open(p, "r+b") as _t:
+                    _t.truncate(0)
+        _SINK["size"] = 0
+    except OSError as _re:
+        how = f"deferred ({_re!r})"
+        _SINK["size"] = max(0, _SINK["max"] - max(1, _SINK["max"] // 16))
     _SINK["fh"] = open(p, "a", encoding="utf-8", errors="replace")
-    _SINK["size"] = 0
+    if how != "rename":
+        try:
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+            _SINK["fh"].write(f"{stamp} [LOG] rotation by pid {os.getpid()}: {how}\n")
+            _SINK["fh"].flush()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _to_file(text: str) -> None:

@@ -241,6 +241,10 @@ def tool_stub_def_error(content, prev=None, filename="this instrument"):
 
 def tool_hygiene_errors(content, filename="this instrument"):
     """Run all instrument gates; return first error string or None."""
+    # ASTRA_FORGE_MODULE_RUNS (her-choice-runs item 2b; 0 = as before): no guess about top-level calls. The real
+    # selftest (artificer._guarded_tool_write runs the written file) decides, with the real error if it fails.
+    if __import__("choice_runs").on("ASTRA_FORGE_MODULE_RUNS"):
+        return tool_ghost_lib_error(content, filename)
     return (
         tool_ghost_lib_error(content, filename)
         or tool_toplevel_side_effect_error(content, filename)

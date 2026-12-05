@@ -19,6 +19,14 @@ def clean_for_speech(text: str) -> str:
     Unicode names. Her own mouth removes the same markers before Piper.
     """
     s = str(text or "")
+    if os.environ.get("ASTRA_FORMAT_MARKS", "0") == "1":
+        # format_marks_pkg (Jasper, 29 Oct): nothing between *...* is said -- the whole span goes, a short
+        # *word* included (before, only the asterisks became spaces and the words were read out).
+        try:
+            import format_marks as _fm_d  # noqa: PLC0415
+            s = _fm_d.unspoken(s)
+        except Exception:  # noqa: BLE001
+            s = re.sub(r"\*+[^*]*?\*+", " ", s)   # format_marks.py absent: still never read a span
     s = _URL_RE.sub(" a link ", s)
     s = _BULLET_RE.sub("", s)
     s = _MARKUP_RE.sub(" ", s)

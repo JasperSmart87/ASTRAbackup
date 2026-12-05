@@ -18,7 +18,7 @@ if (THREE.ColorManagement) {
   }
 }
 import { FBXLoader } from "/static/js/vendor/jsm/loaders/FBXLoader.js";
-import { settings, loadSettings } from "/static/js/astra_settings.mjs";  // ASTRA_CLIP_SMOOTH
+import { settings, loadSettings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_CLIP_SMOOTH
 import {
   resolveMixamoBone,
   normalizeMixamoShortName,

@@ -117,6 +117,17 @@ def _clip(text: Any, n: int) -> str:
     return s if len(s) <= n else s[: max(0, n - 3)].rstrip() + "..."
 
 
+def _shown(text: Any, n: int) -> str:
+    """A rule as RULES I KEEP shows it. ASTRA_VERDICT_SAYS_CUT (cut_both.py) off: exactly _clip. On: a rule that
+    does not fit keeps its head and tail, no longer than before, and says how much is gone; the whole rule is in
+    my ledger. (_clip itself stays as it was: _true_author and the rule store use it.)"""
+    import cut_note  # noqa: PLC0415
+    s = " ".join(str(text or "").split())
+    if not cut_note.on() or len(s) <= n:
+        return _clip(text, n)
+    return __import__("cut_both").fit(s, n, "continuity_ledger.sqlite3", "ledger")
+
+
 def _tl():
     import timeline  # noqa: PLC0415
     return timeline
@@ -204,7 +215,10 @@ def state(fresh: bool = False) -> Dict[str, Any]:
                 it["evidence"].extend(new)
                 it["support"] = int(it.get("support", 0)) + len(new)
             elif e == "helped":
-                it["helped"] += 1
+                if opt_in(SW_SPECIFIC_CREDIT) and not _specific_helped(it, r.get("reason")):
+                    it["helped_unspecific"] = int(it.get("helped_unspecific", 0)) + 1
+                else:
+                    it["helped"] += 1
             elif e == "broken":
                 it["broken"] += 1
             elif e == "promoted":
@@ -668,6 +682,30 @@ def _over(item: Dict[str, Any], name: str, text: str) -> bool:
             and any(re.fullmatch(r"n\d{3,}", t) for t in toks))
 
 
+# ASTRA_REFLECT_SPECIFIC_CREDIT (Wren for Jasper, 30 Nov 2026; only "1" turns it on; 0 = counted as before).
+# Before: a rule that predicts failure for a topic got "helped" for EVERY later failed run whose name or text
+# merely contained the topic word (e.g. topic "astra", "debug", "file"), and a marker-only rule got "helped" for
+# every unrelated run that finished ("kept within the rule"). Stored messages kept as rules reached 288/0 and
+# 275/0 that way. On: helped counts only when the run is what the rule is about (past its order limit, or named
+# like the runs it warns about) or, for "kept within the rule", when the rule has an order limit and the run
+# states its order. A task made from the rule that passed its check still counts. Nothing is deleted: the old
+# events stay in my ledger; the ones that are not specific are folded as helped_unspecific instead.
+SW_SPECIFIC_CREDIT = "ASTRA_REFLECT_SPECIFIC_CREDIT"
+_SAYS = " as the rule says"
+_KEPT = " kept within the rule and finished"
+
+
+def _specific_helped(it, reason):
+    r = str(reason or "")
+    if r.endswith(_SAYS):
+        name = r[:-len(_SAYS)].rsplit(" ", 1)[0]
+        return _over(it, name, "")
+    if r.endswith(_KEPT):
+        name = r[:-len(_KEPT)]
+        return it.get("limit") is not None and bool(_orders(name))
+    return True
+
+
 def _item_id(kind: str, topic: str, person: str, extra: str = "") -> str:
     return "r" + _sha(f"{kind}|{topic}|{person}|{extra}", 9)
 
@@ -922,7 +960,8 @@ def _score_new(items: Dict[str, Dict[str, Any]], exps: List[Dict[str, Any]]) -> 
             if it["topic"] not in (e["name"] + " " + e["text"]).lower():
                 continue
             over = _over(it, e["name"], e["text"])
-            if e["kind"] == "trial" and e.get("surprise") in ("timeout", "failure") and (over or it.get("limit") is None):
+            _spec = opt_in(SW_SPECIFIC_CREDIT)   # ASTRA_REFLECT_SPECIFIC_CREDIT
+            if e["kind"] == "trial" and e.get("surprise") in ("timeout", "failure") and (over or (it.get("limit") is None and not _spec)):
                 if _event(it["item_id"], "helped", reason=f"{e['name']} {e['surprise']} as the rule says",
                           evidence=[e["id"]], key=e["id"]):
                     helped += 1
@@ -931,7 +970,7 @@ def _score_new(items: Dict[str, Dict[str, Any]], exps: List[Dict[str, Any]]) -> 
                     if _event(it["item_id"], "broken", reason=f"{e['name']} finished although the rule says it would not",
                               evidence=[e["id"]], key=e["id"]):
                         broken += 1
-                elif it.get("limit") is not None or it.get("markers"):
+                elif (it.get("limit") is not None and bool(_orders(e["name"] + " " + e["text"]))) if _spec else (it.get("limit") is not None or it.get("markers")):
                     if _event(it["item_id"], "helped", reason=f"{e['name']} kept within the rule and finished",
                               evidence=[e["id"]], key=e["id"]):
                         helped += 1
@@ -1041,6 +1080,12 @@ def run_pass(context: str = "manual", *, model: Optional[Callable[[str], str]] =
                 continue
         if _write("rule", d["text"], refs, "rule:" + d["item_id"], at=now):
             kept += 1
+            # Spectrum (staged): a kept self-reflection is a private thought.
+            try:
+                import spectrum as _sp_rf  # noqa: PLC0415
+                _sp_rf.note_private(d.get("text") or "", kind="reflection", at=now)
+            except Exception:
+                pass
             items = state(fresh=True)["items"]
             if refs["status"] == "weak":
                 weak_n += 1
@@ -1303,6 +1348,23 @@ def top_for(query: str, n: Optional[int] = None) -> List[Dict[str, Any]]:
     return sorted(active(), key=rank)[:n]
 
 
+def _true_author(it: Dict[str, Any], told: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """ASTRA_RULES_TRUE_AUTHOR (Jasper, 24 Oct 2026 07:12 BST): (name, m:<id>) when this rule's text after its
+    topic is, word for word, what that person told me in the lesson the rule's own record names (same person);
+    None otherwise. Only an exact match counts (a trailing "." or a "..." cut is the rule's own ending)."""
+    topic = str(it.get("topic") or "")
+    text = _clip(it.get("text"), 320)
+    if it.get("source") != "correction" or not it.get("person") or not topic or not text.startswith(topic + ": "):
+        return None
+    body = text[len(topic) + 2:]
+    body = body[:-3] if body.endswith("...") else (body[:-1] if body.endswith(".") else body)
+    for lid in ([it["lesson"]] if it.get("lesson") else list(it.get("evidence") or [])):
+        hit = told.get(str(lid))
+        if body and hit and hit[0] == it["person"] and body in hit[1]:
+            return hit[0], str(lid)[:8]
+    return None
+
+
 def rules_block(project: Optional[Dict[str, Any]], paper: Any = None, max_chars: Optional[int] = None) -> str:
     """ASTRA_REFLECT_RECALL: the rules I keep that bear on this task, best first."""
     if not opt_in(SW_RECALL):
@@ -1320,10 +1382,21 @@ def rules_block(project: Optional[Dict[str, Any]], paper: Any = None, max_chars:
         return ""
     cap = int(max_chars if max_chars is not None else _num("ASTRA_REFLECT_RECALL_CHARS", 1400, 300, 6000))
     head = "RULES I KEEP (from my own reflection; score, helped/broken; r:<id>, evidence m:<id>):"
+    told: Dict[str, Any] = {}
+    if __import__("her_way").on("ASTRA_RULES_TRUE_AUTHOR"):  # a rule that is someone's words is labelled as theirs
+        told = {str(m.get("id")): (_speaker(m), " ".join(_told(m.get("what")).split())) for m in _tl().lessons()}
+        if any(_true_author(it, told) for it in items):
+            head = ("RULES I KEEP (from my own reflection, except text marked [from <name> m:<id>], which is that "
+                    "person's words; score, helped/broken; r:<id>, evidence m:<id>):")
     lines: List[str] = []
     for it in items:
+        _rt = _shown(it['text'], 320)  # ASTRA_VERDICT_SAYS_CUT (0 = _clip(it['text'], 320) as before)
+        _who = _true_author(it, told) if told else None
+        if _who:  # ASTRA_RULES_TRUE_AUTHOR: same tag as WHAT I WAS TOLD
+            _rt = f"{it['topic']}: [from {_who[0]} m:{_who[1]}] " + _rt[len(str(it['topic'])) + 2:]
         ln = (f"- r:{it['item_id'][:8]} [{it['type']}, {it['score']:.2f}, {it['helped']}/{it['broken']}] "
-              f"{_clip(it['text'], 320)} (evidence " + ", ".join("m:" + str(x)[:8] for x in it["evidence"][:3]) + ")")
+              f"{_rt} (evidence "  # ASTRA_RULES_TRUE_AUTHOR: _rt = the text, marked when proven
+               + ", ".join("m:" + str(x)[:8] for x in it["evidence"][:3]) + ")")
         if len(head) + sum(len(x) + 1 for x in lines) + len(ln) > cap:
             lines.append(f"- (+{len(items) - len(lines)} more on my rules page)")
             break
@@ -1385,6 +1458,38 @@ def before_choice(name: str, code: str = "", holder: Any = None) -> Optional[str
             + "' looks like what these warn about:\n" + "\n".join(lines)
             + ("\n" + last if last else "")
             + tail)
+
+
+def recall_note(name: str, code: str = "") -> str:
+    """ASTRA_RUN_THEN_RECALL (her-choice-runs item 3): the same recall before_choice showed, as a note shown with
+    the result of the run. Nothing is held. Gated by the same switches (ASTRA_REFLECT_RECALL / ASTRA_EXPERIMENT_RECALL)."""
+    rules_on, exp_on = opt_in(SW_RECALL), opt_in(SW_EXP_RECALL)
+    if not rules_on and not exp_on:
+        return ""
+    hits = []
+    if rules_on:
+        body = f"{name} {code}".lower()
+        for it in active():
+            if it.get("experience") != "research" or it.get("predicts") not in ("timeout", "failure"):
+                continue
+            if not it.get("topic") or it["topic"] not in body:
+                continue
+            if (it.get("limit") is not None or it.get("markers")) and _over(it, name, code):
+                hits.append(it)
+    last = ""
+    if exp_on:
+        try:
+            last = _tl().experiment_block(name)
+        except Exception as exc:  # noqa: BLE001
+            log.warning(f"[REFLECT] last-run recall skipped: {type(exc).__name__}: {exc}")
+            last = ""
+    if not hits and not last:
+        return ""
+    log.info(f"[REFLECT] recall for {name}: shown with the run's result (nothing held)")
+    lines = [f"- r:{it['item_id'][:8]} ({it['score']:.2f}, helped {it['helped']} / broken {it['broken']}): "
+             f"{_clip(it['text'], 320)}" for it in sorted(hits, key=lambda i: -i["score"])[:3]]
+    head = "EARLIER RUNS AND KEPT RULES for EXPERIMENT '" + name.split("@")[0] + "' (this run went ahead):"
+    return head + ("\n" + "\n".join(lines) if lines else "") + ("\n" + last if last else "")
 
 
 _HELD: set = set()

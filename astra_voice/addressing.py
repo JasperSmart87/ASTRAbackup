@@ -331,7 +331,8 @@ def guess_addressee(text: str,
                     mention_follow_up: bool = False,
                     third_person_guard: bool = False,
                     sentence_vocative: bool = False,
-                    solo_mention: bool = False) -> Tuple[Any, float, str]:
+                    solo_mention: bool = False,
+                    heard_as: Optional[str] = None) -> Tuple[Any, float, str]:
     """Who was this line said to? -> (who, confidence 0..0.9, reason).
 
     text          the transcript
@@ -364,7 +365,11 @@ def guess_addressee(text: str,
     tell me your whole story." were both skipped as "talks about me").
     solo_mention (ASTRA_VOICE_ADDRESS_SENTENCES): when nobody but the speaker and her is in the call, a
     line that only mentions her is taken as said to her (0.5, "mention_alone_with_her"): there is no
-    one else in the call it could be said to."""
+    one else in the call it could be said to.
+    heard_as (WAK-44 ASTRA_VOICE_ADDRESS_BY_VOICE; None = the old rule exactly): "other" when the voice check
+    found a different voice than the account's own saved one on this mic (a second person, a stranger, or
+    overlapping voices). A name spoken to her still counts; the conversation rules (a follow-up after her
+    line, a question after a pause) do not, because that voice is not the one she was talking with."""
     toks = _tokens(text)
     if not toks:
         return None, 0.0, "empty"
@@ -430,6 +435,8 @@ def guess_addressee(text: str,
         return None, 0.15, "mentions_participant_third_person"
 
     # ---- 3: nobody named; use the conversation
+    if heard_as == "other":
+        return None, 0.2, "other_voice_on_mic"
     recs = [r for r in (_norm_record(x) for x in (last_speakers or ())) if r is not None]
     if t is not None:
         # Only what had BEGUN when this line began can be what it follows. The e2e call (2026-10-05)

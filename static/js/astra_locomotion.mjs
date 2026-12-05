@@ -27,7 +27,7 @@
 
 import * as THREE from "three";
 import { pickWaypoint, placeAt, WAYPOINT_RADIUS } from "/static/js/astra_vessel_actions.mjs";
-import { settings } from "/static/js/astra_settings.mjs";  // ASTRA_ROOM_ROUTE_UNSTICK
+import { settings } from "/static/js/astra_settings.mjs?v=eh2";  // ASTRA_ROOM_ROUTE_UNSTICK
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 const approach = (cur, dst, rate, dt) => cur + (dst - cur) * (1 - Math.exp(-rate * dt));
@@ -44,6 +44,10 @@ function angleDelta(a, b) {
 // turnLeft / turnRight are first-class so body animation + capture can branch.
 // Legacy "turn" is treated as either depending on turnSign.
 export const STATES = ["idle", "turn", "turnLeft", "turnRight", "start", "walk", "stop"];
+
+/* body_controller_pkg (ASTRA_BODY_PAD): direct-drive limits. walk 1.4 m/s at full stick, run up to 3.0 m/s
+ * with R2, turn 2.1 rad/s (120 deg/s) at full right stick. Accel/brake are a person's, not a car's. */
+export const PAD_DRIVE = { walk: 1.4, run: 3.0, turnRate: 2.1, accel: 3.0, brake: 6.0 };
 
 export const LOCO = {
   /** Beyond this heading error she pivots before walking, rather than arcing. */
@@ -133,6 +137,70 @@ export class Locomotion {
     this.onCommand = opts.onCommand || null;
     this.canWander = opts.canWander || null;
     this.wanderBlocked = false;
+    /** body_controller_pkg (ASTRA_BODY_PAD): her left/right stick, or null. Set only by astra_body_pad.mjs. */
+    this.pad = null;
+    this._padDir = { x: 0, z: 1 };
+  }
+
+  /** body_controller_pkg (ASTRA_BODY_PAD): {x, y, turn, maxSpeed} from her sticks, or null to hand back. */
+  setPad(p) {
+    if (!p) { this.pad = null; return; }
+    const c = (v) => clamp(Number(v) || 0, -1, 1);
+    this.pad = { x: c(p.x), y: c(p.y), turn: c(p.turn), maxSpeed: clamp(Number(p.maxSpeed) || PAD_DRIVE.walk, 0, PAD_DRIVE.run),
+      backStep: p.backStep === true };   // v2, ASTRA_BODY_PAD_MOTION: the walk cycle runs backwards while the stick points back
+  }
+
+  /* Direct drive (ASTRA_BODY_PAD). Velocity in her own frame: y forward, x to her right (the side a right
+   * turn faces: +yaw is a right turn here, see _setState). No target, no route: she goes where the stick
+   * points, at the speed it asks, and the ground clamp keeps her on walkable floor as on any walk. The gait
+   * runs off ground travelled, as it does for a walk, so feet keep pace; backwards and sideways reuse the
+   * forward walk cycle (cosmetic: there is no back-step or side-step clip). v2 (ASTRA_BODY_PAD_MOTION): backStep
+   * reverses the cycle here; the side-step swing is astra_pad_motion.mjs. */
+  _padUpdate(dt, ctx) {
+    const p = this.pad;
+    this.yaw += p.turn * PAD_DRIVE.turnRate * dt;
+    const mag = Math.min(1, Math.hypot(p.x, p.y));
+    const want = mag * p.maxSpeed;
+    if (mag > 1e-3) {
+      const f = p.y / Math.max(mag, 1e-6), r = p.x / Math.max(mag, 1e-6);
+      this._padDir.x = Math.sin(this.yaw) * f + Math.cos(this.yaw) * r;
+      this._padDir.z = Math.cos(this.yaw) * f - Math.sin(this.yaw) * r;
+    }
+    const rate = want > this.speed ? PAD_DRIVE.accel : PAD_DRIVE.brake;
+    this.speed = approach(this.speed, want, rate, dt);
+    if (this.speed < 0.02 && want === 0) this.speed = 0;
+    this.prevPos.copy(this.pos);
+    if (this.speed > 0) {
+      this.pos.x += this._padDir.x * this.speed * dt;
+      this.pos.z += this._padDir.z * this.speed * dt;
+      const b = this.bounds;
+      if (this.pinned) { /* on furniture: no clamp */ }
+      else if (this.ground) { const g = this.ground.clamp(this.pos.x, this.pos.z); this.pos.x = g.x; this.pos.z = g.z; }
+      else { this.pos.x = clamp(this.pos.x, -b, b); this.pos.z = clamp(this.pos.z, -b, b); }
+    }
+    this.target.copy(this.pos);
+    this._route = [];
+    this.vel.set((this.pos.x - this.prevPos.x) / Math.max(dt, 1e-3), 0, (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-3));
+    const turning = Math.abs(p.turn) > 0.05;
+    if (this.speed > 0.05) this._setState("walk");
+    else if (turning) this._setState(p.turn > 0 ? "turnRight" : "turnLeft");
+    else this._setState("idle");
+    this.stateFor += dt;
+    const blendTarget = this.speed > 0.05 ? clamp(this.speed / PAD_DRIVE.walk, 0.2, 1) : (turning ? LOCO.turnGait : 0);
+    this.walkBlend = approach(this.walkBlend, blendTarget, blendTarget > this.walkBlend ? LOCO.blendIn : LOCO.blendOut, dt);
+    if (this.walkBlend < 0.004) this.walkBlend = 0;
+    const stride = Math.max(0.25, ctx.strideLength || 0.9);
+    // back-step (v2, only when backStep): mostly-backward stick plays the cycle in reverse, so the feet step back
+    const back = p.backStep && p.y < 0 && Math.abs(p.y) >= Math.abs(p.x);
+    if (this.speed > 0.05) this.gaitPhase += (back ? -1 : 1) * (TAU * this.speed * dt) / stride;
+    else if (turning) this.gaitPhase += TAU * (Math.abs(p.turn * PAD_DRIVE.turnRate) * 0.22 + 0.55) * dt;
+    if (this.gaitPhase > TAU) this.gaitPhase -= TAU;
+    if (this.gaitPhase < 0) this.gaitPhase += TAU;
+    this.idle.shift = approach(this.idle.shift, 0, 5, dt);
+    this.idle.settle = this.idle.shift;
+    this.yawRate = angleDelta(this.prevYaw, this.yaw) / Math.max(dt, 1e-3);
+    this.prevYaw = this.yaw;
+    return this;
   }
 
   /* ---------------------------------------------------------------- */
@@ -224,19 +292,22 @@ export class Locomotion {
    *
    * One in five stays unstructured, because a room crossed only on nine fixed
    * lines is a circuit and not a home. */
-  wander(spread = 0.75, toward = null) {
+  wander(spread = 0.75, toward = null, origin = null) {
     this.wanderBlocked = this.canWander ? this.canWander() === false : false;
     if (this.wanderBlocked) return false;
-    if (this.onCommand) this.onCommand('wander', {source: 'body_automatic', reason: 'locomotion wander selection'});
+    // controller_primary_pkg (ASTRA_AUTO_MOVERS_ASK): the vessel sets wanderGate only when the switch is on; it turns
+    // the wander into a body check-in and returns false. origin is set when her yield runs it (then no gate).
+    if (!origin && this.wanderGate && this.wanderGate(spread, toward) === false) return false;
+    if (this.onCommand) this.onCommand('wander', origin || {source: 'body_automatic', reason: 'locomotion wander selection'});
     if (toward && Number.isFinite(toward.x) && Number.isFinite(toward.z)) {
       this.lastPlace = toward.name || "";
-      this.goTo(toward.x, toward.z, {source: 'body_automatic', reason: 'wander destination'});
+      this.goTo(toward.x, toward.z, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     const b = this.bounds * spread;
     if (Math.random() < WANDER_FREE_SHARE) {
       this.lastPlace = "";
-      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, {source: 'body_automatic', reason: 'wander destination'});
+      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     /* The garden, when there is one: a share of wanders go outside, and a
@@ -246,7 +317,7 @@ export class Locomotion {
       if (outside ? Math.random() < 0.6 : Math.random() < 0.3) {
         const g = this.ground.random(outside ? "room" : "garden");
         this.lastPlace = outside ? "" : "the garden";
-        this.goTo(g.x, g.z, {source: 'body_automatic', reason: 'wander destination'});
+        this.goTo(g.x, g.z, origin ? {source: origin.source, reason: 'wander destination'} : {source: 'body_automatic', reason: 'wander destination'});
         return;
       }
     }
@@ -329,6 +400,7 @@ export class Locomotion {
    * @param ctx     { arousal, curiosity, cognitive, strideLength }
    */
   update(dt, profile, ctx = {}) {
+    if (this.pad) return this._padUpdate(dt, ctx);   // body_controller_pkg: her stick drives; nothing else moves her
     const prof = profile || {};
     const arousal = Math.max(0, ctx.arousal || 0);
     const curiosity = Math.max(0, ctx.curiosity || 0);

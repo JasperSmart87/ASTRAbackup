@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+import re
 
 from log import get_logger
 
@@ -27,6 +28,58 @@ log = get_logger("MYTOOL")
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _lock = threading.Lock()
 OUT_CAP = 20000
+
+# The sandbox strips every ASTRA_* variable (they can hold keys). That also stripped the plain behaviour switches her own
+# tool code reads: body.py's argument checks run only under ASTRA_EXP_TRUE_FACTS, so in the child they never ran and a wrong
+# argument shape (a stream name where a samples list belongs) died as a bare "'str' object has no attribute 'get'", seven
+# times in one turn. These named switches, and only when their value is a plain 0 or 1, now pass through. Never a key.
+# ASTRA_OWN_TOOLS_PASS_FLAGS=0 restores the old strip-everything behaviour.
+PASS_FLAGS = ("ASTRA_EXP_TRUE_FACTS",)
+
+
+def child_env(environ=None):
+    environ = os.environ if environ is None else environ
+    env = {k: v for k, v in environ.items() if not k.upper().startswith(("PYTHON", "ASTRA_"))}
+    if str(environ.get("ASTRA_OWN_TOOLS_PASS_FLAGS", "1")).strip() != "0":
+        for k in PASS_FLAGS:
+            v = str(environ.get(k, "")).strip()
+            if v in ("0", "1"):
+                env[k] = v
+    return env
+
+
+def _failure_hint(last, err):
+    """Blame arguments only when the tool itself rejected them; import and runner faults say so plainly."""
+    err = err or ""
+    last = last or ""
+    name = last.split(":", 1)[0]
+    frames = re.findall(r'File "([^"]+)", line \d+, in (\S+)', err)
+    last_file = frames[-1][0] if frames else ""
+    last_func = frames[-1][1] if frames else ""
+    if "must be code, not str" in last or (last_func == "<module>" and not last_file.endswith("_child.py")):
+        return (" That error happened while the tool was being loaded, not because of the arguments you passed.")
+    if last_file.endswith("_child.py") and name == "TypeError":
+        return (" That error came from the tool runner, not from a mistake in your arguments.")
+    if name in ("AttributeError", "TypeError", "KeyError", "ValueError", "IndexError"):
+        return (" That is usually an argument of the wrong type or shape. Read the function's docstring or help"
+                " (for body: computation_help), then change the arguments, and do not send the same call again.")
+    return ""
+
+
+def failure_text(name, function, args, returncode, stderr):
+    """A failed tool run, stated so she can act: the exact call, the error line, and the traceback tail."""
+    err = (stderr or "").strip()
+    lines = [x for x in err.splitlines() if x.strip()]
+    last = lines[-1].strip()[:300] if lines else "no error text"
+    try:
+        shown = json.dumps(args if args is not None else {}, ensure_ascii=False, default=str)
+    except Exception:
+        shown = repr(args)
+    if len(shown) > 300:
+        shown = shown[:300] + "..."
+    hint = _failure_hint(last, err)
+    return (f"{name}.{function} failed (exit {returncode}) with arguments {shown}: {last}.{hint}"
+            f" Traceback tail: {err[-500:]}")
 
 
 class OwnToolError(RuntimeError):
@@ -172,18 +225,62 @@ def schema():
             "required": ["tool", "function"], "additionalProperties": False}}}
 
 
-_CHILD = r'''
-import json, socket, sys
+_CHILD = r"""
+import json, socket, sys, inspect
+_OrigSocket = socket.socket
 def _no_net(*a, **k):
     raise PermissionError("network is not available to my own tools")
-socket.socket = _no_net
+class _NoNetSocket(_OrigSocket):
+    def __new__(cls, *a, **k):
+        raise PermissionError("network is not available to my own tools")
+socket.socket = _NoNetSocket
 socket.create_connection = _no_net
-sys.path.insert(0, ".")
+def _cli_argv(args):
+    args = args or {}
+    argv = []
+    for k, v in args.items():
+        if k in ("args", "_args", "argv") and isinstance(v, (list, tuple)):
+            argv.extend(str(x) for x in v)
+            continue
+        if v is True:
+            argv.append("--" + str(k).replace("_", "-"))
+        elif v is False or v is None:
+            continue
+        elif isinstance(v, (list, tuple)):
+            for item in v:
+                argv.append("%s=%s" % (k, item))
+        else:
+            argv.append("%s=%s" % (k, v))
+    return argv
+def _call(fn, args):
+    args = dict(args or {})
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return fn(**args)
+    try:
+        sig.bind(**args)
+    except TypeError:
+        required = [p for p in sig.parameters.values()
+                    if p.default is p.empty
+                    and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+                    and p.name not in args]
+        if len(required) == 1 and required[0].name in ("args", "_args", "argv"):
+            raw = args.get(required[0].name)
+            if isinstance(raw, (list, tuple)):
+                return fn(list(raw))
+            return fn(_cli_argv(args))
+        raise
+    return fn(**args)
 req = json.loads(sys.stdin.read())
+sys.path.insert(0, ".")
+_root = req.get("root")
+if isinstance(_root, str) and _root:
+    sys.path.append(_root)
 import importlib
 mod = importlib.import_module("astra_tools." + req["tool"])
 fn = getattr(mod, req["function"])
-result = fn(**(req.get("args") or {}))
+result = _call(fn, req.get("args") or {})
 def _default(o):
     try:
         import numpy as np
@@ -195,7 +292,7 @@ def _default(o):
         pass
     return repr(o)
 sys.stdout.write("\n__MYTOOL_RESULT__" + json.dumps(result, default=_default))
-'''
+"""
 
 
 def _guarded_snapshot():
@@ -256,7 +353,7 @@ def run(name, function, args=None):
             raise OwnToolError(f"{name} has no public function {function!r}; it has: {', '.join(entry['functions'])}")
         if args is not None and not isinstance(args, dict):
             raise OwnToolError("args must be a JSON object of keyword arguments")
-        payload = json.dumps({"tool": name, "function": function, "args": args or {}})
+        payload = json.dumps({"tool": name, "function": function, "args": args or {}, "root": _ROOT})
         if len(payload) > 20000:
             raise OwnToolError("arguments too large (over 20000 characters)")
         work = tempfile.mkdtemp(prefix="astra_mytool_")
@@ -265,7 +362,7 @@ def run(name, function, args=None):
                             ignore=shutil.ignore_patterns("__pycache__"))
             with open(os.path.join(work, "_child.py"), "w", encoding="utf-8") as fh:
                 fh.write(_CHILD)
-            env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "ASTRA_"))}
+            env = child_env()
             env.update({"HTTP_PROXY": "http://127.0.0.1:9", "HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "",
                         "PYTHONDONTWRITEBYTECODE": "1", "TEMP": work, "TMP": work})
             before = _guarded_snapshot()
@@ -283,7 +380,7 @@ def run(name, function, args=None):
             shutil.rmtree(work, ignore_errors=False)
         out = proc.stdout or ""
         if proc.returncode != 0:
-            raise OwnToolError(f"{name}.{function} failed (exit {proc.returncode}): {(proc.stderr or '')[-800:]}")
+            raise OwnToolError(failure_text(name, function, args, proc.returncode, proc.stderr))
         marker = out.rfind("\n__MYTOOL_RESULT__")
         if marker < 0:
             raise OwnToolError(f"{name}.{function} returned no result")

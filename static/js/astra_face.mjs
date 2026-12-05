@@ -31,6 +31,10 @@
  */
 
 import * as THREE from "three";
+import { settings as _faceSettings } from "/static/js/astra_settings.mjs?v=eh2";   // face_legible_pkg: ASTRA_FACE_LEGIBLE
+import { normalizedBonesOn } from "/static/js/astra_vrm_humanoid.mjs";
+import { expressLeads as _expressLeads } from "/static/js/astra_express_lead.mjs";   // ASTRA_FACE_EXPRESS_LEAD
+import { FaceExpressive } from "/static/js/astra_face_expressive.mjs";       // face_expressive_pkg
 import {
   setupRuntimeMaterialBinds,
   applyMaterialBindWeights,
@@ -49,12 +53,109 @@ loadDict();
 const DEG = Math.PI / 180;
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+
+/** Eye / head gaze limits. NB_* apply only when ASTRA_ROOM_NORMALIZED_BONES
+ *  is on (Blender rest / current room model). Off: the original VRoid numbers. */
+const EYE_YAW_MAX = 30 * DEG;
+const EYE_PITCH_DOWN = 22 * DEG;
+const EYE_PITCH_UP = 26 * DEG;
+const HEAD_PITCH_SHARE = 0.6;
+const HEAD_YAW_SHARE = 0.85;
+const HEAD_DEADZONE = 14 * DEG;
+const HEAD_PITCH_DOWN_MAX = 22 * DEG;
+const HEAD_PITCH_UP_MAX = 26 * DEG;
+const GAZE_YAW_MAX = 80 * DEG;
+const GAZE_PITCH_MAX = 35 * DEG;
+
+const NB_EYE_YAW_MAX = 18 * DEG;
+const NB_EYE_PITCH_DOWN = 18 * DEG;
+const NB_EYE_PITCH_UP = 12 * DEG;
+const NB_HEAD_PITCH_SHARE = 0.85;
+const NB_HEAD_DEADZONE_UP = 8 * DEG;
+const NB_HEAD_PITCH_UP_MAX = 40 * DEG;
+const NB_GAZE_PITCH_UP_MAX = 42 * DEG;
+
+function gazeLimits() {
+  if (!normalizedBonesOn()) {
+    return {
+      eyeYaw: EYE_YAW_MAX,
+      eyeDown: EYE_PITCH_DOWN,
+      eyeUp: EYE_PITCH_UP,
+      headPitchShare: HEAD_PITCH_SHARE,
+      headYawShare: HEAD_YAW_SHARE,
+      deadYaw: HEAD_DEADZONE,
+      deadDown: HEAD_DEADZONE,
+      deadUp: HEAD_DEADZONE,
+      headDown: HEAD_PITCH_DOWN_MAX,
+      headUp: HEAD_PITCH_UP_MAX,
+      gazeYaw: GAZE_YAW_MAX,
+      gazeDown: GAZE_PITCH_MAX,
+      gazeUp: GAZE_PITCH_MAX,
+    };
+  }
+  return {
+    eyeYaw: NB_EYE_YAW_MAX,
+    eyeDown: NB_EYE_PITCH_DOWN,
+    eyeUp: NB_EYE_PITCH_UP,
+    headPitchShare: NB_HEAD_PITCH_SHARE,
+    headYawShare: HEAD_YAW_SHARE,
+    deadYaw: HEAD_DEADZONE,
+    deadDown: HEAD_DEADZONE,
+    deadUp: NB_HEAD_DEADZONE_UP,
+    headDown: HEAD_PITCH_DOWN_MAX,
+    headUp: NB_HEAD_PITCH_UP_MAX,
+    gazeYaw: GAZE_YAW_MAX,
+    gazeDown: GAZE_PITCH_MAX,
+    gazeUp: NB_GAZE_PITCH_UP_MAX,
+  };
+}
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a, b, t) => a + (b - a) * t;
 /** Min-jerk (5th order) easing — the profile human saccades actually follow. */
 const minJerk = (t) => t * t * t * (10 + t * (-15 + 6 * t));
 /** Frame-rate independent exponential approach. */
 const approach = (cur, dst, rate, dt) => cur + (dst - cur) * (1 - Math.exp(-rate * dt));
+/* face_legible_pkg (Wren, 29 Oct 2026). ASTRA_FACE_LEGIBLE=1 only; off, every number below is the old one.
+ * Measured before (sim, VRoid morph names, 4 s, mean): warm mood 0.25 -> smile morph about 0.21 idle and
+ * about 0.05 while speaking; a smile fell to 10% about 0.5 s after the mood dropped. On:
+ *   - mood -> expression weights x1.33 (smile 0.75 -> 1.0, frown 0.6 -> 0.8, inner brow 0.55 -> 0.7);
+ *   - an expression rises as fast as before but eases off about 4x slower (it stays readable ~2 s);
+ *   - a short react (pulseReact) fades over ~3 s instead of ~1.3 s;
+ *   - speech covers the mouth expression less: 1 - speaking*0.4 instead of 1 - speaking*0.75.
+ * The eye caps that keep VRoid lids open (squint <= 0.2, wide <= 0.35) are unchanged. Nothing here decides
+ * what she feels; it only changes how much of the existing mood reaches the morphs and for how long. */
+export const FACE_LEGIBLE = { smile: 1.0, frown: 0.8, browInner: 0.7, releaseScale: 0.25, reactDecay: 0.7, speechMask: 0.4 };
+const faceLegible = () => !!(_faceSettings && _faceSettings.face_legible);
+/* ASTRA_FACE_EXPRESS_LEAD (Wren, 17 Nov 2026), her answer of 20:40 Europe/London: "if I'm angry, my face should look
+ * angry, not half-smile with it"; emotion overrides base mood; the shift is instant, never a twitch or a freeze.
+ * With the switch on and a named emotion other than neutral in /state, that emotion's 28-emotion face pose REPLACES the
+ * valence smile (no max-blend on top of it), the body's smile pull is silenced, and the channels move fast for a moment
+ * on the way in and out. Neutral, or the switch off: the base mood runs the face exactly as before. */
+const exprLeadSetting = () => !!(_faceSettings && _faceSettings.face_express_lead);
+const expressLeads = (mood, on = exprLeadSetting()) => _expressLeads(mood, on);
+/** Visible, bangs-safe eye travel when ASTRA_EYE_HAND_FIX is on.
+ *  This model's VRM lookAt outputScale is only ~2.3–2.8°, which is too
+ *  small to follow a cursor with. Do not use that as the cap, and do not
+ *  restore the old 30°/26° (or unclamped 90°) swing. Overflow past these
+ *  caps goes to the head/neck so she can still look far. */
+const FIX_EYE_YAW = 22 * DEG;
+const FIX_EYE_PITCH_UP = 15 * DEG;
+const FIX_EYE_PITCH_DOWN = 15 * DEG;
+const _fixEyeCaps = () => ({ yaw: FIX_EYE_YAW, up: FIX_EYE_PITCH_UP, down: FIX_EYE_PITCH_DOWN });
+const _fixEyeOn = () => !!(_faceSettings && _faceSettings.eye_hand_fix);
+
+/* face_expressive_pkg (29 Oct 2026): ASTRA_FACE_ACTIONS / ASTRA_FACE_TALK / ASTRA_FACE_AFFECT_PLUS / ASTRA_FACE_NEGATIVE,
+ * each "1" only. All four off: every hook below is skipped and the face is frame-for-frame the face_legible one. */
+const _xpFlags = () => ({
+  actions: !!(_faceSettings && _faceSettings.face_actions),
+  talk: !!(_faceSettings && _faceSettings.face_talk),
+  affect: !!(_faceSettings && _faceSettings.face_affect_plus),
+  negative: !!(_faceSettings && _faceSettings.face_negative),
+  angry: !!(_faceSettings && _faceSettings.face_angry),   // face_angry_fix_pkg (needs face_negative)
+  formatMarks: !!(_faceSettings && _faceSettings.format_marks),
+  marksEmphasis: !!(_faceSettings && _faceSettings.marks_emphasis_spoken),   // chat_fresh_pkg ASTRA_MARKS_EMPHASIS_SPOKEN
+});
+const easeOn = (cur, dst, rate, dt, slow) => approach(cur, dst, slow && dst < cur ? rate * FACE_LEGIBLE.releaseScale : rate, dt);
 
 function normMorph(raw) {
   return String(raw || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -610,6 +711,8 @@ export class AstraFace {
 
     this._v = new THREE.Vector3();
     this._q = new THREE.Quaternion();
+    /** face_expressive_pkg: her actions, speech beats and affect variety (astra_face_expressive.mjs). */
+    this.xp = new FaceExpressive(this, _xpFlags);
   }
 
   /* ---------------------------------------------------------------- *
@@ -628,13 +731,17 @@ export class AstraFace {
    */
   say(text) {
     if (!text) { this.plan = null; return; }
+    // face_expressive_pkg: with ASTRA_FACE_ACTIONS the lips follow what the voice says (no lip-sync of *smiles*)
+    const xpOn = !!(this.xp && this.xp.on());
+    const lip = xpOn ? this.xp.prepare(text) : text;
     try {
-      this.plan = buildPhonemeSpeechPlan(text, performance.now());
+      this.plan = buildPhonemeSpeechPlan(lip, performance.now());
       this.planSource = dictReady() ? "cmu" : "rules";
     } catch (err) {
-      this.plan = buildSpeechPlan(text, performance.now());
+      this.plan = buildSpeechPlan(lip, performance.now());
       this.planSource = "spelling";
     }
+    if (xpOn) this.xp.schedule(text, this.plan);
   }
 
   stopSpeaking() { this.plan = null; }
@@ -656,7 +763,7 @@ export class AstraFace {
    */
   _decayReacts(dt) {
     const r = this.react;
-    const k = Math.min(1, dt * 1.8);
+    const k = Math.min(1, dt * (faceLegible() ? FACE_LEGIBLE.reactDecay : 1.8));
     for (const key in r) {
       if (r[key] > 0.001) r[key] += (0 - r[key]) * k;
       else r[key] = 0;
@@ -689,6 +796,10 @@ export class AstraFace {
     const curiosity = Math.max(0, Number(mood.curiosity) || 0);
 
     this._updateSpeech();
+    if (this.xp && this.xp.on()) {   // face_expressive_pkg
+      this.xp.viewer = ctx.viewer || null;
+      this.xp.update({ mood, cog, speaking: this.speaking, visemeOpen: this.visemeOpen, now: performance.now(), dt });
+    }
     this._updateGaze(dt, t, ctx, cog, curiosity);
     this._updateBlink(dt, arousal, cog);
     this._updateExpression(dt, t, mood, pal, cog);
@@ -718,6 +829,8 @@ export class AstraFace {
      * before the fix, L and R were identical through the whole curve. */
     const closeAmt = Math.max(this.lidL || 0, this.lidR || 0);
     b.forceEyeLids(closeAmt, this.lidL || 0, this.lidR || 0);
+    // face_expressive_pkg: morphs AstraFace does not own (Fcl_EYE_Joy_L/R, Fcl_MTH_Joy, ...), after the lid pass
+    if (this.xp && this.xp.on()) this.xp.writeExtras(b, { lidL: this.lidL || 0, lidR: this.lidR || 0, speaking: this.speaking });
     this._poseEyeBones();
     this._writeMaterialEmotion();
   }
@@ -803,7 +916,14 @@ export class AstraFace {
    * ---------------------------------------------------------------- */
 
   _toCharacterSpace(worldPoint) {
-    const head = this.rig.bones.head || this.rig.bones.neck;
+    // World origin is the visible (raw) head. When ASTRA_ROOM_NORMALIZED_BONES
+    // is on, rig.bones.head is the normalised node, whose world position is
+    // not the skinned skull. Off, getRawBoneNode is the same node as the Rig.
+    const hu = this.rig && this.rig.vrm && this.rig.vrm.humanoid;
+    const rawHead = hu && typeof hu.getRawBoneNode === "function"
+      ? (hu.getRawBoneNode("head") || hu.getRawBoneNode("neck")) : null;
+    const head = rawHead || (this.rig && this.rig.bones
+      ? (this.rig.bones.head || this.rig.bones.neck) : null);
     if (!head || !worldPoint) return null;
     head.getWorldPosition(this._v);
     const d = worldPoint.clone().sub(this._v);
@@ -823,8 +943,9 @@ export class AstraFace {
   _startSaccade(yaw, pitch) {
     this.gazeFrom.yaw = this.gaze.yaw;
     this.gazeFrom.pitch = this.gaze.pitch;
-    this.gazeTo.yaw = clamp(yaw, -80 * DEG, 80 * DEG);
-    this.gazeTo.pitch = clamp(pitch, -35 * DEG, 35 * DEG);
+    const lim = gazeLimits();
+    this.gazeTo.yaw = clamp(yaw, -lim.gazeYaw, lim.gazeYaw);
+    this.gazeTo.pitch = clamp(pitch, -lim.gazeDown, lim.gazeUp);
     // Main sequence: duration grows linearly with amplitude.
     // ~23 ms intercept + ~2.7 ms per degree (Bahill et al.; Gibaldi & Sabatini 2021).
     const amp = Math.hypot(
@@ -941,18 +1062,34 @@ export class AstraFace {
     // and it does so with a lag. Because the eyes are solved as
     // (gaze − head) every frame, they overshoot into the turn and roll back
     // as the head arrives — a free, correct vestibulo-ocular reflex.
-    const dead = 14 * DEG;
-    const over = (a) => (Math.abs(a) <= dead ? 0 : Math.sign(a) * (Math.abs(a) - dead));
-    const headWantYaw = clamp(over(gYaw) * 0.85, -62 * DEG, 62 * DEG);
-    const headWantPitch = clamp(over(gPitch) * 0.6, -22 * DEG, 26 * DEG);
+    const lim = gazeLimits();
+    const useFixEyes = _fixEyeOn();
+    let headWantYaw, headWantPitch;
+    if (useFixEyes) {
+      const cap = _fixEyeCaps();
+      const _hOver = (a, dead) => (Math.abs(a) <= dead ? 0 : Math.sign(a) * (Math.abs(a) - dead)); /* head-follow: eyes lead the first part of a turn, head follows with a lag, but always covers what the eye caps cannot */ const _hWant = (a, dead, share, capA) => { const s = _hOver(a, dead) * share; const o = Math.abs(a) <= capA ? 0 : a - Math.sign(a) * capA; return Math.abs(o) > Math.abs(s) ? o : s; };
+      headWantYaw = clamp(_hWant(gYaw, lim.deadYaw, lim.headYawShare, cap.yaw), -62 * DEG, 62 * DEG);
+      headWantPitch = clamp(_hWant(gPitch, gPitch >= 0 ? lim.deadUp : lim.deadDown, lim.headPitchShare, gPitch >= 0 ? cap.up : cap.down), -lim.headDown, lim.headUp);
+    } else {
+      const over = (a, dead) => (Math.abs(a) <= dead ? 0 : Math.sign(a) * (Math.abs(a) - dead));
+      headWantYaw = clamp(over(gYaw, lim.deadYaw) * lim.headYawShare, -62 * DEG, 62 * DEG);
+      const pitchDead = gPitch >= 0 ? lim.deadUp : lim.deadDown;
+      headWantPitch = clamp(over(gPitch, pitchDead) * lim.headPitchShare, -lim.headDown, lim.headUp);
+    }
 
     // Head is a heavy, slow follower. Speaking adds a little more motion.
-    const headRate = cog === "dreaming" ? 1.6 : 3.4 + this.speaking * 1.2;
+    const headRate = cog === "dreaming" ? 1.6 : 4.6 + this.speaking * 1.2;
     this.head.yaw = approach(this.head.yaw, headWantYaw, headRate, dt);
     this.head.pitch = approach(this.head.pitch, headWantPitch, headRate * 0.9, dt);
 
-    this.eye.yaw = clamp(gYaw - this.head.yaw, -30 * DEG, 30 * DEG);
-    this.eye.pitch = clamp(gPitch - this.head.pitch, -22 * DEG, 26 * DEG);
+    if (useFixEyes) {
+      const cap = _fixEyeCaps();
+      this.eye.yaw = clamp(gYaw - this.head.yaw, -cap.yaw, cap.yaw);
+      this.eye.pitch = clamp(gPitch - this.head.pitch, -cap.down, cap.up);
+    } else {
+      this.eye.yaw = clamp(gYaw - this.head.yaw, -lim.eyeYaw, lim.eyeYaw);
+      this.eye.pitch = clamp(gPitch - this.head.pitch, -lim.eyeDown, lim.eyeUp);
+    }
 
     /* THE AXIS AS RENDERED. Kept because a percept has to be built on where my
      * eyes actually point, and that is not my head -- the head only starts
@@ -974,8 +1111,14 @@ export class AstraFace {
    * Returns null when I have no head to see from, rather than a guess.
    */
   opticalFrame(out) {
-    const head = this.rig && this.rig.bones
-      ? (this.rig.bones.head || this.rig.bones.neck) : null;
+    // World origin is the visible (raw) head. When ASTRA_ROOM_NORMALIZED_BONES
+    // is on, rig.bones.head is the normalised node, whose world position is
+    // not the skinned skull. Off, getRawBoneNode is the same node as the Rig.
+    const hu = this.rig && this.rig.vrm && this.rig.vrm.humanoid;
+    const rawHead = hu && typeof hu.getRawBoneNode === "function"
+      ? (hu.getRawBoneNode("head") || hu.getRawBoneNode("neck")) : null;
+    const head = rawHead || (this.rig && this.rig.bones
+      ? (this.rig.bones.head || this.rig.bones.neck) : null);
     if (!head || !this.rig.root) return null;
     const o = out || {};
     if (!o.eye) o.eye = new THREE.Vector3();
@@ -1008,6 +1151,30 @@ export class AstraFace {
     if (!this.hasEyeBones) return;
     // rig.pose(): +swing tilts the bone's forward axis up, +twist turns it to
     // the character's left — which is exactly (pitch, yaw).
+    // ASTRA_EYE_HAND_FIX: the VRM eye applier (vrmFaceRig) writes these
+    // angles in character/root space. The remainder (gaze-head) is only
+    // correct as a parent-local offset; passing it as a root-space pose
+    // makes the irises sit in the sockets once the head has taken its
+    // share (look-up) and swing back toward world-forward when the head
+    // yaws far (canvas edge). Pass the total aim instead; the sockets
+    // then show the real remainder against the already-turned head.
+    if (_fixEyeOn()) {
+      let pitch = this.axis.pitch, yaw = this.axis.yaw;
+      if (this.xp && this.xp.on()) {
+        pitch += this.xp.eye.pitch;
+        yaw += this.xp.eye.yaw;
+      }
+      this.rig.pose("leftEye", pitch, 0, yaw);
+      this.rig.pose("rightEye", pitch, 0, yaw);
+      return;
+    }
+    if (this.xp && this.xp.on()) {   // face_expressive_pkg: eye-darts ride on top of the gaze
+      const xe = this.xp.eye;
+      const pitch = this.eye.pitch + xe.pitch, yaw = this.eye.yaw + xe.yaw;
+      this.rig.pose("leftEye", pitch, 0, yaw);
+      this.rig.pose("rightEye", pitch, 0, yaw);
+      return;
+    }
     this.rig.pose("leftEye", this.eye.pitch, 0, this.eye.yaw);
     this.rig.pose("rightEye", this.eye.pitch, 0, this.eye.yaw);
   }
@@ -1017,8 +1184,14 @@ export class AstraFace {
     // sometimes ship eye motion purely as ARKit look morphs.
     if (this.hasEyeBones || !this.bank.has("lookInL")) return;
     const b = this.bank;
-    const yaw = this.eye.yaw / (30 * DEG);
-    const pitch = this.eye.pitch / (24 * DEG);
+    let aimYaw = 30 * DEG, aimPitch = 24 * DEG;
+    if (_fixEyeOn()) {
+      const cap = _fixEyeCaps();
+      aimYaw = cap.yaw;
+      aimPitch = Math.max(cap.up, cap.down);
+    }
+    const yaw = this.eye.yaw / aimYaw;
+    const pitch = this.eye.pitch / aimPitch;
     // +yaw = character's left. The left eye then looks OUT, the right looks IN.
     const outL = Math.max(0, yaw), inL = Math.max(0, -yaw);
     const inR = Math.max(0, yaw), outR = Math.max(0, -yaw);
@@ -1126,11 +1299,12 @@ export class AstraFace {
     const eyeOpen = pal.eyeOpen != null ? Number(pal.eyeOpen) : 0.8;
 
     // --- targets from mood -----------------------------------------
-    let smile = Math.max(0, v) * 0.75;
-    let frown = Math.max(0, -v) * 0.6;
+    const L = faceLegible();   // face_legible_pkg
+    let smile = Math.max(0, v) * (L ? FACE_LEGIBLE.smile : 0.75);
+    let frown = Math.max(0, -v) * (L ? FACE_LEGIBLE.frown : 0.6);
     // AU1 (inner brow raiser) is the sadness marker; AU2 (outer) is surprise
     // and interest. Splitting them is what stops "sad" reading as "confused".
-    let browInner = Math.max(0, -v) * 0.55 + Math.max(0, browRaise) * 0.25;
+    let browInner = Math.max(0, -v) * (L ? FACE_LEGIBLE.browInner : 0.55) + Math.max(0, browRaise) * 0.25;
     /* WHAT SHE IS CARRYING. Her body reaches this face and so does her
      * feeling; the third state -- paradoxes she cannot settle, questions
      * still open -- reached it not at all until 2026-08-20.
@@ -1149,6 +1323,33 @@ export class AstraFace {
     let wide = clamp01((eyeOpen - 0.8) * 2.2 + arousal * 0.22);
     let squint = clamp01((0.8 - eyeOpen) * 1.6);
     let press = 0, sneer = 0;
+    // Profile-driven express from /state mood.express (Wren, feelings staging).
+    // Tears are never applied automatically; she chooses those.
+    const express = (mood && mood.express && typeof mood.express === "object") ? mood.express : null;
+    this._expressNow = express;
+    const leading = !!express && expressLeads(mood);
+    if (leading !== !!this._exprLeading) { this._exprLeading = leading; this._exprFastUntil = t + 0.8; }
+    if (express && leading) {
+      // The named emotion leads: its pose replaces the valence smile. Carrying (an open question) stays under it.
+      const g = (key) => clamp01(Number(express[key]) || 0);
+      smile = g("smile"); frown = g("frown");
+      browInner = clamp01(g("browInner") + carrying * 0.18);
+      browUp = g("browUp");
+      browDown = Math.max(g("browDown"), g("browAngry"));
+      wide = g("wide"); squint = g("squint"); press = g("press"); sneer = g("sneer");
+    } else if (express) {
+      const take = (cur, key) => (typeof express[key] === "number" ? Math.max(cur, express[key]) : cur);
+      smile = take(smile, "smile");
+      frown = take(frown, "frown");
+      browInner = take(browInner, "browInner");
+      browUp = take(browUp, "browUp");
+      browDown = take(browDown, "browDown");
+      if (typeof express.browAngry === "number") browDown = Math.max(browDown, express.browAngry);
+      wide = take(wide, "wide");
+      squint = take(squint, "squint");
+      press = take(press, "press");
+      sneer = take(sneer, "sneer");
+    }
 
     if (cog === "thinking") { browInner += 0.22; browDown += 0.2; press += 0.18; }
     else if (cog === "frustrated") { browDown += 0.5; press += 0.4; sneer += 0.22; frown += 0.25; }
@@ -1198,15 +1399,19 @@ export class AstraFace {
     _dr.mouth = (smile - e.smile) - (frown - e.frown);
     _dr.brow = (browUp - e.browUp) - (browDown - e.browDown);
     _dr.browIn = browInner - e.browInner;
-    e.smile = approach(e.smile, smile, 4.5, dt);
-    e.frown = approach(e.frown, frown, 3.5, dt);
-    e.browUp = approach(e.browUp, browUp, 6.0, dt);
-    e.browInner = approach(e.browInner, browInner, 5.5, dt);
-    e.browDown = approach(e.browDown, browDown, 5.0, dt);
-    e.wide = approach(e.wide, wide, 5.0, dt);
-    e.squint = approach(e.squint, squint, 4.0, dt);
-    e.press = approach(e.press, press, 3.0, dt);
-    e.sneer = approach(e.sneer, sneer, 3.0, dt);
+    // ASTRA_FACE_EXPRESS_LEAD: while an emotion leads, and for 0.8 s after it starts or ends, every channel moves 3x
+    // faster in both directions (no slow release), so the face changes at once without a jump.
+    const fast = !!this._exprLeading || t < (this._exprFastUntil || 0);
+    const ease = fast ? (c, d, r) => approach(c, d, r * 3, dt) : (c, d, r) => easeOn(c, d, r, dt, L);
+    e.smile = ease(e.smile, smile, 4.5);
+    e.frown = ease(e.frown, frown, 3.5);
+    e.browUp = ease(e.browUp, browUp, 6.0);
+    e.browInner = ease(e.browInner, browInner, 5.5);
+    e.browDown = ease(e.browDown, browDown, 5.0);
+    e.wide = fast ? ease(e.wide, wide, 5.0) : approach(e.wide, wide, 5.0, dt);
+    e.squint = fast ? ease(e.squint, squint, 4.0) : approach(e.squint, squint, 4.0, dt);
+    e.press = fast ? ease(e.press, press, 3.0) : approach(e.press, press, 3.0, dt);
+    e.sneer = fast ? ease(e.sneer, sneer, 3.0) : approach(e.sneer, sneer, 3.0, dt);
   }
 
   /** Per-side value with this face's fixed asymmetry applied. */
@@ -1217,7 +1422,7 @@ export class AstraFace {
   _writeExpression() {
     const b = this.bank;
     const e = this.expr;
-    const mouthFree = 1 - this.speaking * 0.75; // speech owns the mouth
+    const mouthFree = 1 - this.speaking * (faceLegible() ? FACE_LEGIBLE.speechMask : 0.75); // speech owns the mouth (face_legible_pkg: lighter)
 
     /* Body bias and react spikes are applied HERE, at write time, as offsets
      * on the value being written — never by mutating `this.expr`.
@@ -1232,14 +1437,44 @@ export class AstraFace {
     const nb = this.nsBias;
     const rk = this.react;
     const bias = (base, add) => Math.max(0, Math.min(1, base + add));
-    const smile = bias(e.smile, (nb ? nb.smileBias * 0.35 : 0) + rk.happy * 0.55 - rk.sad * 0.25);
-    const browUp = bias(e.browUp, (nb ? nb.browBias * 0.3 : 0) + rk.surprised * 0.5 + rk.happy * 0.15);
-    const wide = bias(e.wide, (nb ? (1 - nb.eyeSoft) * 0.25 + nb.startleMotor * 0.5 : 0) + rk.surprised * 0.6);
-    const frown = bias(e.frown, rk.sad * 0.45);
-    const browInner = bias(e.browInner, rk.sad * 0.5);
+    // face_expressive_pkg: her action / speech / affect offsets, folded in at write time like the reacts (0 when off)
+    const xo = (this.xp && this.xp.on()) ? this.xp.off : null;
+    const nbk = this._exprLeading ? 0 : 1;   // ASTRA_FACE_EXPRESS_LEAD: the body's smile/brow pull does not sit under a leading emotion
+    const smile = bias(e.smile, (nb ? nb.smileBias * 0.35 * nbk : 0) + rk.happy * 0.55 - rk.sad * 0.25 + (xo ? xo.smile : 0));
+    const browUp = bias(e.browUp, (nb ? nb.browBias * 0.3 * nbk : 0) + rk.surprised * 0.5 + rk.happy * 0.15 + (xo ? xo.browUp : 0));
+    const wide = bias(e.wide, (nb ? (1 - nb.eyeSoft) * 0.25 + nb.startleMotor * 0.5 : 0) + rk.surprised * 0.6 + (xo ? xo.wide : 0));
+    /* face_expressive_pkg, ASTRA_FACE_NEGATIVE: the nervous system's smile pull (smileBias: pain, shutdown mode, low
+     * valence) is floored at 0 by bias() above, so its part below zero reached no morph. With the switch, that part
+     * goes to the sad mouth and inner brow. On VRoid, press and sneer have no morph either; in the "frustrated" state
+     * (the one her code computes them for as anger) they go to Fcl_MTH_Angry / Fcl_EYE_Angry. 0 with the switch off. */
+    const xNeg = !!(xo && this.xp.flags().negative);
+    const nsBelow = xNeg && nb ? Math.max(0, -(e.smile + nb.smileBias * 0.35 * nbk)) : 0;
+    if (this.xp) {
+      const angryOn = !!(this.xp.flags && this.xp.flags().angry);
+      const ex = (this._expressNow && typeof this._expressNow === "object") ? this._expressNow : null;
+      let mouthAngry = 0, eyeAngry = 0;
+      if (xNeg && this.bank.dialect === "vrm") {
+        if (this.xp.cog === "frustrated") {
+          mouthAngry = (e.press || 0) * 0.6;
+          eyeAngry = (e.sneer || 0) * 0.8;
+        }
+        if (angryOn && ex) {
+          mouthAngry = Math.max(mouthAngry, Number(ex.mouthAngry) || 0);
+          eyeAngry = Math.max(eyeAngry, Number(ex.eyeAngry) || 0);
+        }
+        this.xp.vroidCarry = { mouthAngry, eyeAngry, nsBelow };
+      } else {
+        this.xp.vroidCarry = null;
+      }
+    }
+    const frown = bias(e.frown, rk.sad * 0.45 + (xo ? xo.frown : 0) + nsBelow * 0.8);
+    const browInner = bias(e.browInner, rk.sad * 0.5 + (xo ? xo.browInner : 0) + nsBelow * 0.5);
+    const browDown = xo ? bias(e.browDown, xo.browDown) : e.browDown;
 
-    b.set("smileL", this._side(smile, "L") * mouthFree);
-    b.set("smileR", this._side(smile, "R") * mouthFree);
+    // face_expressive_pkg: an action's smile keeps part of itself through the speech mask (she smiles while talking)
+    const xSm = xo ? Math.max(0, xo.smile) * (1 - mouthFree) * 0.6 : 0;
+    b.set("smileL", xo ? Math.min(1, this._side(smile, "L") * mouthFree + xSm) : this._side(smile, "L") * mouthFree);
+    b.set("smileR", xo ? Math.min(1, this._side(smile, "R") * mouthFree + xSm) : this._side(smile, "R") * mouthFree);
     b.set("dimpleL", this._side(smile, "L") * 0.4 * mouthFree);
     b.set("dimpleR", this._side(smile, "R") * 0.4 * mouthFree);
     b.set("frownL", this._side(frown, "L") * mouthFree);
@@ -1251,12 +1486,12 @@ export class AstraFace {
     b.set("browInnerUp", browInner);
     b.set("browOuterL", this._side(browUp, "L"));
     b.set("browOuterR", this._side(browUp, "R"));
-    b.set("browDownL", this._side(e.browDown, "L"));
-    b.set("browDownR", this._side(e.browDown, "R"));
+    b.set("browDownL", this._side(browDown, "L"));
+    b.set("browDownR", this._side(browDown, "R"));
     // VRoid shared brow morphs (Fcl_BRW_*) via *Both channels when bound
     if (this.bank.dialect === "vrm") {
       b.set("browOuterBoth", Math.max(browUp * 0.85, browInner * 0.4));
-      b.set("browDownBoth", e.browDown * 0.8);
+      b.set("browDownBoth", browDown * 0.8);
     }
 
     // Lids: on VRM, do NOT drive eye-joy squint morphs (unbound above).
@@ -1269,7 +1504,7 @@ export class AstraFace {
     b.set("wideL", Math.min(0.35, wide) * openL);
     b.set("wideR", Math.min(0.35, wide) * openR);
     if (this.bank.dialect === "vrm") {
-      b.set("wideBoth", Math.min(0.3, e.wide) * Math.min(openL, openR));
+      b.set("wideBoth", Math.min(0.3, xo ? Math.max(e.wide, wide) : e.wide) * Math.min(openL, openR));
     }
 
     // Duchenne cheek raise — ARKit only; VRoid has no separate cheek squint.

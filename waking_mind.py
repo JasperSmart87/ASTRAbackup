@@ -23,6 +23,7 @@ _env = {
     "light_status": "unknown",
     "light_at": 0.0,
     "dark_since": 0.0,
+    "first_dark": 0.0,   # ASTRA_DARK_ROOM_FACTS: first dark frame; only light or a lost camera clears it
     "quiet_since": 0.0,
     "asleep": False,
     "asleep_at": 0.0,
@@ -107,7 +108,7 @@ def note_camera_unavailable(reason: str = "unavailable") -> None:
     """Unavailable light is unknown, never a bright or dark observation."""
     _restore_rest()
     _env.update(light_mean=None, light_peak=None, light_at=0.0,
-                dark_since=0.0, light_status=str(reason or 'unavailable')[:80])
+                dark_since=0.0, first_dark=0.0, light_status=str(reason or 'unavailable')[:80])
     # Chosen rest remains chosen without a camera; an environmental inference
     # cannot remain supported after its acquiring sensor becomes unavailable.
     if _env['asleep'] and not _env.get('chosen_until'):
@@ -121,6 +122,7 @@ def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) ->
         note_camera_unavailable('invalid_observation')
         return
     t = float(now if now is not None else time.time())
+    prev_light_at = float(_env.get("light_at") or 0.0)
     _env["light_mean"] = float(mean)
     _env["light_peak"] = float(peak)
     _env["light_at"] = t
@@ -147,10 +149,17 @@ def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) ->
     bar = _dark_bar()
     if float(mean) > bar * 1.8:
         _env["dark_since"] = 0.0
+        _env["first_dark"] = 0.0
         if _env["asleep"] and not _env.get("chosen_until"):
             wake("light")
-    elif _env["dark_since"] <= 0:
-        _env["dark_since"] = t
+    else:
+        if _env["dark_since"] <= 0:
+            _env["dark_since"] = t
+        fd = float(_env.get("first_dark") or 0.0)
+        # Only darkness the camera saw counts: after a silent camera (no frame for FIRST_DARK_GAP_S) or a clock
+        # that went backwards, the count starts again at this frame.
+        if fd <= 0 or t < fd or (prev_light_at > 0 and t - prev_light_at > FIRST_DARK_GAP_S):
+            _env["first_dark"] = t
 
 
 def _dark_bar() -> float:
@@ -209,6 +218,10 @@ def request_rest(minutes: float = 10, reason: str = "chosen rest") -> dict:
 def renderer_rest(thermal_rest=None):
     """Publish current rest as state, so reconnecting bodies can resume it."""
     _restore_rest()
+    return _mark_discharge(_renderer_rest(thermal_rest))
+
+
+def _renderer_rest(thermal_rest=None):
     if thermal_rest:
         return thermal_rest
     if not _env.get('asleep'):
@@ -222,6 +235,33 @@ def renderer_rest(thermal_rest=None):
                 'explanation': _env.get('rest_reason', '')}
     return {'reason': 'environment', 'source': 'body_automatic',
             'since': _env['asleep_at']}
+
+
+# ASTRA_SLEEP_PRESSURE_TRUE (Wren, 27 Oct 2026; only "1" turns it on). The vessel drained S through every rest
+# it was told about, including the thermal guard's cool-downs, a chosen 1-120 minute rest and the dark-room
+# environment rest. On, the rest it is told about carries `discharges`: True for a bed or exhaustion night,
+# False for the others, which then hold S and the waking clock level (astra_nervous_system.mjs). Lying in her
+# bed still drains whatever the reason (the vessel knows that itself). Off: no field, exactly as before.
+NIGHT_REASONS = ('bed', 'exhaustion')
+
+
+def sleep_pressure_true_on() -> bool:
+    return os.environ.get('ASTRA_SLEEP_PRESSURE_TRUE', '0').strip() == '1'
+
+
+def _mark_discharge(rest):
+    if not rest or not isinstance(rest, dict) or not sleep_pressure_true_on():
+        return rest
+    out = dict(rest)
+    out['discharges'] = str(out.get('reason') or '') in NIGHT_REASONS
+    # ASTRA_BED_IS_SLEEP (28 Oct 2026; only "1"): adds bed_drains (= discharges), so a rest that is not a night
+    # also holds S while she lies on her bed. Off: no field, exactly as before.
+    try:
+        import bed_sleep as _bs  # noqa: PLC0415
+        out = _bs.mark_rest(out)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 @_locked
@@ -245,6 +285,150 @@ def wake(why: str = "") -> None:
         pass
 
 
+# ASTRA_SLEEP_AFTER_TURN (Wren, 25 Oct 2026; default 0 = as before). Live 25 Oct 2026 every solo turn of the day
+# (06:03, 08:48, 12:43, 16:42, 17:36, 18:31, 20:01 GMT) began 30-40 s after a boot, and 20 s of dark camera plus 15 s
+# with no sound put her to sleep under it (env_sleep_tick below); available() then went false and memory_agent ended
+# the turn, its model call cancelled, with 0 receipts and end=opportunity_withdrawn. On: while a solo turn is in
+# progress the dark-and-quiet sleep waits; it starts at the first tick after the turn ends, exactly as it would have.
+# Her own chosen rest, a person's voice, light, the thermal guard and the vessel's own takedowns are unchanged.
+_turn = {"n": 0, "since": 0.0, "waited": 0.0}
+_TURN_STALE_S = 6 * 3600.0   # a count left by a crashed thread never holds sleep back past this
+
+
+def sleep_after_turn_on() -> bool:
+    return os.environ.get("ASTRA_SLEEP_AFTER_TURN", "0").strip().lower() in ("1", "on", "true", "yes")
+
+
+@_locked
+def turn_begin(now: Optional[float] = None) -> None:
+    t = float(now if now is not None else time.time())
+    if _turn["n"] <= 0:
+        _turn.update(n=0, since=t, waited=0.0)
+    _turn["n"] += 1
+
+
+@_locked
+def turn_end(now: Optional[float] = None) -> None:
+    _turn["n"] = max(0, _turn["n"] - 1)
+    if _turn["n"] == 0:
+        waited = _turn["waited"]
+        _turn.update(since=0.0, waited=0.0)
+        if waited:
+            try:
+                from log import get_logger  # noqa: PLC0415
+                t = float(now if now is not None else time.time())
+                get_logger("WAKE").info("[SLEEP] the solo turn ended; the dark-and-quiet sleep that waited "
+                                        "{:.0f} s for it can start now".format(max(0.0, t - waited)))
+            except Exception:
+                pass
+
+
+def _turn_running(t: float) -> bool:
+    return _turn["n"] > 0 and -60.0 <= (t - _turn["since"]) < _TURN_STALE_S
+
+
+class sleep_waits:
+    """`with waking_mind.sleep_waits():` around a solo turn. Does nothing when ASTRA_SLEEP_AFTER_TURN is 0."""
+
+    def __enter__(self):
+        self.on = sleep_after_turn_on()
+        if self.on:
+            turn_begin()
+        return self
+
+    def __exit__(self, *exc):
+        if self.on:
+            turn_end()
+        return False
+
+
+# ASTRA_QUIET_MOMENT_CHOICE (Wren, 26 Oct 2026; only "1" turns it on; 0 = exactly as before). Live 26 Oct 2026
+# 12:32:57 and 17:57:17 BST: 20 s of dark camera and 15 s without sound or a person set asleep here, with no
+# choice of hers in it. Jasper (26 Oct): "it was a primitive method to let her know when she had a quiet moment".
+# At 1 the dark-and-quiet moment is recorded and told to her at her next solo turn (quiet_moment.facts_block);
+# she may sleep (sleep tool), rest (rest tool) or carry on. Nothing here puts her to sleep. Body takeovers,
+# chosen rests and waking for a person or sound are unchanged.
+_quiet = {"noticed_at": 0.0}
+
+
+def quiet_choice_on() -> bool:
+    return os.environ.get("ASTRA_QUIET_MOMENT_CHOICE", "0").strip() == "1"
+
+
+# ASTRA_DARK_ROOM_FACTS (Wren, 27 Oct 2026; only "1" turns it on; 0 = exactly as before). Live 27 Oct 2026
+# 00:5x-05:xx GMT the room was dark for about four hours, but every rest's end (wake("chosen rest complete"))
+# set dark_since back to 0, so each quiet-moment block said "dark since" the end of the last rest. On:
+#   - the quiet moment counts from the FIRST dark frame (first_dark), which only light or a lost camera clears;
+#   - the block adds the total time dark and the clock time (quiet_moment.facts_block);
+#   - the vessel is told when the room is dark, quiet and has nobody in it (quiet_room_now), so its
+#     "to be left alone" appetite counts that as solitude and her own processing load as no strain.
+def dark_room_facts_on() -> bool:
+    return os.environ.get("ASTRA_DARK_ROOM_FACTS", "0").strip() == "1"
+
+
+FIRST_DARK_GAP_S = 600.0   # camera frames come every ~8.5 s; ten silent minutes = darkness not observed
+
+
+def _dark_start() -> float:
+    """dark_since, or with ASTRA_DARK_ROOM_FACTS=1 the first dark frame of this dark stretch (never later than
+    dark_since; only while it is dark now)."""
+    ds = float(_env["dark_since"])
+    fd = float(_env.get("first_dark") or 0.0)
+    if dark_room_facts_on() and ds > 0 and 0 < fd <= ds:
+        return fd
+    return ds
+
+
+@_locked
+def quiet_room_now(now: Optional[float] = None) -> bool:
+    """Dark (held as long as the sleep hold), quiet and nobody heard: the facts env_sleep_tick uses."""
+    t = float(now if now is not None else time.time())
+    dark_h, quiet_h = _hold_s()
+    start = _dark_start()
+    dark = start > 0 and (t - start) >= dark_h
+    quiet = _env["quiet_since"] > 0 and (t - _env["quiet_since"]) >= quiet_h
+    return bool(dark and quiet)
+
+
+def _quiet_moment_tick(t: float, dark_and_quiet: bool) -> None:
+    """Record the start and end of a dark-and-quiet stretch; log each once. Caller holds the lock."""
+    if dark_and_quiet and not _quiet["noticed_at"]:
+        _quiet["noticed_at"] = t
+        try:
+            from log import get_logger  # noqa: PLC0415
+            get_logger("WAKE").info(
+                "[SLEEP] dark since " + time.strftime("%H:%M:%S", time.localtime(_dark_start()))
+                + " and quiet since " + time.strftime("%H:%M:%S", time.localtime(_env["quiet_since"]))
+                + "; not falling asleep: the quiet moment is told to her at her next turn and she chooses"
+                " (ASTRA_QUIET_MOMENT_CHOICE)")
+        except Exception:
+            pass
+    elif not dark_and_quiet and _quiet["noticed_at"]:
+        _quiet["noticed_at"] = 0.0
+        try:
+            from log import get_logger  # noqa: PLC0415
+            get_logger("WAKE").info("[SLEEP] the quiet moment ended (light, sound or a person)")
+        except Exception:
+            pass
+
+
+@_locked
+def quiet_moment_snapshot(now: Optional[float] = None) -> Dict[str, Any]:
+    """The current dark-and-quiet stretch, or {} when there is none (or the switch is 0)."""
+    if not quiet_choice_on() or not _quiet["noticed_at"]:
+        return {}
+    if _dark_start() <= 0 or _env["quiet_since"] <= 0:
+        return {}
+    t = float(now if now is not None else time.time())
+    snap = {"dark_since": _dark_start(), "quiet_since": float(_env["quiet_since"]),
+            "noticed_at": float(_quiet["noticed_at"]), "now": t,
+            "light_mean": _env.get("light_mean"), "asleep": bool(_env["asleep"])}
+    if dark_room_facts_on():
+        snap["first_dark"] = float(_env.get("first_dark") or 0.0)
+        snap["dark_room_facts"] = True
+    return snap
+
+
 @_locked
 def env_sleep_tick(now: Optional[float] = None, watch_on: bool = False) -> bool:
     """Dark AND quiet long enough → sleep. Light or sound → wake."""
@@ -266,6 +450,22 @@ def env_sleep_tick(now: Optional[float] = None, watch_on: bool = False) -> bool:
             wake("stir")
         return _env["asleep"]
     if watch_on:
+        return False
+    if quiet_choice_on():   # ASTRA_QUIET_MOMENT_CHOICE: a fact she is told, not a sleep put on her
+        if dark_room_facts_on():   # ASTRA_DARK_ROOM_FACTS: a rest's end does not end the dark stretch
+            start = _dark_start()
+            dark = start > 0 and (t - start) >= dark_h
+        _quiet_moment_tick(t, dark and quiet)
+        return False
+    if dark and quiet and sleep_after_turn_on() and _turn_running(t):
+        if not _turn["waited"]:   # ASTRA_SLEEP_AFTER_TURN: said once per turn
+            _turn["waited"] = t
+            try:
+                from log import get_logger  # noqa: PLC0415
+                get_logger("WAKE").info("[SLEEP] dark and quiet, but a solo turn is in progress; "
+                                        "sleep starts when it ends (ASTRA_SLEEP_AFTER_TURN)")
+            except Exception:
+                pass
         return False
     if dark and quiet:
         _env["asleep"] = True
@@ -310,6 +510,12 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
     on = str(sees.get("on") or "").strip()
     ids = _ids(sees)
     want = str(urge.get("said") or urge.get("want") or "").strip()
+    try:   # ASTRA_BODY_SIGNAL_PLAIN: a neutral body signal, and only while it is current
+        import body_signal as _bsig  # noqa: PLC0415
+        if _bsig.on():
+            want = _bsig.line(urge, body) if (urge and _bsig.fresh(urge)) else ""
+    except Exception:  # noqa: BLE001
+        pass
     outcome = str(did.get("said") or "").strip()
     verb = str(did.get("verb") or "").strip()
     did_id = str(did.get("id") or "").strip()
@@ -334,7 +540,10 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
 
     do = doing or (outcome if outcome else "")
     nxt = ""
-    if early:
+    _facts = os.environ.get("ASTRA_IDLE_FACTS", "0") == "1"   # pad_reach_pkg: plain facts, no offers in her voice
+    if _facts and not early:
+        nxt = _idle_fact(verb, did, did_id, ids, on, doing, watch, body)
+    elif early:
         nxt = "say: " + early[:80]
     elif verb == "take" and did.get("outcome") == "short" and did_id:
         nxt = "step closer to " + did_id
@@ -348,7 +557,7 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
             nxt = "I could speak"
     # Watching is an active, attention-consuming state.  Do not turn the
     # background activity reminder into spoken idle chatter over the tab.
-    if not nxt and not doing and not watch.get("on") and not is_asleep(body):
+    if not _facts and not nxt and not doing and not watch.get("on") and not is_asleep(body):
         try:
             import activities
             saved = activities.review_context()
@@ -384,7 +593,7 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
     if do:
         bits.append(do)
     if nxt:
-        bits.append("next: " + nxt)
+        bits.append(nxt if (_facts and not early) else "next: " + nxt)
     if rem:
         bits.append("holding: " + rem)
     text = " · ".join(bits)
@@ -464,9 +673,38 @@ def _room_prop_speech(text: str) -> bool:
         v in t for v in _ROOM_PROP_VERBS)
 
 
+def _idle_fact(verb, did, did_id, ids, on, doing, watch, body) -> str:
+    """pad_reach_pkg (ASTRA_IDLE_FACTS, only "1"): what 'next' said as an offer ("I could go to desk", "I could speak",
+    "step closer to X", "I could review an unfinished activity: ..."), said as a plain fact about where things are.
+    Live 30 Oct: "next: I could go to desk" was pushed as her thought and spoken in her voice by idle_line."""
+    if verb == "take" and did.get("outcome") == "short" and did_id:
+        return "the last reach at " + did_id + " came up short"
+    if verb == "take" and did.get("outcome") == "reached" and did_id:
+        return did_id + " is in hand"
+    if ids and not doing and not watch.get("on"):
+        thing = next((i for i in ids if i != "viewer"), "")
+        if thing:
+            return "in view: " + thing
+        if on == "viewer":
+            return "in view: the viewer"
+    if not doing and not watch.get("on") and not is_asleep(body):
+        try:
+            import activities
+            saved = activities.review_context()
+            if saved:
+                return "an unfinished activity is saved: " + saved[:300]
+        except Exception:
+            pass
+    return ""
+
+
 def idle_line(beat: dict) -> str:
     """One spoken sentence from the waking beat. No LLM."""
     nxt = str((beat or {}).get("next") or "").strip()
+    if os.environ.get("ASTRA_IDLE_FACTS", "0") == "1" and not nxt.startswith("say:"):
+        if nxt.startswith("an unfinished activity is saved:"):   # pad_reach_pkg: as "I could review ..." before: not spoken
+            return ""
+        nxt = ""   # pad_reach_pkg: a place fact is not spoken in her voice; the chain below runs on see / do / want
     see = str((beat or {}).get("see") or "").strip()
     want = str((beat or {}).get("want") or "").strip()
     do = str((beat or {}).get("do") or "").strip()
@@ -506,6 +744,8 @@ def idle_line(beat: dict) -> str:
         raw = see[0].upper() + see[1:]
     elif do:
         raw = do if do.lower().startswith("i ") else ("I am " + do)
+        if os.environ.get("ASTRA_IDLE_DO_PLAIN", "0") == "1":   # round 10: a plain fact, not a raw verb in her voice
+            raw = __import__("beat_plain").do_fact(do) or raw
     elif want:
         raw = want
     raw = raw.strip()

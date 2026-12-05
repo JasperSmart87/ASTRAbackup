@@ -273,6 +273,38 @@
         .thinking-dots span{display:inline-block;animation:thinking-dot 1.2s ease-in-out infinite;font-size:18px;line-height:1;color:var(--accent);}
         .thinking-dots span:nth-child(2){animation-delay:.2s;}.thinking-dots span:nth-child(3){animation-delay:.4s;}
         .input-area{flex-shrink:0;padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;background:var(--bg-panel);max-width:1000px;width:100%;margin:0 auto;}
+        /* ASTRA_UI_PLUS_MENU (default off). Applies only with body.ui-plus-on. */
+        body.ui-plus-on #composer-plus { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; }
+        body.ui-plus-on .ui-plus-btn {
+          width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0;
+          border-radius: 999px; border: 1px solid var(--border);
+          background: var(--bg-card, transparent); color: var(--text-primary);
+          font: 500 22px/1 var(--font-mono, system-ui, sans-serif);
+          letter-spacing: 0; text-transform: none; cursor: pointer;
+        }
+        body.ui-plus-on .ui-plus-btn.open, body.ui-plus-on .ui-plus-btn[aria-expanded="true"] {
+          background: var(--accent-dim, rgba(140,180,255,0.15)); color: var(--accent); border-color: var(--accent);
+        }
+        body.ui-plus-on .ui-plus-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        body.ui-plus-on .ui-plus-menu {
+          position: absolute; left: 0; right: auto; bottom: calc(100% + 8px); top: auto;
+          z-index: 80; width: min(280px, calc(100vw - 24px));
+          max-height: min(50vh, 360px); overflow: auto; padding: 12px;
+          background: var(--bg-panel, rgba(12,16,24,0.96));
+          border: 1px solid var(--border-bright, var(--border));
+          border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+        }
+        body.ui-plus-on .ui-plus-menu[hidden] { display: none !important; }
+        body.ui-plus-on .ui-plus-heading {
+          margin: 0 0 6px; color: var(--text-secondary); font-size: 10px; font-weight: 500;
+          letter-spacing: 0.08em; text-transform: uppercase;
+        }
+        body.ui-plus-on .ui-plus-items { display: flex; flex-direction: column; gap: 6px; }
+        body.ui-plus-on #composer-plus-menu #research-btn,
+        body.ui-plus-on #composer-plus-menu #watch-btn {
+          width: 100%; min-height: 38px; text-align: left; justify-content: flex-start;
+        }
+
         #user-input{flex:1;padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-input);color:var(--text-primary);font-family:var(--font-mono);font-size:13px;outline:none;transition:border-color .2s;}
         #user-input:focus{border-color:var(--accent);}#user-input::placeholder{color:var(--text-dim);}
         #send-btn{padding:10px 18px;border:none;border-radius:var(--radius);background:var(--accent);color:#070a10;font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:.08em;cursor:pointer;transition:background .2s,transform .1s;}
@@ -451,6 +483,7 @@
     </style>
     <script src="/static/js/astra_web_reactions.js"></script><!-- ASTRA_WEB_REACTIONS: inert unless messages carry ids -->
     <script src="/static/js/astra_image_button.js"></script><!-- ASTRA_WEB_IMAGE_BUTTON: inert unless the switch is on -->
+    <script src="/static/js/astra_file_button.js"></script><!-- ASTRA_FILE_INBOX_UPLOAD: inert unless the switch is on -->
 </head>
 <body>
 
@@ -800,6 +833,15 @@
         // after her vessel has reported, which is when /vessel/waking
         // actually has a carry to give. Hoisting it to parse time made it
         // race the data and the line was never spoken at all.
+        // ASTRA_WAKING_QUIET (browser flag, staged 25 Oct 2026; localStorage astra.wakingQuiet = "0" = as before):
+        // from 11:38 GMT 25 Oct this asked /vessel/waking every 5 s for 5 min, then on every mood update, because
+        // a reload inside this session is answered with no line on purpose (carry.quiet_reload) and this only
+        // stopped on a line. A final answer now stops it. A real waking line still shows exactly as before.
+        function _wakingFinal(d){
+            try{ if(window.localStorage.getItem('astra.wakingQuiet') === '0') return false; }catch(e){}
+            var c = d && d.carry;
+            return !!(c && (c.quiet_reload || c.source === 'live' || c.unavailable));
+        }
         var _wakingSaid = false;
         function tellWaking(){
             if(_wakingSaid) return;
@@ -807,6 +849,8 @@
             fetch('/vessel/waking').then(function(r){return r.json();}).then(function(d){
                 if(d && d.carry && d.carry.carried && d.said){
                     appendMessage('astra','[waking] '+d.said);
+                }else if(_wakingFinal(d)){
+                    // ASTRA_WAKING_QUIET: final answer with nothing to show; stop asking (_wakingSaid stays true).
                 }else{
                     _wakingSaid = false;        // nothing to say yet; try next tick
                 }
@@ -1074,13 +1118,22 @@
         }
 
         // ── SSE ───────────────────────────────────────────────────────────
+        let _sseEverOpen=false;
         function connectSSE(){
             const es=new EventSource('/stream');
-            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');
+            es.onopen=()=>{const _wasDown=_sseEverOpen; _sseEverOpen=true; sseConnected=true; setConnectionStatus('connected');
+                // ubturnlook75: a reconnect may have missed her reply; redraw the chat from her record
+                if(_wasDown) initialChatLoaded=false;
                 refreshGame();   // a reconnect may have missed game events; the table is the truth
             };
             es.onmessage=(e)=>{
                 const event=JSON.parse(e.data);
+                try{
+                  ['vessel-frame','astra-portrait-frame'].forEach(function(id){
+                    var f=document.getElementById(id);
+                    if(f&&f.contentWindow) f.contentWindow.postMessage({type:'astra-sse-event',event:event}, window.location.origin);
+                  });
+                }catch(err){}
                 if(event.type==='ping') return;
                 if(event.type==='message'){
                     hideThinking();
@@ -1372,8 +1425,30 @@
             try{
                 const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
                 if(!sseConnected){const data=await res.json(); hideThinking(); appendMessage('user',text); if(data.response) appendMessage('astra',data.response);}
-            }catch(err){hideThinking(); appendMessage('astra','[SYSTEM ERROR]: Backend unreachable.');}
+            }catch(err){
+                // ubturnlook75: a dropped /chat request is not a dead backend. A turn can run
+                // for half an hour; the browser may give up on the request long before her
+                // reply lands. Probe the server: if it answers, keep waiting -- the reply
+                // arrives on the stream, or from history when the stream is down.
+                if(await _backendAlive()){ _awaitLateReply(); }
+                else { hideThinking(); appendMessage('astra','[SYSTEM ERROR]: Backend unreachable.'); }
+            }
             finally{btn.disabled=false; input.focus();}
+        }
+        // ubturnlook75 helpers: liveness probe and the late-reply wait. Any turn length.
+        async function _backendAlive(){
+            for(let i=0;i<3;i++){
+                try{ const r=await fetch('/api/mic',{cache:'no-store'}); if(r.ok) return true; }catch(e){}
+                await new Promise(function(ok){setTimeout(ok,2000);});
+            }
+            return false;
+        }
+        function _awaitLateReply(){
+            setCognitiveStatus('thinking','Still working - the reply will show here when it lands');
+            if(!isThinking) showThinking();
+            // with the stream up, the reply is pushed as a normal message (hideThinking runs there);
+            // with it down, let the next status poll redraw the chat from her record
+            if(!sseConnected) initialChatLoaded=false;
         }
         document.getElementById('user-input').addEventListener('keypress',(e)=>{if(e.key==='Enter') sendMessage();});
 
@@ -1482,7 +1557,9 @@
         // Research happens when it is asked for -- and the console, where
         // Jasper actually talks to her, had no way to ask. One click opens
         // one request; her next RESEARCH spends it on his topic.
-        function paintWatch(w){
+        function paintWatch(w,own){
+            if(window.__wbs && window.__wbs.pending && !own) return;   // ASTRA_WATCH_BTN_STEADY: no repaint mid-request
+            if(window.__wsf && window.__wsf.starting && !own) return;   // ASTRA_WATCH_STOP_FIX: no repaint mid-start
             const b=document.getElementById('watch-btn');
             const line=document.getElementById('watch-line');
             if(!w || !w.on){
@@ -1522,20 +1599,31 @@
             if(err){err.hidden=false; err.textContent=msg;}
         }
         function startWatch(body){
+            if(window.__wsf){   // ASTRA_WATCH_STOP_FIX: one start at a time; picker closes at once; button says Starting
+                if(window.__wsf.starting) return;
+                window.__wsf.starting=true;
+                closeWatchPicker();
+                const sb=document.getElementById('watch-btn');
+                if(sb){ sb.textContent='Starting\u2026'; sb.disabled=true; }
+            }
             fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
                 body:JSON.stringify(body||{on:true})})
             .then(r=>r.json().then(x=>({ok:r.ok, x:x})))
             .then(d=>{
                 if(d.ok && d.x && d.x.ok){
                     closeWatchPicker();
-                    paintWatch(d.x);
+                    paintWatch(d.x,true);
                 }else{
                     watchFail((d.x && d.x.error) || 'no window matched');
                 }
             })
-            .catch(()=>{ watchFail('Watch did not reach Flask. Restart with run_astra.bat, then click Watch again.'); });
+            .catch(()=>{ watchFail('Watch did not reach Flask. Restart with run_astra.bat, then click Watch again.'); })
+            .finally(()=>{ if(window.__wbs) window.__wbs.end(); if(window.__wsf) window.__wsf.done(); });
+            if(window.__wbs) window.__wbs.begin();
         }
         function askWatch(){
+            if(window.__wsf && window.__wsf.starting) return;   // ASTRA_WATCH_STOP_FIX: no click while a start is in flight
+            if(window.__wbs){ if(window.__wbs.pending) return; window.__wbs.begin(); }   // ASTRA_WATCH_BTN_STEADY
             const b=document.getElementById('watch-btn');
             if(b) b.textContent='Watch…';
             fetch('/api/watch')
@@ -1548,7 +1636,7 @@
                     return fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
                         body:JSON.stringify({on:false})}).then(r=>r.json().then(d=>{
                             if(!r.ok || !d.ok) throw new Error(d.error||'Stop request failed');
-                            paintWatch(d);
+                            paintWatch(d,true);
                         }));
                 }
                 const p=document.getElementById('watch-picker');
@@ -1587,11 +1675,38 @@
                     });
                 });
             })
-            .catch(e=>{ watchFail('Could not update Watch: '+e.message+'. Check the connection and try again.'); });
+            .catch(e=>{ watchFail('Could not update Watch: '+e.message+'. Check the connection and try again.'); })
+            .finally(()=>{ if(window.__wbs) window.__wbs.end(); });
         }
         document.addEventListener('click',function(e){
             if(e.target && e.target.id==='watch-picker-cancel') closeWatchPicker();
         });
+        // ASTRA_WATCH_BTN_STEADY (watch_music_pkg, Wren 4 Nov 2026): only when GET /api/ui_flags says so (404 = off,
+        // and nothing below runs). Watch gets a fixed width, is disabled while its own request runs, the 15 s poll
+        // does not repaint it mid-request, and its first paint comes from /api/watch before it can be clicked.
+        (function(){
+            function steady(){
+                const b=document.getElementById('watch-btn'); if(!b) return;
+                const st=document.createElement('style');
+                st.textContent='#watch-btn{min-width:104px;text-align:center;justify-content:center;flex-shrink:0}#watch-btn:disabled{opacity:.6!important;cursor:wait!important}';
+                document.head.appendChild(st);
+                window.__wbs={pending:false,
+                    begin:function(){ this.pending=true; const x=document.getElementById('watch-btn'); if(x) x.disabled=true; },
+                    end:function(){ this.pending=false; const x=document.getElementById('watch-btn'); if(x) x.disabled=false; }};
+                window.__wbs.begin();
+                fetch('/api/watch').then(r=>r.ok?r.json():null)
+                    .then(w=>{ if(w) paintWatch(w,true); }).catch(()=>{})
+                    .finally(()=>{ window.__wbs.end(); });
+            }
+            function stopFix(){   // ASTRA_WATCH_STOP_FIX (watch_stop_pkg, Wren 4 Nov 2026): after a start returns, paint from the server
+                window.__wsf={starting:false,
+                    done:function(){ this.starting=false; const x=document.getElementById('watch-btn');
+                        if(x && !(window.__wbs && window.__wbs.pending)) x.disabled=false;
+                        fetch('/api/watch').then(r=>r.ok?r.json():null).then(w=>{ if(w) paintWatch(w,true); }).catch(()=>{}); }};
+            }
+            fetch('/api/ui_flags').then(r=>r.ok?r.json():null)
+                .then(j=>{ if(j && j.ok && j.watch_stop_fix) stopFix(); if(j && j.ok && j.watch_btn_steady){ window.__astraUiFlags=j; steady(); } }).catch(()=>{});
+        })();
         function askResearch(){
             const raw=window.prompt('Research what? (leave blank for open-ended)');
             if(raw===null) return;              // Cancel means no
@@ -1633,6 +1748,7 @@
         // ── STATE POLL ────────────────────────────────────────────────────
         function pollState(){
             fetch('/state').then(r=>r.json()).then(data=>{
+                try{ import('/static/js/astra_build_reload.mjs').then(function(m){ m.consider(data,{ownGen:m.PAGE_BUILD_GEN}); }).catch(function(){}); }catch(e){}
                 renderTraits(data.traits||{}); renderProject(data.project||{});
                 const m = Object.assign({}, data.mood||{}, {
                     cognitive_state: data.cognitive_state || (data.mood&&data.mood.cognitive_state),
@@ -2625,6 +2741,37 @@
         }catch(e){ if(s) s.textContent='failed'; }
     }
     refreshOwnTools(); setInterval(refreshOwnTools, 15000);
+    // fix175 ASTRA_SELF_EDIT_GATE: her held self-edits. Nothing in her source changes until Jasper approves here.
+    async function refreshSelfEditGate(){
+        const host=document.getElementById('selfmod-body'); if(!host) return;
+        let box=document.getElementById('selfeditgate-body');
+        if(!box){ box=document.createElement('div'); box.id='selfeditgate-body'; host.parentNode.insertBefore(box, host.nextSibling); }
+        if(box.contains(document.activeElement)) return;
+        try{
+            const d=await (await fetch('/api/self_edit_gate')).json();
+            const pend=d.pending||[];
+            if(pend.length) document.getElementById('improvement-dot').classList.add('show');
+            box.innerHTML='<h2>Self-edits waiting for Jasper ('+pend.length+')</h2>'
+              +(d.enabled?'<p class="improvement-help">Nothing in her source changes until you approve it here.</p>':'<p>Gate switched off (ASTRA_SELF_EDIT_GATE=0).</p>')
+              +pend.map(e=>`<article class="review-card"><h2>${selfModEscape(e.kind==='whitelist'?'Allow edits to '+e.target:'Change to '+e.target)}${e.touches_gate?' - TOUCHES THE GATE ITSELF':''}</h2>
+                <p>${selfModEscape(e.reason||'(no reason given)')}</p><p class="improvement-help">via ${selfModEscape(e.via)} - asked ${selfModEscape(e.asked)} - key ${selfModEscape(e.key)}</p>
+                ${e.diff?`<details><summary>Diff</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${selfModEscape(e.diff)}</pre></details>`:''}
+                <label for="seg-n-${e.key}">Note to her (needed to turn down)</label><br><input id="seg-n-${e.key}" placeholder="why"><br>
+                <button onclick="selfEditGateAct('${e.key}','approve')">Approve and apply</button>
+                <button onclick="selfEditGateAct('${e.key}','deny')">Turn down</button>
+                <span id="seg-s-${e.key}" role="status"></span></article>`).join('')
+              +((d.recent||[]).length?`<details><summary>Recent decisions</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${selfModEscape((d.recent||[]).map(e=>`${e.decided||e.asked} ${e.target}: ${e.status}${e.detail?' - '+e.detail:''}`).join('\n'))}</pre></details>`:'');
+        }catch(e){ box.textContent='self-edit gate unavailable: '+e; }
+    }
+    async function selfEditGateAct(key, action){
+        const s=document.getElementById('seg-s-'+key); if(s) s.textContent='...';
+        const note=(document.getElementById('seg-n-'+key)||{}).value||'';
+        if(action==='deny' && note.trim().length<3){ if(s) s.textContent='Please write a short reason for her first (she asked to know why).'; return; }
+        try{ const r=await fetch('/api/self_edit_gate',{method:'POST',headers:{'Content-Type':'application/json','X-Astra-Jasper-Panel':'1'},body:JSON.stringify({action:action,key:key,note:note})});
+             const d=await r.json(); if(s) s.textContent=d.error?('refused: '+d.error):(d.status+(d.detail?' - '+d.detail:'')); setTimeout(refreshSelfEditGate,800);
+        }catch(e){ if(s) s.textContent='failed'; }
+    }
+    refreshSelfEditGate(); setInterval(refreshSelfEditGate, 15000);
     </script>
     <div id="paint-overlay" onclick="if(event.target===this)closePaintPanel()">
         <div id="paint-panel">
@@ -2747,4 +2894,5 @@
             <div id="trust-panel-footer">Evidence-only posteriors — trust cannot be raised by assertion. Double-click nav bar to re-open.</div>
         </div>
     </div>
+  <script src="/static/js/astra_ui_plus_menu.js?v=ui1" defer></script>
 </body>

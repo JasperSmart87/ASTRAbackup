@@ -1,0 +1,1138 @@
+{
+ "version": 1,
+ "switch": "ASTRA_OBJECT_PROFILES",
+ "about": "What each thing in her own space is: identity, touch, uses (her real needs only), container, live state, safety, mechanics. Facts only; nothing here acts.",
+ "needs": [
+  "rest",
+  "voice",
+  "attention",
+  "move",
+  "thermal",
+  "contact"
+ ],
+ "patterns": [
+  {
+   "match": "^tree\\d+$",
+   "object": "tree"
+  },
+  {
+   "match": "^crystal\\d+$",
+   "object": "crystal"
+  }
+ ],
+ "categories": {
+  "rest_furniture": {
+   "kind": "furniture",
+   "uses": [
+    "rest"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false
+   }
+  },
+  "furniture": {
+   "kind": "furniture",
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false
+   }
+  },
+  "lamp": {
+   "kind": "lamp",
+   "uses": [
+    "thermal"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "toggleable": true
+   },
+   "safety": {
+    "hot_above_c": 42,
+    "very_hot_above_c": 55,
+    "note": "brass heats while the lamp is on"
+   }
+  },
+  "glass_pane": {
+   "kind": "opening",
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true
+   },
+   "safety": {
+    "fragile": true,
+    "sharp_when_broken": true
+   }
+  },
+  "door": {
+   "kind": "opening",
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true
+   }
+  },
+  "paper": {
+   "kind": "book",
+   "uses": [],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": true,
+    "writable": true
+   },
+   "safety": {
+    "ruined_when_soaked": true
+   }
+  },
+  "small_object": {
+   "kind": "object",
+   "uses": [],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false
+   }
+  },
+  "container": {
+   "kind": "object",
+   "uses": [],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false
+   }
+  },
+  "ground": {
+   "kind": "ground",
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false
+   }
+  },
+  "plants": {
+   "kind": "plants",
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "living": true
+   }
+  },
+  "tree": {
+   "kind": "tree",
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "living": true
+   }
+  },
+  "sky": {
+   "kind": "sky",
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "reachable": false
+   }
+  }
+ },
+ "objects": {
+  "bed": {
+   "category": "rest_furniture",
+   "identity": {
+    "id": "bed",
+    "name": "bed",
+    "kind": "furniture",
+    "where": "bedroom"
+   },
+   "uses": [
+    "rest"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 60,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "linen",
+    "oak"
+   ],
+   "touch": {
+    "material": "linen",
+    "hardness": 0.08,
+    "roughness": 0.4,
+    "springiness": 0.55,
+    "effusivity": 0.08,
+    "insulation": 0.8,
+    "warmth_at_room": "warm",
+    "weight_kg": 60
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "chair": {
+   "category": "rest_furniture",
+   "identity": {
+    "id": "chair",
+    "name": "chair",
+    "kind": "furniture",
+    "where": "bedroom"
+   },
+   "uses": [
+    "rest"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 7,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "wool",
+    "oak"
+   ],
+   "touch": {
+    "material": "wool",
+    "hardness": 0.06,
+    "roughness": 0.6,
+    "springiness": 0.7,
+    "effusivity": 0.05,
+    "insulation": 0.95,
+    "warmth_at_room": "warm",
+    "weight_kg": 7
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "desk": {
+   "category": "furniture",
+   "identity": {
+    "id": "desk",
+    "name": "desk",
+    "kind": "furniture",
+    "where": "bedroom"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 30,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "oak"
+   ],
+   "touch": {
+    "material": "oak",
+    "hardness": 0.7,
+    "roughness": 0.35,
+    "springiness": 0.1,
+    "effusivity": 0.2,
+    "insulation": 0.5,
+    "warmth_at_room": "neutral",
+    "weight_kg": 30
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "bookshelf": {
+   "category": "furniture",
+   "identity": {
+    "id": "bookshelf",
+    "name": "bookshelf",
+    "kind": "furniture",
+    "where": "bedroom"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 45,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "oak",
+    "paper"
+   ],
+   "touch": {
+    "material": "oak",
+    "hardness": 0.7,
+    "roughness": 0.35,
+    "springiness": 0.1,
+    "effusivity": 0.2,
+    "insulation": 0.5,
+    "warmth_at_room": "neutral",
+    "weight_kg": 45
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "wardrobe": {
+   "category": "furniture",
+   "identity": {
+    "id": "wardrobe",
+    "name": "wardrobe",
+    "kind": "furniture",
+    "where": "bedroom"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true,
+    "weight_kg": 70,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "oak",
+    "glass"
+   ],
+   "touch": {
+    "material": "oak",
+    "hardness": 0.7,
+    "roughness": 0.35,
+    "springiness": 0.1,
+    "effusivity": 0.2,
+    "insulation": 0.5,
+    "warmth_at_room": "neutral",
+    "weight_kg": 70
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "bedside_lamp": {
+   "category": "lamp",
+   "identity": {
+    "id": "bedside_lamp",
+    "name": "bedside lamp",
+    "kind": "lamp",
+    "where": "bedroom"
+   },
+   "uses": [
+    "thermal"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "toggleable": true,
+    "weight_kg": 2.2,
+    "liftable": true
+   },
+   "safety": {
+    "hot_above_c": 42,
+    "very_hot_above_c": 55,
+    "note": "brass heats while the lamp is on",
+    "heats_by_c": 22
+   },
+   "materials": [
+    "brass",
+    "linen"
+   ],
+   "touch": {
+    "material": "brass",
+    "hardness": 0.85,
+    "roughness": 0.12,
+    "springiness": 0.05,
+    "effusivity": 1,
+    "insulation": 0,
+    "warmth_at_room": "cold",
+    "weight_kg": 2.2
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "far_lamp": {
+   "category": "lamp",
+   "identity": {
+    "id": "far_lamp",
+    "name": "far lamp",
+    "kind": "lamp",
+    "where": "bedroom"
+   },
+   "uses": [
+    "thermal"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "toggleable": true,
+    "weight_kg": 2.2,
+    "liftable": true
+   },
+   "safety": {
+    "hot_above_c": 42,
+    "very_hot_above_c": 55,
+    "note": "brass heats while the lamp is on",
+    "heats_by_c": 22
+   },
+   "materials": [
+    "brass",
+    "linen"
+   ],
+   "touch": {
+    "material": "brass",
+    "hardness": 0.85,
+    "roughness": 0.12,
+    "springiness": 0.05,
+    "effusivity": 1,
+    "insulation": 0,
+    "warmth_at_room": "cold",
+    "weight_kg": 2.2
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "desk_lamp": {
+   "category": "lamp",
+   "identity": {
+    "id": "desk_lamp",
+    "name": "desk lamp",
+    "kind": "lamp",
+    "where": "bedroom"
+   },
+   "uses": [
+    "thermal"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "toggleable": true,
+    "weight_kg": 1.6,
+    "liftable": true
+   },
+   "safety": {
+    "hot_above_c": 42,
+    "very_hot_above_c": 55,
+    "note": "brass heats while the lamp is on",
+    "heats_by_c": 30
+   },
+   "materials": [
+    "brass",
+    "glass"
+   ],
+   "touch": {
+    "material": "brass",
+    "hardness": 0.85,
+    "roughness": 0.12,
+    "springiness": 0.05,
+    "effusivity": 1,
+    "insulation": 0,
+    "warmth_at_room": "cold",
+    "weight_kg": 1.6
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "diary": {
+   "category": "paper",
+   "identity": {
+    "id": "diary",
+    "name": "diary",
+    "kind": "book",
+    "where": "bedroom"
+   },
+   "uses": [
+    "voice"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": true,
+    "writable": true,
+    "weight_kg": 0.4,
+    "liftable": true
+   },
+   "safety": {
+    "ruined_when_soaked": true
+   },
+   "materials": [
+    "paper",
+    "leather"
+   ],
+   "touch": {
+    "material": "paper",
+    "hardness": 0.3,
+    "roughness": 0.3,
+    "springiness": 0.1,
+    "effusivity": 0.12,
+    "insulation": 0.6,
+    "warmth_at_room": "neutral",
+    "weight_kg": 0.4
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "mirror": {
+   "category": "glass_pane",
+   "identity": {
+    "id": "mirror",
+    "name": "mirror",
+    "kind": "opening",
+    "where": "bedroom"
+   },
+   "uses": [
+    "attention"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 8,
+    "liftable": false
+   },
+   "safety": {
+    "fragile": true,
+    "sharp_when_broken": true
+   },
+   "materials": [
+    "glass"
+   ],
+   "touch": {
+    "material": "glass",
+    "hardness": 0.95,
+    "roughness": 0.03,
+    "springiness": 0.02,
+    "effusivity": 0.45,
+    "insulation": 0.1,
+    "warmth_at_room": "cool",
+    "weight_kg": 8
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "window_left": {
+   "category": "glass_pane",
+   "identity": {
+    "id": "window_left",
+    "name": "left window",
+    "kind": "opening",
+    "where": "bedroom"
+   },
+   "uses": [
+    "attention"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true,
+    "weight_kg": 15,
+    "liftable": false
+   },
+   "safety": {
+    "fragile": true,
+    "sharp_when_broken": true
+   },
+   "materials": [
+    "glass",
+    "painted_wood"
+   ],
+   "touch": {
+    "material": "glass",
+    "hardness": 0.95,
+    "roughness": 0.03,
+    "springiness": 0.02,
+    "effusivity": 0.45,
+    "insulation": 0.1,
+    "warmth_at_room": "cool",
+    "weight_kg": 15
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "window_right": {
+   "category": "glass_pane",
+   "identity": {
+    "id": "window_right",
+    "name": "right window",
+    "kind": "opening",
+    "where": "bedroom"
+   },
+   "uses": [
+    "attention"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true,
+    "weight_kg": 15,
+    "liftable": false
+   },
+   "safety": {
+    "fragile": true,
+    "sharp_when_broken": true
+   },
+   "materials": [
+    "glass",
+    "painted_wood"
+   ],
+   "touch": {
+    "material": "glass",
+    "hardness": 0.95,
+    "roughness": 0.03,
+    "springiness": 0.02,
+    "effusivity": 0.45,
+    "insulation": 0.1,
+    "warmth_at_room": "cool",
+    "weight_kg": 15
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "door": {
+   "category": "door",
+   "identity": {
+    "id": "door",
+    "name": "door",
+    "kind": "opening",
+    "where": "doorway"
+   },
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": true,
+    "weight_kg": 25,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "painted_wood",
+    "glass"
+   ],
+   "touch": {
+    "material": "painted wood",
+    "hardness": 0.7,
+    "roughness": 0.15,
+    "springiness": 0.08,
+    "effusivity": 0.22,
+    "insulation": 0.5,
+    "warmth_at_room": "cool",
+    "weight_kg": 25
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "vase": {
+   "category": "container",
+   "identity": {
+    "id": "vase",
+    "name": "vase",
+    "kind": "object",
+    "where": "bedroom"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "weight_kg": 0.5,
+    "liftable": true
+   },
+   "safety": {
+    "fragile": true,
+    "sharp_when_broken": true
+   },
+   "materials": [
+    "glass"
+   ],
+   "touch": {
+    "material": "glass",
+    "hardness": 0.95,
+    "roughness": 0.03,
+    "springiness": 0.02,
+    "effusivity": 0.45,
+    "insulation": 0.1,
+    "warmth_at_room": "cool",
+    "weight_kg": 0.5
+   },
+   "container": {
+    "capacity_l": 0.4,
+    "holds": "water"
+   },
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged, water"
+  },
+  "water_butt": {
+   "category": "container",
+   "identity": {
+    "id": "water_butt",
+    "name": "water butt",
+    "kind": "object",
+    "where": "garden"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 120,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "oak",
+    "iron"
+   ],
+   "touch": {
+    "material": "oak",
+    "hardness": 0.7,
+    "roughness": 0.35,
+    "springiness": 0.1,
+    "effusivity": 0.2,
+    "insulation": 0.5,
+    "warmth_at_room": "neutral",
+    "weight_kg": 120
+   },
+   "container": {
+    "capacity_l": 200,
+    "holds": "water"
+   },
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged, water"
+  },
+  "ball": {
+   "category": "small_object",
+   "identity": {
+    "id": "ball",
+    "name": "ball",
+    "kind": "object",
+    "where": "bedroom"
+   },
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "weight_kg": 0.4,
+    "liftable": true
+   },
+   "safety": {},
+   "materials": [
+    "oak"
+   ],
+   "touch": {
+    "material": "oak",
+    "hardness": 0.7,
+    "roughness": 0.35,
+    "springiness": 0.1,
+    "effusivity": 0.2,
+    "insulation": 0.5,
+    "warmth_at_room": "neutral",
+    "weight_kg": 0.4
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "palette": {
+   "category": "small_object",
+   "identity": {
+    "id": "palette",
+    "name": "palette",
+    "kind": "object",
+    "where": "bedroom"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "weight_kg": 0.3,
+    "liftable": true
+   },
+   "safety": {},
+   "materials": [
+    "painted_wood"
+   ],
+   "touch": {
+    "material": "painted wood",
+    "hardness": 0.7,
+    "roughness": 0.15,
+    "springiness": 0.08,
+    "effusivity": 0.22,
+    "insulation": 0.5,
+    "warmth_at_room": "cool",
+    "weight_kg": 0.3
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "crystal": {
+   "category": "small_object",
+   "identity": {
+    "id": "crystal",
+    "name": "crystal",
+    "kind": "object",
+    "where": "bedroom"
+   },
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": false,
+    "supports": false,
+    "graspable": true,
+    "openable": false,
+    "weight_kg": 0.15,
+    "liftable": true
+   },
+   "safety": {},
+   "materials": [
+    "crystal"
+   ],
+   "touch": {
+    "material": "crystal",
+    "hardness": 1,
+    "roughness": 0.05,
+    "springiness": 0.02,
+    "effusivity": 0.55,
+    "insulation": 0.1,
+    "warmth_at_room": "cool",
+    "weight_kg": 0.15
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "flowers_left": {
+   "category": "plants",
+   "identity": {
+    "id": "flowers_left",
+    "name": "left flowers",
+    "kind": "plants",
+    "where": "garden"
+   },
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "living": true,
+    "weight_kg": 99,
+    "liftable": false
+   },
+   "safety": {
+    "fragile": true
+   },
+   "materials": [
+    "petal",
+    "soil"
+   ],
+   "touch": {
+    "material": "petals",
+    "hardness": 0.03,
+    "roughness": 0.08,
+    "springiness": 0.3,
+    "effusivity": 0.15,
+    "insulation": 0.2,
+    "warmth_at_room": "neutral",
+    "weight_kg": 99
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "flowers_right": {
+   "category": "plants",
+   "identity": {
+    "id": "flowers_right",
+    "name": "right flowers",
+    "kind": "plants",
+    "where": "garden"
+   },
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "living": true,
+    "weight_kg": 99,
+    "liftable": false
+   },
+   "safety": {
+    "fragile": true
+   },
+   "materials": [
+    "petal",
+    "soil"
+   ],
+   "touch": {
+    "material": "petals",
+    "hardness": 0.03,
+    "roughness": 0.08,
+    "springiness": 0.3,
+    "effusivity": 0.15,
+    "insulation": 0.2,
+    "warmth_at_room": "neutral",
+    "weight_kg": 99
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "hedge": {
+   "category": "plants",
+   "identity": {
+    "id": "hedge",
+    "name": "hedge",
+    "kind": "plants",
+    "where": "garden"
+   },
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "living": true,
+    "weight_kg": 999,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "leaf",
+    "bark"
+   ],
+   "touch": {
+    "material": "leaves",
+    "hardness": 0.1,
+    "roughness": 0.3,
+    "springiness": 0.5,
+    "effusivity": 0.2,
+    "insulation": 0.3,
+    "warmth_at_room": "neutral",
+    "weight_kg": 999
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "tree": {
+   "category": "tree",
+   "identity": {
+    "id": "tree",
+    "name": "tree",
+    "kind": "tree",
+    "where": "garden"
+   },
+   "uses": [
+    "contact"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "living": true,
+    "weight_kg": 999,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "bark",
+    "leaf"
+   ],
+   "touch": {
+    "material": "bark",
+    "hardness": 0.65,
+    "roughness": 0.9,
+    "springiness": 0.05,
+    "effusivity": 0.2,
+    "insulation": 0.6,
+    "warmth_at_room": "neutral",
+    "weight_kg": 999
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "path": {
+   "category": "ground",
+   "identity": {
+    "id": "path",
+    "name": "path",
+    "kind": "ground",
+    "where": "garden"
+   },
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 999,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "stone"
+   ],
+   "touch": {
+    "material": "stone",
+    "hardness": 1,
+    "roughness": 0.55,
+    "springiness": 0,
+    "effusivity": 0.7,
+    "insulation": 0.2,
+    "warmth_at_room": "cold",
+    "weight_kg": 999
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "garden": {
+   "category": "ground",
+   "identity": {
+    "id": "garden",
+    "name": "garden",
+    "kind": "ground",
+    "where": "garden"
+   },
+   "uses": [
+    "move"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": true,
+    "graspable": false,
+    "openable": false,
+    "weight_kg": 999,
+    "liftable": false
+   },
+   "safety": {},
+   "materials": [
+    "grass",
+    "soil"
+   ],
+   "touch": {
+    "material": "grass",
+    "hardness": 0.1,
+    "roughness": 0.45,
+    "springiness": 0.6,
+    "effusivity": 0.25,
+    "insulation": 0.5,
+    "warmth_at_room": "cool",
+    "weight_kg": 999
+   },
+   "container": null,
+   "live_state": "astra_materials world (localStorage astra_room_materials_v1): temp, wet, damaged"
+  },
+  "sun": {
+   "category": "sky",
+   "identity": {
+    "id": "sun",
+    "name": "sun",
+    "kind": "sky",
+    "where": "sky"
+   },
+   "uses": [
+    "thermal"
+   ],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "reachable": false,
+    "weight_kg": null
+   },
+   "safety": {},
+   "touch": null,
+   "container": null,
+   "live_state": "sky position only"
+  },
+  "moon": {
+   "category": "sky",
+   "identity": {
+    "id": "moon",
+    "name": "moon",
+    "kind": "sky",
+    "where": "sky"
+   },
+   "uses": [],
+   "mechanics": {
+    "fixed": true,
+    "supports": false,
+    "graspable": false,
+    "openable": false,
+    "reachable": false,
+    "weight_kg": null
+   },
+   "safety": {},
+   "touch": null,
+   "container": null,
+   "live_state": "sky position and phase"
+  }
+ }
+}

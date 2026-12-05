@@ -180,6 +180,117 @@ def quantity_match(claim_text: str, measured_text: str) -> Tuple[bool, str]:
     return False, "it names no quantity or topic word of the claim"
 
 
+# ------------------------------------------- measured object vs claim subject
+# ASTRA_SUBJECT_MATCH (Wren, 1 Dec 2026; default 1; 0 = quantity only, as before). Live 1 Dec 16:21-23:10:
+# edge_n2048 (a sierpinski() run) was paired with C28, a claim about random geometric graphs, because both
+# are about a fractal dimension: matching compared only the KIND of quantity. Now the object or system the
+# run works on must also be what the claim is about. The run's subject is read from its own code (the
+# functions it calls, its experiment name), leaving out the measuring calls (any call whose name states a
+# quantity, e.g. box_count_dimension) and generic Python/numpy helpers; the claim's subject is its own words,
+# minus the quantity words. No object is named here. A run whose code names no subject is ambiguous: it is
+# not paired automatically, it stays my own unbound result.
+_GENERIC_CALL = {
+    "print", "abs", "len", "range", "sum", "min", "max", "round", "sorted", "zip", "enumerate", "list", "dict",
+    "set", "tuple", "str", "int", "float", "bool", "format", "append", "extend", "items", "keys", "values",
+    "get", "update", "join", "split", "strip", "replace", "open", "read", "write", "load", "loads", "dump",
+    "dumps", "array", "asarray", "zeros", "ones", "empty", "arange", "linspace", "reshape", "concatenate",
+    "stack", "vstack", "hstack", "mean", "median", "std", "var", "sqrt", "log", "log2", "log10", "exp", "sin",
+    "cos", "tan", "pi", "floor", "ceil", "isclose", "allclose", "unique", "where", "argmax", "argmin", "clip",
+    "rand", "randn", "randint", "uniform", "normal", "seed", "default_rng", "choice", "shuffle", "permutation",
+    "isinstance", "hasattr", "getattr", "map", "filter", "any", "all", "next", "iter", "type", "copy", "deepcopy",
+    "time", "perf_counter", "sleep", "polyfit", "dot", "norm", "cross", "transpose", "flatten", "ravel", "astype",
+    "tolist", "count", "index", "pop", "insert", "remove", "sort", "reverse", "fit", "plot", "show", "savefig",
+    "scatter", "figure", "close", "main", "run", "compute", "calculate", "measure", "generate", "make", "build",
+    "main", "helper", "result", "results", "check", "test", "verify", "apply", "add", "sub", "mul", "div",
+}
+_GENERIC_NAME = {
+    "exp", "edge", "test", "tests", "verify", "verif", "check", "run", "compare", "curio", "fixed", "final", "new",
+    "quick", "simple", "basic", "manual", "total", "trial", "sweep", "scan", "probe", "retry", "again", "fix",
+    "falsify", "invariance", "limit", "extreme", "noise", "noisy", "clean", "scale", "scaled", "scaling", "vs",
+    "and", "the", "with", "for", "from", "low", "high", "big", "small", "large", "rerun", "repeat", "baseline",
+}
+
+
+def subject_match_on() -> bool:
+    return _on("ASTRA_SUBJECT_MATCH")
+
+
+def _ident_words(text: str) -> List[str]:
+    t = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(text or ""))
+    return [w.lower() for w in re.split(r"[^A-Za-z0-9]+", t) if w]
+
+
+def _strip_quantities(text: str) -> str:
+    out = str(text or "")
+    for _label, rx in _QUANTITIES:
+        out = rx.sub(" ", out)
+    return out
+
+
+def _called_names(script: str) -> List[str]:
+    import ast as _ast
+    try:
+        tree = _ast.parse(str(script or ""))
+    except SyntaxError:
+        code = "\n".join(ln.split("#", 1)[0] for ln in str(script or "").splitlines())
+        return re.findall(r"([A-Za-z_]\w*)\s*\(", code)
+    names = []
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Call):
+            f = node.func
+            names.append(f.attr if isinstance(f, _ast.Attribute) else getattr(f, "id", "") or "")
+    return [n for n in names if n]
+
+
+def run_subject_terms(name: str, script: str) -> set:
+    """The object/system a run works on, from its code: called functions (not measuring or generic ones)
+    and its experiment name, as stemmed words."""
+    words = []
+    for call in _called_names(script):
+        if call.lower() in _GENERIC_CALL or quantity_kinds(call.replace("_", " ")):
+            continue
+        words += _ident_words(call)
+    words += _ident_words(re.sub(r"@\w+$", "", str(name or "")))
+    out = set()
+    for w in words:
+        if len(w) < 3 or not w.isalpha() or w in _STOP or w in _GENERIC_NAME or w in _GENERIC_CALL:
+            continue
+        if quantity_kinds(w):
+            continue
+        out.add(_stem(w))
+    return out
+
+
+def claim_subject_terms(text: str) -> set:
+    """The claim's own words, minus the quantity it states."""
+    return {_stem(w) for w in _ident_words(_strip_quantities(text))
+            if len(w) >= 3 and w.isalpha() and w not in _STOP}
+
+
+def subject_match(claim_text: str, name: str, script: str) -> Tuple[bool, str]:
+    """(match, why): is the run's object or system what the claim is about?"""
+    if not subject_match_on():
+        return True, "subject not compared (ASTRA_SUBJECT_MATCH=0)"
+    run = run_subject_terms(name, script)
+    if not run:
+        return False, "its code names no object or system I can compare with the claim's subject, so it stays unbound"
+    shared = run & claim_subject_terms(claim_text)
+    if shared:
+        return True, f"it works on {', '.join(sorted(shared)[:4])}, which the claim is about"
+    return False, f"it works on {', '.join(sorted(run)[:4])}, which is not what the claim is about"
+
+
+def run_matches_claim(claim_text: str, name: str, script: str) -> Tuple[bool, str]:
+    """quantity_match on the run's code, then subject_match: both must hold for an automatic pairing."""
+    ok, why = quantity_match(claim_text, script_measures(name, script))
+    if not ok:
+        return ok, why
+    sok, swhy = subject_match(claim_text, name, script)
+    if not sok:
+        return False, swhy
+    return True, why + ("" if not subject_match_on() else "; " + swhy)
+
+
 def _revise_note(workspace: str, name: str, receipt: dict) -> str:
     """My own pre-record review's REVISE on this exact script, or ''.
 
@@ -387,7 +498,13 @@ def roadmap_grounding(tools_dir: str, claim: Optional[dict] = None,
               for r in (claim.get("evidence") or []) if isinstance(r, dict)]
         if ev:
             parts.append("ITS STORED EVIDENCE: " + " || ".join(ev[-4:]))
-    return "\n".join(parts)
+    text = "\n".join(parts)
+    if claim is not None and os.environ.get("ASTRA_CLAIM_CRITERION_DEVIATE", "0").strip() == "1":
+        import live_gaps
+        extra = live_gaps.criterion_prompt(claim)
+        if extra:
+            text += "\n" + extra
+    return text
 
 
 def roadmap_prompt(project_title_and_goal: str, grounding: str) -> str:
@@ -441,9 +558,19 @@ def _relevant(claim_text: str, name: str) -> bool:
     return bool(ctoks & ntoks)
 
 
-def judge(claim_text: str, measurements: Dict[str, Any]) -> Optional[str]:
+def judge(claim_text: str, measurements: Dict[str, Any], criterion: Optional[dict] = None) -> Optional[str]:
     """'supported' / 'refuted' when every relevant measured value agrees /
     disagrees with the value my claim states; None when it cannot say."""
+    if os.environ.get("ASTRA_CLAIM_CRITERION_DEVIATE", "0").strip() == "1":
+        import live_gaps
+        _deviate = live_gaps.judge_claim(claim_text, measurements)
+        if _deviate is not None:
+            return _deviate
+    if os.environ.get("ASTRA_CLAIM_CRITERION", "0").strip() == "1":
+        import learning_progress as _lp
+        _got = _lp.judge_criterion(claim_text, measurements if isinstance(measurements, dict) else {}, criterion)
+        if _got is not None:
+            return _got
     rel = stated_relation(claim_text)
     if rel is None or not isinstance(measurements, dict):
         return None
@@ -608,8 +735,14 @@ def salvage(sub, paper_dir: str) -> List[Dict[str, Any]]:
                 target = c
         neutral = salvage_neutral_on()
         measured_text = " ".join([name] + [str(k) for k in meas])
+        try:
+            _run_src = base64.b64decode(receipt["source"]["content_b64"]).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            _run_src = ""
         if neutral and target is not None:
             _qm_ok, _qm_why = quantity_match(target.get("text"), measured_text)
+            if _qm_ok and subject_match_on():   # ASTRA_SUBJECT_MATCH
+                _qm_ok, _qm_why = subject_match(target.get("text"), name, _run_src)
             if not _qm_ok:
                 item["why"] = f"bound to {target.get('id')}, but {_qm_why}"
                 log.info(f"[SALVAGE] run {run_id[:8]} '{name}' {meas} not attached to "
@@ -633,6 +766,8 @@ def salvage(sub, paper_dir: str) -> List[Dict[str, Any]]:
                 [name, str(receipt.get("stdout") or ""), " ".join(meas), source]))
             if neutral and target is not None:
                 _qm_ok, _qm_why = quantity_match(target.get("text"), measured_text)
+                if _qm_ok and subject_match_on():   # ASTRA_SUBJECT_MATCH
+                    _qm_ok, _qm_why = subject_match(target.get("text"), name, _run_src)
                 if not _qm_ok:
                     item["why"] = f"closest claim {target.get('id')}, but {_qm_why}"
                     target = None
@@ -838,6 +973,11 @@ def search_hits(text: str) -> List[Dict[str, str]]:
 def auto_cite(paper, result: str, query: str) -> List[str]:
     """ASTRA_AUTO_CITE: each SEARCH hit about my query becomes a reference
     (title <url>, both from the hit). Returns the sources newly added."""
+    if os.environ.get("ASTRA_FILE_RESEARCH_FETCH", "0").strip() == "1":
+        import live_gaps
+        _fetched = live_gaps.research_fetch(str(query or ""))
+        if _fetched is not None:
+            result = str(result or "") + "\n" + str(_fetched.get("fact") or _fetched)
     q = topic_words(query)
     added = []
     for hit in search_hits(result):

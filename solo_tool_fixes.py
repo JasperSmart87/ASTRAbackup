@@ -36,6 +36,55 @@ OUTCOME_MAX = 2000
 EVIDENCE_MAX = 600
 RECOVERY_BUDGET = 1200
 MAX_500_RECOVERIES = 3
+LEAK_SWITCH = 'ASTRA_SOLO_LEAKED_CALL'
+_LEAK_HEAD = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\[ARGS\]')
+_LEAK_TAIL = ('</s>', '<|im_end|>', '[/TOOL_CALLS]', '[/THINK]')
+
+
+def leaked_on():
+    """ASTRA_SOLO_LEAKED_CALL (2 Dec 2026, default on, 0 = off): see leaked_call."""
+    return os.environ.get(LEAK_SWITCH, '1').strip() != '0'
+
+
+def leaked_call(content, allowed):
+    """12:34:40 GMT 2 Dec 2026: her quiet-choice turn ended with the plain reply
+    'I will pause this turn for now and rest briefly.[/THINK]rest[ARGS]{"minutes": 30}' -- the model wrote its tool call
+    as text, llama-server returned no tool call, so nothing ran, no receipt was made, and the turn closed as her own ending.
+    local_runtime decodes only '[TOOL_CALLS]name[ARGS]{json}'. This reads that same shape from the END of a solo reply:
+    NAME[ARGS]{json object} with nothing after the object but an end marker, NAME one of the tools offered this turn
+    (allowed). Returns (prose before the call, call dict in the shape the model client returns) or None. Nothing is guessed:
+    no match, an unknown name, JSON that does not parse, a non-object, or any words after the object -> None, as before."""
+    text = content if isinstance(content, str) else ''
+    if '[ARGS]' not in text:
+        return None
+    allowed = set(allowed or ())
+    for m in _LEAK_HEAD.finditer(text):
+        name = m.group(1)
+        if name not in allowed:
+            continue
+        rest = text[m.end():].lstrip()
+        try:
+            args, end = json.JSONDecoder().raw_decode(rest)
+        except ValueError:
+            continue
+        if not isinstance(args, dict):
+            continue
+        tail = rest[end:].strip()
+        while tail:
+            for mark in _LEAK_TAIL:
+                if tail.endswith(mark):
+                    tail = tail[:-len(mark)].strip()
+                    break
+            else:
+                break
+        if tail:
+            continue
+        prose = text[:m.start()]
+        for mark in ('[TOOL_CALLS]', '[/THINK]', '[THINK]'):
+            prose = prose.replace(mark, ' ')
+        prose = re.sub(r'[ \t]+', ' ', prose).strip()
+        return prose, {'type': 'function', 'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}
+    return None
 _PARSE_500 = re.compile(r'Failed to parse tool call arguments as JSON', re.I)
 
 
@@ -144,8 +193,23 @@ def completed_message(item, revision=None, action=None, outcome=None):
             if same else f'This activity was completed at {when} (revision {rev}')
     head += (f', verdict {verdict})' if verdict else ')')
     stale = (f' The call named revision {revision}.' if isinstance(revision, int) and revision != rev else '')
+    if os.environ.get('ASTRA_ACTIVITY_NEXT_STEP', '0').strip() == '1':
+        # The old text said "a new activity" without naming the tool, and she wrote into the finished notebook again
+        # (10 edits in one turn, 28 Nov). The next step is named.
+        return (head + '. Completed activities take no edits, so nothing was changed.' + stale
+                + ' Its notebook and outcome stay readable with read_activity. To carry on this work, create_activity'
+                  ' (title, purpose, solo or shared) starts a new notebook; put the next step and what was learned there.')
     return (head + '. Completed activities take no edits, so nothing was changed.' + stale
             + ' Its notebook and outcome stay readable with read_activity, and further work can go in a new activity.')
+
+
+def no_match_message(name, matches=0):
+    """No saved activity has this id or title. Old text unless ASTRA_ACTIVITY_NEXT_STEP is 1 and nothing matched."""
+    old = 'List activities and choose an ID. A title must match exactly one notebook.'
+    if os.environ.get('ASTRA_ACTIVITY_NEXT_STEP', '0').strip() != '1' or matches != 0:
+        return old
+    return (f"No saved activity has the id or title {str(name)[:60]!r}. list_activities shows the saved ids and titles; "
+            'create_activity (title, purpose, solo or shared) starts a new notebook.')
 
 
 def conflict_hint(item, revision):
@@ -212,11 +276,23 @@ def unreadable(call):
     return id(call) in _UNREADABLE
 
 
+def note_finish(calls, finish_reason, limit):
+    """ASTRA_SOLO_EDIT_ROOM: remember how the generation that produced these unreadable calls stopped."""
+    for call in calls or ():
+        info = _UNREADABLE.get(id(call))
+        if info is not None:
+            info['finish_reason'], info['limit'] = finish_reason, limit
+
+
 def unreadable_receipt(call):
     info = _UNREADABLE.pop(id(call), None) or {'raw': '', 'why': 'unreadable', 'name': None}
     raw = info['raw']
     tail = raw[-40:].replace('\n', ' ')
     name = info.get('name') or 'tool'
+    if info.get('finish_reason') == 'length':   # ASTRA_SOLO_EDIT_ROOM: cut off at the reply limit, not bad JSON
+        return {'call': {'name': name, 'arguments_characters': len(raw), 'arguments_tail': tail},
+                'success': False, 'unreadable_arguments': True, 'finish_reason': 'length',
+                'error': __import__('solo_edit_room').length_error(info.get('limit'), len(raw), tail)}
     return {'call': {'name': name, 'arguments_characters': len(raw), 'arguments_tail': tail},
             'success': False, 'unreadable_arguments': True,
             'error': (f"My last tool call couldn't be read: its arguments weren't valid JSON ({info['why']}; "

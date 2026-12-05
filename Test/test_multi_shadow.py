@@ -17,6 +17,13 @@ import sys
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _fix175_gate_off(monkeypatch):
+    """fix175: this file tests the legacy write path itself; the self-edit gate (ASTRA_SELF_EDIT_GATE,
+    default on) holds these writes for Jasper and is covered by tests/test_fix175.py."""
+    monkeypatch.setenv("ASTRA_SELF_EDIT_GATE", "0")
+
+
 
 def _repo_root():
     """Repo root, regardless of where this test file lives.

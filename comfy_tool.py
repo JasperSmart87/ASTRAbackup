@@ -147,10 +147,17 @@ class ComfyTool:
         """
         hook = _hook_on()
         if not (_wch.reachable(self.bridge) if hook else self.bridge.ping()):
-            return (
-                "VISUAL CORTEX OFFLINE: ComfyUI is not running or not reachable at "
-                f"{self.bridge.base_url}. Start ComfyUI and try again."
-            )
+            if hook and _wch.ondemand_on():
+                why = _wch.ensure_ready(self.bridge, status=lambda m: log.info(m))
+                if why:
+                    return why
+            else:
+                return (
+                    "VISUAL CORTEX OFFLINE: ComfyUI is not running or not reachable at "
+                    f"{self.bridge.base_url}. Start ComfyUI and try again."
+                    if not hook else
+                    "The image generator is not running."
+                )
         swap = hook and _wcs is not None and _wcs.enabled()
         if swap:
             kind, why = _wcs.gate(self.bridge)
@@ -178,7 +185,7 @@ class ComfyTool:
         positive, negative = self._build_prompts(intent, workflow_key)
 
         # ── 4. Resolve model ──────────────────────────────────────────────────
-        resolved_model = model or self.default_model or self._pick_model(intent)
+        resolved_model = model or self.default_model or self._pick_model(intent, workflow_template)
         if not resolved_model:
             return (
                 "ERROR: No ComfyUI model configured. Set ASTRA_COMFY_MODEL or "
@@ -403,9 +410,16 @@ class ComfyTool:
             log.warn(f"Prompt expansion failed: {e}")
             return intent, _DEFAULT_NEGATIVE
 
-    def _pick_model(self, intent: str) -> str:
-        """Pick the best available model for this intent using the manifest hints."""
-        models = _wch.list_models(self.bridge) if _hook_on() else self.bridge.list_checkpoints()
+    def _pick_model(self, intent: str, workflow: Optional[Dict] = None) -> str:
+        """Pick the best available model for this intent using the manifest hints.
+
+        The list is filtered to the workflow's loader (UNET vs checkpoint) so a
+        3D checkpoint is not chosen for a text-to-image UNET workflow.
+        """
+        kind = _wch.workflow_model_kind(workflow) if (_hook_on() and workflow is not None) else "any"
+        models = _wch.list_models(self.bridge, kind=kind) if _hook_on() else self.bridge.list_checkpoints()
+        if not models and kind not in ("any", "", None):
+            models = _wch.list_models(self.bridge) if _hook_on() else models
         if not models:
             return ""
         manifest = self._get_manifest()

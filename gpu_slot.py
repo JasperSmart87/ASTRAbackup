@@ -81,6 +81,27 @@ def free_vram_gb() -> float:
         return 0.0
 
 
+def vram_measurable() -> bool:
+    """True when torch can see a CUDA/ROCm device, so free_vram_gb() is a reading.
+
+    On a machine whose text model runs in a separate llama-server (Vulkan on the AMD card) and whose torch
+    is CPU-only, free_vram_gb() returns 0.0 because it cannot look, not because nothing is free. A gate
+    that reads that 0.0 as "no room" blocks forever. See gate_blocks_on_vram().
+    """
+    try:
+        import torch
+        return bool(getattr(torch, "cuda", None) and torch.cuda.is_available())
+    except Exception:
+        return False
+
+
+def gate_blocks_on_vram() -> bool:
+    """False when free VRAM cannot be read (ASTRA_GPU_GATE_UNMEASURABLE_OPEN=0 restores: always block on 0.0)."""
+    if os.environ.get("ASTRA_GPU_GATE_UNMEASURABLE_OPEN", "1") == "0":
+        return True
+    return vram_measurable()
+
+
 def wait_free_gb(min_gb: float, *, timeout_s: float = 90.0, tag: str = "") -> bool:
     """Poll until free VRAM >= min_gb or timeout. Returns True if enough free."""
     min_gb = _finite_number(min_gb, 'min_gb', positive=True)

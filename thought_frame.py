@@ -111,7 +111,7 @@ class ThoughtFrame:
         )
         return _trim_repeated_frame_tail(command).strip()
 
-    def summary(self, limit: int = 500) -> str:
+    def summary(self, limit: int = 500, room: int = 0) -> str:
         parts = []
         if self.observation:
             parts.append(f"Observation: {self.observation}")
@@ -122,7 +122,12 @@ class ThoughtFrame:
         if self.expected_outcome:
             parts.append(f"Expected: {self.expected_outcome}")
         out = " | ".join(parts) or self.raw.strip()
-        return out[:limit]
+        # ASTRA_VERDICT_SAYS_CUT (cut_both.py; 0 = out[:limit] as before): a cut keeps head and tail and says how
+        # much is gone; my whole reply is in astra.log (dream.py logs it there before it is parsed into this
+        # frame). room: chars the caller gives back when it is cut (dream.py drops its "..." after a marker).
+        if len(out) <= limit or not __import__("cut_note").on():
+            return out[:limit]
+        return __import__("cut_both").fit(out, limit + room, "astra.log (my inner monologue)", "astra.log")
 
 
 def _looks_like_legal_command(line: str) -> bool:
@@ -219,7 +224,50 @@ def _pick_last_legal_command(raw: str) -> str:
                     found = ln
         if found:
             last = found
+    if last and __import__("os").environ.get("ASTRA_CMD_PIPED_BODY", "0").strip() == "1":
+        last = _with_piped_body(text, last, header_m)
     return last
+
+
+def _with_piped_body(text: str, cmd: str, header_m) -> str:
+    """ASTRA_CMD_PIPED_BODY (staged 25 Oct 2026, Wren; 0 = as before): a command whose line ends at the `|`
+    takes the lines under it as its body.
+
+    Live 25 Oct 11:08:16: her FINAL COMMAND was a ```python block whose first line was
+    `EXPERIMENT: verify_sierpinski_dimension_n2048 |` and whose next 12 lines were the script. The picker
+    above returns one line, so the command arrived as `... |` with nothing after the pipe and dream_exec
+    answered "EXPERIMENT body is empty or only placeholder text". Here the body is the lines after that
+    line: inside a fence, up to the closing fence; outside one, up to the next section heading, `---`, or
+    the end. Nothing is added; a line with text after its `|` is returned unchanged.
+    """
+    line = (cmd or "").rstrip()
+    if not line.endswith("|"):
+        return cmd
+    idx = text.rfind(line)
+    if idx < 0:
+        return cmd
+    nl = text.find("\n", idx)
+    if nl < 0:
+        return cmd
+    inside = text[:idx].count("```") % 2 == 1
+    body = []
+    for ln in text[nl + 1:].splitlines():
+        s = ln.strip()
+        if s.startswith("```"):
+            if inside or body:
+                break
+            inside = True          # a fence opening right under the command line
+            continue
+        if not inside and (header_m.match(ln) or s == "---"):
+            break
+        body.append(ln.rstrip())
+    while body and not body[-1].strip():
+        body.pop()
+    while body and not body[0].strip():
+        body.pop(0)
+    if not body:
+        return cmd
+    return line + "\n" + "\n".join(body)
 
 
 def parse_thought_frame(raw: str) -> ThoughtFrame:

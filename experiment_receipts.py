@@ -40,6 +40,140 @@ _LABELLED = re.compile(
     + _NUMBER + r")[ \t]*\r?$", re.I)
 
 
+# ASTRA_HER_COMMAND_LANDS (staged 24 Oct 2026; 0 = as before). RECORD also reads:
+#   * metric names with a decimal part, as her runs print them (drift_from_1.59=0.026252);
+#   * a leading JSON object followed by a note ({"box_dim": 1.56} (deviation < 0.05));
+#   * numbers in the note that are quoted from the claim's own text (0.05, 1.59, 2048 in C29).
+# Every claimed metric is still matched against the bound run's sealed, hash-checked stdout;
+# any other unnamed number is still refused. A RECORD the old reading accepts reads exactly as before.
+_RECORD_NAME = r"[A-Za-z_]\w*(?:\.\d+\w*|\.[A-Za-z_]\w*|\[\d+\])*"
+_RECORD_KEY = re.compile(r"[A-Za-z_]\w*(?:\.\d+\w*)*")
+_RECORD_ASSIGNMENT = re.compile(
+    r"(?<![\w.])(?P<name>" + _RECORD_NAME + r")"
+    r"\s*[:=]\s*(?P<value>" + _NUMBER + r")(?!\w|\.\d)", re.I)
+
+
+def her_command_lands():
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_HER_COMMAND_LANDS", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def parse_record_measurements(text, claim_text=""):
+    """Strict reading of a RECORD result field. Old reading first; the wider reading
+    (see ASTRA_HER_COMMAND_LANDS above) only when the old one refuses and the switch is on."""
+    try:
+        return parse_measurements(text, strict=True)
+    except ReceiptError:
+        if not her_command_lands() or not isinstance(text, str):
+            raise
+    text = _normalise(text)
+    values, errors, ambiguous = {}, [], set()
+
+    def add(name, value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return
+        if isinstance(value, float) and not math.isfinite(value):
+            errors.append(f"non-finite measurement {name}")
+            return
+        if name in ambiguous:
+            return
+        if name in values and values[name] != value:
+            values.pop(name)
+            ambiguous.add(name)
+            errors.append(f"ambiguous repeated measurement {name}")
+        else:
+            values[name] = value
+
+    def flatten(value, prefix=""):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if not isinstance(key, str) or not _RECORD_KEY.fullmatch(key):
+                    raise ReceiptError("use identifier metric names in measurement JSON")
+                flatten(item, f"{prefix}.{key}" if prefix else key)
+        elif isinstance(value, list):
+            for i, item in enumerate(value):
+                flatten(item, f"{prefix}[{i}]")
+        elif prefix:
+            if isinstance(value, str) and _TOKEN.search(value):
+                raise ReceiptError("numeric strings are not typed measurements")
+            add(prefix, value)
+
+    note = text
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        def pairs(items):
+            result = {}
+            for key, value in items:
+                if key in result:
+                    raise ReceiptError("duplicate JSON metric name")
+                result[key] = value
+            return result
+        try:
+            data, end = json.JSONDecoder(parse_float=_numeric, parse_constant=_numeric,
+                                         object_pairs_hook=pairs).raw_decode(stripped)
+        except ValueError as error:
+            if isinstance(error, ReceiptError):
+                raise
+            data, end = None, 0
+        if isinstance(data, dict):
+            flatten(data)
+            note = stripped[end:]
+    remaining = list(note)
+    for match in _RECORD_ASSIGNMENT.finditer(note):
+        try:
+            add(match['name'], _numeric(match['value']))
+        except ReceiptError as error:
+            errors.append(f"{match['name']}: {error}")
+        remaining[match.start():match.end()] = " " * (match.end() - match.start())
+    if errors:
+        raise ReceiptError("; ".join(errors))
+    quoted = set()
+    for token in _TOKEN.findall(_normalise(str(claim_text or ""))):
+        try:
+            quoted.add(_numeric(token))
+        except ReceiptError:
+            continue
+    for match in _TOKEN.finditer("".join(remaining)):
+        try:
+            number = _numeric(match.group())
+        except ReceiptError:
+            number = None
+        if number is None or number not in quoted:
+            raise ReceiptError("name every claimed number as metric=value or typed JSON")
+    return values, errors
+
+
+def _stdout_record_names(stdout):
+    """Name=value pairs in a run's verified stdout whose names carry a decimal part
+    (drift_from_1.59=...), which the sealed reading skips. Ambiguous names are dropped."""
+    found, ambiguous = {}, set()
+    for match in _RECORD_ASSIGNMENT.finditer(_normalise(stdout or "")):
+        name = match['name']
+        try:
+            value = _numeric(match['value'])
+        except ReceiptError:
+            continue
+        if name in found and found[name] != value:
+            ambiguous.add(name)
+        found.setdefault(name, value)
+    return {k: v for k, v in found.items() if k not in ambiguous}
+
+
+_STDOUT_LABEL = re.compile(r"(?<![\w.=])([A-Za-z]+(?:_[A-Za-z]+)*)_(\d+)(?![\w.=])")
+
+
+def _stdout_label_ints(stdout):
+    """ASTRA_RECORD_BINDS_RUN: a whole stdout token name_<digits> (her run printed n_160000) read as
+    name=<that integer>. Integers only, exact match only; a name printed with two values is dropped."""
+    found, ambiguous = {}, set()
+    for match in _STDOUT_LABEL.finditer(_normalise(stdout or "")):
+        name, value = match.group(1), int(match.group(2))
+        if name in found and found[name] != value:
+            ambiguous.add(name)
+        found.setdefault(name, value)
+    return {k: v for k, v in found.items() if k not in ambiguous}
+
+
 def labelled_on():
     import os  # noqa: PLC0415
     return os.environ.get("ASTRA_LABELLED_MEASUREMENTS", "1") != "0"
@@ -129,8 +263,96 @@ def escape_record_field(value):
     return value.replace("\\", "\\\\").replace("|", "\\|")
 
 
+# ASTRA_RECORD_BINDS_RUN (staged 24 Oct 2026; 0 = as before). Her RECORD's last field may be the kind word
+# followed by what she ran ("experiment paper/experiments/exp_edge_n160000.py", "experiment <run id>"). The old
+# reading needed the field to be exactly a kind word, so this one fell through to kind "reasoning" with no word
+# to her. Now: kind experiment, and the script/run she names is the reference. A script path binds to the newest
+# sealed run of that exact script (dream_exec._runs_of_script); every named number is still checked against that
+# run's sealed stdout. A RECORD that names no kind still lands as reasoning, and the reply now says so.
+_RECORD_REF_LIKE = re.compile(
+    r"[\w./\\:-]+\.(?:py|json)|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_RECORD_KIND_LEAD = re.compile(r"\s*(experiment|reasoning|literature)\b[\s:=,-]*(.*)", re.I | re.S)
+
+
+def record_binds_run():
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_RECORD_BINDS_RUN", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def record_kind_note(payload):
+    """Why this RECORD is stored as reasoning when she did not choose that word ('' when she did)."""
+    try:
+        return _split_record(payload)[4]
+    except ReceiptError:
+        return ""
+
+
 def split_record_payload(payload):
     """Keep note/code pipes intact; kind and optional run ref are suffix fields."""
+    return _split_record(payload)[:4]
+
+
+# ASTRA_RECORD_FINDS_RUN_BY_NAME (staged 25 Oct 2026; 0 = as before). 07:06:53: she wrote
+# "RECORD: C29 | ... | experiment edge_n320000" -- edge_n320000 is the name she gave the EXPERIMENT, and
+# her sealed run 77401ae1 carries exactly that name -- but a bare name was not a run id, file or .py, so
+# it was stored as reasoning without a look. Now a bare run name is looked up among her sealed runs of
+# that name (dream_exec._runs_named); it is stored as experiment only when one of them shows every number
+# she wrote under the names it printed. Otherwise it is stored as reasoning exactly as before, and the
+# note says which run was found and what it printed.
+_RECORD_RUN_NAME = re.compile(r"[A-Za-z0-9][\w.-]{0,79}(?:@[A-Za-z]?\d+)?")
+
+
+def record_finds_run_by_name():
+    import os  # noqa: PLC0415
+    return os.environ.get("ASTRA_RECORD_FINDS_RUN_BY_NAME", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def record_named_run(payload):
+    """(result without the kind field, run name) when the kind field is 'experiment <bare run name>', else None."""
+    if not (record_binds_run() and record_finds_run_by_name()):
+        return None
+    try:
+        fields = _record_fields(payload)
+    except Exception:  # noqa: BLE001
+        return None
+    kinds = {"experiment", "reasoning", "literature"}
+    if len(fields) < 3 or fields[-1].strip().lower() in kinds:
+        return None
+    if len(fields) >= 4 and fields[-2].strip().lower() in kinds:
+        return None
+    lead = _RECORD_KIND_LEAD.fullmatch(fields[-1])
+    if not lead:   # ASTRA_RECORD_BARE_RUN_NAME (Wren, 1 Dec 2026; ASTRA_RECORD_LATE_BIND package)
+        try:
+            import record_bind as _rb  # noqa: PLC0415
+            return _rb.bare_run_name(fields)
+        except Exception:  # noqa: BLE001
+            return None
+    if lead.group(1).lower() != "experiment":
+        return None
+    cited = lead.group(2).strip().strip("`'\"").strip()
+    if not cited or _RECORD_REF_LIKE.fullmatch(cited) or not _RECORD_RUN_NAME.fullmatch(cited):
+        return None
+    return "|".join(fields[1:-1]).strip(), cited.split("@", 1)[0]
+
+
+def _record_fields(payload):
+    fields, field, index = [], [], 0
+    while index < len(payload):
+        char = payload[index]
+        if char == "\\" and index + 1 < len(payload) and payload[index + 1] in "\\|":
+            index += 1
+            field.append(payload[index])
+        elif char == "|":
+            fields.append("".join(field))
+            field = []
+        else:
+            field.append(char)
+        index += 1
+    fields.append("".join(field))
+    return fields
+
+
+def _split_record(payload):
     fields, field, index = [], [], 0
     while index < len(payload):
         char = payload[index]
@@ -152,8 +374,21 @@ def split_record_payload(payload):
     elif len(fields) >= 4 and fields[-2].strip().lower() in kinds:
         kind, ref, end = fields[-2].strip().lower(), fields[-1].strip(), -2
     else:
-        kind, ref, end = "reasoning", "", len(fields)
-    return fields[0].strip(), "|".join(fields[1:end]).strip(), kind, ref
+        lead = _RECORD_KIND_LEAD.fullmatch(fields[-1]) if len(fields) >= 3 and record_binds_run() else None
+        if lead and lead.group(1).lower() == "experiment":
+            cited = lead.group(2).strip().strip("`'\"").strip()
+            if _RECORD_REF_LIKE.fullmatch(cited):
+                return fields[0].strip(), "|".join(fields[1:-1]).strip(), "experiment", cited, ""
+            note = (f"'experiment {cited[:60]}' names no run id, run file or .py script I can check, so this is "
+                    f"stored as reasoning and was not checked against a run")
+            return fields[0].strip(), "|".join(fields[1:]).strip(), "reasoning", "", note
+        if lead and lead.group(2).strip():   # "reasoning ..." / "literature ...": her kind, her whole text
+            return fields[0].strip(), "|".join(fields[1:]).strip(), lead.group(1).lower(), "", ""
+        note = ("" if not record_binds_run() else
+                "no kind was named (last field experiment, reasoning or literature), so this is stored as "
+                "reasoning and was not checked against a run")
+        return fields[0].strip(), "|".join(fields[1:]).strip(), "reasoning", "", note
+    return fields[0].strip(), "|".join(fields[1:end]).strip(), kind, ref, ""
 
 
 def _digest(value):
@@ -397,11 +632,20 @@ def match_claim_measurements(receipt, claim_id, claim_text, result):
     expected = {"claim_id": claim_id, "claim_sha256": _digest(claim_text.encode("utf-8"))}
     if checked["claim_binding"] != expected:
         raise ReceiptError("run is not bound to this exact claim; run EXPERIMENT name@claim_id")
-    requested, _ = parse_measurements(result, strict=True)
+    if her_command_lands():
+        requested, _ = parse_record_measurements(result, claim_text)
+        printed = _stdout_record_names(checked["stdout"])
+    else:
+        requested, _ = parse_measurements(result, strict=True)
+        printed = {}
     if not requested:
         raise ReceiptError("no named numerical measurements were claimed")
     for name, value in requested.items():
         actual = checked["measurements"].get(name)
+        if actual is None:
+            actual = printed.get(name)
+        if actual is None and isinstance(value, int) and record_binds_run():   # ASTRA_RECORD_BINDS_RUN
+            actual = _stdout_label_ints(checked["stdout"]).get(name)
         if isinstance(value, int) and isinstance(actual, int):
             close = value == actual
         else:

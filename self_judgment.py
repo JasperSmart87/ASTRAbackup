@@ -540,8 +540,13 @@ def trial_block(name: str = "", limit: int = 4) -> str:
         if not rows:
             return ""
         lines = ["MY PRIOR TRIAL FAILURES (so the next attempt can learn from them):"]
+        _says = __import__("cut_note").on()  # ASTRA_VERDICT_SAYS_CUT (0 = what[:220] as before, a silent cut)
         for m in rows:
-            lines.append(f"  - {(m.get('what') or '')[:220]}")
+            _w = m.get('what') or ''
+            if not _says or len(_w) <= 220:
+                lines.append(f"  - {_w[:220]}")
+                continue
+            lines.append(f"  - {__import__('cut_both').fit(_w, 220, None if _w.endswith('...') else 'continuity_ledger.sqlite3', 'ledger')}")
         return "\n".join(lines)
     except Exception as exc:  # noqa: BLE001
         log.debug(f"[JUDGMENT] trial_block skipped: {exc}")

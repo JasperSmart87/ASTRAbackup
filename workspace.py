@@ -49,7 +49,8 @@ class Candidate(dict):
     """A dict with the fields the pack asks for. Provenance is never dropped."""
     def __init__(self, kind: str, ref: str, *, producer: str, policy: str, event_id: Optional[str],
                  eligible_at: float, priority: float = 0.0, ttl_s: Optional[float] = DEFAULT_TTL_S,
-                 title: str = '', is_commitment: bool = False, payload: Optional[Dict[str, Any]] = None):
+                 title: str = '', is_commitment: bool = False, payload: Optional[Dict[str, Any]] = None,
+                 selectable: bool = True):
         eligible_at = _finite(eligible_at, 'eligible time')
         priority = _finite(priority, 'priority')
         if ttl_s is not None:
@@ -60,6 +61,7 @@ class Candidate(dict):
                          policy=policy, event_id=event_id, eligible_at=float(eligible_at), priority=float(priority),
                          expires_at=(None if is_commitment or ttl_s is None else float(eligible_at) + float(ttl_s)),
                          title=str(title)[:120], is_commitment=bool(is_commitment), payload=deepcopy(dict(payload or {})),
+                         selectable=bool(selectable),
                          offered_times=1, provenance=[{'policy': policy, 'event_id': event_id, 'at': float(eligible_at)}])
 
 
@@ -87,9 +89,9 @@ class Workspace:
                 old['provenance'].append({'policy': cand['policy'], 'event_id': cand['event_id'], 'at': cand['eligible_at']})
                 old['priority'] = max(old['priority'], cand['priority'])
                 return {'accepted': True, 'merged': True, 'candidate_id': old['candidate_id']}
-            if len([c for c in self.candidates.values() if not c['is_commitment']]) >= self.max_candidates and not cand['is_commitment']:
+            if cand.get('selectable', True) and len([c for c in self.candidates.values() if not c['is_commitment'] and c.get('selectable', True)]) >= self.max_candidates and not cand['is_commitment']:
                 # bounded: the oldest ordinary candidate with the lowest priority gives way, with a reason
-                victim = min((c for c in self.candidates.values() if not c['is_commitment']),
+                victim = min((c for c in self.candidates.values() if not c['is_commitment'] and c.get('selectable', True)),
                              key=lambda c: (c['priority'], c['eligible_at']))
                 self.candidates.pop(f"{victim['kind']}:{victim['ref']}")
                 self.last_selection.setdefault('evicted', []).append({'candidate_id': victim['candidate_id'], 'reason': 'bound reached; lowest priority, oldest'})
@@ -114,7 +116,7 @@ class Workspace:
         now = self.clock() if now is None else now
         expired = self.expire(now)
         with self._lock:
-            pool = list(self.candidates.values())
+            pool = [c for c in self.candidates.values() if c.get('selectable', True)]
             if not pool:
                 self.last_selection = {'at': now, 'focal': None, 'expired': expired, 'others': []}
                 return None

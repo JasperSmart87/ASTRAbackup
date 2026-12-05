@@ -1,0 +1,66 @@
+{
+  "package": "research-awake",
+  "applied": false,
+  "switches_default": "off",
+  "switches": [
+    "ASTRA_RESEARCH_AWAKE"
+  ],
+  "scheduler": "activity_review.run, called from the existing games_watcher free-time check. No new loop.",
+  "ttl": "With the switch on, TTL charges only continuous free-time ticks. A gap over 120s is downtime and is not charged, so a restart does not expire the request. With the switch off, wall-clock TTL is unchanged.",
+  "files": {
+    "research_awake.py": {
+      "preimage_sha256": null,
+      "target_sha256": "3cd87bfc615fc5968e5ca9cea0f967a1f5a474436b5796e6f500ab20405d4788",
+      "new": true
+    },
+    "live_gaps.py": {
+      "preimage_sha256": "382ddfefec544a8ae1dd859fb54b1f9b7d17dcdc5e0e535262d6a02779a52662",
+      "patched": false,
+      "note": "Post live-fixes module. Checked, not written."
+    },
+    "file_tools.py": {
+      "preimage_sha256": "7f244cc28a3038703d64866426d32e6b386e0e56f970354f098e86a55ff5b1bd",
+      "patched": false,
+      "note": "Unchanged by live-fixes. Checked, not written."
+    },
+    "file_arrival.py": {
+      "preimage_sha256": "336eba8e19138ef5eb2c0011f261bc7014d4d5d2c989774a7798aaeccd626cdd",
+      "patched": false,
+      "note": "Unchanged by live-fixes. Checked, not written."
+    },
+    "memory_agent.py": {
+      "preimage_sha256": "1aeedf8ea40bfb5587b18c9956de4485f8f3de3b15b3d1ee66a923a54ce6d706",
+      "patched": false,
+      "note": "Post live-fixes memory_agent.py. Checked, not written."
+    },
+    "research_request.py": {
+      "preimage_sha256": "171e2ca7e7f4f1af7143e20dda5e75ced05e6cd80d90b86d632a027d4336b26e",
+      "target_sha256": "fcd54d081ac8aeb6f97049a0211888cf1d9e41303f7d500821ff955d216e4137",
+      "patched": true,
+      "note": "Live pre-image. The installer aborts if the file differs."
+    },
+    "activity_review.py": {
+      "preimage_sha256": "0db4d5fe1f55d13eaecf680abbb459c08448da79ecc6f42dc493edc79e7da919",
+      "target_sha256": "d02d9dee78f10835e65b514fafd33d116e9bfebde816738cd9b89c1f374a9e58",
+      "patched": true,
+      "note": "Live pre-image. The installer aborts if the file differs."
+    },
+    "daily_agenda.py": {
+      "preimage_sha256": "8b9431aca6b1f99644e41a1c92e2ca1583c6dbc2fa493ba6efe3b8c69a084785",
+      "target_sha256": "10876fd64cf432fcb629ef39be21a55355d0b1ed4d4b1a1745dfa93ccb010c61",
+      "patched": true,
+      "note": "Live pre-image. The installer aborts if the file differs."
+    },
+    "dream_exec.py": {
+      "preimage_sha256": "0480e92214a08a32c4295199159b118b2e2c729ec56a28d0b0781b694e76717f",
+      "target_sha256": "1e1ed174dfef4fe7ec0a203c8dbf33f78369c8e22685dc53cebbccf80f840a54",
+      "patched": true,
+      "note": "Post live-gaps dream_exec.py. The branch vendor is not accepted."
+    },
+    "research_loop.py": {
+      "preimage_sha256": "2c49cd8b293bd62447664b0472a4e7e7c13653edd20b0ebe1f1a61d9b02d8c36",
+      "patched": false,
+      "note": "Live research_loop.py. Not in this checkout and not written."
+    }
+  }
+}

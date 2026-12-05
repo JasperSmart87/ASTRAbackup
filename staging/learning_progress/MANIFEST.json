@@ -1,0 +1,49 @@
+{
+  "package": "learning-progress",
+  "applied": false,
+  "switches_default": "off",
+  "files": {
+    "timeline.py": {
+      "preimage_sha256": "1c808fdeba40522a5a0677a984d396a13a36a2ed3c227581164f74e288b5c4d6",
+      "target_sha256": "7f39efc27f215248de0a16ae98cc142e787dbaa903712bebfed8016fab991180",
+      "in_lpaware_pack": true,
+      "pack_sha256": "1c808fdeba40522a5a0677a984d396a13a36a2ed3c227581164f74e288b5c4d6",
+      "note": "Preimage is lpaware_pack mod/timeline.py."
+    },
+    "self_probe.py": {
+      "preimage_sha256": "434e8db7fb0bd59f8bc31713acbfa6c145055b7f57384521a45312c35a08ffa6",
+      "target_sha256": "1e31a3bfd010ac23c15b3c4d0366a1df458652bf6a64329a63066ddc520df49b",
+      "in_lpaware_pack": true,
+      "pack_sha256": "434e8db7fb0bd59f8bc31713acbfa6c145055b7f57384521a45312c35a08ffa6",
+      "note": "Preimage is lpaware_pack mod/self_probe.py."
+    },
+    "hippocampus.py": {
+      "preimage_sha256": "25f1e6899c98169614b44f2b783adaa1e64aa64a695d85ba660ff4461cf52c3a",
+      "target_sha256": "7a723c4f77775b5444f8f571bacbd85c4a3343cbe3d9bbfa2f45e63f14e52915",
+      "in_lpaware_pack": true,
+      "pack_sha256": "25f1e6899c98169614b44f2b783adaa1e64aa64a695d85ba660ff4461cf52c3a",
+      "note": "Preimage is lpaware_pack mod/hippocampus.py."
+    },
+    "research_loop.py": {
+      "preimage_sha256": "16ff800b0766387be7c11049dfc66083c6a8ef721c77938d9c5e2a86de85a874",
+      "target_sha256": "d8a65ac6180e016e4ce1d42ca8ee27a80ee7a58c1371ae9979c2da336d963225",
+      "in_lpaware_pack": false,
+      "pack_sha256": null,
+      "note": "Not in lpaware_pack. Preimage is the evidence-path vendor copy."
+    },
+    "omega_bridge.py": {
+      "preimage_sha256": "abce12b8f762dded77e1ada0f43c3eda70d1779bcc6c383c13140df3bfe8e8c1",
+      "target_sha256": "2c6e9586129461435cc58005277c4975d193bc3592fb86c2d15c096e50d1ae25",
+      "in_lpaware_pack": false,
+      "pack_sha256": null,
+      "note": "Not in lpaware_pack. Preimage is the evidence-path patched file."
+    },
+    "novelty_reward.py": {
+      "preimage_sha256": "9249891004d370751e8ca7ba2a09d8459e2fae781946ce0e1ba2692094b3d5fa",
+      "target_sha256": "566163fb8ad8958d96edb267f4d5f7ee2f785d4184e9a6ab1fad41e4c01d12b8",
+      "in_lpaware_pack": false,
+      "pack_sha256": null,
+      "note": "Not in lpaware_pack. Preimage is this checkout's novelty_reward.py, the same drift as the inquiry package."
+    }
+  }
+}

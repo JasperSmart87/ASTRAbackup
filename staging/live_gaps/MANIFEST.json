@@ -1,0 +1,66 @@
+{
+  "package": "live-gaps",
+  "applied": false,
+  "switches_default": "off",
+  "switches": [
+    "ASTRA_FILE_PAGE_ARGS",
+    "ASTRA_CLAIM_RECEIPT_MATCH",
+    "ASTRA_FILE_URL_FETCH",
+    "ASTRA_FILE_RESEARCH_FETCH",
+    "ASTRA_CLAIM_CRITERION_DEVIATE"
+  ],
+  "preimage_risk": "url_tools.py 5351dfbb\u2026 and research_loop.py d8a65ac6\u2026 are patched on the machine from anchors. Those live files are not in this checkout. The installer aborts without writing if the hash or the anchor does not match. learning_progress.py is the branch copy. daily_tools.py and dream_exec.py are the post file-read hashes, not the older repository-root files. dialogue_context.py was not vendored.",
+  "files": {
+    "file_arrival.py": {
+      "preimage_sha256": "bae41d392fc98a21afb911e1e4989915fe90f6f9a620a5ede7e484ee69807756",
+      "target_sha256": "70501d286c440563cd27500a57e0758c52f9286c8f0d42d94176beb601d6adb3",
+      "patched": true
+    },
+    "file_tools.py": {
+      "preimage_sha256": "0bd4b35ddd1977d9b0c478a445b1369578cce9f0822120d2b7a9db0e0c19f3eb",
+      "target_sha256": "4e134fd63fea269043cd0f586290dfe5a05e6ffe17b7ff59778af196dc42445c",
+      "patched": true
+    },
+    "learning_progress.py": {
+      "preimage_sha256": "532a3cc192666c53b00cddb49975cedbc8b3878f3a908d2889a14e6a064bbdfb",
+      "target_sha256": "619377649e43d926e50ca7dd3270bc40eed0097dd09072ad5e34e640687f3475",
+      "patched": true
+    },
+    "dream_exec.py": {
+      "preimage_sha256": "893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284",
+      "target_sha256": "0480e92214a08a32c4295199159b118b2e2c729ec56a28d0b0781b694e76717f",
+      "patched": true
+    },
+    "daily_tools.py": {
+      "preimage_sha256": "c4b3cec61b4db23fcf85dc8a1bc67275fd5d324ad407f06b375fdeb4141bbea7",
+      "target_sha256": "c4b3cec61b4db23fcf85dc8a1bc67275fd5d324ad407f06b375fdeb4141bbea7",
+      "patched": false,
+      "note": "Post file-read live hash. The branch-root daily_tools.py is an older backup."
+    },
+    "url_tools.py": {
+      "preimage_sha256": "5351dfbbf70ae1c138bf757d22b133ed3e6d84d2fb5f67af1bba8cf3b38ec5f1",
+      "target_sha256": null,
+      "patched": true,
+      "patched_at_install": true,
+      "note": "Anchored patch on the live file. Aborts if the hash or the anchor does not match."
+    },
+    "research_loop.py": {
+      "preimage_sha256": "d8a65ac6180e016e4ce1d42ca8ee27a80ee7a58c1371ae9979c2da336d963225",
+      "target_sha256": null,
+      "patched": true,
+      "patched_at_install": true,
+      "note": "Anchored patch on the live file. Aborts if the hash or the anchor does not match."
+    },
+    "dialogue_context.py": {
+      "preimage_sha256": null,
+      "target_sha256": null,
+      "patched": false,
+      "note": "Not in this checkout. Reported prefix c1b9b8aa. The Discord file-tools installer owns that patch."
+    },
+    "live_gaps.py": {
+      "preimage_sha256": null,
+      "target_sha256": "6f7d3c6c23411266e64aeef2b2000c8a17482648767fc4e031cbaf45b3656f75",
+      "new": true
+    }
+  }
+}

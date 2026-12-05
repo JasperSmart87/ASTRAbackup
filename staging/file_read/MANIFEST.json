@@ -1,0 +1,47 @@
+{
+  "package": "file-read",
+  "applied": false,
+  "switches_default": "off",
+  "libs": {
+    "pypdf": "7.0.0",
+    "python-docx": "1.2.0"
+  },
+  "files": {
+    "daily_tools.py": {
+      "preimage_sha256": "41035b08bc3ddee2c66d149c2af384819e0bf6399ec1faee00332b842cd682d9",
+      "target_sha256": "c4b3cec61b4db23fcf85dc8a1bc67275fd5d324ad407f06b375fdeb4141bbea7",
+      "in_fileread_pack": true,
+      "pack_sha256": "41035b08bc3ddee2c66d149c2af384819e0bf6399ec1faee00332b842cd682d9"
+    },
+    "memory_agent.py": {
+      "preimage_sha256": "cfead634f5f48ad26adba565f188f66cb2bd920b3c9f0d22550424e6984fe385",
+      "target_sha256": "72abea8563d096e614455b63f42220eab5f42ec8d1a291aa848a09f4154d2b8c",
+      "in_fileread_pack": true,
+      "pack_sha256": "cfead634f5f48ad26adba565f188f66cb2bd920b3c9f0d22550424e6984fe385"
+    },
+    "astra_discord.py": {
+      "preimage_sha256": "76178511c78c2852b59050fc9f72b7a23dc90540ef263cd380a9e042d5458525",
+      "target_sha256": "84337bf4a66e2b6e426a47a5518274d1e05b6a381748e946e1b1443efabe4e4c",
+      "in_fileread_pack": true,
+      "pack_sha256": "76178511c78c2852b59050fc9f72b7a23dc90540ef263cd380a9e042d5458525"
+    },
+    "dream_exec.py": {
+      "preimage_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0",
+      "target_sha256": "893909ffa1de6f97107f415abd5d9492f1048ee579f503aef0aab4b2bdab3284",
+      "in_fileread_pack": true,
+      "pack_sha256": "8afe42418e03b5cc73b00a31a1797c6eca9abdcb77f3fa398ac5a34134dd4bc0"
+    },
+    "app.py": {
+      "preimage_sha256": "83ede1ddd9fb7de79759563a6920d0e19fc1eb4f9dd33a1e595b45d2f53ad555",
+      "target_sha256": "9bf6cbe396f80ec90d186c3af152831a26969fa00e73c1fbe733df7c74a8a028",
+      "in_fileread_pack": true,
+      "pack_sha256": "83ede1ddd9fb7de79759563a6920d0e19fc1eb4f9dd33a1e595b45d2f53ad555"
+    },
+    "templates/index.html": {
+      "preimage_sha256": "73440f644c09b001d3284dd75d632bd07f145e13769ad941077e1fc445eedb77",
+      "target_sha256": "8f0d03a18ba7c2c5f5cb701e27349509be5a990530ea9ad7b0133b9f03bbead3",
+      "in_fileread_pack": true,
+      "pack_sha256": "73440f644c09b001d3284dd75d632bd07f145e13769ad941077e1fc445eedb77"
+    }
+  }
+}
